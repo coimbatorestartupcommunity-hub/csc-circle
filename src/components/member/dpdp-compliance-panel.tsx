@@ -28,7 +28,7 @@ export function DpdpCompliancePanel({ email, fullName, memberNumber }: DpdpPanel
           email: email || "unknown",
           membershipId: memberNumber || "Pending",
           verifiedPurpose: "Digital pass verification, event attendance, founder directory",
-          subProcessors: ["Supabase PostgreSQL", "Upstash Redis", "Vercel Edge", "Google Meet"],
+          subProcessors: ["Logic Intelligence Technologies Sovereign Cloud", "Logic Intelligence Technologies Cloud Communications", "Google Workspace"],
         },
       };
 

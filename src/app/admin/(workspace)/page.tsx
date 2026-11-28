@@ -1002,9 +1002,9 @@ export default async function AdminOverview() {
               </p>
 
               <div className="mt-4 space-y-2 text-xs border-t border-brand-border/60 pt-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-brand-muted">Engineering Desk:</span>
-                  <span className="font-semibold text-brand-ink">hello@logicintelligencetechnologies.in</span>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 min-w-0">
+                  <span className="text-brand-muted shrink-0">Engineering Desk:</span>
+                  <span className="font-semibold text-brand-ink text-left sm:text-right break-all min-w-0">hello@logicintelligencetechnologies.in</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-brand-muted">Security SLA:</span>

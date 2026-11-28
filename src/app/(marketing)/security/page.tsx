@@ -39,12 +39,12 @@ export default function SecurityPage() {
     {
       icon: Layers,
       title: "Edge Shielding & Hardened CSP",
-      body: "Protected behind Vercel Anycast edge proxy with automated TLS 1.3 encryption, DDoS mitigation, and a strict Content Security Policy restricting cross-site script execution.",
+      body: "Protected behind Logic Intelligence Technologies (LIT) Anycast edge proxy with automated TLS 1.3 encryption, DDoS mitigation, and a strict Content Security Policy restricting cross-site script execution.",
     },
     {
       icon: Server,
       title: "Distributed Anti-Abuse Rate Limiting",
-      body: "Sub-millisecond sliding-window rate limiters backed by Upstash Redis and atomic Postgres RPCs protect all mutation, check-in, search, and OTP endpoints against automated brute-force attacks.",
+      body: "Sub-millisecond sliding-window rate limiters backed by Logic Intelligence Technologies high-speed distributed cache and atomic Postgres RPCs protect all mutation, check-in, search, and OTP endpoints against automated brute-force attacks.",
     },
     {
       icon: KeyRound,

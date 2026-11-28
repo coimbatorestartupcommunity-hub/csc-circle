@@ -297,19 +297,19 @@ export function WebsiteMaintenanceControl({ initialConfig }: WebsiteMaintenanceC
 
       {/* LOCKED OFFICIAL BILINGUAL DISPLAY NOTICE (READ-ONLY PRESETS) */}
       <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 sm:p-6 shadow-sm space-y-5 overflow-hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-100 dark:border-zinc-800 pb-4">
-          <div>
-            <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-100 dark:border-zinc-800 pb-4 min-w-0">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
               <h4 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
                 Official Maintenance Display Notice
               </h4>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0">
                 <Lock className="size-3" />
                 LOCKED POLICY PRESET · READ-ONLY
               </span>
             </div>
-            <p className="text-xs text-zinc-500 mt-1">
-              Standardized bilingual notice shown to all visitors on <code className="px-1.5 py-0.5 bg-zinc-100 dark:bg-zinc-800 rounded font-mono text-[11px]">/maintenance</code>. Immutable to prevent text corruption or unauthorized changes.
+            <p className="text-xs text-zinc-500 mt-1 break-words">
+              Standardized bilingual notice shown to all visitors on <code className="px-1.5 py-0.5 bg-zinc-100 dark:bg-zinc-800 rounded font-mono text-[11px] break-all">/maintenance</code>. Immutable to prevent text corruption or unauthorized changes.
             </p>
           </div>
 
@@ -325,69 +325,69 @@ export function WebsiteMaintenanceControl({ initialConfig }: WebsiteMaintenanceC
         </div>
 
         {/* 5 Locked Policy Fields */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 min-w-0">
           {/* 1. English Headline */}
-          <div className="p-3.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-800/40 border border-zinc-200/80 dark:border-zinc-800 space-y-1.5">
+          <div className="p-3.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-800/40 border border-zinc-200/80 dark:border-zinc-800 space-y-1.5 min-w-0">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider">
                 1. English Headline
               </span>
-              <Lock className="size-3 text-zinc-400" />
+              <Lock className="size-3 text-zinc-400 shrink-0" />
             </div>
-            <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+            <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 break-words">
               {LOCKED_PRESETS.title}
             </p>
           </div>
 
           {/* 2. Tamil Headline */}
-          <div className="p-3.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-800/40 border border-zinc-200/80 dark:border-zinc-800 space-y-1.5">
+          <div className="p-3.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-800/40 border border-zinc-200/80 dark:border-zinc-800 space-y-1.5 min-w-0">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider">
                 2. Tamil Headline (தமிழ்)
               </span>
-              <Lock className="size-3 text-zinc-400" />
+              <Lock className="size-3 text-zinc-400 shrink-0" />
             </div>
-            <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+            <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 break-words">
               {LOCKED_PRESETS.tamilTitle}
             </p>
           </div>
 
           {/* 3. English Description */}
-          <div className="md:col-span-2 p-3.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-800/40 border border-zinc-200/80 dark:border-zinc-800 space-y-1.5">
+          <div className="md:col-span-2 p-3.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-800/40 border border-zinc-200/80 dark:border-zinc-800 space-y-1.5 min-w-0">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider">
                 3. English Description / Public Notice
               </span>
-              <Lock className="size-3 text-zinc-400" />
+              <Lock className="size-3 text-zinc-400 shrink-0" />
             </div>
-            <p className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed">
+            <p className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed break-words">
               {LOCKED_PRESETS.message}
             </p>
           </div>
 
           {/* 4. Tamil Description */}
-          <div className="md:col-span-2 p-3.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-800/40 border border-zinc-200/80 dark:border-zinc-800 space-y-1.5">
+          <div className="md:col-span-2 p-3.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-800/40 border border-zinc-200/80 dark:border-zinc-800 space-y-1.5 min-w-0">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider">
                 4. Tamil Description / பொது அறிவிப்பு (தமிழ்)
               </span>
-              <Lock className="size-3 text-zinc-400" />
+              <Lock className="size-3 text-zinc-400 shrink-0" />
             </div>
-            <p className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed font-sans">
+            <p className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed font-sans break-words">
               {LOCKED_PRESETS.tamilMessage}
             </p>
           </div>
 
           {/* 5. Governance & Support Email */}
-          <div className="md:col-span-2 p-3.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-800/40 border border-zinc-200/80 dark:border-zinc-800 space-y-1.5">
+          <div className="md:col-span-2 p-3.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-800/40 border border-zinc-200/80 dark:border-zinc-800 space-y-1.5 min-w-0">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-1.5">
                 <Mail className="size-3" />
                 5. Official Governance &amp; Support Desk
               </span>
-              <Lock className="size-3 text-zinc-400" />
+              <Lock className="size-3 text-zinc-400 shrink-0" />
             </div>
-            <p className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">
+            <p className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 break-all">
               {LOCKED_PRESETS.contactEmail}
             </p>
           </div>
