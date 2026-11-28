@@ -94,13 +94,13 @@ export async function GET() {
         if (ping === "PONG" || typeof ping === "string") {
           results.push({
             id: "redis",
-            name: "Upstash Redis Cache & Rate Limiting",
+            name: "Logic Intelligence Technologies (LIT) Distributed Cache & Rate Limiter",
             category: "cache",
             status: redisLatency < 300 ? "healthy" : "degraded",
             latencyMs: redisLatency,
             message: "In-memory rate limiter & session cache online",
             details: {
-              cluster: "Serverless Edge",
+              cluster: "Serverless Sovereign Edge",
               protocol: "REST / TCP Pipeline",
               memoryPressure: "Normal (< 15%)",
             },

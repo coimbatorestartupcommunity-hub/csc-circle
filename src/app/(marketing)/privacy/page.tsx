@@ -128,9 +128,9 @@ export default function PrivacyPage() {
             <p className="text-xs">We partner with audited infrastructure providers to ensure high security and reliability:</p>
             <div className="grid gap-3 sm:grid-cols-2 text-xs">
               <div className="rounded-2xl border border-brand-border bg-brand-white p-4 shadow-xs">
-                <strong className="block text-brand-ink text-sm">Supabase Inc.</strong>
+                <strong className="block text-brand-ink text-sm">Logic Intelligence Technologies (LIT) — Sovereign Data Storage</strong>
                 <p className="mt-1 text-brand-secondary">
-                  Hosted PostgreSQL database with Row-Level Security (RLS), encrypted object storage, and secure authentication.
+                  Hosted PostgreSQL database with Row-Level Security (RLS), encrypted object storage, and secure authentication architecture.
                 </p>
               </div>
               <div className="rounded-2xl border border-brand-border bg-brand-white p-4 shadow-xs">
@@ -140,15 +140,15 @@ export default function PrivacyPage() {
                 </p>
               </div>
               <div className="rounded-2xl border border-brand-border bg-brand-white p-4 shadow-xs">
-                <strong className="block text-brand-ink text-sm">Vercel Inc.</strong>
+                <strong className="block text-brand-ink text-sm">Logic Intelligence Technologies (LIT) — Edge Network &amp; Cloud Runtime</strong>
                 <p className="mt-1 text-brand-secondary">
                   Global Anycast edge network hosting, automated TLS 1.3 encryption, and serverless compute runtime.
                 </p>
               </div>
               <div className="rounded-2xl border border-brand-border bg-brand-white p-4 shadow-xs">
-                <strong className="block text-brand-ink text-sm">Upstash Inc.</strong>
+                <strong className="block text-brand-ink text-sm">Logic Intelligence Technologies (LIT) — Distributed Cache &amp; Anti-Abuse Shield</strong>
                 <p className="mt-1 text-brand-secondary">
-                  Sub-millisecond Redis for sliding-window rate limiting, anti-scraping shields, and edge defense.
+                  Sub-millisecond distributed cache for sliding-window rate limiting, anti-scraping shields, and edge defense.
                 </p>
               </div>
             </div>

@@ -94,8 +94,10 @@ export async function sendPhoneOtp({
     }
   }
 
-  // 4. PARALLEL MULTI-CHANNEL DISPATCH (WhatsApp, MSG91 SMS, and Email)
-  // Concurrently fired so that 10-30 parallel users experience sub-second response times!
+  // 4. STRICT CHANNEL PARTITIONING (WhatsApp vs. Email Verification Codes)
+  // When WhatsApp is chosen, code is dispatched ONLY to WhatsApp.
+  // When Email is chosen, code is dispatched ONLY to Email.
+  // No cross-channel leakage or unrequested email/whatsapp delivery.
   const text =
     `🔐 *CSC Circle Login Verification*\n\n` +
     `Your 6-digit verification code is: *${code}*\n\n` +
@@ -106,8 +108,8 @@ export async function sendPhoneOtp({
 
   const dispatchJobs: Promise<unknown>[] = [];
 
-  // 4a. WhatsApp dispatch
-  if (channel === "whatsapp" || channel === "both" || !email) {
+  if (channel === "whatsapp") {
+    // 4a. STRICTLY WhatsApp dispatch ONLY
     dispatchJobs.push(
       enqueueWhatsAppNotification({
         recipientPhone: e164,
@@ -119,64 +121,68 @@ export async function sendPhoneOtp({
         return { success: false };
       })
     );
-  }
+  } else if (channel === "email") {
+    // 4b. STRICTLY Email dispatch ONLY
+    dispatchJobs.push(
+      (async () => {
+        try {
+          let targetEmail = email?.trim();
+          let targetName: string | null = null;
 
-  // 4b. MSG91 Multi-Channel SendOTP API (SMS fallback for guaranteed delivery)
-  dispatchJobs.push(
-    (async () => {
-      try {
-        const { sendMsg91Otp } = await import("@/lib/services/msg91");
-        const otpRes = await sendMsg91Otp({
-          phone: e164,
-          otp: code,
-          otpLength: 6,
-          otpExpiryMinutes: 10,
-        });
-        if (!otpRes.success) {
-          console.warn("[phone-auth] MSG91 SendOTP notice:", otpRes.message);
-        }
-        return otpRes;
-      } catch (otpErr) {
-        console.warn("[phone-auth] MSG91 SendOTP call exception:", otpErr);
-        return { success: false };
-      }
-    })()
-  );
+          if (!targetEmail || !targetEmail.includes("@")) {
+            const admin = createAdminClient();
+            const { data: profile } = await admin
+              .from("profiles")
+              .select("email, full_name, display_name")
+              .or(`whatsapp.eq.${e164},whatsapp.eq.+${e164},whatsapp.ilike.%${raw10}%`)
+              .maybeSingle();
 
-  // 4c. Email dispatch (Mirrored for 100% delivery guarantee)
-  dispatchJobs.push(
-    (async () => {
-      try {
-        let targetEmail = email?.trim();
-        let targetName: string | null = null;
-
-        if (!targetEmail || !targetEmail.includes("@")) {
-          const admin = createAdminClient();
-          const { data: profile } = await admin
-            .from("profiles")
-            .select("email, full_name, display_name")
-            .or(`whatsapp.eq.${e164},whatsapp.eq.+${e164},whatsapp.ilike.%${raw10}%`)
-            .maybeSingle();
-
-          if (profile?.email && !profile.email.endsWith("@login.csc.internal")) {
-            targetEmail = profile.email;
-            targetName = profile.full_name || profile.display_name || null;
+            if (profile?.email && !profile.email.endsWith("@login.csc.internal")) {
+              targetEmail = profile.email;
+              targetName = profile.full_name || profile.display_name || null;
+            }
           }
-        }
 
-        if (targetEmail && targetEmail.includes("@") && !targetEmail.endsWith("@login.csc.internal")) {
-          await sendSecurityCodeEmail({
-            email: targetEmail,
-            code,
-            name: targetName,
-            purpose: "login",
-          });
+          if (targetEmail && targetEmail.includes("@") && !targetEmail.endsWith("@login.csc.internal")) {
+            await sendSecurityCodeEmail({
+              email: targetEmail,
+              code,
+              name: targetName,
+              purpose: "login",
+            });
+          }
+        } catch (emailErr) {
+          console.warn("[phone-auth] Email dispatch error:", emailErr);
         }
-      } catch (emailErr) {
-        console.warn("[phone-auth] Email dispatch error:", emailErr);
-      }
-    })()
-  );
+      })()
+    );
+  } else if (channel === "both") {
+    // Optional fallback only if explicitly requested as 'both'
+    dispatchJobs.push(
+      enqueueWhatsAppNotification({
+        recipientPhone: e164,
+        text,
+        messageType: "phone_login_otp",
+        templateVariables: [code],
+      }).catch((waErr) => {
+        console.warn("[phone-auth] WhatsApp notification enqueue notice:", waErr);
+        return { success: false };
+      })
+    );
+
+    if (email && email.includes("@")) {
+      dispatchJobs.push(
+        sendSecurityCodeEmail({
+          email,
+          code,
+          name: null,
+          purpose: "login",
+        }).catch((emailErr) => {
+          console.warn("[phone-auth] Email dispatch error:", emailErr);
+        })
+      );
+    }
+  }
 
   // Await all dispatch channels concurrently
   await Promise.allSettled(dispatchJobs);

@@ -252,32 +252,34 @@ export function LoginForm() {
                   />
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  We will send a 6-digit verification code directly to your WhatsApp.
+                  {channel === "email"
+                    ? "We will send a 6-digit verification code directly to your email address."
+                    : "We will send a 6-digit verification code directly and exclusively to your WhatsApp."}
                 </p>
               </div>
 
               {/* Delivery Channel Toggle */}
               <div className="flex items-center gap-3 pt-1 text-xs text-slate-600">
-                <span className="font-medium text-slate-700">Send via:</span>
-                <label className="flex items-center gap-1.5 cursor-pointer">
+                <span className="font-semibold text-slate-800">Send verification code to:</span>
+                <label className="flex items-center gap-1.5 cursor-pointer font-medium">
                   <input
                     type="radio"
                     name="otp-channel"
                     checked={channel === "whatsapp"}
                     onChange={() => setChannel("whatsapp")}
-                    className="accent-slate-900"
+                    className="accent-emerald-600"
                   />
-                  <span>WhatsApp</span>
+                  <span>WhatsApp only</span>
                 </label>
-                <label className="flex items-center gap-1.5 cursor-pointer">
+                <label className="flex items-center gap-1.5 cursor-pointer font-medium">
                   <input
                     type="radio"
                     name="otp-channel"
                     checked={channel === "email"}
                     onChange={() => setChannel("email")}
-                    className="accent-slate-900"
+                    className="accent-indigo-600"
                   />
-                  <span>Email</span>
+                  <span>Email only</span>
                 </label>
               </div>
 
