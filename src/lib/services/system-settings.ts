@@ -316,7 +316,7 @@ export async function setWebsiteMaintenanceConfig(
  * Subsystems Granular Kill-Switches (Feature 1)
  */
 export async function getSubsystemMaintenanceConfig(): Promise<SubsystemMaintenanceConfig> {
-  function normalizeSubsystems(cfg: any): SubsystemMaintenanceConfig {
+  function normalizeSubsystems(cfg: Partial<SubsystemMaintenanceConfig> | null | undefined): SubsystemMaintenanceConfig {
     return {
       ...DEFAULT_SUBSYSTEMS,
       ...(cfg || {}),

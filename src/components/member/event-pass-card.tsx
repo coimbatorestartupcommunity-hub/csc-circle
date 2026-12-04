@@ -394,7 +394,7 @@ export function EventPassCard({ pass, isDemo }: { pass: EventPass; isDemo: boole
               <span>Admission Verified</span>
             </div>
             <h3 className="text-xl font-bold tracking-tight text-neutral-900">
-              You're Checked In!
+              You&apos;re Checked In!
             </h3>
             <p className="mt-1 text-xs text-neutral-600 leading-relaxed">
               Welcome, <strong className="text-neutral-900">{pass.memberName}</strong>! Your attendance at <strong>{pass.eventTitle}</strong> has been officially confirmed at the desk.

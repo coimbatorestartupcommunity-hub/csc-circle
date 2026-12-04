@@ -33,7 +33,7 @@ export async function POST(request: Request) {
 
       for (const msg of list) {
         // Dispatch to viaSocket automation pipeline
-        void triggerViaSocketFlow("phone_otp_requested" as any, {
+        void triggerViaSocketFlow("phone_otp_requested", {
           outboxId: msg.id,
           phone: msg.recipient_phone,
           messageType: msg.message_type,
@@ -75,7 +75,7 @@ export async function POST(request: Request) {
       }
 
       const nowIso = new Date().toISOString();
-      void triggerViaSocketFlow("phone_otp_requested" as any, {
+      void triggerViaSocketFlow("phone_otp_requested", {
         outboxId: msg.id,
         phone: msg.recipient_phone,
         messageType: msg.message_type,

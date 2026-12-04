@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import type { ScheduledDowntimeConfig } from "@/lib/services/system-settings";
+import { nowMs } from "@/lib/time";
 
 export interface ScheduledDowntimePlannerProps {
   initialConfig: ScheduledDowntimeConfig;
@@ -40,8 +41,8 @@ export function ScheduledDowntimePlanner({ initialConfig }: ScheduledDowntimePla
   const [message, setMessage] = React.useState(config.message);
   const [tamilMessage, setTamilMessage] = React.useState(config.tamilMessage);
 
-  const isScheduled = config.scheduled && config.startEpochMs && Date.now() < config.endEpochMs!;
-  const isUnderway = config.scheduled && config.startEpochMs && Date.now() >= config.startEpochMs && Date.now() <= (config.endEpochMs || Infinity);
+  const isScheduled = config.scheduled && config.startEpochMs && nowMs() < config.endEpochMs!;
+  const isUnderway = config.scheduled && config.startEpochMs && nowMs() >= config.startEpochMs && nowMs() <= (config.endEpochMs || Infinity);
 
   async function handleSaveSchedule(enable: boolean) {
     if (enable) {

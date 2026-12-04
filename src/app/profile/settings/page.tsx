@@ -27,7 +27,7 @@ export default async function MemberSettingsPage() {
   const profile = res.data;
   const isPhoneVerified = Boolean(
     (profile?.consent as Record<string, unknown> | undefined)?.phone_verified ||
-    (profile as any)?.phone_verified ||
+    (profile as { phone_verified?: boolean | null } | null)?.phone_verified ||
     ctx.user?.user_metadata?.phone_verified
   );
 
@@ -73,7 +73,7 @@ export default async function MemberSettingsPage() {
                   </dt>
                   <dd className="flex items-center gap-2 font-medium text-brand-ink min-w-0 text-right">
                     <span className="font-mono text-xs truncate">
-                      {profile.whatsapp ? `+91 ${profile.whatsapp.replace(/\D/g, "").slice(-10)}` : (profile as any).phone || "—"}
+                      {profile.whatsapp ? `+91 ${profile.whatsapp.replace(/\D/g, "").slice(-10)}` : (profile as { phone?: string | null }).phone || "—"}
                     </span>
                     {isPhoneVerified ? (
                       <span className="inline-flex items-center gap-1 shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-600/20">

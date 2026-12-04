@@ -1,10 +1,10 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach } from "vitest";
 import { cleanup } from "@testing-library/react";
-import dotenv from "dotenv";
 
-dotenv.config({ path: ".env.local" });
-dotenv.config({ path: ".env.production.local" });
+// Tests must be hermetic: never load .env.local / .env.production.local here. Those files hold
+// production credentials (and "[SENSITIVE]" placeholders from `vercel env pull`), which made local
+// runs differ from CI and could point unit tests at the live database.
 
 // globals:false means React Testing Library's automatic cleanup is not wired
 // up, so rendered trees would otherwise persist across tests and their effects

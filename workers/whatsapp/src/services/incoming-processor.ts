@@ -59,7 +59,7 @@ export async function processInboundWhatsAppMessage(
   const lockStatus = await checkWhatsAppLockStatus(redis);
   if (lockStatus.isLocked) {
     const customReason = lockStatus.reason || "Our automated WhatsApp assistant, member verification, and inbound queries are currently paused for a scheduled maintenance window.";
-    const customTamil = lockStatus.tamilReason || "வணக்கம்! எங்களது WhatsApp AI உதவியாளர் சேவை பராமரிப்பில் உள்ளது. பராமரிப்பு முடிந்த பின் தானாகவே மீண்டும் தொடங்கும். நன்றி! ✨";
+    const customTamil = lockStatus.tamilReason || "Vanakkam! Namma WhatsApp AI assistant ippo maintenance-la irukku. Maintenance mudinja udane thaanaave thirumba start aagum. Nandri! ✨";
 
     const maintenanceNotice =
       `🛠️ *CSC Circle — WhatsApp Service Maintenance*\n\n` +
@@ -80,10 +80,10 @@ export async function processInboundWhatsAppMessage(
 
   if (isAudio) {
     const voiceRefusalReply =
-      `🎙️ *Voice Note Received / குரல் பதிவு வந்துள்ளது*\n\n` +
+      `🎙️ *Voice Note Received*\n\n` +
       `Hello! Thank you for reaching out to *Coimbatore Startup Community (CSC Circle)*. ✨\n\n` +
       `Our automated assistant currently processes text-based messages only and cannot listen to voice notes. Kindly type your inquiry or question as a text message, and I will be delighted to assist you promptly! 🤝\n\n` +
-      `வணக்கம்! எங்களது AI உதவியாளரால் குரல் பதிவுகளைக் கேட்க இயலாது. தயவுசெய்து உங்கள் கேள்வியை எழுத்து வடிவில் (Text message) அனுப்புங்கள், உடனடியாக உங்களுக்கு உதவ மகிழ்ச்சியடைகிறோம்!`;
+      `Vanakkam! Namma AI assistant-ku voice notes-a kekka mudiyaadhu. Dhayavu seidhu ungal kelvi-a text message-a anuppunga, udane udhavi seiyyaren!`;
 
     await messenger.sendTextMessage(chatId, voiceRefusalReply);
     return voiceRefusalReply;
@@ -134,10 +134,10 @@ export async function processInboundWhatsAppMessage(
     await redis.set(dedupKey, "1", "EX", 60);
   }
 
-  // Detect query language (English, Tamil, Tanglish)
-  let lang: "en" | "ta" | "tanglish" = "en";
+  // Detect query language. The agent replies in English or Tanglish only, never in Tamil script.
+  let lang: "en" | "tanglish" = "en";
   if (/[\u0B80-\u0BFF]/.test(text)) {
-    lang = "ta";
+    lang = "tanglish";
   } else if (/\b(eppo|eppadi|vaanga|pannunga|kudunga|iruku|romba|bro|vanakkam)\b/i.test(text)) {
     lang = "tanglish";
   }
@@ -350,7 +350,7 @@ export async function processInboundWhatsAppMessage(
   const isAskingMembership =
     /\b(membership|member number|my card|claim status|approved yet|my pass|membership id)\b/i.test(text);
 
-  let verifiedMember = await getActiveVerifiedSession(senderPhone);
+  const verifiedMember = await getActiveVerifiedSession(senderPhone);
 
   if (isAskingMembership && !verifiedMember) {
     const challenge = await initiateOtpChallenge(senderPhone);

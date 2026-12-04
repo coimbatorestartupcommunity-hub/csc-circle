@@ -4,7 +4,7 @@ import { reviewSchema } from "@/lib/validations/forms";
 import { eventHasConcluded } from "@/lib/events/completion";
 
 describe("eventEditorSchema online format and payments validation", () => {
-  it("omits venue details and preserves online meeting link when format is online", () => {
+  it("drops the map link and preserves the meeting link when format is online", () => {
     const input = {
       title: "Virtual Tech Connect",
       slug: "virtual-tech-connect",
@@ -33,12 +33,41 @@ describe("eventEditorSchema online format and payments validation", () => {
     expect(parsed.success).toBe(true);
     if (parsed.success) {
       expect(parsed.data.format).toBe("online");
-      expect(parsed.data.venueName).toBe("");
-      expect(parsed.data.venueAddress).toBe("");
+      // A typed venue label is preserved for online events; the map link is always dropped.
+      expect(parsed.data.venueName).toBe("Physical Venue");
+      expect(parsed.data.venueAddress).toBe("123 Street");
       expect(parsed.data.mapsUrl).toBe("");
       expect(parsed.data.onlineInfo).toBe("https://meet.google.com/abc-defg-hij");
       expect(parsed.data.price).toBe("0");
       expect(parsed.data.currency).toBe("INR");
+    }
+  });
+
+  it("falls back to Google Meet labels when an online event has no venue text", () => {
+    const parsed = eventEditorSchema.safeParse({
+      title: "Virtual Tech Connect",
+      slug: "virtual-tech-connect",
+      category: "meetup" as const,
+      organizer: "CSC Team",
+      summary: "Online founder discussions",
+      description: "Join us virtually on Google Meet for deep tech discussions.",
+      format: "online" as const,
+      onlineInfo: "https://meet.google.com/abc-defg-hij",
+      date: "2026-11-15",
+      startTime: "10:00",
+      endTime: "11:30",
+      approvalMode: "automatic" as const,
+      allowWaitlist: false,
+      admission: "free" as const,
+      currency: "INR",
+      registrationMode: "rsvp" as const,
+      maxAttendeesPerRegistration: 1,
+      status: "published" as const,
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.venueName).toBe("Online (Google Meet)");
+      expect(parsed.data.venueAddress).toBe("Google Meet");
     }
   });
 

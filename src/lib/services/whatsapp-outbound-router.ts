@@ -29,12 +29,24 @@ export const CSC_BUSINESS_NUMBERS = new Set([
   "7550067712",
 ]);
 
+/** Loose shape of the provider webhook bodies we inspect (MSG91 and Meta Cloud API variants). */
+type LooseWebhookBody = {
+  status?: unknown;
+  sender?: unknown;
+  from?: unknown;
+  senderId?: unknown;
+  data?: { from?: unknown; sender?: unknown } | null;
+  entry?: Array<{ changes?: Array<{ value?: { messages?: Array<{ from?: unknown }> } }> }>;
+  [key: string]: unknown;
+};
+
 /**
  * Checks whether an incoming webhook payload represents an OUTBOUND event
  * (e.g. MSG91 "On Outbound Request Received", delivery reports, blue ticks, or echo of our own dispatches).
  */
-export function isOutboundWebhookPayload(body: Record<string, any>): boolean {
-  if (!body || typeof body !== "object") return false;
+export function isOutboundWebhookPayload(rawBody: Record<string, unknown>): boolean {
+  if (!rawBody || typeof rawBody !== "object") return false;
+  const body = rawBody as LooseWebhookBody;
 
   const eventName = (
     body.eventName ||
@@ -189,7 +201,7 @@ export async function routeOutboundWhatsAppWebhook(
 
   // 1. Forward delivery telemetry to viaSocket Flow for analytics & tracking
   try {
-    await triggerViaSocketFlow("whatsapp_delivery_report" as any, {
+    await triggerViaSocketFlow("whatsapp_delivery_report", {
       messageId,
       customerNumber: cleanPhone,
       deliveryStatus,
@@ -209,14 +221,15 @@ export async function routeOutboundWhatsAppWebhook(
     try {
       const admin = createAdminClient();
       if (messageId) {
-        const updatePayload: Record<string, any> = {
+        const updatePayload: { status: string; updated_at: string; last_error_message?: string } = {
           status: deliveryStatus,
           updated_at: new Date().toISOString(),
         };
         if (input.reason) {
           updatePayload.last_error_message = input.reason;
         }
-        await (admin.from("whatsapp_message_outbox") as any)
+        await admin
+          .from("whatsapp_message_outbox")
           .update(updatePayload)
           .or(
             `idempotency_key.eq.${messageId},idempotency_key.eq.inbound-${messageId}`

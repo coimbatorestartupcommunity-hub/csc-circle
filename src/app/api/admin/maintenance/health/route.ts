@@ -183,7 +183,7 @@ export async function GET() {
   });
 
   // 4. IMAP Bank Reconciliation Worker
-  let imapStatus: "healthy" | "paused" = "healthy";
+  const imapStatus: "healthy" | "paused" = "healthy";
   let lastSyncTime = "Standby (Automated Cron)";
   let lastSyncStatus = "standby";
   let lastSyncCount = 0;

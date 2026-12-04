@@ -48,8 +48,9 @@ export async function POST(request: Request) {
       const updatedSettings = {
         ...(event as Record<string, unknown>),
         admission: event.admission,
-        registrationMode: event.admission === "paid" ? (event.registrationMode || "paid_upi") : "rsvp",
-        registration_mode: event.admission === "paid" ? (event.registrationMode || "paid_upi") : "rsvp",
+        registrationMode: event.registrationMode,
+        registration_mode: event.registrationMode,
+        paymentGateway: event.paymentGateway,
         pricePerAttendee: event.admission === "paid" ? String(priceNum) : "0",
         price: event.admission === "paid" ? String(priceNum) : "0",
       };
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
         price_per_attendee: priceNum > 0 ? priceNum : null,
         price_minor: Math.round(priceNum * 100),
         admission: event.admission,
-        registration_mode: event.admission === "paid" ? (event.registrationMode || "paid_upi") : "rsvp",
+        registration_mode: event.registrationMode,
         upi_vpa: event.admission === "paid" ? (event.upiVpa || null) : null,
         upi_payee_name: event.admission === "paid" ? (event.upiPayeeName || null) : null,
         payment_note: event.admission === "paid" ? (event.paymentInstructions || null) : null,

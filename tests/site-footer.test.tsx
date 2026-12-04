@@ -1,6 +1,6 @@
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { SiteFooter } from "@/components/layout/site-footer";
 import MarketingLayout from "@/app/(marketing)/layout";
 import MembersLayout from "@/app/members/layout";
@@ -54,7 +54,7 @@ describe("SiteFooter", () => {
     }
     expect(screen.queryByRole("link", { name: "Collaborations" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Member Login" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Email CSC Circle" }).className).toContain("size-11");
+    expect(within(screen.getByRole("link", { name: "Email CSC Circle" })).getByRole("img")).toHaveAttribute("width", "42");
     expect(screen.getByRole("link", { name: "CSC Circle on Instagram" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Join the CSC Circle WhatsApp community" })).toBeInTheDocument();
   });

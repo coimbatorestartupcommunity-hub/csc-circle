@@ -87,7 +87,7 @@ export async function dispatchTeamWhatsAppAlert(params: TeamAlertParams): Promis
     }
 
     // 1. Dispatch to viaSocket Flow automation pipeline
-    void triggerViaSocketFlow("team_group_alert" as any, {
+    void triggerViaSocketFlow("team_group_alert", {
       alertType: params.type,
       title: params.title,
       fields: params.fields,
