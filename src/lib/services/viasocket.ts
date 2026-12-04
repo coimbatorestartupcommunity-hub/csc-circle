@@ -14,7 +14,11 @@ export interface ViaSocketEventPayload {
     | "phone_otp_requested"
     | "payment_claimed"
     | "collaboration_proposed"
-    | "consultation_requested";
+    | "consultation_requested"
+    | "email_notification_mirrored"
+    | "team_group_alert"
+    | "whatsapp_delivery_report"
+    | "whatsapp_inbound_message";
   timestamp: string;
   environment: string;
   data: Record<string, unknown>;

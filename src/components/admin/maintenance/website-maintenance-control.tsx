@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { nowMs } from "@/lib/time";
 
 export interface WebsiteMaintenanceControlProps {
   initialConfig: {
@@ -83,7 +84,7 @@ export function WebsiteMaintenanceControl({ initialConfig }: WebsiteMaintenanceC
   }, [config.enabled, config.unlockEpochMs]);
 
   const isLiveMaintenance =
-    config.enabled && (!config.unlockEpochMs || Date.now() < config.unlockEpochMs);
+    config.enabled && (!config.unlockEpochMs || nowMs() < config.unlockEpochMs);
 
   async function handleToggle(newEnabledState: boolean) {
     setLoading(true);

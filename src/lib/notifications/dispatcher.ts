@@ -295,7 +295,7 @@ export async function dispatchNotifications(batch = 15) {
                 });
 
                 // Mirror simultaneously to viaSocket Flow automation pipeline
-                triggerViaSocketFlow("email_notification_mirrored" as any, {
+                triggerViaSocketFlow("email_notification_mirrored", {
                   recipientEmail: recipient,
                   recipientPhone,
                   subject: message.subject,

@@ -243,7 +243,7 @@ export async function syncEntityToKnowledgeStore(
   entityType: string,
   entityId: string,
   changeType: string,
-  payload: any
+  payload: Record<string, string | null | undefined>
 ): Promise<void> {
   const sb = getSupabase();
   const sourceId = `${entityType}:${entityId}`;

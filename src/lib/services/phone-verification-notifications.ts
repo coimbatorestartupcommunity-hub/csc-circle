@@ -272,7 +272,7 @@ export async function backfillPhoneVerificationNotifications() {
     const consent = (p.consent as Record<string, unknown>) || {};
     const isVerified = Boolean(
       consent.phone_verified ||
-      (p as any).phone_verified ||
+      (p as { phone_verified?: boolean | null }).phone_verified ||
       (p.whatsapp && p.whatsapp.trim().length >= 10)
     );
 
@@ -291,7 +291,7 @@ export async function backfillPhoneVerificationNotifications() {
     totalProfiles: profiles.length,
     verifiedCount: verifiedMembers.length,
     unverifiedCount: unverifiedMembers.length,
-    verifiedDispatches: [] as Array<{ id: string; name: string; phone: string; email: string; results: any }>,
+    verifiedDispatches: [] as Array<{ id: string; name: string; phone: string; email: string; results: unknown }>,
     reminderDispatches: [] as Array<{ id: string; name: string; success: boolean }>,
   };
 

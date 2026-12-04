@@ -7,6 +7,14 @@ import { renderMerakiEditorialEmail } from "@/lib/notifications/template-meraki"
 import { getRedisClient, withRedisTimeout } from "@/lib/redis/client";
 import { isRedisEnabled } from "@/lib/redis/config";
 
+/** Shape of the JSON stored in whatsapp_message_outbox.message_payload for one-time codes. */
+type OutboxCodePayload = {
+  verified_at?: unknown;
+  code?: string | number | null;
+  otp?: string | number | null;
+  [key: string]: unknown;
+};
+
 // In-memory cache fallback for environments without Redis
 const memoryCodeStore = new Map<string, { code: string; expiresAt: number; attempts: number }>();
 
@@ -128,7 +136,7 @@ export async function verifySecurityCode(userId: string, inputCode: string): Pro
 
       if (records && records.length > 0) {
         const matchingRecord = records.find((r) => {
-          const payload = r.message_payload as Record<string, any> | null;
+          const payload = r.message_payload as OutboxCodePayload | null;
           if (payload?.verified_at) return false;
           const payloadCode = payload?.code;
           return payloadCode && payloadCode.toString().trim() === cleanInput;
@@ -136,7 +144,7 @@ export async function verifySecurityCode(userId: string, inputCode: string): Pro
 
         if (matchingRecord) {
           storedCode = cleanInput;
-          const existingPayload = (matchingRecord.message_payload as Record<string, any>) || {};
+          const existingPayload = (matchingRecord.message_payload as OutboxCodePayload) || {};
           void admin
             .from("whatsapp_message_outbox")
             .update({

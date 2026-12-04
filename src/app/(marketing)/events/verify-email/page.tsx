@@ -15,18 +15,17 @@ function VerifyGuestEmailContent() {
   const token = searchParams.get("token");
   const eventParam = searchParams.get("event") || "csc-joint-online-meeting";
 
-  const [state, setState] = React.useState<"verifying" | "success" | "error">("verifying");
-  const [errorMessage, setErrorMessage] = React.useState("");
+  const missingParams = !id || !token;
+  const [state, setState] = React.useState<"verifying" | "success" | "error">(missingParams ? "error" : "verifying");
+  const [errorMessage, setErrorMessage] = React.useState(
+    missingParams ? "Missing verification parameters. Please use the full link received in your email." : "",
+  );
   const [verifiedEmail, setVerifiedEmail] = React.useState("");
   const [targetSlug, setTargetSlug] = React.useState(eventParam);
   const [progress, setProgress] = React.useState(0);
 
   React.useEffect(() => {
-    if (!id || !token) {
-      setState("error");
-      setErrorMessage("Missing verification parameters. Please use the full link received in your email.");
-      return;
-    }
+    if (missingParams) return;
 
     let isMounted = true;
 

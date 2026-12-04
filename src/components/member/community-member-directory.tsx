@@ -97,6 +97,7 @@ export function CommunityMemberDirectory({
     if (!hasMountedRef.current) {
       hasMountedRef.current = true;
       if (initialMembers.length > 0 && !query) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- server-provided list is shown as-is when there is no query, so loading stops immediately
         setBusy(false);
         return;
       }

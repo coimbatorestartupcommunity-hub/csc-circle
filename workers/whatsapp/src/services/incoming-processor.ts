@@ -350,7 +350,7 @@ export async function processInboundWhatsAppMessage(
   const isAskingMembership =
     /\b(membership|member number|my card|claim status|approved yet|my pass|membership id)\b/i.test(text);
 
-  let verifiedMember = await getActiveVerifiedSession(senderPhone);
+  const verifiedMember = await getActiveVerifiedSession(senderPhone);
 
   if (isAskingMembership && !verifiedMember) {
     const challenge = await initiateOtpChallenge(senderPhone);

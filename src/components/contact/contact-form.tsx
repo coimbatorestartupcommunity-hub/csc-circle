@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { MessageSquare, Send, CheckCircle2, ShieldCheck, Loader2 } from "lucide-react";
 import { contactFormSchema, type ContactFormInput } from "@/lib/validations/contact.schema";
+import { uniqueKey } from "@/lib/time";
 
 export function ContactForm() {
   const [submissionSuccess, setSubmissionSuccess] = React.useState<{
@@ -31,7 +32,7 @@ export function ContactForm() {
 
   const onSubmit = async (values: ContactFormInput) => {
     try {
-      const idempotencyKey = `web-contact-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+      const idempotencyKey = uniqueKey("web-contact");
 
       const res = await fetch("/api/contact", {
         method: "POST",

@@ -12,7 +12,19 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated build output of the WhatsApp worker (not tracked in git).
+    "workers/*/dist/**",
   ]),
+  {
+    // Test doubles for large typed clients (Supabase, request objects) are intentionally loose.
+    files: ["tests/**/*.{ts,tsx}"],
+    rules: { "@typescript-eslint/no-explicit-any": "off" },
+  },
+  {
+    // Standalone CommonJS operator scripts legitimately use require().
+    files: ["scripts/**/*.js", "**/*.cjs"],
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
 ]);
 
 export default eslintConfig;
