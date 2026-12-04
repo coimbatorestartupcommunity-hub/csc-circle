@@ -8,11 +8,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadEventFinance } from "@/lib/finance/event-report";
 import { isRazorpayConfigured, isWebhookSecretConfigured } from "@/lib/payments/razorpay";
 import { formatRupees } from "@/lib/finance/event-finance";
+import { CheckoutSelfTestButton } from "@/components/admin/payments/checkout-selftest-button";
 import { CheckCircle2, Clock, RefreshCw, ShieldCheck, Webhook } from "lucide-react";
 
 export const metadata = { title: "Payments" };
-// Always read fresh data: this page must reflect payments the moment they are confirmed.
-export const dynamic = "force-dynamic";
+// This page reads the signed-in admin session, so it is rendered per request and always shows fresh payments.
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type LooseClient = { from: (table: string) => any };
@@ -133,6 +133,7 @@ export default async function AdminPaymentsPage() {
           <p className="text-[11px] text-slate-400 mt-0.5">
             {checkoutReady ? "Payments are re-checked server-side before a pass is issued." : "A payment key or the webhook secret is missing in this environment."}
           </p>
+          {canVerify ? <CheckoutSelfTestButton /> : null}
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
