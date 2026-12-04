@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Loader2, Smartphone, ArrowRight, ShieldCheck, CheckCircle2, Clock } from "lucide-react";
+import { Loader2, Smartphone, ArrowRight, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,6 +22,7 @@ import { RazorpayCheckoutModal, type RazorpayCheckoutInfo } from "@/components/p
 import { createClient } from "@/lib/supabase/client";
 import type { PaymentDeepLinks } from "@/lib/payments/orders";
 import type { EventRecord } from "@/types";
+import { checkInNotice, isOnlineEvent, registrationCopy } from "@/lib/events/registration-copy";
 import { z } from "zod";
 
 type Values = z.input<typeof paidRegistrationSchema>;
@@ -39,6 +40,7 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
   const [activeRazorpay, setActiveRazorpay] = React.useState<RazorpayCheckoutInfo | null>(null);
   // Razorpay is opt-in per deployment; UPI stays the default until keys are configured.
   const useRazorpay = process.env.NEXT_PUBLIC_RAZORPAY_ENABLED === "true";
+  const copy = registrationCopy({ event, platformCheckout: useRazorpay });
   const [activeDeepLinks, setActiveDeepLinks] = React.useState<PaymentDeepLinks | null>(null);
   const [guestVerificationId, setGuestVerificationId] = React.useState<string | null>(null);
   const [guestVerificationToken, setGuestVerificationToken] = React.useState<string | null>(null);
@@ -441,15 +443,17 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
                   View Digital Event Pass →
                 </Link>
               )}
-              <Link
-                href="/events/google-meet/check-in"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-white px-4 py-2.5 text-xs font-semibold text-teal-800 shadow-2xs hover:bg-teal-50 transition"
-              >
-                Go to QR Check-in Portal →
-              </Link>
+              {isOnlineEvent(event) ? (
+                <Link
+                  href="/events/google-meet/check-in"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-white px-4 py-2.5 text-xs font-semibold text-teal-800 shadow-2xs hover:bg-teal-50 transition"
+                >
+                  Go to QR Check-in Portal →
+                </Link>
+              ) : null}
             </div>
             <p className="mt-3 text-[11px] text-slate-500">
-              Check-in and Google Meet access unlock 1 hour prior to meeting start time (at 2:00 PM IST).
+              {checkInNotice(event)}
             </p>
           </div>
         </div>
@@ -673,33 +677,20 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
             {errors.consentPaymentTerms && <FieldError>{errors.consentPaymentTerms.message}</FieldError>}
           </div>
 
-          {/* Payment / Pass Instructions & Notes */}
-          <div className="rounded-xl border border-teal-200/80 bg-teal-50/70 p-3 text-xs leading-relaxed text-teal-950">
-            <p className="font-bold flex items-center gap-1.5 text-teal-900 mb-1">
-              <ShieldCheck className="size-4 text-teal-700" />
-              <strong>{isFree ? "Registration & Pass Instructions:" : "Payment Instructions & Pass Delivery:"}</strong>
+          {/* Payment / pass instructions. Wording comes from one tested helper so in-person events never mention Google Meet. */}
+          <div className="rounded-xl border border-brand-border bg-brand-cloud p-4 text-sm leading-relaxed text-brand-secondary">
+            <p className="mb-2 flex items-center gap-2 font-semibold text-brand-ink">
+              <ShieldCheck className="size-4 text-brand-accent" aria-hidden />
+              {copy.title}
             </p>
-            <ul className="space-y-1 text-[11.5px] text-teal-900/90 list-disc list-inside">
-              {isFree ? (
-                <>
-                  <li><strong>Admission:</strong> Free access for approved attendees and community members.</li>
-                  <li><strong>Pass Delivery:</strong> Your <strong>individual QR pass</strong> and <strong>Google Meet check-in link</strong> will be dispatched immediately to your email.</li>
-                  <li><strong>Check-in Notice:</strong> Google Meet check-in unlocks <strong>one hour before the meeting starts</strong>.</li>
-                </>
-              ) : (
-                <>
-                  <li><strong>Registration Fee:</strong> ₹{event.pricePerAttendee ?? 1} per attendee via <strong>Instant UPI Confirmation</strong>.</li>
-                  <li><strong>Official Payee:</strong> <strong>VIKASH S</strong> (<code>9342877474@ptaxis</code>).</li>
-                  <li><strong>Pass Delivery:</strong> Once verified, your <strong>individual QR pass</strong> and <strong>Google Meet check-in link</strong> will be dispatched immediately to your email.</li>
-                </>
-              )}
+            <ul className="space-y-1.5">
+              {copy.items.map((item) => (
+                <li key={item.label} className="flex gap-2">
+                  <span className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-accent" aria-hidden />
+                  <span><strong className="font-semibold text-brand-ink">{item.label}:</strong> {item.text}</span>
+                </li>
+              ))}
             </ul>
-          </div>
-
-          {/* Check-in unlock notice before the button */}
-          <div className="flex items-center justify-center gap-2 rounded-xl border border-teal-200/90 bg-teal-50/90 px-3.5 py-2.5 text-center text-xs font-semibold text-teal-950">
-            <Clock className="size-4 shrink-0 text-teal-700" />
-            <span>Google Meet check-in unlocks one hour before the meeting starts.</span>
           </div>
 
           <div className="flex flex-col gap-3 pt-1">

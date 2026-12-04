@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Creates the two DRAFT event-collaboration agreements for the
- * "Women Entrepreneurs Networking Meetup" (19 Dec 2026).
+ * "Women Entrepreneurs Networking Meet" (19 Dec 2026).
  *
  *   node scripts/seed-event-agreements.mjs            # dry run, prints what would be created
  *   node scripts/seed-event-agreements.mjs --apply    # writes drafts (+ partner logos) to Supabase
@@ -30,19 +30,19 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 process.loadEnvFile(join(root, ".env.local"));
 
 const APPLY = process.argv.includes("--apply");
-const EVENT_NAME = "Women Entrepreneurs Networking Meetup";
+const EVENT_NAME = "Women Entrepreneurs Networking Meet";
 const EVENT_DATE = "19 December 2026 (Saturday), 4:00 PM to 7:00 PM IST";
 const EVENT_VENUE = "Living Room, Coimbatore";
 const EFFECTIVE = "4 Dec 2026";
 const DURATION = "Event Term";
 
 const CSC_RESPONSIBILITIES =
-  "Hosting the event page and Razorpay ticketing on CSC Circle, issuing QR entry passes, " +
+  "Hosting the event page and ticketing on the CSC Circle Logic Intelligence Technologies Platform Checkout, issuing QR entry passes, " +
   "registration and attendee communication (email and WhatsApp), on-ground QR check-in, " +
   "co-branded digital promotion, maintaining the event ledger and issuing the final financial report with supporting receipts.";
 
 const FINANCIAL_TERMS =
-  "Entry fee is INR 799 per attendee, food included, collected only through the official CSC Circle Razorpay checkout. " +
+  "Entry fee is INR 799 per attendee, food included, collected only through the CSC Circle Logic Intelligence Technologies Platform Checkout. " +
   "Net event revenue (ticket receipts less payment-gateway charges and approved event expenses) is shared equally, one-third (33.3%) each, " +
   "between Coimbatore Startup Community, Rotaract Club of Coimbatore Texcity and She Builds Coimbatore. " +
   "Every expense must be supported by a receipt (PDF or clear photo) shared with CSC; expenses without a receipt are not reimbursable. " +

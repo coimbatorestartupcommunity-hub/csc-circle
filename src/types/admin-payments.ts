@@ -63,6 +63,10 @@ export interface PaymentTimelineItem {
 export interface EnrichedAdminPaymentRow extends Omit<AdminPaymentRow, "status"> {
   status: AdminPaymentStatus;
   isUpiOrder?: boolean;
+  /** Which checkout collected the money. Razorpay rows are settled by webhook/verify, never by bank-alert matching. */
+  gateway?: "razorpay" | "upi_direct";
+  /** Razorpay payment id (pay_...), shown for support and refunds. */
+  gatewayPaymentId?: string | null;
   eventId?: string;
   email?: string;
   whatsapp?: string;

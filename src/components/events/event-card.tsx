@@ -53,18 +53,31 @@ export function EventCard({
 
   const body = (
     <>
-      <div className="group/cover relative isolate aspect-video w-full overflow-hidden rounded-t-3xl bg-gradient-to-br from-[#e8e5ff] via-[#e8f3ff] to-[#fcecf4]">
+      <div className={`group/cover relative isolate ${event.listingImage ? "aspect-[5/3]" : "aspect-video"} w-full overflow-hidden rounded-t-3xl bg-gradient-to-br from-[#e8e5ff] via-[#e8f3ff] to-[#fcecf4]`}>
         {targetHref && event.registrationState === "completed" && !interactive ? (
           <Link href={targetHref} className="absolute inset-0 z-10" aria-label={`View details for ${event.title}`} />
         ) : null}
-        {event.coverImage ? (
+        {event.listingImage || event.coverImage ? (
           <>
+            {event.listingImage ? (
+              // The wide poster is slightly wider than 5:3. Show all of it and fill the spare strip
+              // with a blurred copy so no logo or footer text is cropped.
+              <Image
+                src={event.listingImage}
+                alt=""
+                aria-hidden="true"
+                fill
+                sizes="(max-width: 768px) 100vw, 400px"
+                className="scale-110 object-cover opacity-90 blur-xl"
+                unoptimized
+              />
+            ) : null}
             <Image
-              src={event.coverImage}
+              src={(event.listingImage ?? event.coverImage) as string}
               alt={`${event.title} cover`}
               fill
               sizes="(max-width: 768px) 100vw, 400px"
-              className="object-cover transition-transform duration-500 group-hover/cover:scale-[1.03] motion-reduce:transition-none"
+              className={`${event.listingImage ? "object-contain" : "object-cover"} transition-transform duration-500 group-hover/cover:scale-[1.03] motion-reduce:transition-none`}
               unoptimized
             />
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111827]/25 via-transparent to-white/10" />

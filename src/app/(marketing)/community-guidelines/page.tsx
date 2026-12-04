@@ -70,8 +70,8 @@ const guidelines = [
     body: "Provide accurate details regarding your startup metrics, active funding, and team credentials. Do not misrepresent yourself as an officer, trustee, or official spokesperson of CSC or third-party institutions without written authority.",
   },
   {
-    title: "5. Virtual Google Meet & Workshop Etiquette",
-    body: "Keep microphones muted when not speaking; turn on video cameras when introducing yourself or pitching; keep chat commentary constructive; and respect moderators. Unsolicited screen sharing or trolling results in instant room removal.",
+    title: "5. In-Person & Virtual Event Etiquette",
+    body: "At in-person events, arrive on time, wear your pass, introduce yourself warmly and ask before sharing photographs or contact details of other attendees. In virtual sessions, keep microphones muted when not speaking, keep chat commentary constructive and respect moderators. Unsolicited promotion, harassment or trolling results in removal from the event.",
   },
   {
     title: "6. Anti-Scraping & Directory Protection",
