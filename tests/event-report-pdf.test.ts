@@ -33,6 +33,23 @@ describe("receipt and report PDFs", () => {
     if (OUT) writeFileSync(`${OUT}/receipt.pdf`, bytes);
   });
 
+  it("still produces the receipt when a payer name uses characters Helvetica cannot draw", async () => {
+    const bytes = await buildReceiptPdf({
+      orderReference: "CSC-ORD-TAMIL0000001",
+      eventTitle: "Women Entrepreneurs Networking Meet",
+      eventStartsAt: "2026-12-19T10:30:00Z",
+      venue: "Living Room, Coimbatore",
+      payerName: "\u0BAA\u0BBF\u0BB0\u0BAD\u0BBE Sharma",
+      payerEmail: "prabha@example.com",
+      attendeeCount: 1,
+      amountPaise: 79_900,
+      paymentMethod: null,
+      razorpayPaymentId: null,
+      paidAt: null,
+    });
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+  });
+
   it("builds the report with split, expenses and a missing-receipt page", async () => {
     const expenses = [
       { id: "1", description: "Venue booking, Living Room", category: "venue", amountPaise: 2_000_000, paidBy: "csc" as const, incurredOn: "2026-12-10", receiptPath: null, receiptMime: null, notes: null },
