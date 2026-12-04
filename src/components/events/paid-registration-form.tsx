@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Loader2, Smartphone, ArrowRight, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { Loader2, Lock, Smartphone, ArrowRight, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -425,12 +425,12 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
 
   if (freeConfirmedData) {
     return (
-      <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-6 text-slate-800 ring-1 ring-teal-300/50" aria-live="polite">
+      <div className="rounded-2xl border border-brand-border bg-brand-purple/60 p-6 text-slate-800 ring-1 ring-brand-accent/20" aria-live="polite">
         <div className="flex items-start gap-3">
-          <CheckCircle2 className="mt-0.5 size-6 text-teal-600 shrink-0" />
+          <CheckCircle2 className="mt-0.5 size-6 text-brand-accent shrink-0" />
           <div className="flex-1">
             <h4 className="text-lg font-bold text-slate-900">Registration Confirmed!</h4>
-            <p className="mt-1 text-xs font-mono font-bold text-teal-800">Pass Reference: {freeConfirmedData.reference}</p>
+            <p className="mt-1 text-xs font-mono font-bold text-brand-ink">Pass Reference: {freeConfirmedData.reference}</p>
             <p className="mt-2 text-sm text-slate-700 leading-relaxed">
               {freeConfirmedData.message || "Your spot is secured. We have sent your individual QR event pass and Google Meet access instructions to your email."}
             </p>
@@ -438,7 +438,7 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
               {freeConfirmedData.passHref && (
                 <Link
                   href={freeConfirmedData.passHref}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-teal-700 transition"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-accent px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-accent/90 transition"
                 >
                   View Digital Event Pass →
                 </Link>
@@ -446,7 +446,7 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
               {isOnlineEvent(event) ? (
                 <Link
                   href="/events/google-meet/check-in"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-white px-4 py-2.5 text-xs font-semibold text-teal-800 shadow-2xs hover:bg-teal-50 transition"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-brand-accent/40 bg-white px-4 py-2.5 text-xs font-semibold text-brand-ink shadow-2xs hover:bg-brand-purple/60 transition"
                 >
                   Go to QR Check-in Portal →
                 </Link>
@@ -495,9 +495,9 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
                 </div>
               )}
               {guestVerificationId && !guestVerificationToken && (
-                <div className="mt-2 flex flex-col gap-1.5 rounded-xl border border-teal-200 bg-teal-50/70 p-3 text-xs">
-                  <span className="font-semibold text-teal-900">Verification link &amp; code sent:</span>
-                  <p className="text-[11px] text-teal-800 leading-relaxed">
+                <div className="mt-2 flex flex-col gap-1.5 rounded-xl border border-brand-border bg-brand-purple/60 p-3 text-xs">
+                  <span className="font-semibold text-brand-ink">Verification link &amp; code sent:</span>
+                  <p className="text-[11px] text-brand-ink leading-relaxed">
                     Check your email and click <strong>&quot;Verify Email &amp; Complete Checkout&quot;</strong> to continue automatically, or enter your 6-digit code below:
                   </p>
                   <div className="flex gap-2 mt-0.5">
@@ -513,7 +513,7 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
                       size="sm"
                       onClick={handleVerifyGuestEmail}
                       disabled={verifyingEmail || guestVerificationCode.length !== 6}
-                      className="h-9 px-3 bg-teal-600 hover:bg-teal-700 text-white text-xs shrink-0"
+                      className="h-9 px-3 bg-brand-accent hover:bg-brand-accent/90 text-white text-xs shrink-0"
                     >
                       {verifyingEmail ? <Loader2 className="size-3.5 animate-spin" /> : "Verify Code"}
                     </Button>
@@ -697,24 +697,30 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
             <Button
               type="submit"
               disabled={saving}
-              className="h-12 w-full gap-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm shadow-sm"
+              className="h-12 w-full gap-2 rounded-xl bg-brand-accent text-sm font-semibold text-white shadow-sm transition hover:bg-brand-accent/90 focus-visible:ring-2 focus-visible:ring-brand-accent/40 focus-visible:ring-offset-2"
             >
-              {saving ? <Loader2 className="size-4 animate-spin" /> : isFree ? <CheckCircle2 className="size-4" /> : <Smartphone className="size-4" />}
+              {saving ? <Loader2 className="size-4 animate-spin" /> : isFree ? <CheckCircle2 className="size-4" /> : useRazorpay ? <Lock className="size-4" /> : <Smartphone className="size-4" />}
               {saving
                 ? isFree ? "Confirming Registration…" : "Generating Payment Session…"
                 : !isAuthenticated
-                  ? isFree ? "Register Now · Continue with Google" : "Proceed to Payment · Continue with Google"
-                  : isFree ? "Register Now — Free Admission" : "Pay using UPI instant confirmation."}
+                  ? isFree ? "Register Now · Continue with Google" : "Continue with Google to Pay Securely"
+                  : isFree
+                    ? "Register Now — Free Admission"
+                    : useRazorpay
+                      ? `Pay ₹${Number(total).toLocaleString("en-IN")} Securely`
+                      : "Pay with UPI · Instant Confirmation"}
               {!saving && <ArrowRight className="size-4" />}
             </Button>
           </div>
 
           <div className="flex items-center justify-center gap-1.5 text-xs text-slate-400 mt-1">
-            <ShieldCheck className="size-3.5 text-teal-600" />
+            <ShieldCheck className="size-3.5 text-brand-accent" />
             <span>
               {isFree
                 ? "Instant Registration · Individual Encrypted QR Pass Delivered Automatically"
-                : "Direct Bank UPI Checkout · Verified Automatically · Event Pass Delivered Instantly"}
+                : useRazorpay
+                  ? "Secure Checkout · UPI, Cards & Netbanking · Entry Pass Emailed Instantly"
+                  : "Direct Bank UPI Checkout · Verified Automatically · Event Pass Delivered Instantly"}
             </span>
           </div>
         </form>

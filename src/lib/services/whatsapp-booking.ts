@@ -1,7 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createPaymentOrder } from "@/lib/payments/orders";
-import { attachRazorpayPaymentLink } from "@/lib/payments/razorpay-orders";
+import { attachRazorpayOrder } from "@/lib/payments/razorpay-orders";
 import { formatINR, isRazorpayConfigured } from "@/lib/payments/razorpay";
 import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
 import { FEATURED_EVENT, featuredEventInvite, isFeaturedEventActive, type AgentLanguage } from "@/lib/services/featured-event";
@@ -180,14 +180,13 @@ export async function handleWhatsAppBooking(
   }
 
   try {
-    const link = await attachRazorpayPaymentLink(admin, created.order, {
-      description: `${event.title} — CSC Circle`,
-      callbackUrl: eventUrl,
-    });
+    // The person pays on our own branded page (/pay/<reference>), which opens the secure payment window.
+    await attachRazorpayOrder(admin, created.order);
+    const payUrl = `${SITE}/pay/${created.order.order_reference}`;
     return (
       `✅ *${ta ? "Ungal booking ready" : "Your booking is ready"} — ${event.title}*\n\n` +
       `💰 ${ta ? "Thogai" : "Amount"}: *${formatINR(Number(created.order.amount_paise))}*\n` +
-      `💳 ${ta ? "Secure-a pay panna (UPI / card / netbanking)" : "Pay securely (UPI / card / netbanking)"}:\n${link.short_url}\n\n` +
+      `💳 ${ta ? "Secure-a pay panna (UPI / card / netbanking)" : "Pay securely (UPI / card / netbanking)"}:\n${payUrl}\n\n` +
       `🧾 Reference: ${created.order.order_reference}\n⏳ ${ta ? "Link 24 mani neram valid." : "This link is valid for 24 hours."}\n\n` +
       (ta
         ? `Payment mudinjadum, ungal entry pass thaanaave issue aagum${member ? ". *PASS* nu reply panni, inge WhatsApp-layum edukkalam" : ", receipt-oda email-ku varum"}.`
