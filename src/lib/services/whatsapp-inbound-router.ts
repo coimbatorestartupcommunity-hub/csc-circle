@@ -4,6 +4,7 @@ import { formatBiWeeklyCommunityPulse, CSC_WHATSAPP_FOOTER } from "@/lib/service
 import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
 import { sendMsg91WhatsAppTextMessage } from "@/lib/services/msg91";
 import { formatForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
+import { handleWhatsAppBooking } from "@/lib/services/whatsapp-booking";
 
 export type SupportedLanguage = "en" | "ta" | "tanglish";
 
@@ -156,6 +157,9 @@ export async function routeInboundWhatsAppMessage(
             "1️⃣ *Upcoming Events* (Reply: *1* or */events*)",
             "   Next offline founder meetups & masterclasses details.",
             "",
+            "🎟️ *Book & Pay for an Event* (Reply: *BOOK*)",
+            "   Get a secure Razorpay payment link right here on WhatsApp.",
+            "",
             "2️⃣ *Digital ID & Event Passes* (Reply: *2* or */pass*)",
             "   Unga verified membership card & QR door entry pass.",
             "",
@@ -186,6 +190,9 @@ export async function routeInboundWhatsAppMessage(
             "",
             "1️⃣ *Upcoming Events* (Reply: *1* or */events*)",
             "   Explore upcoming offline founder meetups & masterclasses.",
+            "",
+            "🎟️ *Book & Pay for an Event* (Reply: *BOOK*)",
+            "   Get a secure Razorpay payment link right here on WhatsApp.",
             "",
             "2️⃣ *Digital ID & Event Passes* (Reply: *2* or */pass*)",
             "   Retrieve your official membership card & QR door entry pass.",
@@ -371,6 +378,13 @@ export async function routeInboundWhatsAppMessage(
 
     await sendReplySafely(cleanPhone, replyText);
     return { handled: true, replyText, command: "EVENTS" };
+  }
+
+  // 5b. WhatsApp-native booking: BOOK / REGISTER [n] [CONFIRM] -> Razorpay payment link
+  if (/^(book|register)(\s|$)/i.test(cmd)) {
+    const replyText = await handleWhatsAppBooking(cleanPhone, cmd);
+    await sendReplySafely(cleanPhone, replyText);
+    return { handled: true, replyText, command: "BOOK" };
   }
 
   // 6. Idea & Community Feedback Collector
