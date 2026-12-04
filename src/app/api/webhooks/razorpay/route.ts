@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { verifyWebhookSignature, type RazorpayWebhookPayload } from "@/lib/payments/razorpay";
+import { isWebhookSecretConfigured, verifyWebhookSignature, type RazorpayWebhookPayload } from "@/lib/payments/razorpay";
 import { findOrderForPayment, settleRazorpayPayment } from "@/lib/payments/razorpay-orders";
 
 // Razorpay retries non-2xx responses, so: 2xx = handled (or nothing to do),
@@ -8,6 +8,11 @@ import { findOrderForPayment, settleRazorpayPayment } from "@/lib/payments/razor
 // (Node runtime is the default; a `runtime` export is rejected by cacheComponents.)
 export async function POST(request: NextRequest) {
   // Signature is computed over the exact raw body — don't parse before verifying.
+  // Distinguish "not configured here" (503, Razorpay will retry) from "bad signature" (400).
+  if (!isWebhookSecretConfigured()) {
+    console.error("[razorpay] webhook received but RAZORPAY_WEBHOOK_SECRET is not set in this runtime");
+    return NextResponse.json({ ok: false, error: "Webhook not configured" }, { status: 503 });
+  }
   const raw = await request.text();
   const signature = request.headers.get("x-razorpay-signature") ?? "";
   if (!verifyWebhookSignature(raw, signature)) {
