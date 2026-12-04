@@ -24,29 +24,19 @@ export function isFeaturedEventActive(now: Date = new Date()): boolean {
   return now.getTime() < Date.parse(FEATURED_EVENT.endsAt);
 }
 
-type Lang = "en" | "ta" | "tanglish";
+export type AgentLanguage = "en" | "tanglish";
 
 /** Highlighted lines shown above the generic /events reply. Empty once the event is over. */
-export function featuredEventHighlight(lang: Lang, now: Date = new Date()): string[] {
+export function featuredEventHighlight(lang: AgentLanguage = "en", now: Date = new Date()): string[] {
   if (!isFeaturedEventActive(now)) return [];
   const e = FEATURED_EVENT;
-  if (lang === "ta") {
-    return [
-      `⭐ *${e.title}*`,
-      `📅 19 டிசம்பர் 2026 (சனி) · மாலை 4:00 – 7:00`,
-      `📍 ${e.venue}`,
-      `🎟️ ₹799 (உணவு உட்பட)`,
-      `பதிவு: ${e.url}`,
-      "",
-    ];
-  }
   if (lang === "tanglish") {
     return [
       `⭐ *${e.title}*`,
-      `📅 19 Dec 2026 (Saturday) · 4:00 – 7:00 PM`,
+      `📅 ${e.dateLabel} · ${e.timeLabel}`,
       `📍 ${e.venue}`,
-      `🎟️ ₹799 (food included)`,
-      `Register: ${e.url}`,
+      `🎟️ ${e.feeLabel}`,
+      `Register panna: ${e.url}`,
       "",
     ];
   }
@@ -71,55 +61,43 @@ export function featuredEventPromptSection(now: Date = new Date()): string {
 - Entry fee: ${e.feeLabel}. Payment is online through Razorpay (UPI, cards, netbanking, wallets); the QR entry pass is emailed after payment.
 - Register here: ${e.url}
 - Members can also reply BOOK on WhatsApp to get a secure payment link.
+- Give these event details in English or Tanglish (Tamil in English letters) to match the user. Never use Tamil script.
 - ONLY the facts above are confirmed. If asked about speakers, agenda, exact street address, seating capacity, refunds or anything else not listed, say it has not been announced yet and suggest ${e.contactEmail}. Never invent details.
 
 `;
 }
 
-const EVENT_INTENT = /(women|woman|ladies|she\s*builds|rotaract|networking\s*meet|₹?\s*799|மகளிர்|பெண்கள்)/i;
+const EVENT_INTENT = /(women|woman|ladies|she\s*builds|rotaract|networking\s*meet|₹?\s*799)/i;
 
-/** Deterministic answer (used when AI providers are unavailable). Returns null if not about the event. */
-export function answerFeaturedEventQuestion(prompt: string, lang: Lang, now: Date = new Date()): string | null {
+/** Deterministic answer, in English or Tanglish. Returns null if the message is not about the event. */
+export function answerFeaturedEventQuestion(prompt: string, lang: AgentLanguage = "en", now: Date = new Date()): string | null {
   if (!isFeaturedEventActive(now) || !EVENT_INTENT.test(prompt)) return null;
   const e = FEATURED_EVENT;
   const body =
-    lang === "ta"
+    lang === "tanglish"
       ? [
           `👋 *${e.title}*`,
-          "மகளிர் தொழில்முனைவோர், நிறுவனர்கள் மற்றும் மாற்றத்தை உருவாக்குபவர்கள் சந்தித்து, யோசனைகளைப் பகிர்ந்து, இணைந்து வளர ஒரு மாலை.",
+          "Women founders, entrepreneurs & changemakers onna meet panni, ideas share panni, serndhu build panna oru evening.",
           "",
-          "📅 19 டிசம்பர் 2026 (சனி), மாலை 4:00 – 7:00",
+          `📅 ${e.dateLabel}, ${e.timeLabel}`,
           `📍 ${e.venue}`,
-          "🎟️ நுழைவுக் கட்டணம் ₹799 (உணவு உட்பட)",
-          `🤝 நடத்துபவர்கள்: ${e.organisers.join(" × ")}`,
+          `🎟️ Entry fee: ${e.feeLabel}`,
+          `🤝 Organisers: ${e.organisers.join(" × ")}`,
           "",
-          `பதிவு செய்ய: ${e.url}`,
-          `மற்ற விவரங்கள் இன்னும் அறிவிக்கப்படவில்லை. கேள்விகளுக்கு: ${e.contactEmail}`,
+          `Register panna: ${e.url}`,
+          `Speakers, agenda, exact address pola vera details innum announce aagala. Questions-ku: ${e.contactEmail}`,
         ]
-      : lang === "tanglish"
-        ? [
-            `👋 *${e.title}*`,
-            "Women founders, entrepreneurs & changemakers meet panni, ideas share panni, serndhu build panna oru evening.",
-            "",
-            "📅 19 Dec 2026 (Saturday), 4:00 – 7:00 PM",
-            `📍 ${e.venue}`,
-            "🎟️ Entry fee ₹799 (food included)",
-            `🤝 Organisers: ${e.organisers.join(" × ")}`,
-            "",
-            `Register panna: ${e.url}`,
-            `Vera details innum announce aagala. Questions-ku: ${e.contactEmail}`,
-          ]
-        : [
-            `👋 *${e.title}*`,
-            "An evening for women founders, entrepreneurs and changemakers to meet, share ideas and build together.",
-            "",
-            `📅 ${e.dateLabel}, ${e.timeLabel}`,
-            `📍 ${e.venue}`,
-            `🎟️ Entry fee: ${e.feeLabel}`,
-            `🤝 Organised by ${e.organisers.join(" × ")}`,
-            "",
-            `Register: ${e.url}`,
-            `Other details (speakers, agenda, exact address) have not been announced yet. Questions: ${e.contactEmail}`,
-          ];
+      : [
+          `👋 *${e.title}*`,
+          "An evening for women founders, entrepreneurs and changemakers to meet, share ideas and build together.",
+          "",
+          `📅 ${e.dateLabel}, ${e.timeLabel}`,
+          `📍 ${e.venue}`,
+          `🎟️ Entry fee: ${e.feeLabel}`,
+          `🤝 Organised by ${e.organisers.join(" × ")}`,
+          "",
+          `Register: ${e.url}`,
+          `Other details (speakers, agenda, exact address) have not been announced yet. Questions: ${e.contactEmail}`,
+        ];
   return [...body, "", CSC_WHATSAPP_FOOTER].join("\n");
 }

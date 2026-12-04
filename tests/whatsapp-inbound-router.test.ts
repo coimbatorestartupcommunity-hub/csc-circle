@@ -105,6 +105,7 @@ describe("CSC WhatsApp Inbound Router & Community RAG Knowledge Engine", () => {
     // Must NOT contain double asterisks anywhere in outbound text
     expect(res.replyText).not.toContain("**");
     // Must contain native single asterisk bolding
-    expect(res.replyText).toMatch(/\*Vikash/);
+    // The answer names the CTO inside a single-asterisk bold span (wording may vary between AI and fallback).
+    expect(res.replyText).toMatch(/\*[^*\n]*Vikash[^*\n]*\*/);
   }, 15000);
 });

@@ -32,15 +32,17 @@ describe("Milestone M5 — Background Scheduling, Secret Separation & Outbox Iso
     it("preserves strictly daily cron and contains zero sub-daily cron schedules", () => {
       const vercelConfig = JSON.parse(readFileSync("vercel.json", "utf8"));
       expect(vercelConfig.crons).toBeDefined();
-      expect(vercelConfig.crons).toHaveLength(1);
 
-      const dailyCron = vercelConfig.crons[0];
-      expect(dailyCron.path).toBe("/api/internal/notifications");
-      expect(dailyCron.schedule).toBe("0 2 * * *");
+      const byPath = Object.fromEntries(vercelConfig.crons.map((c: { path: string; schedule: string }) => [c.path, c.schedule]));
+      expect(byPath["/api/internal/notifications"]).toBe("0 2 * * *");
+      expect(byPath["/api/internal/payments/reconcile"]).toBe("0 3 * * *");
+      expect(byPath["/api/internal/community-pulse"]).toBe("30 4 * * 0");
 
-      // Verify no frequent cron schedules (* * * * * or */5 * * * *) are configured
+      // Vercel Hobby only allows once-a-day (or rarer) crons: minute and hour must be fixed numbers.
       for (const cron of vercelConfig.crons) {
-        expect(cron.schedule).not.toMatch(/^\*|\*\/\d+/);
+        const [minute, hour] = cron.schedule.split(" ");
+        expect(minute).toMatch(/^\d+$/);
+        expect(hour).toMatch(/^\d+$/);
       }
     });
 
@@ -59,12 +61,19 @@ describe("Milestone M5 — Background Scheduling, Secret Separation & Outbox Iso
       expect(json.error).toBe("Unauthorized");
     });
 
-    it("rejects requests using the general Vercel CRON_SECRET instead of reconciliation secret", async () => {
+    it("accepts the Vercel CRON_SECRET bearer because reconciliation runs as a registered daily cron", async () => {
       const req = new Request("http://localhost/api/internal/payments/reconcile", {
         headers: { authorization: `Bearer ${VALID_CRON_SECRET}` },
       });
       const res = await reconcileGet(req);
-      expect(res.status).toBe(401);
+      expect(res.status).not.toBe(401);
+    });
+
+    it("rejects a spoofed x-vercel-cron header and wrong bearer tokens", async () => {
+      const spoofed = new Request("http://localhost/api/internal/payments/reconcile", { headers: { "x-vercel-cron": "1" } });
+      expect((await reconcileGet(spoofed)).status).toBe(401);
+      const wrong = new Request("http://localhost/api/internal/payments/reconcile", { headers: { authorization: "Bearer not-the-secret" } });
+      expect((await reconcileGet(wrong)).status).toBe(401);
     });
 
     it("rejects when configured reconciliation secret is shorter than 32 characters", async () => {

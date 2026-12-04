@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Feeds the WhatsApp agent's knowledge table (csc_agent_knowledge_documents) with the
- * Women Entrepreneurs Networking Meet. Public tier (1), confirmed facts only.
+ * Women Entrepreneurs Networking Meet. Public tier (1), confirmed facts only, English only.
  *
  *   node scripts/seed-event-knowledge.mjs            # dry run
  *   node scripts/seed-event-knowledge.mjs --apply    # upsert (idempotent on source + source_id)
@@ -25,7 +25,7 @@ const docs = [
     content:
       "Women Entrepreneurs Networking Meet. Connect, Collaborate, Grow. An evening for women founders, entrepreneurs and changemakers to meet, share ideas and build together. " +
       "Organised by Coimbatore Startup Community (CSC), Rotaract Club of Coimbatore Texcity (Rotaract District 3206) and She Builds Coimbatore. " +
-      `Register: ${URL_}. Tanglish: Women founders-ku networking meetup, CSC + Rotaract Texcity + She Builds serndhu nadathurom. Tamil: மகளிர் தொழில்முனைவோர் நெட்வொர்க்கிங் மீட்.`,
+      `Register: ${URL_}.`,
   },
   {
     source_id: "event:women-networking-meet:when-where",
@@ -33,8 +33,7 @@ const docs = [
     slug: "women-entrepreneurs-networking-meet-venue",
     content:
       "Date: Saturday, 19 December 2026. Time: 4:00 PM to 7:00 PM IST (evening session). Venue: Living Room, Coimbatore. " +
-      "The exact street address and map link have not been announced yet; check the event page or write to coimbatorestartupcommunity@gmail.com. " +
-      "Tanglish: 19 December 2026 Saturday, maalai 4 mudhal 7 mani varai, Living Room, Coimbatore. Tamil: 19 டிசம்பர் 2026 சனிக்கிழமை, மாலை 4 முதல் 7 வரை, லிவிங் ரூம், கோயம்புத்தூர்.",
+      "The exact street address and map link have not been announced yet; check the event page or write to coimbatorestartupcommunity@gmail.com.",
   },
   {
     source_id: "event:women-networking-meet:tickets",
@@ -43,8 +42,7 @@ const docs = [
     content:
       "Entry fee: Rs 799 per attendee, food included. Pay online through Razorpay (UPI, cards, netbanking, wallets) on the event page; the QR entry pass is emailed after payment and is scanned at check-in. " +
       `Register at ${URL_}. Existing members can also reply BOOK on WhatsApp to receive a secure payment link. ` +
-      "No GST is charged; receipts are issued through Logic Intelligence Technologies (Udyam registered). " +
-      "Tanglish: Entry fee Rs 799, food included. Tamil: நுழைவுக் கட்டணம் ரூ 799, உணவு உட்பட.",
+      "No GST is charged; receipts are issued through Logic Intelligence Technologies (Udyam registered).",
   },
   {
     source_id: "event:women-networking-meet:not-announced",

@@ -10,32 +10,13 @@ export const CSC_COMMUNITY_LINKS = {
   portalUrl: "https://csc.logicintelligencetechnologies.in",
 } as const;
 
-export type SupportedLanguage = "en" | "ta" | "tanglish";
+export type SupportedLanguage = "en" | "tanglish";
 
 /**
  * Formats the Official Coimbatore Startup Community (CSC Circle) WhatsApp Group
  * onboarding invitation, engagement guidelines, social links, and security/feedback channels.
  */
 export function formatCommunityHubInvitation(language: SupportedLanguage = "en"): string {
-  if (language === "ta") {
-    return (
-      `🚀 *கோயம்புத்தூர் ஸ்டார்ட்அப் கம்யூனிட்டி (CSC Circle) அதிகாரப்பூர்வ வாட்ஸ்அப் குழுவில் இணையுங்கள்!*\n\n` +
-      `கோவையின் முன்னணி நிறுவனர்கள், பில்டர்கள் மற்றும் தொழில்முனைவோர் கூட்டமைப்பில் உங்களை அன்புடன் வரவேற்கிறோம்!\n\n` +
-      `🔗 *வாட்ஸ்அப் குழுவில் இணைய:* \n${CSC_COMMUNITY_LINKS.whatsappGroup}\n\n` +
-      `🌟 *குழுவில் இணைந்தவுடன் நீங்கள் செய்ய வேண்டியவை:*\n` +
-      `• *உங்களை அறிமுகப்படுத்துங்கள்:* உங்கள் பெயர், உங்கள் ஸ்டார்ட்அப் / வணிக முயற்சி மற்றும் உங்கள் பார்வையைப் பகிருங்கள்.\n` +
-      `• *கலந்துரையாடி நெட்வொர்க் செய்யுங்கள்:* சக நிறுவனர்களுடன் இணைந்திருங்கள், யோசனைகளைப் பரிமாறிக்கொள்ளுங்கள் மற்றும் கூட்டணியை உருவாக்குங்கள்.\n` +
-      `• *வாய்ப்புகளைப் பகிருங்கள்:* வளர்ச்சி மைல்கற்கள், புதிய வேலைவாய்ப்புகள் மற்றும் கூட்டு முயற்சிகளைப் பகிருங்கள்.\n\n` +
-      `📱 *சமூக வலைத்தளங்களில் பின்தொடர:*\n` +
-      `• *Instagram:* ${CSC_COMMUNITY_LINKS.instagram}\n` +
-      `• *LinkedIn:* ${CSC_COMMUNITY_LINKS.linkedin}\n\n` +
-      `🛡️ *கருத்துக்கள், ஆலோசனைகள் மற்றும் பாதுகாப்பு விசாரணைகள்:*\n` +
-      `ஏதேனும் கருத்துக்கள், வழிகாட்டுதல் அல்லது பாதுகாப்பு தொடர்பான தகவல்களைத் தெரிவிக்க:\n` +
-      `📧 மின்னஞ்சல்: ${CSC_COMMUNITY_LINKS.techEmail} / ${CSC_COMMUNITY_LINKS.adminEmail}\n` +
-      `🌐 இணையதளம்: ${CSC_COMMUNITY_LINKS.contactUrl}\n\n` +
-      CSC_WHATSAPP_FOOTER
-    );
-  }
 
   if (language === "tanglish") {
     return (

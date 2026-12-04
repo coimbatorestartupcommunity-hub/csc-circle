@@ -46,9 +46,18 @@ describe("Bi-Weekly Sunday Community Pulse Cron (/api/internal/community-pulse)"
     expect(json.error).toBe("Unauthorized");
   });
 
-  it("authorizes calls with x-vercel-cron header", async () => {
+  it("rejects a spoofed x-vercel-cron header (any client can set it)", async () => {
     const req = new Request("http://localhost:3000/api/internal/community-pulse?force=1", {
       headers: { "x-vercel-cron": "1" },
+    });
+    const res = await GET(req);
+    expect(res.status).toBe(401);
+    expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
+  it("authorizes calls carrying the CRON_SECRET bearer token (what Vercel Cron sends)", async () => {
+    const req = new Request("http://localhost:3000/api/internal/community-pulse?force=1", {
+      headers: { authorization: "Bearer super-secret-cron-token-123456" },
     });
 
     mockSelect.mockReturnValue({
@@ -106,7 +115,7 @@ describe("Bi-Weekly Sunday Community Pulse Cron (/api/internal/community-pulse)"
     const isOddWeek = currentWeek % 2 !== 0;
 
     const req = new Request("http://localhost:3000/api/internal/community-pulse", {
-      headers: { "x-vercel-cron": "1" },
+      headers: { authorization: "Bearer super-secret-cron-token-123456" },
     });
 
     mockSelect.mockReturnValue({

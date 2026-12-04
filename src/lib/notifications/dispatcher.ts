@@ -269,7 +269,7 @@ export async function dispatchNotifications(batch = 15) {
                   whatsappMsg = [
                     "🎉 *Coimbatore Startup Community Membership ID Card Activated!*",
                     "",
-                    `வணக்கம் *${recipientName || "Founder"}*! Your Coimbatore Startup Community Membership ID Card is now active.`,
+                    `Vanakkam *${recipientName || "Founder"}*! Your Coimbatore Startup Community Membership ID Card is now active.`,
                     "",
                     "Your digital membership card is unlocked with:",
                     "• 🪪 Official CSC Digital ID Card with QR Door Pass",

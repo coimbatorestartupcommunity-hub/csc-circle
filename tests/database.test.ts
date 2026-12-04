@@ -293,19 +293,35 @@ describe("CSC founder hub database permissions", () => {
     await expect(asUser(b, `select details from directory_startup_private_details`)).rejects.toThrow();
   });
 
-  it("returns only opted-in member fields and cannot search hidden profile data", async () => {
+  it("lists all active members in the public directory, keeps WhatsApp opt-in only, and hides inactive members", async () => {
+    // Contract of migration 20261126000000/20261126020000 (public auto member directory):
+    // every ACTIVE member is listed automatically; the WhatsApp number is the one field that
+    // stays private unless the member explicitly consents; members who are not active never appear.
     await db.exec(`update memberships set status='active',member_number=case when user_id='${a}' then 'CSC-2026-900001' else 'CSC-2026-900002' end,issued_at=now(),verification_token=case when user_id='${a}' then repeat('a',64) else repeat('b',64) end where user_id in ('${a}','${b}');
-      update profiles set display_name='Consent Test Founder', city='Hidden City', designations=array['developer']::member_designation[], skills=array['Hidden Expertise'], about_me='Private introduction', consent='{"communityProfileVisible":true,"showCityToMembers":false,"showProfessionalRoleToMembers":true,"showAboutMeToMembers":false,"showSkillsToMembers":false,"showStartupAffiliationsToMembers":false,"shareWhatsappWithMembers":false,"showProfilePhotoToMembers":false}'::jsonb where id='${a}';`);
-    const listed = await asUser(b, "select display_name,city,designation,about_me,skills,whatsapp,has_photo from public.list_discoverable_members('',30,0)");
-    expect(listed[0].rows).toEqual([{ display_name: "Consent Test Founder", city: null, designation: "developer", about_me: null, skills: [], whatsapp: null, has_photo: false }]);
-    const hiddenCity = await asUser(b, "select member_id from public.list_discoverable_members('Hidden City',30,0)");
-    const hiddenSkill = await asUser(b, "select member_id from public.list_discoverable_members('Hidden Expertise',30,0)");
-    expect(hiddenCity[0].rows).toHaveLength(0);
-    expect(hiddenSkill[0].rows).toHaveLength(0);
-    const ownListing = await asUser(a, "select member_id,display_name from public.list_discoverable_members('',30,0)");
-    expect(ownListing[0].rows).toEqual([{ member_id: a, display_name: "Consent Test Founder" }]);
-    const ownProfile = await asUser(a, `select member_id from public.get_discoverable_member('${a}')`);
-    expect(ownProfile[0].rows).toEqual([{ member_id: a }]);
+      update profiles set display_name='Consent Test Founder', city='Hidden City', designations=array['developer']::member_designation[], skills=array['Hidden Expertise'], about_me='Private introduction', whatsapp='+919000000001', consent='{"shareWhatsappWithMembers":false}'::jsonb where id='${a}';`);
+
+    // 1. Active members are listed, but A's WhatsApp number is withheld without consent.
+    const listed = await asUser(b, "select member_id,display_name,designation,whatsapp,member_number,membership_status from public.list_discoverable_members('',30,0)");
+    const rows = listed[0].rows as Array<{ member_id: string; display_name: string; designation: string; whatsapp: string | null; member_number: string; membership_status: string }>;
+    const memberA = rows.find((r) => r.member_id === a);
+    expect(memberA).toMatchObject({ display_name: "Consent Test Founder", designation: "developer", whatsapp: null, member_number: "CSC-2026-900001", membership_status: "active" });
+    expect(rows.map((r) => r.member_id)).toContain(b);
+
+    // 2. Searching by name works; the same list never contains a number for a non-consenting member.
+    const byName = await asUser(b, "select member_id from public.list_discoverable_members('Consent Test',30,0)");
+    expect(byName[0].rows).toEqual([{ member_id: a }]);
+
+    // 3. WhatsApp is shared only after explicit consent.
+    await db.exec(`update profiles set consent='{"shareWhatsappWithMembers":true}'::jsonb where id='${a}'`);
+    const shared = await asUser(b, `select whatsapp from public.get_discoverable_member('${a}')`);
+    expect(shared[0].rows).toEqual([{ whatsapp: "+919000000001" }]);
+
+    // 4. A member who is no longer active disappears from the list and from direct lookup.
+    await db.exec(`update memberships set status='pending_verification' where user_id='${a}'`);
+    const afterDeactivation = await asUser(b, "select member_id from public.list_discoverable_members('',30,0)");
+    expect((afterDeactivation[0].rows as Array<{ member_id: string }>).map((r) => r.member_id)).not.toContain(a);
+    const directLookup = await asUser(b, `select member_id from public.get_discoverable_member('${a}')`);
+    expect(directLookup[0].rows).toHaveLength(0);
   });
 
   it("prevents unverified, inactive, and non-card holders from enabling community sharing", async () => {
@@ -774,8 +790,8 @@ describe("resources & opportunities CMS", () => {
           'atomic-upi-event',
           'Atomic UPI Event',
           'networking',
-          '2026-12-01T10:00:00Z',
-          '2026-12-01T13:00:00Z',
+          now() + interval '30 days',
+          now() + interval '30 days 3 hours',
           'Coimbatore',
           'paid',
           180.00,
@@ -980,8 +996,8 @@ describe("resources & opportunities CMS", () => {
           'group-pass-event',
           'Group Pass Event',
           'networking',
-          '2026-12-05T10:00:00Z',
-          '2026-12-05T13:00:00Z',
+          now() + interval '30 days',
+          now() + interval '30 days 3 hours',
           'Coimbatore',
           'paid',
           100.00,

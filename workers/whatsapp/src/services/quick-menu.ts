@@ -1,32 +1,12 @@
 import { CSC_WHATSAPP_FOOTER } from "../utils/message-template.js";
 
-export type SupportedLanguage = "en" | "ta" | "tanglish";
+export type SupportedLanguage = "en" | "tanglish";
 
 /**
  * WhatsApp Interactive Quick Navigation Menu
  * Provides fast 1-tap/1-reply navigation for events, digital passes, matchmaking, ideas, and support.
  */
 export function formatQuickMenu(language: SupportedLanguage = "en"): string {
-  if (language === "ta") {
-    return (
-      `🌟 *கோயம்புத்தூர் ஸ்டார்ட்அப் கம்யூனிட்டி (CSC Circle) — விரைவு வழிகாட்டி*\n\n` +
-      `வணக்கம்! தேவையான தகவலைப் பெற கீழே உள்ள எண் அல்லது முக்கிய வார்த்தையை (Keyword) அனுப்பவும்:\n\n` +
-      `1️⃣ *நிகழ்வுகள் & கூட்டங்கள்* (பதில்: *1* அல்லது *EVENTS*)\n` +
-      `   அடுத்த ஈவென்ட்கள், நேரம் மற்றும் பதிவு இணைப்புகள்.\n\n` +
-      `2️⃣ *டிஜிட்டல் அடையாள அட்டை & பாஸ்* (பதில்: *2* அல்லது *PASS*)\n` +
-      `   உறுப்பினர் அட்டை மற்றும் நிகழ்வு நுழைவு QR கோட்.\n\n` +
-      `3️⃣ *தொழில்முனைவோர் இணைப்பு* (பதில்: *3* அல்லது *MATCH <துறை>*)\n` +
-      `   கோவையின் ஸ்டார்ட்அப்கள், இணை-நிறுவனர்கள் & முதலீட்டாளர்கள்.\n\n` +
-      `4️⃣ *கருத்துக்கள் & யோசனைகள்* (பதில்: *4* அல்லது *IDEA <உங்கள் யோசனை>*)\n` +
-      `   அடுத்த நிகழ்வுக்கான தலைப்புகள் மற்றும் பரிந்துரைகள்.\n\n` +
-      `5️⃣ *அதிகாரப்பூர்வ வாட்ஸ்அப் குழு* (பதில்: *5* அல்லது *COMMUNITY*)\n` +
-      `   CSC நெட்வொர்க் மற்றும் தலைமைக் குழுவில் இணைய.\n\n` +
-      `6️⃣ *நிர்வாகிகள் உதவி* (பதில்: *6* அல்லது *SUPPORT*)\n` +
-      `   CSC ஒருங்கிணைப்பாளர்களுடன் நேரடியாகப் பேச.\n\n` +
-      `💡 _உங்களுக்குத் தேவையான எந்த ஒரு கேள்வியையும் நேரடியாகத் தட்டச்சு செய்தும் கேட்கலாம்!_\n\n` +
-      CSC_WHATSAPP_FOOTER
-    );
-  }
 
   if (language === "tanglish") {
     return (

@@ -63,7 +63,7 @@ describe("CSC Circle WhatsApp Live Intelligence & Groq AI Agent", () => {
       expect(reply).toContain("https://csc.logicintelligencetechnologies.in/events");
     });
 
-    it("detects Tamil queries in fallback mode and replies in Tamil", async () => {
+    it("answers Tamil-script queries in Tanglish, never in Tamil script", async () => {
       delete process.env.GROK_API_KEY;
       delete process.env.GROQ_API_KEY;
 
@@ -71,8 +71,7 @@ describe("CSC Circle WhatsApp Live Intelligence & Groq AI Agent", () => {
         { role: "user", content: "அடுத்த ஈவென்ட் எப்போ நடக்கும்?" },
       ]);
 
-      expect(reply).toContain("வணக்கம்!");
-      expect(reply).toContain("கோயம்புத்தூர் ஸ்டார்ட்அப் கம்யூனிட்டி");
+      expect(reply).not.toMatch(/[\u0B80-\u0BFF]/);
       expect(reply).toContain("https://csc.logicintelligencetechnologies.in/events");
     });
 
@@ -156,7 +155,7 @@ describe("CSC Circle WhatsApp Live Intelligence & Groq AI Agent", () => {
 
       expect(reply).toContain("Voice Note Received");
       expect(reply).toContain("text-based messages only");
-      expect(reply).toContain("குரல் பதிவு வந்துள்ளது");
+      expect(reply).not.toMatch(/[\u0B80-\u0BFF]/);
       expect(mockWhatsAppClient.sendTextMessage).toHaveBeenCalledTimes(1);
     });
 

@@ -127,8 +127,8 @@ describe("High-Concurrency OTP Dispatch & Verification Suite", () => {
       // Verify WhatsApp was dispatched 30 times
       expect(mockEnqueueWhatsApp).toHaveBeenCalledTimes(30);
 
-      // Verify Email was mirrored 30 times
-      expect(mockSendSecurityCodeEmail).toHaveBeenCalledTimes(30);
+      // The WhatsApp channel is WhatsApp-only: nothing is mirrored to email.
+      expect(mockSendSecurityCodeEmail).not.toHaveBeenCalled();
     },
     15000
   );
