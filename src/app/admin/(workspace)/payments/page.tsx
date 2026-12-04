@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadEventFinance } from "@/lib/finance/event-report";
 import { isRazorpayConfigured, isWebhookSecretConfigured } from "@/lib/payments/razorpay";
 import { formatRupees } from "@/lib/finance/event-finance";
+import { SampleDocumentsPanel } from "@/components/admin/payments/sample-documents-panel";
 import { CheckoutSelfTestButton } from "@/components/admin/payments/checkout-selftest-button";
 import { CheckCircle2, ShieldCheck, Webhook } from "lucide-react";
 
@@ -136,6 +137,9 @@ export default async function AdminPaymentsPage() {
           <p className="text-[11px] text-slate-400 mt-0.5">Signed notifications from the payment provider.</p>
         </div>
       </div>
+
+      {/* Sample receipt and report PDFs, to check the layouts */}
+      <SampleDocumentsPanel />
 
       {/* Event money ledger and equal revenue split */}
       <EventFinancePanel events={financeEvents} canEdit={canVerify} />
