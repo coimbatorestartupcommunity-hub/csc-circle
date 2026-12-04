@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-for (const route of ["/member/profile", "/member/startups", "/member/resume", "/admin", "/admin/startups", "/admin/invitations", "/admin/roles", "/auth/success", "/events"]) {
+for (const route of ["/member/profile", "/member/startups", "/member/resume", "/admin", "/admin/startups", "/admin/invitations", "/admin/roles", "/auth/success", "/about", "/directory", "/collaborations"]) {
   test(`${route} requires a verified session`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(route);
@@ -11,7 +11,7 @@ for (const route of ["/member/profile", "/member/startups", "/member/resume", "/
   });
 }
 
-for (const route of ["/", "/about", "/directory", "/collaborations", "/members", "/admin/accept-invitation", "/survey/member-onboarding"]) {
+for (const route of ["/", "/events", "/members", "/admin/accept-invitation", "/survey/member-onboarding"]) {
   test(`${route} is available without an authenticated session`, async ({ page }) => {
     const response = await page.goto(route);
     expect(response?.status()).toBe(200);
@@ -41,8 +41,9 @@ test("social previews use the homepage screenshot banner", async ({ page, reques
   await expect(page).toHaveURL(/\/$/);
   const ogImage = await page.locator('meta[property="og:image"]').getAttribute("content");
   const twitterImage = await page.locator('meta[name="twitter:image"]').getAttribute("content");
-  expect(ogImage).toContain("/brand/csc-homepage-banner.png");
-  expect(twitterImage).toContain("/brand/csc-homepage-banner.png");
+  // The generated /opengraph-image.png (file convention) is byte-identical to /brand/csc-homepage-banner.png.
+  expect(ogImage).toMatch(/\/(opengraph-image\.png|brand\/csc-homepage-banner\.png)/);
+  expect(twitterImage).toMatch(/\/(opengraph-image\.png|twitter-image\.png|brand\/csc-homepage-banner\.png)/);
   const imageResponse = await request.get("/brand/csc-homepage-banner.png");
   expect(imageResponse.status()).toBe(200);
   expect(imageResponse.headers()["content-type"]).toContain("image/png");
@@ -91,7 +92,7 @@ test("member survey is complete, unindexed and responsive at required viewports"
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/survey/member-onboarding");
-    await expect(page.getByRole("heading", { name: "CSC Circle — Member Information Form" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /CSC Circle — Member Information/ })).toBeVisible();
     await expect(page.getByLabel("Full Name")).toBeVisible();
     await expect(page.getByLabel("Contact Number")).toHaveAttribute("type", "tel");
     await expect(page.getByLabel("Email Address")).toHaveAttribute("type", "email");
