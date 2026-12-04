@@ -107,18 +107,21 @@ export function EventDetailsPanel({
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      {/* Two cards per row: Date and Time, then Location and Admission. Larger type and no truncation. */}
+      <dl className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
         {facts.map((fact) => (
           <div
             key={fact.label}
-            className="flex items-start gap-2 rounded-xl bg-brand-white p-2.5 ring-1 ring-brand-border"
+            className="flex min-h-[4.5rem] items-start gap-3 rounded-2xl bg-brand-white p-4 ring-1 ring-brand-border"
           >
-            <fact.icon className="mt-0.5 size-3.5 shrink-0 text-brand-accent" aria-hidden />
-            <div className="flex flex-col min-w-0">
-              <dt className="text-[10px] tracking-wide text-brand-muted uppercase truncate">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-cloud">
+              <fact.icon className="size-4.5 text-brand-accent" aria-hidden />
+            </span>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <dt className="text-xs font-medium tracking-wide text-brand-muted uppercase">
                 {fact.label}
               </dt>
-              <dd className="text-xs font-semibold text-brand-ink truncate">{fact.value}</dd>
+              <dd className="text-sm font-semibold leading-snug text-brand-ink sm:text-base">{fact.value}</dd>
             </div>
           </div>
         ))}

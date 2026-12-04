@@ -6,6 +6,7 @@ import { CheckCircle2, Loader2, Ticket } from "lucide-react";
 import { PaidRegistrationForm } from "@/components/events/paid-registration-form";
 import { getPaidRegistrationPresentation, type PaidRegistrationDisplayState } from "@/lib/events/registration-presentation";
 import type { EventRecord } from "@/types";
+import { checkInNotice } from "@/lib/events/registration-copy";
 
 type StatusResult = { ok: true; authenticated: boolean; registered: boolean; state?: PaidRegistrationDisplayState; passHref?: string };
 
@@ -53,7 +54,7 @@ export function PaidEventRegistration({ event }: { event: EventRecord }) {
           <h5 className="font-semibold text-brand-ink">You Have Already Registered for This Event!</h5>
           <p className="mt-1 text-sm leading-relaxed text-brand-secondary">{presentation.message}</p>
           <p className="mt-1 text-xs text-brand-muted leading-relaxed">
-            Google Meet check-in unlocks 1 hour before meeting (at 2:00 PM IST).
+            {checkInNotice(event)}
           </p>
         </div>
       </div>
@@ -71,7 +72,7 @@ export function PaidEventRegistration({ event }: { event: EventRecord }) {
             Pass Reference: <span className="font-mono font-semibold text-brand-accent">{localRegistered.reference}</span>
           </p>
           <p className="mt-1 text-xs text-brand-muted leading-relaxed">
-            Google Meet check-in unlocks 1 hour before meeting (at 2:00 PM IST). Your registration is confirmed.
+            Your registration is confirmed. {checkInNotice(event)}
           </p>
         </div>
       </div>

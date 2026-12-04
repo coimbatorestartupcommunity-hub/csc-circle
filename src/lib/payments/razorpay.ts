@@ -113,6 +113,69 @@ export async function createRazorpayOrder(
 }
 
 // ---------------------------------------------------------------------------
+// Admin self-test
+// ---------------------------------------------------------------------------
+
+export interface CheckoutSelfTestResult {
+  ok: boolean;
+  /** "live" or "test", read from the key id prefix. The key itself is never returned. */
+  keyMode: "live" | "test" | "unknown";
+  keyConfigured: boolean;
+  webhookSecretConfigured: boolean;
+  orderCreated: boolean;
+  orderReadBack: boolean;
+  orderId?: string;
+  amountPaise?: number;
+  currency?: string;
+  status?: string;
+  error?: string;
+}
+
+/**
+ * Proves the payment keys work against the provider, without taking any money: creates an unpaid
+ * 1 rupee order, reads it back, and reports the key mode and webhook-secret presence. The order
+ * is never paid and simply expires. Secrets are never returned.
+ */
+export async function runCheckoutSelfTest(): Promise<CheckoutSelfTestResult> {
+  const keyConfigured = isRazorpayConfigured();
+  const base: CheckoutSelfTestResult = {
+    ok: false,
+    keyMode: RAZORPAY_KEY_ID?.startsWith("rzp_live_") ? "live" : RAZORPAY_KEY_ID?.startsWith("rzp_test_") ? "test" : "unknown",
+    keyConfigured,
+    webhookSecretConfigured: isWebhookSecretConfigured(),
+    orderCreated: false,
+    orderReadBack: false,
+  };
+  if (!keyConfigured) return { ...base, error: "Payment keys are not configured in this environment." };
+
+  try {
+    const client = getRazorpayClient();
+    const created = (await client.orders.create({
+      amount: 100,
+      currency: "INR",
+      receipt: `selftest-${Date.now()}`,
+      notes: { purpose: "admin checkout self-test, never paid" },
+    })) as RazorpayOrder;
+    const readBack = (await client.orders.fetch(created.id)) as RazorpayOrder;
+    const matches = readBack.id === created.id && readBack.amount === 100 && readBack.currency === "INR";
+    return {
+      ...base,
+      ok: matches && base.webhookSecretConfigured,
+      orderCreated: true,
+      orderReadBack: matches,
+      orderId: created.id,
+      amountPaise: readBack.amount,
+      currency: readBack.currency,
+      status: readBack.status,
+      error: matches ? (base.webhookSecretConfigured ? undefined : "Webhook secret is missing, so confirmations by notification will be rejected.") : "The order read back from the provider did not match.",
+    };
+  } catch (err) {
+    const e = err as { error?: { description?: string }; statusCode?: number; message?: string };
+    return { ...base, error: e?.error?.description ?? e?.message ?? "The payment provider rejected the request." };
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Payment Links (for WhatsApp / SMS delivery)
 // ---------------------------------------------------------------------------
 

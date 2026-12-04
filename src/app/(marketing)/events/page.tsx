@@ -25,7 +25,7 @@ import { siteConfig } from "@/lib/content/site";
 export const metadata: Metadata = {
   title: "Events & Booking — CSC Circle",
   description:
-    "Discover CSC Circle founder meetups, pitch sessions, workshops and live Google Meet check-ins across Coimbatore's entrepreneurial ecosystem.",
+    "Discover CSC Circle founder meetups, networking events, pitch sessions and workshops, in person and online, across Coimbatore's entrepreneurial ecosystem.",
   alternates: { canonical: "/events" },
   openGraph: {
     title: "Events & Booking · CSC Circle",
@@ -48,13 +48,13 @@ const entrySteps = [
   },
   {
     step: "03",
-    title: "60-Min Virtual Gate",
-    desc: "Online check-in unlocks 1h prior to session for instant Google Meet redirect.",
+    title: "Online Sessions: Virtual Gate",
+    desc: "For online sessions, check-in opens one hour before the start and redirects to Google Meet.",
   },
   {
     step: "04",
-    title: "Express Physical Check-in",
-    desc: "Scan at venue kiosks across offline meetup corridors in < 1 second.",
+    title: "In-Person Check-in",
+    desc: "At in-person events, show your QR pass at the entrance desk and it is scanned in under a second.",
   },
 ];
 
@@ -110,9 +110,9 @@ export default async function EventsPage() {
                   <span className="rounded-full bg-brand-white px-2.5 py-0.5 text-[11px] font-semibold text-brand-accent ring-1 ring-brand-border">
                     Ticketing &amp; Pass Policy
                   </span>
-                  <h3 className="mt-1 text-base font-bold text-brand-ink">Pass Integrity &amp; 100% Refund Guarantee</h3>
+                  <h3 className="mt-1 text-base font-bold text-brand-ink">Secure Passes &amp; Clear Refund Terms</h3>
                   <p className="mt-1 text-xs leading-relaxed text-brand-secondary">
-                    Passes are cryptographically verified and non-transferable. For ticketed workshops, cancellations made 48 hours prior receive a 100% refund.
+                    Passes are cryptographically verified and non-transferable. Paid events are checked out securely on the CSC Circle platform, and eligible cancellations made at least 48 hours before the event are refunded to the original payment method.
                   </p>
                 </div>
               </div>

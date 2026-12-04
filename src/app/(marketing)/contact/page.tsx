@@ -84,7 +84,7 @@ export default function ContactPage() {
       label: "24/7 WhatsApp AI Hotline",
       value: siteConfig.social.whatsappAgentPhone,
       href: siteConfig.social.whatsappAgent,
-      note: "Enterprise AI hotline powered by Logic Intelligence Technologies (LIT) for instant answers on events, digital IDs, and ecosystem guidance.",
+      note: "Enterprise AI hotline powered by Logic Intelligence Technologies (LIT) for instant answers on events, event registration and payment help, digital IDs, and ecosystem guidance. Message in English or Tanglish.",
     },
     {
       network: "linkedin" as const,
