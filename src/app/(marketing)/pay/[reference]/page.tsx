@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { CalendarDays, CheckCircle2, Clock, Lock, MapPin, ShieldCheck, Ticket } from "lucide-react";
+import { CheckCircle2, Clock, Lock } from "lucide-react";
 import { Container } from "@/components/common/container";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { PayPageClient } from "@/components/payments/pay-page-client";
@@ -31,9 +31,6 @@ type PayOrder = {
   razorpay_order_id?: string | null;
 };
 
-const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN")}`;
-const when = (iso: string) =>
-  new Intl.DateTimeFormat("en-IN", { dateStyle: "full", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(iso)) + " IST";
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
@@ -146,46 +143,20 @@ export default async function PayPage({ params }: { params: Promise<{ reference:
 
   const totalPaise = Number(order.amount_paise);
   const firstName = order.full_name.trim().split(/\s+/)[0] || "there";
-  const place = [event.venue, event.location].filter(Boolean).join(", ");
 
+  // No page content of its own: the secure payment pop-up opens straight away and is the whole experience.
+  // Only a small button stays behind it, so the pop-up can be opened again after it is closed.
   return (
-    <Shell>
-      <div>
-        <p className="text-sm font-semibold text-brand-accent">Hi {firstName},</p>
-        <h1 className="mt-1 text-2xl font-bold leading-tight text-brand-ink">Complete your booking</h1>
-        <p className="mt-1 text-sm text-brand-secondary">One secure payment and your entry pass is on its way.</p>
+    <section className="flex min-h-[60vh] items-center justify-center bg-brand-cloud px-5 py-10">
+      <div className="w-full max-w-sm">
+        <PayPageClient
+          order={{ orderReference: order.order_reference, totalRupees: totalPaise / 100, attendeeCount: order.attendee_count }}
+          razorpay={{ keyId: getRazorpayKeyId(), orderId: razorpayOrderId, amount: totalPaise, currency: "INR" }}
+          eventTitle={event.title}
+          attendeeName={firstName}
+          eventPath={eventPath}
+        />
       </div>
-
-      <div className="rounded-2xl bg-brand-cloud p-4 ring-1 ring-brand-border">
-        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-muted">
-          <Ticket className="size-4 text-brand-accent" aria-hidden /> Event pass
-        </p>
-        <h2 className="mt-1.5 text-lg font-bold leading-snug text-brand-ink">{event.title}</h2>
-        <ul className="mt-3 space-y-2 text-sm text-brand-secondary">
-          <li className="flex items-start gap-2"><CalendarDays className="mt-0.5 size-4 shrink-0 text-brand-accent" aria-hidden />{when(event.starts_at)}</li>
-          {place ? <li className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 shrink-0 text-brand-accent" aria-hidden />{place}</li> : null}
-        </ul>
-        <div className="mt-4 flex items-end justify-between border-t border-brand-border pt-3">
-          <span className="text-sm text-brand-secondary">
-            Total payable{order.attendee_count > 1 ? ` · ${order.attendee_count} attendees` : ""}
-          </span>
-          <span className="text-2xl font-extrabold tracking-tight text-brand-ink">{rupees(totalPaise)}</span>
-        </div>
-      </div>
-
-      <PayPageClient
-        order={{ orderReference: order.order_reference, totalRupees: totalPaise / 100, attendeeCount: order.attendee_count }}
-        razorpay={{ keyId: getRazorpayKeyId(), orderId: razorpayOrderId, amount: totalPaise, currency: "INR" }}
-        eventTitle={event.title}
-        attendeeName={firstName}
-        eventPath={eventPath}
-      />
-
-      <ul className="space-y-1.5 text-xs text-brand-secondary">
-        <li className="flex items-center gap-2"><ShieldCheck className="size-4 text-brand-accent" aria-hidden />UPI, cards, netbanking and wallets accepted</li>
-        <li className="flex items-center gap-2"><ShieldCheck className="size-4 text-brand-accent" aria-hidden />Your entry pass and receipt are emailed once payment is confirmed</li>
-        <li className="flex items-center gap-2"><ShieldCheck className="size-4 text-brand-accent" aria-hidden />Reference <span className="font-mono font-semibold text-brand-ink">{order.order_reference}</span></li>
-      </ul>
-    </Shell>
+    </section>
   );
 }
