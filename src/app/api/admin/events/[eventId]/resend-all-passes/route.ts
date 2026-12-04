@@ -3,23 +3,23 @@ import { getAdminContext } from "@/lib/admin/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authResponse } from "@/lib/auth/http";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
+import { timingSafeEqual } from "node:crypto";
 
-const SYSTEM_RESEND_KEY = "csc-resend-passes-2026";
-
+/**
+ * Who may trigger a resend: the scheduled job (it presents CRON_SECRET as a bearer token), or a
+ * signed-in admin with the registrations.approve permission.
+ *
+ * There is deliberately no shared key in the code or the URL. This repository is public, and a
+ * key written here, or one that travels in a query string and ends up in logs, would let anyone
+ * trigger a mass resend.
+ */
 async function isAuthorized(request: Request): Promise<boolean> {
-  // 1. Check system authorization key / header
-  const url = new URL(request.url);
-  const keyParam = url.searchParams.get("key");
+  // 1. Scheduled job: constant-time comparison of the bearer token with CRON_SECRET
   const authHeader = request.headers.get("authorization") ?? "";
-  const headerKey = authHeader.replace(/^Bearer\s+/i, "");
-
-  if (keyParam === SYSTEM_RESEND_KEY || headerKey === SYSTEM_RESEND_KEY) {
-    return true;
-  }
-
+  const presented = authHeader.replace(/^Bearer\s+/i, "");
   const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret && cronSecret.length >= 32 && headerKey === cronSecret) {
-    return true;
+  if (cronSecret && cronSecret.length >= 32 && presented.length === cronSecret.length) {
+    if (timingSafeEqual(Buffer.from(presented), Buffer.from(cronSecret))) return true;
   }
 
   // 2. Check admin session gate

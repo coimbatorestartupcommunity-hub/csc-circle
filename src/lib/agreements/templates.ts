@@ -179,6 +179,14 @@ export const LEADERSHIP_PROFILES: Record<LeadershipRoleKey, LeadershipProfileTem
   },
 };
 
+/** "2026-12-04" -> "4 December 2026", so clauses read like a contract. Anything else is returned unchanged. */
+function formatContractDate(value: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const d = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
 export interface BuildAgreementInput {
   agreementType: AgreementType;
   recipientName: string;
@@ -663,7 +671,7 @@ function buildIndividualizedLeadershipCharter(
 export function buildAgreementSections(input: BuildAgreementInput): AgreementSection[] {
   const fd = input.formData ?? {};
   const partnerName = input.recipientOrg || input.recipientName;
-  const effective = input.effectiveDate || new Date().toISOString().slice(0, 10);
+  const effective = formatContractDate(input.effectiveDate || new Date().toISOString().slice(0, 10));
   const duration = input.durationLabel || AGREEMENT_TYPE_META[input.agreementType].defaultDuration;
 
   switch (input.agreementType) {

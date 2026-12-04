@@ -172,7 +172,11 @@ async function newDocument() {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   const fontBytes = await readFile(path.join(process.cwd(), "public", "fonts", "agreements", "PlusJakartaSans.ttf"));
-  const font = await doc.embedFont(new Uint8Array(fontBytes), { subset: true });
+  // Ligatures are off: pdf-lib ignores the kerning they rely on, which leaves gaps such as "Eff ective"
+  const font = await doc.embedFont(new Uint8Array(fontBytes), {
+    subset: true,
+    features: { calt: false, clig: false, liga: false, rlig: false, dlig: false, ccmp: false },
+  });
   return { doc, font };
 }
 
