@@ -195,4 +195,41 @@ describe("event editor schema", () => {
   it("rejects an invalid slug", () => {
     expect(eventEditorSchema.safeParse({ ...valid, slug: "Not A Slug" }).success).toBe(false);
   });
+
+  describe("paid events", () => {
+    const paid = { ...valid, admission: "paid" as const, pricePerAttendee: "799", status: "published" as const };
+
+    it("a Razorpay event publishes without any UPI details and stays rsvp-mode", () => {
+      const result = eventEditorSchema.safeParse({ ...paid, paymentGateway: "razorpay" as const });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.paymentGateway).toBe("razorpay");
+        expect(result.data.registrationMode).toBe("rsvp");
+        expect(result.data.pricePerAttendee).toBe("799");
+        expect(result.data.upiVpa).toBe("");
+        expect(result.data.upiQrPath).toBe("");
+      }
+    });
+
+    it("a Razorpay event still needs a positive price", () => {
+      expect(eventEditorSchema.safeParse({ ...paid, paymentGateway: "razorpay" as const, pricePerAttendee: "0" }).success).toBe(false);
+    });
+
+    it("a manual UPI event still requires the UPI details to publish", () => {
+      const missing = eventEditorSchema.safeParse({ ...paid, paymentGateway: "upi" as const });
+      expect(missing.success).toBe(false);
+      const ok = eventEditorSchema.safeParse({
+        ...paid, paymentGateway: "upi" as const, upiVpa: "club@bank", upiPayeeName: "CSC",
+        upiQrPath: "event-upi-qr/11111111-1111-4111-8111-111111111111.webp",
+      });
+      expect(ok.success).toBe(true);
+      if (ok.success) expect(ok.data.registrationMode).toBe("paid_upi");
+    });
+
+    it("defaults to the manual UPI flow when no gateway is given", () => {
+      const result = eventEditorSchema.safeParse({ ...paid, upiVpa: "club@bank", upiPayeeName: "CSC", upiQrPath: "event-upi-qr/11111111-1111-4111-8111-111111111111.webp" });
+      expect(result.success).toBe(true);
+      if (result.success) expect(result.data.paymentGateway).toBe("upi");
+    });
+  });
 });

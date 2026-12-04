@@ -60,6 +60,8 @@ export const eventEditorSchema = z.object({
   currency: z.string().trim().min(1).max(8),
   paymentInstructions: z.string().trim().max(500).optional(),
   registrationMode: z.enum(["rsvp", "paid_upi"]),
+  // Online checkout provider for paid events. "razorpay" events never use the manual UPI flow.
+  paymentGateway: z.enum(["upi", "razorpay"]).optional(),
   pricePerAttendee: z.string().trim().optional(),
   maxAttendeesPerRegistration: z.coerce.number().int().min(1).max(10),
   upiVpa: z.string().trim().max(120).optional(),
@@ -71,6 +73,7 @@ export const eventEditorSchema = z.object({
   completed: z.boolean().optional(),
 }).transform((event) => {
   const isPaid = event.admission === "paid";
+  const isRazorpay = isPaid && event.paymentGateway === "razorpay";
   const parsedPrice = isPaid
     ? (event.pricePerAttendee?.trim() || event.price?.trim() || "1")
     : "0";
@@ -80,10 +83,12 @@ export const eventEditorSchema = z.object({
     price: parsedPrice,
     pricePerAttendee: parsedPrice,
     currency: "INR",
-    registrationMode: isPaid ? ("paid_upi" as const) : ("rsvp" as const),
-    upiQrPath: isPaid ? (event.upiQrPath?.trim() || "") : "",
-    upiPayeeName: isPaid ? (event.upiPayeeName?.trim() || "") : "",
-    upiVpa: isPaid ? (event.upiVpa?.trim() || "") : "",
+    // Razorpay events keep registration_mode "rsvp" (the Razorpay order route only needs admission = paid).
+    registrationMode: isPaid && !isRazorpay ? ("paid_upi" as const) : ("rsvp" as const),
+    paymentGateway: isRazorpay ? ("razorpay" as const) : ("upi" as const),
+    upiQrPath: isPaid && !isRazorpay ? (event.upiQrPath?.trim() || "") : "",
+    upiPayeeName: isPaid && !isRazorpay ? (event.upiPayeeName?.trim() || "") : "",
+    upiVpa: isPaid && !isRazorpay ? (event.upiVpa?.trim() || "") : "",
     paymentInstructions: isPaid ? (event.paymentInstructions?.trim() || "") : "",
     paymentNote: isPaid ? (event.paymentNote?.trim() || "") : "",
     ...(event.format === "online"
@@ -102,6 +107,12 @@ export const eventEditorSchema = z.object({
       path: ["onlineInfo"],
       message: "Add the online meeting or calendar link before publishing.",
     });
+  }
+  if (event.paymentGateway === "razorpay") {
+    const price = Number(event.pricePerAttendee);
+    if (!Number.isFinite(price) || price <= 0) {
+      ctx.addIssue({ code: "custom", path: ["pricePerAttendee"], message: "Razorpay checkout requires a positive price per attendee." });
+    }
   }
   if (event.registrationMode === "paid_upi") {
     const price = Number(event.pricePerAttendee);

@@ -51,7 +51,8 @@ export default async function EditEventPage({
     upiPayeeName: row?.upi_payee_name ?? rawSettings.upiPayeeName,
     upiQrPath: row?.upi_qr_path ?? rawSettings.upiQrPath,
     onlineInfo: rawSettings.onlineInfo ? String(rawSettings.onlineInfo) : (row?.maps_url?.includes("meet.google.com") ? row.maps_url : "https://meet.google.com/vwg-hmsh-mrx"),
-    registrationMode: (row?.registration_mode ?? rawSettings.registrationMode ?? (row?.admission === "paid" ? "paid_upi" : "rsvp")) as "rsvp" | "paid_upi",
+    paymentGateway: (rawSettings.paymentGateway === "razorpay" ? "razorpay" : "upi") as "upi" | "razorpay",
+    registrationMode: (row?.registration_mode ?? rawSettings.registrationMode ?? (row?.admission === "paid" && rawSettings.paymentGateway !== "razorpay" ? "paid_upi" : "rsvp")) as "rsvp" | "paid_upi",
   };
 
   const parsed = eventEditorSchema.safeParse(mergedInitial);
