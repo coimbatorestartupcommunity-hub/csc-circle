@@ -807,7 +807,7 @@ export function PaymentModal({
                     <li>Payee: <strong>VIKASH S</strong> (<code>9342877474@ptaxis</code>).</li>
                     <li><strong>Important:</strong> Do not change or remove the auto-filled <strong>Reference memo</strong> in your UPI app.</li>
                     <li>After paying, stay on this screen — verification completes <strong>automatically</strong> within seconds.</li>
-                    <li>If verification is delayed, tap <strong>"I Have Paid — Enter UTR"</strong> and submit your <strong>12-digit UTR</strong>.</li>
+                    <li>If verification is delayed, tap <strong>&quot;I Have Paid — Enter UTR&quot;</strong> and submit your <strong>12-digit UTR</strong>.</li>
                   </ul>
                 </div>
 

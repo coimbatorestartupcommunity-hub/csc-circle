@@ -1493,12 +1493,19 @@ describe("Tier 1: Feature Coverage (F01 - F22)", () => {
         eventTitle: "Demo Day",
       });
       const links = buildPaymentDeepLinks(upiUri);
-      const queryPart = upiUri.slice("upi://pay?".length);
+      // App deep links: literal VPA in pa= and no tr= (personal-VPA apps reject a merchant reference).
+      // The standard upi:// URI keeps both, fully encoded.
+      const queryPart = upiUri
+        .slice("upi://pay?".length)
+        .replace(/pa=([^&]+)/, (_, vpa) => `pa=${decodeURIComponent(vpa)}`)
+        .replace(/&tr=[^&]*/, "");
 
+      expect(upiUri).toContain("tr=CSC-ORD-PARAMS1");
       expect(links.gpay.endsWith(queryPart)).toBe(true);
       expect(links.phonepe.endsWith(queryPart)).toBe(true);
       expect(links.paytm.endsWith(queryPart)).toBe(true);
       expect(links.bhim.endsWith(queryPart)).toBe(true);
+      expect(links.gpay).not.toContain("tr=");
     });
 
     it("F17-5: truncates event title in UPI transaction note to 30 characters", () => {
@@ -2660,7 +2667,10 @@ describe("Tier 3: Cross-Feature Interactions & Pairwise Combinations", () => {
     expect(tokenHash.length).toBe(64);
     expect(orderRef.startsWith("CSC-ORD-")).toBe(true);
     expect(upiUri).toContain(UPI_CONFIG.PAYEE_VPA.replace("@", "%40"));
-    expect(deepLinks.gpay).toContain(orderRef);
+    expect(upiUri).toContain(`tr=${orderRef}`);
+    // App deep links use the literal VPA and intentionally omit the transaction reference.
+    expect(deepLinks.gpay).toContain(`pa=${UPI_CONFIG.PAYEE_VPA}`);
+    expect(deepLinks.gpay).not.toContain(orderRef);
   });
 
   it("Interaction 2: Email Authentication -> IMAP Ingestion -> Bank Evidence Creation", async () => {

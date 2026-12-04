@@ -6,6 +6,15 @@ export { normalizePhoneForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
 import { sendSecurityCodeEmail } from "@/lib/auth/security-code";
 import { getRedisClient, withRedisTimeout } from "@/lib/redis/client";
 import { isRedisEnabled } from "@/lib/redis/config";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+/** Shape of the JSON stored in whatsapp_message_outbox.message_payload for one-time codes. */
+type OutboxCodePayload = {
+  verified_at?: unknown;
+  code?: string | number | null;
+  otp?: string | number | null;
+  [key: string]: unknown;
+};
 
 // In-memory fallback code store
 const memoryOtpStore = new Map<string, { code: string; expiresAt: number; attempts: number }>();
@@ -255,19 +264,19 @@ export async function verifyPhoneOtpCode(phone: string, inputCode: string): Prom
       if (records && records.length > 0) {
         // Find if cleanInput matches any active, unconsumed code for this phone
         const matchingRecord = records.find((r) => {
-          const payload = r.message_payload as Record<string, any> | null;
+          const payload = r.message_payload as OutboxCodePayload | null;
           if (payload?.verified_at) return false;
           const payloadCode =
             payload?.code ||
             payload?.otp ||
-            payload?.text?.match(/\b(\d{6})\b/)?.[1];
+            (typeof payload?.text === "string" ? payload.text.match(/\b(\d{6})\b/)?.[1] : undefined);
           return payloadCode && payloadCode.toString().trim() === cleanInput;
         });
 
         if (matchingRecord) {
           storedCode = cleanInput;
           // Invalidate single-use code immediately (mark status as cancelled and stamp verified_at)
-          const existingPayload = (matchingRecord.message_payload as Record<string, any>) || {};
+          const existingPayload = (matchingRecord.message_payload as OutboxCodePayload) || {};
           void admin
             .from("whatsapp_message_outbox")
             .update({
@@ -308,13 +317,13 @@ export async function verifyPhoneOtpCode(phone: string, inputCode: string): Prom
           .limit(3);
 
         const match = secRecords?.find((r) => {
-          const payload = r.message_payload as Record<string, any> | null;
+          const payload = r.message_payload as OutboxCodePayload | null;
           return !payload?.verified_at && payload?.code?.toString().trim() === cleanInput;
         });
 
         if (match) {
           storedCode = cleanInput;
-          const existingPayload = (match.message_payload as Record<string, any>) || {};
+          const existingPayload = (match.message_payload as OutboxCodePayload) || {};
           void admin
             .from("whatsapp_message_outbox")
             .update({
@@ -464,7 +473,7 @@ export async function resolveOrCreatePhoneUser(phone: string): Promise<{
 
   // 2. Check csc_members survey respondents table for matching phone
   try {
-    const { data: cscMembers } = await (admin as any)
+    const { data: cscMembers } = await (admin as unknown as SupabaseClient)
       .from("csc_members")
       .select("email, full_name, contact_number")
       .or(`contact_number.ilike.%${last10}%,contact_number.eq.${e164}`);
@@ -686,7 +695,7 @@ export async function linkUserEmailAndCredentials({
           .update({ user_id: existingWithEmail.id })
           .eq("user_id", userId);
 
-        await (admin as any)
+        await (admin as unknown as SupabaseClient)
           .from("digital_agreements")
           .update({ user_id: existingWithEmail.id })
           .eq("user_id", userId);

@@ -20,6 +20,7 @@ export function PaidEventRegistration({ event }: { event: EventRecord }) {
         const stored = localStorage.getItem(`csc_event_registered_${event.slug}`);
         if (stored) {
           const parsed = JSON.parse(stored);
+          // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate the saved registration from localStorage after mount (not available during SSR)
           if (parsed?.reference) setLocalRegistered(parsed);
         }
       }

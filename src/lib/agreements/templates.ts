@@ -865,13 +865,18 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
           heading: "3. Ticketing Architecture, Financial Terms & Cost Reconciliation",
           clauses: [
             `3.1 Financial & Commercial Terms: ${financialTerms}`,
-            `3.2 Transparent Financial Ledger: Where ticket sales or sponsor contributions are collected, the collecting party shall maintain an auditable ledger detailing gateway charges, GST payments, and operational disbursements, reconciling balances within seven (7) business days following event conclusion.`,
+            `3.2 Transparent Financial Ledger: Where ticket sales or sponsor contributions are collected, the collecting party shall maintain an auditable ledger detailing payment-gateway charges, any applicable taxes, and operational disbursements, reconciling balances within seven (7) business days following event conclusion.`,
+            `3.3 Approved Budget & Receipts: Event expenses shall be incurred only within a budget approved in writing (an email or a message in the organisers' group is sufficient) by every organiser. An expense is reimbursable only if a receipt (PDF or clear photograph) has been shared with CSC. No party may commit another party to any expense beyond the approved budget without that party's prior written consent.`,
+            `3.4 Equal Sharing & No Side Promises: Unless the financial terms above state otherwise, net event revenue is shared equally among the organising parties. No party shall promise or pay any share, commission, discount or complimentary entitlement to a third party out of event revenue without the written consent of all organisers.`,
+            `3.5 Final Financial Report & Settlement: Within seven (7) business days after the event, CSC shall email ${partnerName} a final financial report showing ticket receipts, payment-gateway charges, itemised expenses with supporting receipts, the closing balance and each organiser's share. ${partnerName} may raise any objection in writing within seven (7) days of receiving the report. Undisputed shares shall be settled by bank transfer or UPI; disputed items are resolved under Clause 12.`,
+            `3.6 Gateway Charges & Taxes: Ticket payments are collected only through the official CSC Circle checkout. Payment-gateway charges are treated as an event expense. Each party is responsible for its own tax obligations on the share it receives, including any tax deducted at source.`,
+            `3.7 Attendee Refunds: Ticket fees are refunded only if the event is cancelled by the organisers and not rescheduled, or by joint written decision of the organisers. Refunds are made to the original payment method, and any gateway charge that cannot be recovered is treated as an event expense. No refund is due for non-attendance.`,
           ],
         },
         {
           heading: "4. Attendee Data Governance, Privacy & Cryptographic Verification",
           clauses: [
-            `4.1 Master Registry & DPDP Act Compliance: All attendee registrations, UPI payment verifications, and cryptographic QR check-in logs processed via CSC Circle remain protected under the Digital Personal Data Protection Act, 2023 (DPDP Act).`,
+            `4.1 Master Registry & DPDP Act Compliance: All attendee registrations, payment verifications, and cryptographic QR check-in logs processed via CSC Circle remain protected under the Digital Personal Data Protection Act, 2023 (DPDP Act).`,
             `4.2 Aggregate Metrics vs. Personal Data: CSC shall provide ${partnerName} with aggregate attendance demographics (attendance count, industry breakdown, founder percentage). Personal phone numbers and emails shall only be transferred if attendees have explicitly opted in during registration.`,
           ],
         },
@@ -888,6 +893,7 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
             `6.1 Force Majeure & Good-Faith Rescheduling: Neither party shall be liable for failure to conduct the event due to extreme weather, natural disasters, municipal restrictions, or civic emergencies. In such event, both parties agree to reschedule within forty-five (45) days.`,
             `6.2 Mutual Property & Injury Indemnity: Each party shall be responsible for its own staff, contractors, and on-ground property, indemnifying the other against gross negligence or wilful misconduct occurring on the premises.`,
             `6.3 Third-Party Disclaimers: Neither party assumes liability for personal items lost, stolen, or damaged during on-ground attendance.`,
+            `6.4 Costs on Cancellation: If the event is cancelled and not rescheduled, expenses already incurred within the approved budget and supported by receipts shall be met first from ticket receipts after refunds, and any shortfall shall be borne by the organisers in the same proportion in which revenue would have been shared.`,
           ],
         },
         {
@@ -901,7 +907,53 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
           heading: "8. Active Term, Electronic Execution & Governing Law",
           clauses: [
             `8.1 Term of Agreement: Valid for ${duration}, concluding upon final post-event audit wrap-up and reconciliation of event assets.`,
-            `8.2 Electronic Execution under Section 10A of IT Act, 2000: Executed electronically under Section 10A of the Information Technology Act, 2000, governed by the laws of India, with exclusive jurisdiction in Coimbatore, Tamil Nadu.`,
+            `8.2 Electronic Execution under Section 10A of IT Act, 2000: Executed electronically under Section 10A of the Information Technology Act, 2000, governed by the laws of India and, subject to Clause 12.4, with exclusive jurisdiction in the courts at Coimbatore, Tamil Nadu.`,
+          ],
+        },
+        {
+          heading: "9. Relationship of the Parties, Authority & Non-Exclusivity",
+          clauses: [
+            `9.1 Independent Organisations: The parties are independent organisations. Nothing in this Agreement creates a partnership, joint venture, agency, franchise or employment relationship, and no party may bind another party or incur a liability on its behalf except as expressly agreed in writing.`,
+            `9.2 Authority to Sign: ${input.recipientName} confirms that they are authorised to sign for ${partnerName} and that ${partnerName} has obtained every approval required by its own governing body or parent body (for a Rotaract club, its club board and any applicable district requirements). CSC confirms the same for its signatory.`,
+            `9.3 Non-Exclusivity: This Agreement does not restrict any party from organising or supporting other events, either alone or with others.`,
+          ],
+        },
+        {
+          heading: "10. Intellectual Property, Logos, Media & Publicity",
+          clauses: [
+            `10.1 Limited Logo Licence: Each party grants the others a non-exclusive, royalty-free, revocable licence to use its name and logo solely to promote this event, without alteration and in line with its brand guidelines. The licence ends when the event wrap-up is complete, save for archival event recaps.`,
+            `10.2 Approval of Co-Branded Material: Material carrying a party's name or logo shall be shared with that party before publication. Approval by message is sufficient. For digital posts, publication may proceed if no objection is raised within twenty-four (24) hours; printed material requires express approval.`,
+            `10.3 Photography & Recording: The event may be photographed or recorded, and attendees shall be informed at registration or at the venue. Event images may be used for recaps and promotion with fair credit to the organisers. Attendee images shall not be sold, and takedown requests from attendees shall be honoured promptly.`,
+            `10.4 Ownership: Each party retains ownership of its own brand, content and materials. Collateral created jointly for the event may be used by each organiser for non-commercial recap and portfolio purposes.`,
+          ],
+        },
+        {
+          heading: "11. Confidentiality & Public Communications",
+          clauses: [
+            `11.1 Confidential Information: Budgets, financial reports, attendee information and non-public discussions shall be used only for the purposes of this event and shall not be disclosed to third parties without the other parties' consent, except where required by law.`,
+            `11.2 Public Statements: No party shall make a public statement on behalf of another party, or announce a sponsor, speaker or guest as a joint commitment, without the written consent of the parties concerned.`,
+            `11.3 Survival: This Clause 11 continues for two (2) years after the event.`,
+          ],
+        },
+        {
+          heading: "12. Performance, Default, Termination & Dispute Resolution",
+          clauses: [
+            `12.1 Commitment to Assigned Tasks: Each party shall complete the tasks assigned to it in the agreed event plan. A task assigned to a party shall not be reassigned, reduced or withdrawn without the prior written consent of the other parties.`,
+            `12.2 Notice & Cure: If a party fails to perform a material obligation, the other party may give written notice. The defaulting party shall remedy the failure within five (5) days, or sooner where the event is less than seven (7) days away.`,
+            `12.3 Termination: A party may terminate this Agreement by written notice if a default is not remedied under Clause 12.2, or if the event is cancelled. On termination, costs incurred up to that date are settled under Clause 3, and Clauses 3, 4, 10, 11, 12 and 13 continue to apply.`,
+            `12.4 Dispute Resolution: The parties shall first try to resolve any dispute through discussion between their authorised representatives for fifteen (15) days. Failing that, the dispute shall be referred to a sole arbitrator appointed by mutual consent under the Arbitration and Conciliation Act, 1996, with the seat at Coimbatore and proceedings in English. The courts at Coimbatore have exclusive jurisdiction for interim relief and for enforcing an award.`,
+          ],
+        },
+        {
+          heading: "13. General Provisions & Notices",
+          clauses: [
+            `13.1 Entire Agreement: This Agreement, together with the agreed event plan, is the entire understanding of the parties about the event and replaces earlier discussions and messages on the same subject.`,
+            `13.2 Amendments: Any change must be in writing and accepted by all parties, including by electronic acceptance.`,
+            `13.3 Assignment: No party may assign or transfer its rights or obligations under this Agreement without the written consent of the others.`,
+            `13.4 Severability & Waiver: If any provision is held unenforceable, the rest of the Agreement continues in force. A failure to enforce a right is not a waiver of that right.`,
+            `13.5 Notices: Notices shall be in writing and sent by email to ${input.recipientEmail} for ${partnerName}, and to coimbatorestartupcommunity@gmail.com for CSC, or to another address notified in writing.`,
+            `13.6 Counterparts & Electronic Records: Each party's electronic signature is a counterpart, and together they form one agreement. The signing record (timestamp, IP address and document hash) is admissible as evidence of execution.`,
+            `13.7 Stamp Duty: Any stamp duty payable on this Agreement under applicable law shall be borne equally by the parties.`,
           ],
         },
       ];

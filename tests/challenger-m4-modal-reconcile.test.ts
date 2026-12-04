@@ -506,7 +506,7 @@ describe("Milestone M4 Challenger: UI Modal State Machine & Admin Manual Reconci
         });
 
         expect(screen.queryByText(/View and Download Event Pass/i)).not.toBeInTheDocument();
-        expect(screen.queryByText(/Go to Member Passes/i)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Go to Profile Passes/i)).not.toBeInTheDocument();
         expect(screen.queryByText("Google Cal")).not.toBeInTheDocument();
         expect(screen.queryByText("Download .ics")).not.toBeInTheDocument();
       });
@@ -552,7 +552,7 @@ describe("Milestone M4 Challenger: UI Modal State Machine & Admin Manual Reconci
         expect(screen.getByText("Payment Successful!")).toBeInTheDocument();
         expect(screen.getByText("Google Cal")).toBeInTheDocument();
         expect(screen.getByText("Download .ics")).toBeInTheDocument();
-        expect(screen.getByText(/Go to Member Passes/i)).toBeInTheDocument();
+        expect(screen.getByText(/Go to Profile Passes/i)).toBeInTheDocument();
       });
     });
 

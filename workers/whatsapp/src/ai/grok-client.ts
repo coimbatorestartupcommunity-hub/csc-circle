@@ -43,7 +43,7 @@ export async function callAIModel(
       ? "https://api.groq.com/openai/v1/chat/completions"
       : "https://api.x.ai/v1/chat/completions";
 
-    let rawModel =
+    const rawModel =
       options?.model ||
       process.env.GROK_MODEL ||
       process.env.GROQ_MODEL ||
@@ -147,7 +147,12 @@ async function callModalFallback(
     clearTimeout(timer);
 
     if (res.ok) {
-      const data = (await res.json()) as any;
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+        text?: string;
+        output?: string;
+        response?: string;
+      } | null;
       const reply =
         data?.choices?.[0]?.message?.content ||
         data?.text ||
@@ -181,9 +186,10 @@ function generateContextualFallback(messages: ChatMessage[]): string {
   // 1. Detect Pure Tamil (Tamil script unicode)
   const isPureTamil = /[\u0B80-\u0BFF]/.test(lastUserMessage);
 
-  // 2. Detect Tanglish (Tamil words written in English letters)
+  // 2. Tanglish (Tamil words in English letters). Tamil-script input is also answered in Tanglish:
+  //    the agent only ever replies in English or Tanglish.
   const isTanglish =
-    !isPureTamil &&
+    isPureTamil ||
     /\b(vanakkam|epadi|eppadi|enge|engae|theriyuma|enna|solunga|sollunga|nandri|iruka|irukeenga|irukinga|panlam|pannalam|panna|venum|kedaikuma|bro|thala|machan|nanba|kooda|unga|namba|romba|aachu|aagala|sollu|paaru|paru|edhavadhu|eppovum|eppa|eppo|yar|yaaru|theriyum)\b/i.test(lower);
 
   // Intent: User asking for their name or previous identity in conversation
@@ -201,9 +207,6 @@ function generateContextualFallback(messages: ChatMessage[]): string {
       const match = m.content.match(/(?:i am|my name is|im|i'm|naan|nan|this is)\s+([A-Za-z\u0B80-\u0BFF\s]+)/i);
       if (match && match[1]) {
         const detectedName = match[1].trim().split(/\s+/)[0];
-        if (isPureTamil) {
-          return `நீங்கள் *${detectedName}*! உங்களுடன் இணைந்திருப்பதில் மகிழ்ச்சி. நான் உங்களுக்கு எவ்வாறு உதவ முடியும்?`;
-        }
         if (isTanglish) {
           return `Neenga *${detectedName}*! Ungakooda connect panradhula romba happy bro. Enna help venum sollunga?`;
         }
@@ -237,27 +240,6 @@ function generateContextualFallback(messages: ChatMessage[]): string {
     (lower.includes("community") && (lower.includes("info") || lower.includes("tell") || lower.includes("know") || lower.includes("explain")));
 
   if (isCommunityQuery) {
-    if (isPureTamil) {
-      return `*கோயம்புத்தூர் ஸ்டார்ட்அப் கம்யூனிட்டி (CSC Circle)* ✨
-
-📌 *ஒரே வரி குறிக்கோள் (Tagline)*:
-*“${CSC_IDENTITY.tagline}”*
-
-🎯 *எங்கள் நோக்கம் & செயல்பாடுகள்*:
-${CSC_IDENTITY.description}
-
-🚀 *முக்கிய நோக்கங்கள்*:
-${CSC_IDENTITY.mission}
-
-🌐 *முக்கிய இணைப்புகள்*:
-• *நிகழ்வுகள்*: https://csc.logicintelligencetechnologies.in/events
-• *ஸ்டார்ட்அப் பட்டியல்*: https://csc.logicintelligencetechnologies.in/directory
-• *உறுப்பினர் பதிவு*: https://csc.logicintelligencetechnologies.in/join (5 நிமிடங்களில் உடனடி அனுமதி)
-• *WhatsApp குழு*: ${CSC_COMMUNITY_CONTACTS.whatsappGroup}
-
-உங்களுக்கு வேறு என்ன விவரங்கள் தேவை? தயங்காமல் கேளுங்கள்!`;
-    }
-
     if (isTanglish) {
       return `*Coimbatore Startup Community (CSC Circle)* ✨
 
@@ -313,15 +295,6 @@ How can I assist you with your startup journey today?`;
 
   if (isFounderQuery) {
     const leader = CSC_LEADERSHIP.founder;
-    if (isPureTamil) {
-      return `*CSC Circle நிறுவனர் (Founder)*:
-👤 *${leader.name}*
-• *பொறுப்பு*: ${leader.roleTitle}
-• *கூடுதல் நிறுவனம்*: ${leader.additionalRole}
-• *செயல்பாடு*: ${leader.responsibility}
-
-🌐 இணையதளம்: ${CSC_IDENTITY.portalUrl}`;
-    }
     if (isTanglish) {
       return `*CSC Circle Founder*:
 👤 *${leader.name}*
@@ -349,13 +322,6 @@ How can I assist you with your startup journey today?`;
 
   if (isCoFounderQuery) {
     const leader = CSC_LEADERSHIP.cofounder;
-    if (isPureTamil) {
-      return `*CSC Circle இணை நிறுவனர் (Co-Founder)*:
-👤 *${leader.name}*
-• *பொறுப்பு*: ${leader.roleTitle}
-• *கூடுதல் நிறுவனம்*: ${leader.additionalRole}
-• *செயல்பாடு*: ${leader.responsibility}`;
-    }
     if (isTanglish) {
       return `*CSC Circle Co-Founder*:
 👤 *${leader.name}*
@@ -382,14 +348,6 @@ How can I assist you with your startup journey today?`;
 
   if (isCTOQuery) {
     const leader = CSC_LEADERSHIP.cto;
-    if (isPureTamil) {
-      return `*CSC Circle தலைமை தொழில்நுட்ப அதிகாரி (CTO) & Technical Partner*:
-👤 *${leader.name}*
-• *பொறுப்பு*: ${leader.roleTitle}
-• *நிறுவனம்*: ${leader.additionalRole}
-• *செயல்பாடு*: ${leader.responsibility}
-• *தொழில்நுட்ப பங்குதாரர்*: ${CSC_TECHNICAL_PARTNER.name} (${CSC_TECHNICAL_PARTNER.url})`;
-    }
     if (isTanglish) {
       return `*CSC Circle CTO & Technical Partner*:
 👤 *${leader.name}*
@@ -505,15 +463,6 @@ Technical Partner: *${CSC_TECHNICAL_PARTNER.name}* (${CSC_TECHNICAL_PARTNER.url}
     lower.includes("வாட்ஸ்அப் குழு");
 
   if (isWhatsAppGroupQuery) {
-    if (isPureTamil) {
-      return `*CSC Circle அதிகாரப்பூர்வ WhatsApp குழுவில் இணைய*:
-🔗 ${CSC_COMMUNITY_CONTACTS.whatsappGroup}
-
-💡 *புதிய உறுப்பினர்களுக்கான வழிகாட்டுதல்*:
-1. குழுவில் இணைந்தவுடன் உங்களையும் உங்கள் ஸ்டார்ட்அப் நிறுவனத்தையும் அறிமுகப்படுத்துங்கள்.
-2. மற்ற நிறுவனர்களுடன் கலந்துரையாடி ஆலோசனைகளைப் பெறுங்கள்.
-3. புதிய வாய்ப்புகள் மற்றும் கூட்டணிகளைப் பகிர்ந்து பயன் பெறுங்கள்! ✨`;
-    }
     if (isTanglish) {
       return `*Join Official CSC Community WhatsApp Group*:
 🔗 ${CSC_COMMUNITY_CONTACTS.whatsappGroup}
@@ -608,9 +557,6 @@ We welcome your questions, feedback, and collaboration proposals!`;
     lower.includes("ஈவென்ட்") ||
     lower.includes("மீட்டப்")
   ) {
-    if (isPureTamil) {
-      return "வணக்கம்! கோயம்புத்தூர் ஸ்டார்ட்அப் கம்யூனிட்டியின் (CSC Circle) அடுத்த நிகழ்வுகள் மற்றும் மீட்டப்களைப் பற்றி அறிய விரும்புகிறீர்களா?\n\nநமது வரவிருக்கும் நிகழ்வுகளைக் காண மற்றும் பதிவு செய்ய:\n🔗 https://csc.logicintelligencetechnologies.in/events\n\nவேறு ஏதேனும் விவரங்கள் தேவைப்பட்டால் தயங்காமல் கேளுங்கள்! ✨";
-    }
     if (isTanglish) {
       return "Vanakkam! CSC Circle oda upcoming events & meetups pathi therinjika virumbureengala? Scheduled events paaka and pass book panna:\n🔗 https://csc.logicintelligencetechnologies.in/events\n\nSpecific event pathi info venumna kooda sollunga, naan guide panren! ✨";
     }
@@ -625,9 +571,6 @@ We welcome your questions, feedback, and collaboration proposals!`;
     lower.includes("card") ||
     lower.includes("id")
   ) {
-    if (isPureTamil) {
-      return "வணக்கம்! CSC Circle உறுப்பினர் அட்டை (Membership Card) மற்றும் நிலையை சரிபார்க்க விரும்புகிறீர்களா?\n\nஉறுப்பினர் அடையாள அட்டைக்கான அங்கீகாரம் 5 நிமிடங்களுக்குள் தானாகவே செயல்படுத்தப்படுகிறது.\n\n• உங்கள் கணக்கின் நிலையை அல்லது டிஜிட்டல் கார்டைப் பார்க்க:\n🔗 https://csc.logicintelligencetechnologies.in/member/card\n• புதிய உறுப்பினராக இணைய:\n🔗 https://csc.logicintelligencetechnologies.in/join\n\nஏற்கனவே விண்ணப்பித்திருந்தால், உங்கள் மின்னஞ்சல் முகவரியை அனுப்பவும்.";
-    }
     if (isTanglish) {
       return "Vanakkam! CSC Circle membership claim panna & digital pass paaka virumbureengala? Membership claims 5 mins kula automatically approve aagidum.\n\n• Unga pass/card paaka: https://csc.logicintelligencetechnologies.in/member/card\n• New member apply panna: https://csc.logicintelligencetechnologies.in/join\n\nAlready apply pannirundha unga registered email address share pannunga, verify pannikalam!";
     }
@@ -640,9 +583,6 @@ We welcome your questions, feedback, and collaboration proposals!`;
     lower.includes("directory") ||
     lower.includes("நிறுவனம்")
   ) {
-    if (isPureTamil) {
-      return "வணக்கம்! கோயம்புத்தூர் ஸ்டார்ட்அப் நிறுவனங்களின் விபரங்களை ஆராய விரும்புகிறீர்களா?\n\n• முழு ஸ்டார்ட்அப் பட்டியல்:\n🔗 https://csc.logicintelligencetechnologies.in/directory\n• உங்கள் நிறுவனத்தை சேர்க்க:\n🔗 https://csc.logicintelligencetechnologies.in/profile/startups/new";
-    }
     if (isTanglish) {
       return "Vanakkam! Coimbatore startup directory & founders list paaka virumbureengala?\n\n• Full Startup Directory: https://csc.logicintelligencetechnologies.in/directory\n• Unga startup-ah list panna: https://csc.logicintelligencetechnologies.in/profile/startups/new";
     }
@@ -650,10 +590,6 @@ We welcome your questions, feedback, and collaboration proposals!`;
   }
 
   // General Greetings
-  if (isPureTamil) {
-    return "வணக்கம்! கோயம்புத்தூர் ஸ்டார்ட்அப் கம்யூனிட்டிக்கு (CSC Circle) உங்களை அன்போடு வரவேற்கிறோம். ✨\n\nஉங்களுக்கு என்ன உதவி வேண்டும்? வரவிருக்கும் நிகழ்வுகள், உறுப்பினர் சேர்க்கை, ஸ்டார்ட்அப் பட்டியல் அல்லது கம்யூனிட்டி வழிகாட்டிகள் எதுவாக இருந்தாலும் சொல்லுங்கள், உடனடியாக உதவுகிறேன்!\n\n🌐 இணையதளம்: https://csc.logicintelligencetechnologies.in";
-  }
-
   if (isTanglish) {
     return "Vanakkam! Welcome to Coimbatore Startup Community (CSC Circle)! ✨\n\nUngaluku enna help venum? Upcoming events, membership claim, startup directory and ecosystem updates pathi therinjikkanuma? Sollunga, immediately help panren!\n\n🌐 Website: https://csc.logicintelligencetechnologies.in";
   }

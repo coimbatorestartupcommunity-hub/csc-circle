@@ -55,7 +55,7 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
           const waText = [
             "✅ *Mobile Number Verified Successfully!*",
             "",
-            `வணக்கம் *${displayName}*! Your mobile number *+${e164}* has been verified on *Coimbatore Startup Community (CSC)*.`,
+            `Vanakkam *${displayName}*! Your mobile number *+${e164}* has been verified on *Coimbatore Startup Community (CSC)*.`,
             "",
             "🎉 *Unga mobile number verify aayiruchu!*",
             "Now your founder profile is fully unlocked with:",
@@ -109,7 +109,7 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
             badgeText: "MOBILE VERIFICATION CONFIRMED ✦",
             headline: "Mobile Number Verified",
             headlineItalic: "Successfully",
-            greeting: `வணக்கம் ${displayName},`,
+            greeting: `Vanakkam ${displayName},`,
             body: `<p>Unga mobile number <strong>+${e164}</strong> has been successfully verified on <strong>Coimbatore Startup Community (CSC)</strong>.</p><p>Your account is now authenticated with 30-second rapid OTP login, instant WhatsApp event tickets & RSVPs, and Coimbatore Startup Community Membership ID Card access.</p>`,
             polaroidCaption: "CSC Verified Member Network",
             thumbtackNote: "Verified members receive real-time WhatsApp ticket delivery and priority entry at all CSC roundtables.",
@@ -168,7 +168,7 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
             channel: "in_app",
             type: "account",
             recipient_user_id: userId,
-            title: "Mobile Number Verified (வெற்றிகரமாக உறுதியானது)",
+            title: "Mobile Number Verified",
             message: "Unga mobile number verify aayiruchu. Your phone number is now linked for instant WhatsApp event passes, Digital ID card access, and priority notifications.",
             action_url: "/profile",
             status: "available",
@@ -231,8 +231,8 @@ export async function sendUnverifiedPhoneReminder(userId: string, name?: string 
         channel: "in_app",
         type: "account",
         recipient_user_id: userId,
-        title: "Verify Your Mobile Number (முக்கியமானது)",
-        message: `வணக்கம் ${displayName}! Verify your phone number with 30s OTP to unlock instant WhatsApp event tickets, Coimbatore Startup Community Membership ID Card, and priority community updates.`,
+        title: "Verify Your Mobile Number",
+        message: `Vanakkam ${displayName}! Verify your phone number with 30s OTP to unlock instant WhatsApp event tickets, Coimbatore Startup Community Membership ID Card, and priority community updates.`,
         action_url: "/profile/settings",
         status: "available",
         delivered_at: new Date().toISOString(),
@@ -272,7 +272,7 @@ export async function backfillPhoneVerificationNotifications() {
     const consent = (p.consent as Record<string, unknown>) || {};
     const isVerified = Boolean(
       consent.phone_verified ||
-      (p as any).phone_verified ||
+      (p as { phone_verified?: boolean | null }).phone_verified ||
       (p.whatsapp && p.whatsapp.trim().length >= 10)
     );
 
@@ -291,7 +291,7 @@ export async function backfillPhoneVerificationNotifications() {
     totalProfiles: profiles.length,
     verifiedCount: verifiedMembers.length,
     unverifiedCount: unverifiedMembers.length,
-    verifiedDispatches: [] as Array<{ id: string; name: string; phone: string; email: string; results: any }>,
+    verifiedDispatches: [] as Array<{ id: string; name: string; phone: string; email: string; results: unknown }>,
     reminderDispatches: [] as Array<{ id: string; name: string; success: boolean }>,
   };
 

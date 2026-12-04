@@ -9,6 +9,7 @@ import {
   type PublicAgreementView,
 } from "@/components/agreements/agreement-signing-client";
 import { SigningFooter } from "@/components/agreements/signing-footer";
+import { nowMs } from "@/lib/time";
 
 export const metadata: Metadata = {
   title: "Digital Agreement — CSC Circle",
@@ -51,7 +52,7 @@ export default async function SignAgreementPage({
   const isExpired =
     ((row.status as string) === "sent" || row.status === "opened") &&
     row.expires_at &&
-    new Date(row.expires_at).getTime() < Date.now();
+    new Date(row.expires_at).getTime() < nowMs();
 
   const partnerLogoBuffer = row.partner_logo_path
     ? await downloadPartnerLogo(row.partner_logo_path)

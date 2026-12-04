@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { Container } from "@/components/common/container";
 import { QrCheckInClient } from "@/components/events/qr-check-in-client";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { nowMs } from "@/lib/time";
 
 export const instant = false;
 
@@ -34,7 +35,7 @@ export default async function GoogleMeetCheckInPage({
   const eventStartsAt = "2026-11-22T15:00:00+05:30";
   const startsAtMs = new Date(eventStartsAt).getTime();
   const ONE_HOUR_MS = 60 * 60 * 1000;
-  const isEarlyLocked = test !== "1" && startsAtMs > 0 && Date.now() < startsAtMs - ONE_HOUR_MS;
+  const isEarlyLocked = test !== "1" && startsAtMs > 0 && nowMs() < startsAtMs - ONE_HOUR_MS;
 
   return (
     <section className="py-10 sm:py-14">

@@ -90,8 +90,8 @@ export default async function AdminCollaborationsPage() {
         };
       });
 
-      proposals = (data ?? []).map((p: any) => {
-        const h = (p.highlights as Record<string, any>) || {};
+      proposals = (data ?? []).map((p) => {
+        const h = (p.highlights as Record<string, string | undefined> | null) || {};
         return {
           id: String(p.id),
           slug: p.slug,

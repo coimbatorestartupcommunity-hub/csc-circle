@@ -1,3 +1,4 @@
+import { hasCronSecret } from "@/lib/internal/cron-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatBiWeeklyCommunityPulse } from "@/lib/services/community-pulse";
 import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
@@ -7,18 +8,7 @@ import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
 export const maxDuration = 300;
 
 function verifyAuth(request: Request): boolean {
-  if (request.headers.get("x-vercel-cron")) return true;
-
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret && cronSecret.length >= 16) {
-    const authHeader = request.headers.get("authorization") ?? "";
-    if (authHeader === `Bearer ${cronSecret}`) return true;
-  }
-
-  const customSecret = request.headers.get("x-cron-secret") ?? "";
-  if (cronSecret && customSecret === cronSecret) return true;
-
-  return false;
+  return hasCronSecret(request, [{ value: process.env.CRON_SECRET, minLength: 16 }], ["x-cron-secret"]);
 }
 
 export async function GET(request: Request) {
@@ -63,7 +53,7 @@ export async function GET(request: Request) {
     const nowIso = new Date().toISOString();
 
     for (const r of recipients) {
-      void triggerViaSocketFlow("phone_otp_requested" as any, {
+      void triggerViaSocketFlow("phone_otp_requested", {
         type: "community_pulse_broadcast",
         phone: r.phone,
         name: r.name,

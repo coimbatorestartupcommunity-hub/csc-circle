@@ -71,6 +71,14 @@ export default async function PaidEventRegistrationsPage({ params }: { params: P
                 confirmedCount={confirmedCount}
               />
             ) : null}
+            {can(ctx, "payments.verify") ? (
+              <Link
+                href={`/admin/events/${eventId}/finance`}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl border border-brand-border bg-white px-3.5 text-xs font-semibold text-brand-ink shadow-2xs transition hover:bg-brand-cloud"
+              >
+                Finance &amp; report
+              </Link>
+            ) : null}
             <Link
               href={`/api/admin/events/registrations/export?event=${eventId}`}
               className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl border border-brand-border bg-white px-3.5 text-xs font-semibold text-brand-ink shadow-2xs transition hover:bg-brand-cloud"

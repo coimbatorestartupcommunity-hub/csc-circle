@@ -158,16 +158,15 @@ describe("CSC Circle WhatsApp Strategic Roadmap Features (v2.1.0)", () => {
       expect(menu).toContain("4️⃣ *Suggest an Event Idea / Feedback*");
       expect(menu).toContain("5️⃣ *Official Community Group*");
       expect(menu).toContain("6️⃣ *Human Support & Organizers*");
-      expect(menu).toContain("🚀 *Connect • Build • Grow*");
+      expect(menu).toContain("*Connect • Build • Grow*");
     });
 
-    it("renders the interactive menu in Tamil (தமிழ்)", () => {
-      const menuTa = formatQuickMenu("ta");
-      expect(menuTa).toContain("விரைவு வழிகாட்டி");
-      expect(menuTa).toContain("நிகழ்வுகள் & கூட்டங்கள்");
-      expect(menuTa).toContain("டிஜிட்டல் அடையாள அட்டை");
-      expect(menuTa).toContain("தொழில்முனைவோர் இணைப்பு");
-      expect(menuTa).toContain("அதிகாரப்பூர்வ வாட்ஸ்அப் குழு");
+    it("renders the interactive menu in English and Tanglish only, never in Tamil script", () => {
+      for (const lang of ["en", "tanglish"] as const) {
+        const menu = formatQuickMenu(lang);
+        expect(menu).toContain("*Connect • Build • Grow*");
+        expect(menu).not.toMatch(/[\u0B80-\u0BFF]/);
+      }
     });
 
     it("responds to MENU command via incoming processor", async () => {
@@ -300,17 +299,12 @@ describe("CSC Circle WhatsApp Strategic Roadmap Features (v2.1.0)", () => {
       // 4. Survey link with ignore notice if already submitted
       expect(pulse).toContain("https://csc.logicintelligencetechnologies.in/survey/member-onboarding");
       expect(pulse).toContain("If you have already completed this survey, please feel free to disregard this link!");
-      expect(pulse).toContain("🚀 *Connect • Build • Grow*");
+      expect(pulse).toContain("*Connect • Build • Grow*");
     });
 
-    it("contains all 4 components in natural Tamil (தமிழ்)", () => {
-      const pulseTa = formatBiWeeklyCommunityPulse("ta");
-      expect(pulseTa).toContain("இருவார கம்யூனிட்டி செக்-இன்");
-      expect(pulseTa).toContain("இந்த மாதம் உங்கள் புதிய சாதனைகள் அல்லது வெளியீடுகள் என்ன?");
-      expect(pulseTa).toContain("சவால்கள் அல்லது தடைகள் உள்ளதா?");
-      expect(pulseTa).toContain("IDEA <உங்கள் யோசனை>");
-      expect(pulseTa).toContain("https://csc.logicintelligencetechnologies.in/survey/member-onboarding");
-      expect(pulseTa).toContain("ஏற்கனவே நீங்கள் இந்தப் படிவத்தைப் பூர்த்தி செய்திருந்தால், தயவுசெய்து இந்த இணைப்பைத் தவிர்க்கவும்");
+    it("never renders the community pulse in Tamil script", () => {
+      expect(formatBiWeeklyCommunityPulse("en")).not.toMatch(/[\u0B80-\u0BFF]/);
+      expect(formatBiWeeklyCommunityPulse("tanglish")).not.toMatch(/[\u0B80-\u0BFF]/);
     });
 
     it("contains all 4 components in conversational Tanglish", () => {
@@ -335,14 +329,15 @@ describe("CSC Circle WhatsApp Strategic Roadmap Features (v2.1.0)", () => {
   });
 
   describe("Feature 6: Voice Note Handling Constraint (No Whisper / Zero OpenAI Cost)", () => {
-    it("politely refuses voice messages in English and Tamil without consuming Whisper tokens", async () => {
+    it("politely refuses voice messages in English and Tanglish without consuming Whisper tokens", async () => {
       const reply = await processInboundWhatsAppMessage(
         { from: "917550067712@c.us", type: "ptt", mimetype: "audio/ogg; codecs=opus" },
         mockMessenger
       );
-      expect(reply).toContain("Voice Note Received / குரல் பதிவு வந்துள்ளது");
+      expect(reply).toContain("Voice Note Received");
       expect(reply).toContain("processes text-based messages only");
-      expect(reply).toContain("குரல் பதிவுகளைக் கேட்க இயலாது");
+      expect(reply).toContain("voice notes-a kekka mudiyaadhu");
+      expect(reply).not.toMatch(/[\u0B80-\u0BFF]/);
       expect(mockMessenger.sendTextMessage).toHaveBeenCalledTimes(1);
     });
   });

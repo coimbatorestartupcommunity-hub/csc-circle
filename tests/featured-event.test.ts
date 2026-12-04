@@ -1,0 +1,59 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+import {
+  answerFeaturedEventQuestion,
+  featuredEventHighlight,
+  featuredEventPromptSection,
+  isFeaturedEventActive,
+} from "../src/lib/services/featured-event";
+
+const before = new Date("2026-12-10T09:00:00+05:30");
+const after = new Date("2026-12-19T19:30:00+05:30");
+
+describe("featured event knowledge", () => {
+  it("is active until the event ends and hidden afterwards", () => {
+    expect(isFeaturedEventActive(before)).toBe(true);
+    expect(isFeaturedEventActive(after)).toBe(false);
+    expect(featuredEventHighlight("en", after)).toEqual([]);
+    expect(featuredEventPromptSection(after)).toBe("");
+    expect(answerFeaturedEventQuestion("tell me about the women networking meet", "en", after)).toBeNull();
+  });
+
+  it("states only confirmed facts, in English", () => {
+    const text = featuredEventHighlight("en", before).join("\n");
+    expect(text).toContain("Women Entrepreneurs Networking Meet");
+    expect(text).toContain("₹799");
+    expect(text).toContain("Living Room, Coimbatore");
+    expect(text).toContain("/events/women-entrepreneurs-networking-meet");
+  });
+
+  it("answers in English or Tanglish (Roman letters) and never in Tamil script, even when asked in Tamil", () => {
+    const tamil = /[\u0B80-\u0BFF]/;
+    const en = answerFeaturedEventQuestion("women event price", "en", before) ?? "";
+    const tanglish = answerFeaturedEventQuestion("rotaract event epdi register panradhu", "tanglish", before) ?? "";
+    expect(en).toContain("Organised by");
+    expect(tanglish).toContain("Register panna:");
+    expect(tanglish).toContain("₹799");
+    const all = [en, tanglish, featuredEventHighlight("en", before).join("\n"), featuredEventHighlight("tanglish", before).join("\n"), featuredEventPromptSection(before)].join("\n");
+    expect(all).not.toMatch(tamil);
+    expect(featuredEventPromptSection(before)).toMatch(/Never use Tamil script/);
+  });
+
+  it("tells the AI not to invent unannounced details", () => {
+    const prompt = featuredEventPromptSection(before);
+    expect(prompt).toMatch(/Never invent details/);
+    expect(prompt).toMatch(/refunds/);
+    expect(prompt).toContain("Rotaract Club of Coimbatore Texcity");
+    expect(prompt).toContain("She Builds Coimbatore");
+  });
+
+  it("answers event questions deterministically and says what is not announced", () => {
+    const en = answerFeaturedEventQuestion("What is the Rotaract women's event price?", "en", before)!;
+    expect(en).toContain("₹799");
+    expect(en).toMatch(/not been announced/);
+    expect(en).toContain("Powered by Logic Intelligence Technologies");
+    expect(answerFeaturedEventQuestion("how do I get a membership card", "en", before)).toBeNull();
+  });
+});

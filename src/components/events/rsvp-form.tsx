@@ -247,6 +247,7 @@ export function ConsultationForm() {
         if (stored) {
           const parsed = JSON.parse(stored);
           if (parsed?.reference) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate the saved submission from localStorage after mount (not available during SSR)
             setExistingSubmission(parsed);
           }
         }

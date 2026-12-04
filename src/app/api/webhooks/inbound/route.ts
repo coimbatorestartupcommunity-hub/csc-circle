@@ -106,7 +106,7 @@ export async function POST(request: Request) {
     console.log(`[inbound-webhook] Processing message from ${cleanSender}: "${text.slice(0, 60)}"`);
 
     // 1. Forward to viaSocket Flow
-    triggerViaSocketFlow("whatsapp_inbound_message" as any, {
+    triggerViaSocketFlow("whatsapp_inbound_message", {
       customerNumber: cleanSender,
       integratedNumber,
       text,

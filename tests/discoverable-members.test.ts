@@ -1,7 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { fetchDiscoverableMembers, fetchDiscoverableMember } from "@/lib/services/member/discoverable";
 
-describe("Discoverable Members Directory Service", () => {
+// Integration test against a real Supabase project: it needs server credentials and seeded members,
+// so it is skipped in hermetic runs (CI, fresh clones). Run with credentials in the environment to enable it.
+const hasLiveDatabase = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+
+describe.skipIf(!hasLiveDatabase)("Discoverable Members Directory Service (live database)", () => {
   it("fetches active discoverable members list with valid fields", async () => {
     const members = await fetchDiscoverableMembers({ limit: 10, offset: 0 });
     expect(Array.isArray(members)).toBe(true);

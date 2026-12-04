@@ -60,7 +60,7 @@ export default async function AdminEventsPage() {
         .or("status.eq.draft,title.ilike.%[Proposal]%")
         .order("created_at", { ascending: false });
 
-      eventProposals = (rawEvents ?? []).map((e: any) => {
+      eventProposals = (rawEvents ?? []).map((e) => {
         const desc = String(e.description || "");
         const organizerMatch = desc.match(/Organizer:\s*([^\n]+)/i);
         const orgMatch = desc.match(/Organization:\s*([^\n]+)/i);

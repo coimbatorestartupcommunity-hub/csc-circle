@@ -1,35 +1,19 @@
-import { timingSafeEqual } from "node:crypto";
+import { hasCronSecret } from "@/lib/internal/cron-auth";
 import { reconcilePayments } from "@/lib/payments/reconciler";
 
 export const maxDuration = 300;
 
 function verifyAuth(request: Request): boolean {
-  if (request.headers.get("x-vercel-cron")) return true;
-
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret && cronSecret.length >= 16) {
-    const authHeader = request.headers.get("authorization") ?? "";
-    if (authHeader === `Bearer ${cronSecret}`) return true;
-  }
-
-  const secret = process.env.CSC_PAYMENT_RECONCILE_SECRET || process.env.RECONCILIATION_CRON_SECRET;
-  if (!secret || secret.length < 32) return false;
-
-  const authHeader = request.headers.get("authorization") ?? "";
-  const expectedBearer = Buffer.from(`Bearer ${secret}`);
-  const suppliedBearer = Buffer.from(authHeader);
-  if (expectedBearer.length === suppliedBearer.length && timingSafeEqual(expectedBearer, suppliedBearer)) {
-    return true;
-  }
-
-  const customSecret = request.headers.get("x-reconcile-secret") ?? "";
-  const expectedSecret = Buffer.from(secret);
-  const suppliedSecret = Buffer.from(customSecret);
-  if (expectedSecret.length === suppliedSecret.length && timingSafeEqual(expectedSecret, suppliedSecret)) {
-    return true;
-  }
-
-  return false;
+  return hasCronSecret(
+    request,
+    [
+      // Vercel Cron (vercel.json) authenticates with the project's CRON_SECRET.
+      { value: process.env.CRON_SECRET, minLength: 16 },
+      // External 24x7 pinger (Render) uses the dedicated reconciliation secret.
+      { value: process.env.CSC_PAYMENT_RECONCILE_SECRET || process.env.RECONCILIATION_CRON_SECRET, minLength: 32 },
+    ],
+    ["x-reconcile-secret"],
+  );
 }
 
 export async function GET(request: Request) {

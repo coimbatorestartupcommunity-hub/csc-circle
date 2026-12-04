@@ -436,14 +436,17 @@ describe("Challenger M4.1: Adversarial Stress Testing (F17 & F18)", () => {
       });
 
       const links = getUpiAppLinks(upiUri);
-      const query = upiUri.slice("upi://pay?".length);
+      // App deep links carry the VPA unencoded (many UPI apps read pa= literally); the standard URI stays fully encoded.
+      const encodedQuery = upiUri.slice("upi://pay?".length);
+      const query = encodedQuery.replace(/pa=([^&]+)/, (_, vpa) => `pa=${decodeURIComponent(vpa)}`);
 
+      expect(upiUri).toContain("pa=payee%40axisbank");
       expect(links.standardUpi).toBe(upiUri);
       expect(links.gpay).toBe(`gpay://upi/pay?${query}`);
       expect(links.phonepe).toBe(`phonepe://pay?${query}`);
       expect(links.paytm).toBe(`paytmmp://pay?${query}`);
       expect(links.bhim).toBe(`bhim://pay?${query}`);
-      expect(links.androidIntent).toBe(`intent://pay?${query}#Intent;scheme=upi;end;`);
+      expect(links.androidIntent).toBe(`intent://pay?${encodedQuery}#Intent;scheme=upi;end;`);
 
       // Verify alias buildPaymentDeepLinks is identical
       const aliasLinks = buildPaymentDeepLinks(upiUri);

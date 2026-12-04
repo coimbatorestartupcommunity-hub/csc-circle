@@ -10,6 +10,7 @@ import { buildEventPassQrPayload } from "@/lib/member/qr";
 import { formatEventRange } from "@/lib/format";
 import { chooseNotificationRecipient } from "@/lib/notifications/recipients";
 import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
+import { buildEventReminderMessage, buildRegistrationConfirmedMessage } from "@/lib/notifications/whatsapp-event-messages";
 import { triggerViaSocketFlow } from "@/lib/services/viasocket";
 import type { Database } from "@/lib/supabase/database.types";
 type Job = Database["public"]["Tables"]["notifications"]["Row"];
@@ -269,7 +270,7 @@ export async function dispatchNotifications(batch = 15) {
                   whatsappMsg = [
                     "🎉 *Coimbatore Startup Community Membership ID Card Activated!*",
                     "",
-                    `வணக்கம் *${recipientName || "Founder"}*! Your Coimbatore Startup Community Membership ID Card is now active.`,
+                    `Vanakkam *${recipientName || "Founder"}*! Your Coimbatore Startup Community Membership ID Card is now active.`,
                     "",
                     "Your digital membership card is unlocked with:",
                     "• 🪪 Official CSC Digital ID Card with QR Door Pass",
@@ -283,6 +284,20 @@ export async function dispatchNotifications(batch = 15) {
                     "🌐 *Coimbatore Startup Community (CSC Circle)*",
                     "🤍 ⚙️ *Powered by Logic Intelligence Technologies*",
                   ].join("\n");
+                } else if (job.template_key === "EventConfirmed" || job.template_key === "EventReminder") {
+                  // Dedicated, professional WhatsApp copy for registration confirmation and reminders.
+                  const eventInput = {
+                    name: recipientName,
+                    eventTitle: String(payload.eventTitle || ""),
+                    dateRange: payload.startsAt && payload.endsAt ? formatEventRange(String(payload.startsAt), String(payload.endsAt)) : "",
+                    venue: [payload.venue, payload.location].filter((v) => typeof v === "string" && v).join(", "),
+                    reference: String(payload.reference || ""),
+                    email: recipient,
+                    isMember: Boolean(job.recipient_user_id),
+                  };
+                  whatsappMsg = job.template_key === "EventConfirmed"
+                    ? buildRegistrationConfirmedMessage(eventInput)
+                    : buildEventReminderMessage(eventInput);
                 } else {
                   whatsappMsg = `📢 *CSC Circle Notification: ${message.subject}*\n\n${cleanText}\n\n🌐 View in your account: https://csc.logicintelligencetechnologies.in/profile`;
                 }
@@ -295,7 +310,7 @@ export async function dispatchNotifications(batch = 15) {
                 });
 
                 // Mirror simultaneously to viaSocket Flow automation pipeline
-                triggerViaSocketFlow("email_notification_mirrored" as any, {
+                triggerViaSocketFlow("email_notification_mirrored", {
                   recipientEmail: recipient,
                   recipientPhone,
                   subject: message.subject,

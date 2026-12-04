@@ -46,6 +46,7 @@ export function InfrastructureHealthMonitor() {
   }, []);
 
   React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial health fetch on mount; the setState calls happen after the request resolves
     void fetchHealth(false);
     if (!autoRefresh) return;
     const interval = setInterval(() => {

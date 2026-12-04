@@ -116,7 +116,7 @@ export default async function MemberDashboard() {
 
   const isPhoneVerified = Boolean(
     (profile?.consent as Record<string, unknown> | undefined)?.phone_verified ||
-    (profile as any)?.phone_verified
+    (profile as { phone_verified?: boolean | null } | null)?.phone_verified
   );
 
   const isEmailVerified = Boolean(

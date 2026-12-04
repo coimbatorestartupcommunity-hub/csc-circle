@@ -76,7 +76,7 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
         const draft = JSON.parse(storedDraft);
         Object.keys(draft).forEach((key) => {
           if (draft[key] !== undefined && draft[key] !== null) {
-            setValue(key as any, draft[key], { shouldValidate: false });
+            setValue(key as keyof Values, draft[key], { shouldValidate: false });
           }
         });
       }
@@ -103,6 +103,7 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
     const emailParam = params.get("email");
 
     if (verifiedParam === "true" && guestIdParam && guestTokenParam) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read the email-verification result from the URL after mount
       setGuestVerificationId(guestIdParam);
       setGuestVerificationToken(guestTokenParam);
       if (emailParam) {

@@ -7,11 +7,15 @@ import {
 
 export const SYSTEM_NOTIFICATION_CONTACT_ID = "00000000-0000-0000-0000-000000000000";
 
-export const CSC_WHATSAPP_FOOTER = [
-  "🚀 *Connect • Build • Grow*",
-  "🌐 *Coimbatore Startup Community (CSC Circle)*",
-  "🤍 ⚙️ *Powered by Logic Intelligence Technologies*",
-].join("\n");
+// Single source of truth lives in community-pulse.ts (no server-only import there).
+export { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
+
+/** Template names defined in scripts/submit-whatsapp-templates.mjs. See isUsableTemplate() above. */
+export const SUBMITTED_TEMPLATES = new Set([
+  "csc_agreement_invite",
+  "csc_event_ticket_confirmed",
+  "csc_event_reminder",
+]);
 
 export interface WhatsAppNotificationPayload {
   recipientPhone: string;
@@ -132,8 +136,21 @@ export async function enqueueWhatsAppNotification(
           ? "phone_verification_success"
           : undefined);
 
+      // Templates submitted to Meta for review. Meta can silently drop a template that is
+      // still pending, so these are used ONLY once their name is listed in the
+      // MSG91_APPROVED_TEMPLATES env var (comma separated). Until then we send plain text,
+      // which is delivered inside WhatsApp's 24 hour customer-service window.
+      const approvedEnv = new Set(
+        (process.env.MSG91_APPROVED_TEMPLATES || "")
+          .split(",")
+          .map((n) => n.trim())
+          .filter(Boolean),
+      );
+      const isUsableTemplate = (name: string) =>
+        !UNAPPROVED_TEMPLATES.has(name) && (!SUBMITTED_TEMPLATES.has(name) || approvedEnv.has(name));
+
       const targetTemplate =
-        candidateTemplate && !UNAPPROVED_TEMPLATES.has(candidateTemplate)
+        candidateTemplate && isUsableTemplate(candidateTemplate)
           ? candidateTemplate
           : undefined;
 

@@ -5,8 +5,11 @@ import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
 import { sendMsg91WhatsAppTextMessage } from "@/lib/services/msg91";
 import { formatForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
 import { handleWhatsAppBooking } from "@/lib/services/whatsapp-booking";
+import { detectBookingIntent } from "@/lib/services/whatsapp-booking-intent";
+import { answerFeaturedEventQuestion, featuredEventHighlight, featuredEventPromptSection } from "@/lib/services/featured-event";
+import { isAcceptableAgentReply, containsTamilScript } from "@/lib/services/agent-language";
 
-export type SupportedLanguage = "en" | "ta" | "tanglish";
+export type SupportedLanguage = "en" | "tanglish";
 
 /**
  * Detects whether the user is typing in Pure Tamil script, Tanglish, or English.
@@ -14,9 +17,9 @@ export type SupportedLanguage = "en" | "ta" | "tanglish";
 export function detectLanguage(text: string): SupportedLanguage {
   if (!text) return "en";
 
-  // 1. Pure Tamil script Unicode range
+  // 1. Tamil script input: the agent replies in Tanglish (Tamil in English letters), never in Tamil script.
   if (/[\u0B80-\u0BFF]/.test(text)) {
-    return "ta";
+    return "tanglish";
   }
 
   // 2. Tanglish markers (Tamil phrases/words written in Latin script)
@@ -60,7 +63,7 @@ export async function routeInboundWhatsAppMessage(
       "",
       "Sorry, our automated WhatsApp agent cannot process voice or audio messages. Please send your message as text!",
       "",
-      "_மன்னிக்கவும், எங்கள் வாட்ஸ்அப் ஏஜென்டால் ஆடியோ செய்திகளைப் படிக்க முடியாது. தயவுசெய்து உங்கள் செய்தியை உரையாக (Text) அனுப்பவும்._",
+      "_Sorry, namma WhatsApp agent-ku voice notes-a purinjukka mudiyaadhu. Dhayavu seidhu ungal message-a text-a anuppunga._",
       "",
       CSC_WHATSAPP_FOOTER,
     ].join("\n");
@@ -79,17 +82,7 @@ export async function routeInboundWhatsAppMessage(
     // If it's a greeting ("hi", "hello", "hey", etc.), send the warm Welcome Message FIRST
     if (isGreeting) {
       const welcomeText =
-        lang === "ta"
-          ? [
-              "👋 *கோயம்புத்தூர் ஸ்டார்ட்அப் கம்யூனிட்டிக்கு அன்புடன் வரவேற்கிறோம்!*",
-              "",
-              "வணக்கம்! கோவையின் முன்னணி தொழில்முனைவோர் & பில்டர்கள் நெட்வொர்க்கான *CSC Circle*-க்கு உங்களை அன்புடன் வரவேற்கிறோம் 🚀",
-              "",
-              "இணை-நிறுவனர்களைக் கண்டறிய, வரவிருக்கும் நிகழ்வுகளை அறிய, உங்கள் டிஜிட்டல் உறுப்பினர் அடையாள அட்டையைப் பெற அல்லது யோசனைகளைப் பகிர — நாங்கள் உங்களுக்கு உதவத் தயாராக உள்ளோம்.",
-              "",
-              CSC_WHATSAPP_FOOTER,
-            ].join("\n")
-          : lang === "tanglish"
+        lang === "tanglish"
           ? [
               "👋 *Coimbatore Startup Community-ku Anbana Varaverpu!*",
               "",
@@ -115,39 +108,7 @@ export async function routeInboundWhatsAppMessage(
     }
 
     const navigationMenuText =
-      lang === "ta"
-        ? [
-            "🌟 *கோயம்புத்தூர் ஸ்டார்ட்அப் கம்யூனிட்டி*",
-            "🚀 *CSC Circle — அதிகாரப்பூர்வ விரைவு வழிகாட்டி*",
-            "",
-            "வணக்கம்! உடனடி தகவல்களைப் பெற கீழே உள்ள எண் அல்லது முக்கிய வார்த்தையை அனுப்பவும்:",
-            "",
-            "1️⃣ *நிகழ்வுகள்* (பதில்: *1* அல்லது */events*)",
-            "   அடுத்த ஆஃப்லைன் பவுண்டர் மீட்டிங் & மாஸ்டர்கிளாஸ் விவரங்கள்.",
-            "",
-            "2️⃣ *டிஜிட்டல் அடையாள அட்டை* (பதில்: *2* அல்லது */pass*)",
-            "   உறுப்பினர் கார்டு மற்றும் நிகழ்வு நுழைவு QR கோட்.",
-            "",
-            "3️⃣ *தொழில்முனைவோர் இணைப்பு* (பதில்: *3* அல்லது */match <துறை>*)",
-            "   கோவையின் ஸ்டார்ட்அப்கள் & இணை-நிறுவனர்கள் நெட்வொர்க்.",
-            "",
-            "4️⃣ *யோசனைகள் & தலைப்புகள்* (பதில்: *4* அல்லது */idea <யோசனை>*)",
-            "   அடுத்த நிகழ்வுக்கான தலைப்புகள் (தலைமைக் குழுவுக்குச் செல்லும்).",
-            "",
-            "5️⃣ *அதிகாரப்பூர்வ வாட்ஸ்அப் குழு* (பதில்: *5* அல்லது */community*)",
-            "   தலைமைக் குழு மற்றும் பவுண்டர்கள் குழுவில் இணைய.",
-            "",
-            "6️⃣ *நிர்வாகிகள் உதவி* (பதில்: *6* அல்லது */support*)",
-            "   ஒருங்கிணைப்பாளர்களுடன் நேரடியாகப் பேச.",
-            "",
-            "7️⃣ *கம்யூனிட்டி & குழு வழிகாட்டுதல்கள்* (பதில்: *7* அல்லது */rules*)",
-            "   அதிகாரப்பூர்வ வாட்ஸ்அப் குழு விதிகள் & நடத்தை நெறிமுறைகள்.",
-            "",
-            "ℹ️ *கட்டளைகள் வழிகாட்டி:* */help* என அனுப்பவும்.",
-            "",
-            CSC_WHATSAPP_FOOTER,
-          ].join("\n")
-        : lang === "tanglish"
+      lang === "tanglish"
         ? [
             "🌟 *COIMBATORE STARTUP COMMUNITY*",
             "🚀 *CSC Circle — Official Quick Navigation*",
@@ -228,28 +189,7 @@ export async function routeInboundWhatsAppMessage(
   // 3. Official Slash Commands & Help Menu
   if (/^(help|commands|cmd|\?)$/i.test(cmd)) {
     const replyText =
-      lang === "ta"
-        ? [
-            "📋 *CSC Circle அதிகாரப்பூர்வ கட்டளைகள் வழிகாட்டி*",
-            "",
-            "நீங்கள் எப்போது வேண்டுமானாலும் இந்த எண்கள் அல்லது கட்டளைகளை அனுப்பலாம்:",
-            "",
-            "• *1* அல்லது */events* — வரவிருக்கும் நிகழ்வுகள் & மாஸ்டர்கிளாஸ்",
-            "• *2* அல்லது */pass* — டிஜிட்டல் அடையாள அட்டை & QR பாஸ்",
-            "• *3* அல்லது */match <துறை>* — தொழில்முனைவோர் இணைப்பு",
-            "• *4* அல்லது */idea <யோசனை>* — தலைப்புகள் அல்லது பேச்சாளர் பரிந்துரை",
-            "• *5* அல்லது */community* — அதிகாரப்பூர்வ வாட்ஸ்அப் குழு",
-            "• *6* அல்லது */support* — நிர்வாகிகள் உதவி",
-            "• *7* அல்லது */rules* — கம்யூனிட்டி & வாட்ஸ்அப் குழு வழிகாட்டுதல்கள்",
-            "• */menu* — முதன்மை விரைவு வழிகாட்டி",
-            "• */pulse* — இருவார கம்யூனிட்டி செக்-இன்",
-            "• */help* — கட்டளைகள் வழிகாட்டி",
-            "",
-            "💡 *கேள்விகள் கேட்கலாம்:* எங்கள் கம்யூனிட்டி, தலைமை குழு அல்லது நிகழ்வுகள் பற்றி எதையும் நீங்கள் கேட்கலாம்!",
-            "",
-            CSC_WHATSAPP_FOOTER,
-          ].join("\n")
-        : lang === "tanglish"
+      lang === "tanglish"
         ? [
             "📋 *CSC Circle Official Commands Guide*",
             "",
@@ -266,7 +206,7 @@ export async function routeInboundWhatsAppMessage(
             "• */pulse* — Fortnightly Ecosystem Pulse",
             "• */help* — Indha Guide-ah paaka",
             "",
-            "💡 *Ask Me Anything:* Namma CSC community, events, membership, or leadership team pathi enna question venumnalum natural-a kekaலாம்!",
+            "💡 *Ask Me Anything:* Namma CSC community, events, membership, or leadership team pathi enna question venumnalum natural-a kekalaam!",
             "",
             CSC_WHATSAPP_FOOTER,
           ].join("\n")
@@ -299,19 +239,7 @@ export async function routeInboundWhatsAppMessage(
   if (/^(pass|ticket|my pass|id|id-card|2)$/i.test(cmd)) {
     const passLink = "https://csc.logicintelligencetechnologies.in/profile/id-card";
     const replyText =
-      lang === "ta"
-        ? [
-            "🎟️ *CSC Circle — டிஜிட்டல் அடையாள அட்டை & நுழைவு பாஸ்*",
-            "",
-            "உங்கள் சரிபார்க்கப்பட்ட உறுப்பினர் கார்டு மற்றும் நிகழ்வு நுழைவு பாஸை பெற:",
-            `👉 ${passLink}`,
-            "",
-            "• Apple Wallet அல்லது Google Wallet-ல் ஒரே கிளிக்கில் சேமிக்கலாம்.",
-            "• அரங்க நுழைவாயிலில் உங்கள் டைனமிக் QR குறியீட்டைக் காட்டி உடனடியாக நுழையலாம்.",
-            "",
-            CSC_WHATSAPP_FOOTER,
-          ].join("\n")
-        : lang === "tanglish"
+      lang === "tanglish"
         ? [
             "🎟️ *CSC Circle — Digital ID & Event Passes*",
             "",
@@ -343,21 +271,11 @@ export async function routeInboundWhatsAppMessage(
   if (/^(events|event|1)$/i.test(cmd)) {
     const eventsLink = "https://csc.logicintelligencetechnologies.in/events";
     const replyText =
-      lang === "ta"
-        ? [
-            "📅 *வரவிருக்கும் CSC கம்யூனிட்டி நிகழ்வுகள்*",
-            "",
-            "கோயம்புத்தூரில் அடுத்த பவுண்டர் மீட்டிங் & மாஸ்டர்கிளாஸ் விவரங்களை அறிய:",
-            `👉 ${eventsLink}`,
-            "",
-            "• உறுப்பினர்கள் உடனடி 1-கிளிக் RSVP மற்றும் டிஜிட்டல் நுழைவு பாஸ் பெறலாம்.",
-            "",
-            CSC_WHATSAPP_FOOTER,
-          ].join("\n")
-        : lang === "tanglish"
+      lang === "tanglish"
         ? [
             "📅 *Upcoming CSC Community Events*",
             "",
+            ...featuredEventHighlight("tanglish"),
             "Kovai-la nadaka irukura founder mixers, pitch battles & masterclass details inga paarkalam:",
             `👉 ${eventsLink}`,
             "",
@@ -368,6 +286,7 @@ export async function routeInboundWhatsAppMessage(
         : [
             "📅 *Upcoming CSC Community Events*",
             "",
+            ...featuredEventHighlight(),
             "Explore upcoming founder mixers, pitch days, and masterclasses in Coimbatore:",
             `👉 ${eventsLink}`,
             "",
@@ -382,7 +301,7 @@ export async function routeInboundWhatsAppMessage(
 
   // 5b. WhatsApp-native booking: BOOK / REGISTER [n] [CONFIRM] -> Razorpay payment link
   if (/^(book|register)(\s|$)/i.test(cmd)) {
-    const replyText = await handleWhatsAppBooking(cleanPhone, cmd);
+    const replyText = await handleWhatsAppBooking(cleanPhone, cmd, { lang: lang === "tanglish" ? "tanglish" : "en" });
     await sendReplySafely(cleanPhone, replyText);
     return { handled: true, replyText, command: "BOOK" };
   }
@@ -393,20 +312,7 @@ export async function routeInboundWhatsAppMessage(
 
     if (!ideaContent || cmd === "4") {
       const replyText =
-        lang === "ta"
-          ? [
-              "💡 *மீட்டப் தலைப்பு அல்லது பேச்சாளரை பரிந்துரைக்க*",
-              "",
-              "தயவுசெய்து இந்த வடிவில் அனுப்பவும்:",
-              "*/idea <உங்கள் யோசனை அல்லது தலைப்பு>*",
-              "",
-              "உதாரணம்: _/idea கோவையில் B2B SaaS விலை நிர்ணயம் பற்றிய மாஸ்டர்கிளாஸ்_",
-              "",
-              "உங்கள் பரிந்துரை நேரடியாக எங்களின் 7 பேர் கொண்ட தலைமைக் குழுவுக்குச் செல்லும்!",
-              "",
-              CSC_WHATSAPP_FOOTER,
-            ].join("\n")
-          : lang === "tanglish"
+        lang === "tanglish"
           ? [
               "💡 *Suggest a Meetup Topic or Speaker*",
               "",
@@ -451,18 +357,7 @@ export async function routeInboundWhatsAppMessage(
     }).catch(() => {});
 
     const replyText =
-      lang === "ta"
-        ? [
-            `💡 *எங்கள் சுற்றுச்சூழல் அமைப்பை வடிவமைக்க உதவியதற்கு நன்றி!* (குறிப்பு: *${ideaRef}*)`,
-            "",
-            `உங்கள் யோசனை எங்கள் தலைமைக் குழுவுக்கு அனுப்பப்பட்டுள்ளது:`,
-            `_"${ideaContent}"_`,
-            "",
-            "அடுத்த நிகழ்வுகளை வடிவமைக்கும்போது எங்கள் குழு இதை மதிப்பாய்வு செய்யும்.",
-            "",
-            CSC_WHATSAPP_FOOTER,
-          ].join("\n")
-        : lang === "tanglish"
+      lang === "tanglish"
         ? [
             `💡 *Thank You for Shaping Our Ecosystem!* (Ref: *${ideaRef}*)`,
             "",
@@ -491,18 +386,7 @@ export async function routeInboundWhatsAppMessage(
   // 7. Community Group Link
   if (/^(community|group|whatsapp group|link|5)$/i.test(cmd)) {
     const replyText =
-      lang === "ta"
-        ? [
-            "👥 *அதிகாரப்பூர்வ CSC தலைமை & சமூக வாட்ஸ்அப் குழு*",
-            "",
-            "வாட்ஸ்அப்பில் எங்கள் சரிபார்க்கப்பட்ட சமூக நெட்வொர்க்கில் இணையுங்கள்:",
-            "👉 https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB",
-            "",
-            "கோவை முழுவதும் உள்ள தொழில்முனைவோர், முதலீட்டாளர்கள் மற்றும் தலைமைக் குழுவுடன் இணையுங்கள்!",
-            "",
-            CSC_WHATSAPP_FOOTER,
-          ].join("\n")
-        : lang === "tanglish"
+      lang === "tanglish"
         ? [
             "👥 *Official CSC Leadership & Community Group*",
             "",
@@ -534,18 +418,7 @@ export async function routeInboundWhatsAppMessage(
 
     if (!domain || cmd === "3") {
       const replyText =
-        lang === "ta"
-          ? [
-              "🤝 *CSC தொழில்முனைவோர் & இணை-நிறுவனர் இணைப்பு*",
-              "",
-              "தொழில் அல்லது தொழில்நுட்பம் மூலம் உள்ளூர் நிறுவனர்களைத் தேடுங்கள்:",
-              "*/match <துறை அல்லது முக்கிய சொல்>*",
-              "",
-              "உதாரணங்கள்: */match AI*, */match SaaS*, */match Agritech*",
-              "",
-              CSC_WHATSAPP_FOOTER,
-            ].join("\n")
-          : lang === "tanglish"
+        lang === "tanglish"
           ? [
               "🤝 *CSC Founder & Co-Founder Matchmaking*",
               "",
@@ -576,18 +449,7 @@ export async function routeInboundWhatsAppMessage(
 
     const directoryLink = `https://csc.logicintelligencetechnologies.in/directory?q=${encodeURIComponent(domain)}`;
     const replyText =
-      lang === "ta"
-        ? [
-            `🔍 *"${domain.toUpperCase()}" துறையில் உள்ள நிறுவனர்கள்*`,
-            "",
-            `*${domain}* துறையில் செயல்படும் கோவை நிறுவனங்களை அறிய:`,
-            `👉 ${directoryLink}`,
-            "",
-            "ஒரு குறிப்பிட்ட அறிமுகம் தேவையா? எங்கள் அமைப்பாளர்களைத் தொடர்பு கொள்ள */support* எனப் பதிலளிக்கவும்.",
-            "",
-            CSC_WHATSAPP_FOOTER,
-          ].join("\n")
-        : lang === "tanglish"
+      lang === "tanglish"
         ? [
             `🔍 *Founders Matching "${domain.toUpperCase()}"*`,
             "",
@@ -632,20 +494,7 @@ export async function routeInboundWhatsAppMessage(
     }).catch(() => {});
 
     const replyText =
-      lang === "ta"
-        ? [
-            "📞 *CSC ஒருங்கிணைப்பாளர் உதவி*",
-            "",
-            "நீங்கள் ஒருங்கிணைப்பாளரைத் தொடர்பு கொள்ள விரும்புவதாக எங்கள் குழுவிற்கு தகவல் அனுப்பியுள்ளோம்.",
-            "",
-            "• நேரடி தொடர்பு: csc@logicintelligencetechnologies.in",
-            "• தொலைபேசி: +91 75500 67712",
-            "",
-            "எங்கள் ஒருங்கிணைப்பாளர் விரைவில் உங்களைத் தொடர்புகொள்வார்!",
-            "",
-            CSC_WHATSAPP_FOOTER,
-          ].join("\n")
-        : lang === "tanglish"
+      lang === "tanglish"
         ? [
             "📞 *CSC Organizer Support Escalate*",
             "",
@@ -679,35 +528,7 @@ export async function routeInboundWhatsAppMessage(
   if (/^(guidelines|rules|code of conduct|group rules|community guidelines|7)$/i.test(cmd)) {
     const guidelinesUrl = "https://csc.logicintelligencetechnologies.in/community-guidelines";
     const replyText =
-      lang === "ta"
-        ? [
-            "📜 *CSC Circle — அதிகாரப்பூர்வ வாட்ஸ்அப் குழு & கம்யூனிட்டி வழிகாட்டுதல்கள்*",
-            "✨ *Connect • Build • Grow — உயர்தர பயனுள்ள தகவல் பரிமாற்றம்*",
-            "",
-            "கோவை பவுண்டர்கள், டெவலப்பர்கள் மற்றும் முதலீட்டாளர்களுக்கான நம்பகமான தளமாக இதைத் தக்கவைக்க, அனைத்து உறுப்பினர்களும் இந்த நெறிமுறைகளைப் பின்பற்ற வேண்டும்:",
-            "",
-            "✅ *அனுமதிக்கப்பட்டவை & வரவேற்கப்படுபவை:*",
-            "• *உறுப்பினர் அறிமுகம்:* குழுவில் இணைந்தவுடன் உங்கள் பெயர், ஸ்டார்ட்அப்/யோசனை மற்றும் நீங்கள் தீர்க்கும் பிரச்சனை பற்றி பகிரவும்.",
-            "• *தயாரிப்பு முன்னேற்றம்:* உங்கள் தயாரிப்பு வெளியீடுகள், UI/UX மற்றும் தொழில்நுட்ப முன்னேற்றங்களை பகிர்ந்து சக நிறுவனர்களின் கருத்தைப் பெறவும்.",
-            "• *நிகழ்வுகள் & வாய்ப்புகள்:* உண்மையான ஸ்டார்ட்அப் மீட்டிங், ஹேக்கத்தான் மற்றும் அரசு மானியங்கள் (TANSEED, SISFS).",
-            "• *ஆலோசனை & கலந்துரையாடல்:* தயாரிப்பு சந்தை பொருத்தம் (PMF), நிதி திரட்டல் மற்றும் குழு அமைப்பது குறித்த விவாதங்கள்.",
-            "",
-            "❌ *கண்டிப்பாக தடைசெய்யப்பட்டவை:*",
-            "• 🚫 *நேரடி விற்பனை விளம்பரங்கள்:* வணிகரீதியான விளம்பரங்கள், தள்ளுபடி சலுகைகள் மற்றும் விற்பனை முயற்சிகள்.",
-            "• 🚫 *தொடர்பற்ற குழு இணைப்புகள்:* அனுமதி பெறாத வாட்ஸ்அப்/டெலிகிராம் குழு இணைப்புகள் அல்லது அரசியல்/மத விவாதங்கள்.",
-            "• 🚫 *அனுமதியின்றி தனிப்பட்ட மெசேஜ் (Cold DMs):* குழுவில் அனுமதி பெறாமல் சக உறுப்பினர்களுக்கு தனிப்பட்ட மெசேஜ் அனுப்புவது முற்றிலும் தடைசெய்யப்பட்டுள்ளது.",
-            "• 🚫 *MLM / Crypto ஸ்பேம்:* கிரிப்டோ அல்லது உடனடி பணத் திட்டங்கள்.",
-            "",
-            "⚖️ *3-நிலை ஒழுங்குமுறை நடவடிக்கை:*",
-            "1️⃣ *நிலை 1:* எழுத்துப்பூர்வ எச்சரிக்கை & மெசேஜ் நீக்கம்.",
-            "2️⃣ *நிலை 2:* 30 நாட்கள் இடைநீக்கம் & நிகழ்வு பாஸ் ரத்து.",
-            "3️⃣ *நிலை 3:* டிஜிட்டல் அடையாள அட்டை ரத்து & கம்யூனிட்டியிலிருந்து நிரந்தர நீக்கம்.",
-            "",
-            `🔗 முழு வழிகாட்டுதல்களையும் படிக்க: ${guidelinesUrl}`,
-            "",
-            CSC_WHATSAPP_FOOTER,
-          ].join("\n")
-        : lang === "tanglish"
+      lang === "tanglish"
         ? [
             "📜 *CSC Circle — Official Community & WhatsApp Group Guidelines*",
             "✨ *Connect • Build • Grow — High Signal, Zero Noise*",
@@ -765,6 +586,16 @@ export async function routeInboundWhatsAppMessage(
 
     await sendReplySafely(cleanPhone, replyText);
     return { handled: true, replyText, command: "GUIDELINES" };
+  }
+
+  // 11b. Natural-language booking ("I want to register for the women's event", "ticket venum").
+  if (detectBookingIntent(trimmed)) {
+    const replyText = await handleWhatsAppBooking(cleanPhone, "BOOK", {
+      lang: lang === "tanglish" ? "tanglish" : "en",
+      naturalText: trimmed,
+    });
+    await sendReplySafely(cleanPhone, replyText);
+    return { handled: true, replyText, command: "BOOK" };
   }
 
   // 12. Deep Community AI Knowledge Hub (Groq AI + Modal + xAI Grok / Musk API)
@@ -861,14 +692,18 @@ const CSC_KNOWLEDGE_BASE_SYSTEM_PROMPT = `You are the official 24/7 AI WhatsApp 
 - Official Email: coimbatorestartupcommunity@gmail.com
 - Technical Support Email: hello@logicintelligencetechnologies.in / helpline: +91 75500 67712
 
-### Language Policy & Response Formatting (Strict Rules):
+${featuredEventPromptSection()}### Language Policy & Response Formatting (Strict Rules):
 - If the user asks about the community AND guidelines, provide a concise, balanced summary including BOTH the community overview (mission/purpose) AND the WhatsApp group guidelines (allowed vs prohibited conduct & 3-stage moderation).
-- If the user writes in Tamil script, reply strictly in clean, polite Tamil.
+- NEVER reply in Tamil script. Reply only in English or Tanglish (Tamil written in English letters). If the user writes in Tamil script, reply in Tanglish.
 - If the user writes in Tanglish (Tamil words written in English letters, e.g. "vanakkam bro, events epdi check panradhu?"), reply in natural, relatable, friendly Tanglish!
 - If the user writes in English, reply strictly in crisp, professional English.
 - Always provide structured, concise replies with bullet points and bold text, ready for WhatsApp formatting.`;
 
 async function answerWithCommunityAI(userPrompt: string): Promise<string> {
+  // Event questions are answered from confirmed facts first, so date, price and venue are never improvised.
+  const eventAnswer = answerFeaturedEventQuestion(userPrompt, detectLanguage(userPrompt));
+  if (eventAnswer) return eventAnswer;
+
   const groqKey = process.env.GROQ_API_KEY;
   const grokKey = process.env.GROK_API_KEY || process.env.XAI_API_KEY;
 
@@ -895,7 +730,7 @@ async function answerWithCommunityAI(userPrompt: string): Promise<string> {
       if (res.ok) {
         const data = await res.json();
         const reply = data.choices?.[0]?.message?.content;
-        if (reply && reply.trim()) return reply.trim();
+        if (isAcceptableAgentReply(reply)) return reply.trim();
       }
     } catch (groqErr) {
       console.warn("[answerWithCommunityAI] Groq attempt warning:", groqErr);
@@ -952,6 +787,7 @@ async function answerWithCommunityAI(userPrompt: string): Promise<string> {
           reply &&
           typeof reply === "string" &&
           reply.trim().length > 10 &&
+          !containsTamilScript(reply) &&
           !reply.trim().startsWith("<|")
         ) {
           let trimmedReply = reply.trim();
@@ -992,7 +828,7 @@ async function answerWithCommunityAI(userPrompt: string): Promise<string> {
       if (res.ok) {
         const data = await res.json();
         const reply = data.choices?.[0]?.message?.content;
-        if (reply && reply.trim()) return reply.trim();
+        if (isAcceptableAgentReply(reply)) return reply.trim();
       }
     } catch (grokErr) {
       console.warn("[answerWithCommunityAI] xAI Grok attempt warning:", grokErr);
@@ -1009,26 +845,6 @@ async function answerWithCommunityAI(userPrompt: string): Promise<string> {
 
   // Intent A: Combined Request (Community Overview AND WhatsApp Group Guidelines)
   if (hasGuidelineIntent && hasCommunityIntent) {
-    if (lang === "ta") {
-      return [
-        "👋 *வணக்கம்! கோயம்புத்தூர் ஸ்டார்ட்அப் கம்யூனிட்டி (CSC Circle)* ✨",
-        "",
-        "🌟 *எங்கள் கம்யூனிட்டி பற்றி:*",
-        "CSC Circle என்பது கோவை மற்றும் மேற்கு தமிழ்நாட்டின் முன்னணி தொழில்முனைவோர், பவுண்டர்கள், டெவலப்பர்கள் மற்றும் முதலீட்டாளர்களை இணைக்கும் அதிகாரப்பூர்வ அமைப்பாகும் (Powered by *Logic Intelligence Technologies*).",
-        "• *குறிக்கோள் (Tagline):* _Connect • Build • Grow_",
-        "• *இலவசம்:* 5 நிமிட தானியங்கி ஒப்புதலுடன் வாழ்நாள் இலவச உறுப்பினர் சேர்க்கை.",
-        "",
-        "📜 *வாட்ஸ்அப் குழு வழிகாட்டுதல்கள் (Code of Conduct):*",
-        "1. *அனுமதிக்கப்பட்டவை:* புதிய பவுண்டர் அறிமுகம், தயாரிப்பு வெளியீடுகள் (Showcases), உண்மையான நிகழ்வுகள் & அரசு மானியங்கள் (TANSEED, SISFS) பற்றிய விவாதங்கள்.",
-        "2. *கண்டிப்பாக தடைசெய்யப்பட்டவை:* வணிக விற்பனை விளம்பரங்கள், தொடர்பற்ற குழு இணைப்புகள், அனுமதியின்றி தனிப்பட்ட மெசேஜ் (No Cold DMs), மற்றும் MLM/Crypto ஸ்பேம்.",
-        "3. *3-நிலை ஒழுங்குமுறை:* மீறல்களுக்கு எச்சரிக்கை ➡️ 30 நாள் இடைநீக்கம் ➡️ டிஜிட்டல் உறுப்பினர் அட்டை ரத்து & நிரந்தர நீக்கம்.",
-        "",
-        "🌐 *முக்கிய இணைப்புகள்:*",
-        "• வலைத்தளம்: https://csc.logicintelligencetechnologies.in",
-        "• அதிகாரப்பூர்வ வாட்ஸ்அப் குழு: https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB",
-        "• வழிகாட்டுதல்கள்: https://csc.logicintelligencetechnologies.in/community-guidelines",
-      ].join("\n");
-    }
 
     if (lang === "tanglish") {
       return [
@@ -1073,32 +889,6 @@ async function answerWithCommunityAI(userPrompt: string): Promise<string> {
 
   // Intent B: Community Guidelines / Group Rules Alone
   if (hasGuidelineIntent) {
-    if (lang === "ta") {
-      return [
-        "📜 *CSC Circle — அதிகாரப்பூர்வ வாட்ஸ்அப் குழு & கம்யூனிட்டி வழிகாட்டுதல்கள்*",
-        "✨ *Connect • Build • Grow — உயர்தர பயனுள்ள தகவல் பரிமாற்றம்*",
-        "",
-        "கோவை பவுண்டர்கள் மற்றும் முதலீட்டாளர்களுக்கான நம்பகமான தளமாக இதைத் தக்கவைக்க, அனைத்து உறுப்பினர்களும் இந்த நெறிமுறைகளைப் பின்பற்ற வேண்டும்:",
-        "",
-        "✅ *அனுமதிக்கப்பட்டவை & வரவேற்கப்படுபவை:*",
-        "• *அறிமுகம்:* குழுவில் இணைந்தவுடன் உங்கள் பெயர், ஸ்டார்ட்அப் மற்றும் நீங்கள் தீர்க்கும் பிரச்சனை பற்றி பகிரவும்.",
-        "• *தயாரிப்பு முன்னேற்றம்:* உங்கள் தயாரிப்பு வெளியீடுகள், UI/UX மற்றும் தொழில்நுட்ப முன்னேற்றங்களை பகிரவும்.",
-        "• *நிகழ்வுகள் & வாய்ப்புகள்:* உண்மையான ஸ்டார்ட்அப் மீட்டிங் மற்றும் அரசு மானியங்கள் (TANSEED, SISFS).",
-        "",
-        "❌ *கண்டிப்பாக தடைசெய்யப்பட்டவை:*",
-        "• 🚫 நேரடி விற்பனை விளம்பரங்கள் மற்றும் தள்ளுபடி சலுகைகள்.",
-        "• 🚫 தொடர்பற்ற குழு அல்லது டெலிகிராம் இணைப்புகள்.",
-        "• 🚫 குழுவின் முன் அனுமதியின்றி சக உறுப்பினர்களுக்கு தனிப்பட்ட மெசேஜ் (Cold DMs) அனுப்புவது.",
-        "• 🚫 MLM அல்லது கிரிப்டோ விளம்பரங்கள்.",
-        "",
-        "⚖️ *3-நிலை ஒழுங்குமுறை நடவடிக்கை:*",
-        "1️⃣ நிலை 1: எச்சரிக்கை & மெசேஜ் நீக்கம்.",
-        "2️⃣ நிலை 2: 30 நாட்கள் இடைநீக்கம் & பாஸ் ரத்து.",
-        "3️⃣ நிலை 3: நிரந்தர நீக்கம் & டிஜிட்டல் உறுப்பினர் அட்டை ரத்து.",
-        "",
-        "🔗 முழு வழிகாட்டுதல்கள்: https://csc.logicintelligencetechnologies.in/community-guidelines",
-      ].join("\n");
-    }
 
     if (lang === "tanglish") {
       return [
@@ -1145,23 +935,6 @@ async function answerWithCommunityAI(userPrompt: string): Promise<string> {
 
   // Intent C: Community Overview Alone
   if (hasCommunityIntent) {
-    if (lang === "ta") {
-      return [
-        "🌟 *கோயம்புத்தூர் ஸ்டார்ட்அப் கம்யூனிட்டி (CSC Circle)* ✨",
-        "",
-        "📌 *எங்கள் குறிக்கோள் (Tagline):*",
-        "*“Connect • Build • Grow”*",
-        "",
-        "🎯 *எங்கள் நோக்கம்:*",
-        "கோவை மற்றும் மேற்கு தமிழ்நாட்டில் உள்ள ஸ்டார்ட்அப் பவுண்டர்கள், டெவலப்பர்கள், முதலீட்டாளர்கள் மற்றும் மாணவர்களை இணைத்து, புதிய கண்டுபிடிப்புகளை வணிக ரீதியாக உயர்த்த உதவும் அதிகாரப்பூர்வ தளம்.",
-        "",
-        "🚀 *முக்கிய சேவைகள்:*",
-        "• *ஆஃப்லைன் நிகழ்வுகள்:* https://csc.logicintelligencetechnologies.in/events",
-        "• *ஸ்டார்ட்அப் பட்டியல்:* https://csc.logicintelligencetechnologies.in/directory",
-        "• *இலவச உறுப்பினர் சேர்க்கை:* https://csc.logicintelligencetechnologies.in/membership (5 நிமிடங்களில் அனுமதி)",
-        "• *அதிகாரப்பூர்வ வாட்ஸ்அப் குழு:* https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB",
-      ].join("\n");
-    }
 
     if (lang === "tanglish") {
       return [
@@ -1219,50 +992,38 @@ async function answerWithCommunityAI(userPrompt: string): Promise<string> {
     /நிறுவனர் யார்|யார் நிறுவனர்|நிறுவனர்|founder yaaru|founder yaaru-nu/i.test(trimmed);
 
   if (/(who (is|are) (the )?)?(cto|head of tech|tech lead)\b|vikash/i.test(lower)) {
-    return lang === "ta"
-      ? "கோயம்புத்தூர் ஸ்டார்ட்அப் கம்யூனிட்டியின் தலைமை தொழில்நுட்ப அதிகாரி (CTO) மற்றும் தொழில்நுட்பத் தலைவர் *விகாஷ் சரவணன்* (Vikash Saravanan). இவர் Logic Intelligence Technologies (LIT) நிறுவனத்தின் நிறுவனர் & CEO ஆவார்."
-      : lang === "tanglish"
-      ? "CSC Circle-yoda CTO & Head of Tech *Vikash Saravanan* (Founder & CEO, Logic Intelligence Technologies - LIT). Digital platform architecture and member verification இவரால் நிர்வகிக்கப்படுகிறது."
+    return lang === "tanglish"
+      ? "CSC Circle-yoda CTO & Head of Tech *Vikash Saravanan* (Founder & CEO, Logic Intelligence Technologies - LIT). Digital platform architecture and member verification-ah ivar than manage pannuvaar."
       : "*Vikash Saravanan* is the Chief Technology Officer (CTO) & Head of Tech for Coimbatore Startup Community (CSC Circle) and Founder & CEO of Logic Intelligence Technologies (LIT). He oversees digital platform architecture, software development, and member ID approvals.";
   }
 
   if (/(who (is|are) (the )?)?(ceo|chief executive)\b|mirra/i.test(lower)) {
-    return lang === "ta"
-      ? "கோயம்புத்தூர் ஸ்டார்ட்அப் கம்யூனிட்டியின் தலைமை நிர்வாக அதிகாரி (CEO) *மிர்ரா மகேந்திரன்* (Mirra Mahendran) ஆவார். இவர் PSG Institute of Advanced Studies-ல் சர்வதேச வணிகம் படித்து வருகிறார்."
-      : lang === "tanglish"
-      ? "CSC Circle-yoda CEO *Mirra Mahendran* aavarga (PSG Institute of Advanced Studies). Day-to-day operations and structured execution இவரால் வழிநடத்தப்படுகிறது."
+    return lang === "tanglish"
+      ? "CSC Circle-yoda CEO *Mirra Mahendran* aavarga (PSG Institute of Advanced Studies). Day-to-day operations and structured execution-ah ivar than lead pannuvaanga."
       : "*Mirra Mahendran* is the Chief Executive Officer (CEO) of Coimbatore Startup Community (CSC Circle). Pursuing International Business at PSG IAS, she drives day-to-day operations and execution.";
   }
 
   if (isFounderQuery) {
-    return lang === "ta"
-      ? "CSC Circle அமைப்பின் நிறுவனர் *K. N. ரேயாஷ்* (K. N. Reyash - Founder, Belvoria) மற்றும் இணை நிறுவனர் *E. R. சரண்* (E. R. Sharan - Founder, CECIL Groups) ஆவர். தொழில்நுட்ப கூட்டாண்மை: Logic Intelligence Technologies (LIT)."
-      : lang === "tanglish"
+    return lang === "tanglish"
       ? "Coimbatore Startup Community-ah start pannadhu *K. N. Reyash* (Founder, Belvoria) and *E. R. Sharan* (Co-Founder, Founder of CECIL Groups). Technical Partner: Logic Intelligence Technologies (LIT)."
       : "Coimbatore Startup Community was founded by *K. N. Reyash* (Founder, Belvoria) and *E. R. Sharan* (Co-Founder, Founder of CECIL Groups). Technical Partner: Logic Intelligence Technologies (LIT).";
   }
 
   if (/(who (is|are) (the )?)?(cco|community officer|community lead)\b|swathi/i.test(lower)) {
-    return lang === "ta"
-      ? "கோயம்புத்தூர் ஸ்டார்ட்அப் கம்யூனிட்டியின் தலைமை சமூக அதிகாரி (Chief Community Officer - CCO) *சுவாதி* (Swathi) ஆவார்."
-      : lang === "tanglish"
-      ? "CSC Circle-yoda Chief Community Officer (CCO) *Swathi* aavarga. Member coordination and community engagement-ஐ நிர்வகிக்கிறார்."
+    return lang === "tanglish"
+      ? "CSC Circle-yoda Chief Community Officer (CCO) *Swathi* aavarga. Member coordination and community engagement-ah ivar than manage pannuvaanga."
       : "*Swathi* is the Chief Community Officer (CCO) of Coimbatore Startup Community (CSC Circle), spearheading member coordination and community engagement.";
   }
 
   if (/(who (is|are) (the )?)?(coo|operating officer|operations lead)\b|kishore/i.test(lower)) {
-    return lang === "ta"
-      ? "கோயம்புத்தூர் ஸ்டார்ட்அப் கம்யூனிட்டியின் தலைமை செயல்பாட்டு அதிகாரி (Chief Operating Officer - COO) *கிஷோர் சி* (Kishore C) ஆவார். இவர் APARÈ Clothing நிறுவனத்தின் நிறுவனர்."
-      : lang === "tanglish"
-      ? "CSC Circle-yoda Chief Operating Officer (COO) *Kishore C* (Founder, APARÈ Clothing). Event planning and on-ground logistics இவரால் வழிநடத்தப்படுகிறது."
+    return lang === "tanglish"
+      ? "CSC Circle-yoda Chief Operating Officer (COO) *Kishore C* (Founder, APARÈ Clothing). Event planning and on-ground logistics-ah ivar than lead pannuvaar."
       : "*Kishore C* is the Chief Operating Officer (COO) of Coimbatore Startup Community (CSC Circle) and Founder of APARÈ Clothing, leading on-ground logistics and event planning.";
   }
 
   if (/(who (is|are) (the )?)?(cbo|brand officer|brand lead|branding)\b|jaibharath|jai bharath/i.test(lower)) {
-    return lang === "ta"
-      ? "கோயம்புத்தூர் ஸ்டார்ட்அப் கம்யூனிட்டியின் தலைமை பிராண்ட் அதிகாரி (Chief Brand Officer - CBO) *ஜெய்பரத் வி* (Jaibharath V) ஆவார். இவர் Flickkora Agency நிறுவனத்தின் நிறுவனர்."
-      : lang === "tanglish"
-      ? "CSC Circle-yoda Chief Brand Officer (CBO) *Jaibharath V* (Founder, Flickkora Agency). Brand strategy and media production-ஐ நிர்வகிக்கிறார்."
+    return lang === "tanglish"
+      ? "CSC Circle-yoda Chief Brand Officer (CBO) *Jaibharath V* (Founder, Flickkora Agency). Brand strategy and media production-ah ivar than manage pannuvaar."
       : "*Jaibharath V* is the Chief Brand Officer (CBO) of Coimbatore Startup Community (CSC Circle) and Founder of Flickkora Agency, leading brand strategy and creative media.";
   }
 
@@ -1284,27 +1045,21 @@ async function answerWithCommunityAI(userPrompt: string): Promise<string> {
 
   // Intent F: Membership Inquiries
   if (/membership|free|join|cost|fees|fee/i.test(lower)) {
-    return lang === "ta"
-      ? "CSC Circle உறுப்பினர் சேர்க்கை 100% முற்றிலும் இலவசம்! 5 நிமிடங்களில் தானியங்கி ஒப்புதல் பெற இணையுங்கள்: https://csc.logicintelligencetechnologies.in/membership"
-      : lang === "tanglish"
+    return lang === "tanglish"
       ? "CSC Circle membership 100% free! 5 mins-la automated approval kedaikum. Join panna: https://csc.logicintelligencetechnologies.in/membership"
       : "Membership in CSC Circle is 100% free with automated 5-minute approval! Join here: https://csc.logicintelligencetechnologies.in/membership";
   }
 
   // Intent G: Event Inquiries
   if (/event|meetup|masterclass|pitch/i.test(lower)) {
-    return lang === "ta"
-      ? "கோவையின் அடுத்த ஆஃப்லைன் பவுண்டர் மீட்டிங் & மாஸ்டர்கிளாஸ் விவரங்களை அறிய: https://csc.logicintelligencetechnologies.in/events அல்லது */events* என அனுப்பவும்."
-      : lang === "tanglish"
+    return lang === "tanglish"
       ? "Kovaiyin adutha offline founder meetup & masterclass details therinjuka: https://csc.logicintelligencetechnologies.in/events illa */events* send pannunga."
       : "Explore upcoming offline founder meetups and masterclasses in Coimbatore at: https://csc.logicintelligencetechnologies.in/events or reply */events*.";
   }
 
   // Intent H: Digital ID Card / Passes (Strictly NO "pump set")
   if (/pass|ticket|card|digital id|membership card|qr/i.test(lower)) {
-    return lang === "ta"
-      ? "உங்கள் கோயம்புத்தூர் ஸ்டார்ட்அப் கம்யூனிட்டி டிஜிட்டல் உறுப்பினர் அட்டை (CSC Digital ID Card) மற்றும் நிகழ்வு நுழைவு QR பாஸை பெற: https://csc.logicintelligencetechnologies.in/profile/id-card அல்லது */pass* என அனுப்பவும்."
-      : lang === "tanglish"
+    return lang === "tanglish"
       ? "Unga Coimbatore Startup Community Digital ID Card & event QR gate pass eduka: https://csc.logicintelligencetechnologies.in/profile/id-card illa */pass* send pannunga."
       : "Access your official Coimbatore Startup Community Membership ID Card & dynamic event QR gate pass at: https://csc.logicintelligencetechnologies.in/profile/id-card or reply */pass*.";
   }
@@ -1323,9 +1078,6 @@ async function answerWithCommunityAI(userPrompt: string): Promise<string> {
   }
 
   // Fallback Greeting
-  if (lang === "ta") {
-    return "வணக்கம்! கோயம்புத்தூர் ஸ்டார்ட்அப் கம்யூனிட்டிக்கு வரவேற்கிறோம். உடனடி வழிகாட்டுதலுக்கு */menu* அல்லது கட்டளைகளுக்கு */help* என அனுப்பவும்.";
-  }
   if (lang === "tanglish") {
     return "Vanakkam! Coimbatore Startup Community-ku varaverkirom. Instant navigation-ku */menu* illa commands list-ku */help* send pannunga.";
   }

@@ -328,7 +328,7 @@ describe("csc_members migration security and invariants", () => {
     await database.exec(base);
     const enhancement = readFileSync(resolve(process.cwd(), "supabase/migrations/20261109130000_csc_member_survey_enhancement.sql"), "utf8");
     await database.exec(enhancement);
-  });
+  }, 60_000);
 
   afterAll(async () => database?.close());
 
