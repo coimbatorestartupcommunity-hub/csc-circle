@@ -4,10 +4,49 @@ import { createPaymentOrder } from "@/lib/payments/orders";
 import { attachRazorpayPaymentLink } from "@/lib/payments/razorpay-orders";
 import { formatINR, isRazorpayConfigured } from "@/lib/payments/razorpay";
 import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
-import { FEATURED_EVENT, isFeaturedEventActive, type AgentLanguage } from "@/lib/services/featured-event";
+import { FEATURED_EVENT, featuredEventInvite, isFeaturedEventActive, type AgentLanguage } from "@/lib/services/featured-event";
 import { mentionsFeaturedEvent, parseGuestDetails } from "@/lib/services/whatsapp-booking-intent";
 
 const SITE = process.env.APP_BASE_URL || process.env.NEXT_PUBLIC_SITE_URL || "https://csc.logicintelligencetechnologies.in";
+
+export type WhatsAppMember = { userId: string; fullName: string; email: string };
+
+/** Provisional accounts created by phone login carry this placeholder address instead of a real email. */
+const PROVISIONAL_EMAIL = /@login\.csc\.internal$/i;
+
+/**
+ * Finds the CSC member who owns a WhatsApp number. The number is compared on its last 10 digits and ignores
+ * spaces, dashes and a +91 prefix, so "+91 97914 81609" and "9791481609" are the same person.
+ * Looks at membership claims first (excluding rejected ones), then at member profiles, because some verified
+ * members have their number on the profile only.
+ */
+export async function findMemberByWhatsApp(
+  admin: ReturnType<typeof createAdminClient>,
+  phone: string,
+): Promise<WhatsAppMember | null> {
+  const tenDigit = phone.replace(/\D/g, "").slice(-10);
+  if (tenDigit.length < 10) return null;
+  const pattern = `${tenDigit.split("").join("[^0-9]*")}[^0-9]*$`;
+
+  const { data: claims } = await admin
+    .from("membership_claims")
+    .select("user_id, full_name, linked_account_email, status")
+    .filter("whatsapp", "imatch", pattern)
+    .neq("status", "rejected")
+    .order("submitted_at", { ascending: false })
+    .limit(5);
+  const claim = (claims ?? []).find((c) => c.user_id && c.full_name && c.linked_account_email);
+  if (claim) return { userId: claim.user_id as string, fullName: claim.full_name as string, email: claim.linked_account_email as string };
+
+  const { data: profiles } = await admin
+    .from("profiles")
+    .select("id, full_name, email")
+    .filter("whatsapp", "imatch", pattern)
+    .limit(5);
+  const profile = (profiles ?? []).find((p) => p.id && p.full_name && p.email && !PROVISIONAL_EMAIL.test(p.email as string));
+  if (profile) return { userId: profile.id as string, fullName: profile.full_name as string, email: profile.email as string };
+  return null;
+}
 
 /**
  * WhatsApp-native booking (live path: /api/webhooks/msg91 -> whatsapp-inbound-router).
@@ -64,10 +103,13 @@ export async function handleWhatsAppBooking(
   }
 
   if (args.length === 0) {
+    const invite = featuredEventInvite(opts.lang ?? "en");
     return (
-      `🎟️ *Book an event*\n\n` +
+      `🎟️ *CSC Circle — Event Booking*\n\n` +
+      (invite.length ? `${invite.join("\n")}\n` : "") +
+      `Upcoming events:\n\n` +
       events.map((e, i) => `${i + 1}. *${e.title}*\n   📅 ${fmtDate(e.starts_at)} IST\n   💰 ${price(e)}`).join("\n\n") +
-      `\n\nReply *BOOK <number>* (e.g. BOOK 1) to continue.\n\n${CSC_WHATSAPP_FOOTER}`
+      `\n\n${ta ? "Continue panna *BOOK <number>* nu reply pannunga" : "Reply *BOOK <number>* to continue"} — ${ta ? "udhaaranam" : "for example"}, *BOOK 1*.\n\n${CSC_WHATSAPP_FOOTER}`
     );
   }
 
@@ -82,14 +124,20 @@ export async function handleWhatsAppBooking(
 
   if ((args[1] || "").toUpperCase() !== "CONFIRM") {
     return (
-      `🎟️ *${event.title}*\n📅 ${fmtDate(event.starts_at)} IST\n📍 ${event.venue || event.location || "Coimbatore"}\n💰 *${price(event)}* per person\n\n` +
-      `${ta ? "Continue pannina, event registration & payment terms-a accept panreenga:" : "By continuing you accept the event registration & payment terms:"} ${SITE}/terms\n\n` +
+      `🎟️ *${event.title}*\n\n` +
+      `📅 ${fmtDate(event.starts_at)} IST\n📍 ${event.venue || event.location || "Coimbatore"}\n💰 *${price(event)}* ${ta ? "oru nabarukku" : "per person"}\n\n` +
       (ta
-        ? `CSC member-a irundha *BOOK ${index} CONFIRM* nu reply pannunga, secure Razorpay payment link anupuren (24 mani neram valid).\n` +
-          `Member illana, ungal peyar + email-oda reply pannunga:\n*BOOK ${index} CONFIRM Priya Sharma, priya@example.com*\n`
-        : `If you are a CSC member, reply *BOOK ${index} CONFIRM* and I'll send your secure Razorpay payment link (valid 24 hours).\n` +
-          `If not, reply with your name and email:\n*BOOK ${index} CONFIRM Priya Sharma, priya@example.com*\n`) +
-      `${ta ? "Entry pass & receipt andha email-ku varum." : "Your entry pass and receipt are emailed to that address."}\n\n${CSC_WHATSAPP_FOOTER}`
+        ? `*Ungal seat-a reserve panna*\n` +
+          `• *CSC member* — *BOOK ${index} CONFIRM* nu reply pannunga. Ungal membership details-a use panni, secure payment link-a udane anuppuvom.\n` +
+          `• *Member illana* — ungal peyar + email-oda reply pannunga:\n  *BOOK ${index} CONFIRM Priya Sharma, priya@example.com*\n\n` +
+          `Payment link 24 mani neram valid. Payment mudinjadum, ungal entry pass & receipt andha email address-ku anuppapadum.\n\n` +
+          `CONFIRM nu reply pannuvadhan moolam, event registration & payment terms-a accept panreenga: ${SITE}/terms\n\n`
+        : `*To reserve your seat*\n` +
+          `• *CSC member* — reply *BOOK ${index} CONFIRM*. We will use your membership details and send your secure payment link right away.\n` +
+          `• *Not a member yet* — reply with your name and email:\n  *BOOK ${index} CONFIRM Priya Sharma, priya@example.com*\n\n` +
+          `Your payment link stays valid for 24 hours. Once payment is complete, your entry pass and receipt are delivered to your registered email address.\n\n` +
+          `By replying CONFIRM, you accept the event registration and payment terms: ${SITE}/terms\n\n`) +
+      `${CSC_WHATSAPP_FOOTER}`
     );
   }
 
@@ -98,25 +146,24 @@ export async function handleWhatsAppBooking(
   }
 
   const tenDigit = phone.replace(/\D/g, "").slice(-10);
-  const { data: claims } = await admin
-    .from("membership_claims")
-    .select("user_id, full_name, linked_account_email")
-    .ilike("whatsapp", `%${tenDigit}%`)
-    .order("submitted_at", { ascending: false })
-    .limit(1);
-  const claim = claims?.[0];
-  const member = claim?.full_name && claim.linked_account_email ? claim : null;
+  const member = await findMemberByWhatsApp(admin, phone);
   const guest = member ? null : parseGuestDetails(args.slice(2).join(" "));
   if (!member && !guest) {
     return ta
-      ? `Ungal number-oda CSC membership kedaikala. Guest-a book panna, ungal peyar + email-oda reply pannunga:\n*BOOK ${index} CONFIRM Priya Sharma, priya@example.com*\nAllathu website-la book pannalam: ${eventUrl}`
-      : `I couldn't find a CSC membership linked to this WhatsApp number. To book as a guest, reply with your name and email:\n*BOOK ${index} CONFIRM Priya Sharma, priya@example.com*\nOr book on the website: ${eventUrl}`;
+      ? `Ungal WhatsApp number-a CSC membership-oda match panna mudiyala, athanala sila details venum.\n\n` +
+        `Ungal peyar + email-oda reply pannunga:\n*BOOK ${index} CONFIRM Priya Sharma, priya@example.com*\n\n` +
+        `Entry pass & receipt andha email-ku anuppuvom. Website-la book panna: ${eventUrl}\n\n` +
+        `CSC member-a irundha, */support* nu reply pannunga — ungal number-a membership-oda link panni tharuvom.\n\n${CSC_WHATSAPP_FOOTER}`
+      : `We couldn't match this WhatsApp number to a CSC membership, so we need a few details to reserve your seat.\n\n` +
+        `Please reply with your name and email:\n*BOOK ${index} CONFIRM Priya Sharma, priya@example.com*\n\n` +
+        `Your entry pass and receipt will be sent to that email address. Prefer the website? Book here: ${eventUrl}\n\n` +
+        `Already a CSC member? Reply */support* and our team will link this number to your membership.\n\n${CSC_WHATSAPP_FOOTER}`;
   }
 
   const created = await createPaymentOrder(admin, {
     eventId: event.id,
-    fullName: member ? (member.full_name as string) : (guest as { name: string }).name,
-    email: member ? (member.linked_account_email as string) : (guest as { email: string }).email,
+    fullName: member ? member.fullName : (guest as { name: string }).name,
+    email: member ? member.email : (guest as { email: string }).email,
     whatsapp: `+91${tenDigit}`,
     organization: member ? "CSC Member" : "Guest",
     role: "Other",
@@ -124,7 +171,7 @@ export async function handleWhatsAppBooking(
     referralSource: "WhatsApp",
     consentContact: true,
     consentPaymentTerms: true,
-    userId: member?.user_id ?? undefined,
+    userId: member?.userId,
     gateway: "razorpay",
     expiresInMinutes: 24 * 60,
   });
@@ -139,11 +186,12 @@ export async function handleWhatsAppBooking(
     });
     return (
       `✅ *${ta ? "Ungal booking ready" : "Your booking is ready"} — ${event.title}*\n\n` +
-      `💳 ${ta ? "Securea pay pannunga" : "Pay"} ${formatINR(Number(created.order.amount_paise))} ${ta ? "(UPI / card / netbanking)" : "securely (UPI / card / netbanking)"}:\n${link.short_url}\n\n` +
-      `🧾 Reference: ${created.order.order_reference}\n⏳ ${ta ? "Link 24 mani neram valid." : "Link valid for 24 hours."}\n\n` +
+      `💰 ${ta ? "Thogai" : "Amount"}: *${formatINR(Number(created.order.amount_paise))}*\n` +
+      `💳 ${ta ? "Secure-a pay panna (UPI / card / netbanking)" : "Pay securely (UPI / card / netbanking)"}:\n${link.short_url}\n\n` +
+      `🧾 Reference: ${created.order.order_reference}\n⏳ ${ta ? "Link 24 mani neram valid." : "This link is valid for 24 hours."}\n\n` +
       (ta
-        ? `Pay pannina udane entry pass thaanaave issue aagum${member ? ". *PASS* nu reply panni edukkalam" : ", email-ku varum"}.`
-        : `Once paid, your entry pass is issued automatically${member ? ". Reply *PASS* to fetch it" : " and emailed to you"}.`) +
+        ? `Payment mudinjadum, ungal entry pass thaanaave issue aagum${member ? ". *PASS* nu reply panni, inge WhatsApp-layum edukkalam" : ", receipt-oda email-ku varum"}.`
+        : `Your seat is confirmed once the payment is complete. Your entry pass is issued automatically${member ? ". Reply *PASS* to receive it here on WhatsApp as well" : " and emailed to you with your receipt"}.`) +
       `\n\n${CSC_WHATSAPP_FOOTER}`
     );
   } catch (err) {
