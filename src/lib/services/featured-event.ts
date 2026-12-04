@@ -50,6 +50,35 @@ export function featuredEventHighlight(lang: AgentLanguage = "en", now: Date = n
   ];
 }
 
+/**
+ * A short, inviting pitch used under the quick navigation menu and above the booking list while the event
+ * is open. It asks the question first, then makes the next step one reply away.
+ */
+export function featuredEventInvite(lang: AgentLanguage = "en", now: Date = new Date()): string[] {
+  if (!isFeaturedEventActive(now)) return [];
+  const e = FEATURED_EVENT;
+  if (lang === "tanglish") {
+    return [
+      `⭐ *Special Invite — ${e.title}*`,
+      `📅 ${e.dateLabel} · ${e.timeLabel}`,
+      `📍 ${e.venue}  |  🎟️ ${e.feeLabel}`,
+      "",
+      "Neenga varreengala? Kovai-oda inspiring women founders-a meet panni, puthu connections & collaborations uruvaakka namma kooda serunga.",
+      "Ungal seat-a reserve panna *BOOK* nu reply pannunga — oru nimishathula mudinjidum.",
+      "",
+    ];
+  }
+  return [
+    `⭐ *You're Invited — ${e.title}*`,
+    `📅 ${e.dateLabel} · ${e.timeLabel}`,
+    `📍 ${e.venue}  |  🎟️ ${e.feeLabel}`,
+    "",
+    "Will you be joining us? Meet Coimbatore's women founders and changemakers, and walk away with new connections and collaborations.",
+    "Reply *BOOK* to reserve your seat. It takes under a minute.",
+    "",
+  ];
+}
+
 /** Block appended to the AI system prompt. Includes the "do not guess" rule. */
 export function featuredEventPromptSection(now: Date = new Date()): string {
   if (!isFeaturedEventActive(now)) return "";

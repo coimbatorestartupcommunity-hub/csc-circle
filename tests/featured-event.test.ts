@@ -5,6 +5,7 @@ vi.mock("server-only", () => ({}));
 import {
   answerFeaturedEventQuestion,
   featuredEventHighlight,
+  featuredEventInvite,
   featuredEventPromptSection,
   isFeaturedEventActive,
 } from "../src/lib/services/featured-event";
@@ -55,5 +56,27 @@ describe("featured event knowledge", () => {
     expect(en).toMatch(/not been announced/);
     expect(en).toContain("Powered by Logic Intelligence Technologies");
     expect(answerFeaturedEventQuestion("how do I get a membership card", "en", before)).toBeNull();
+  });
+});
+
+describe("featuredEventInvite", () => {
+  const before = new Date("2026-12-10T10:00:00+05:30");
+  const after = new Date("2026-12-20T10:00:00+05:30");
+
+  it("pitches the event with a clear one-word next step while it is open", () => {
+    const text = featuredEventInvite("en", before).join("\n");
+    expect(text).toContain("Will you be joining us?");
+    expect(text).toContain("Reply *BOOK* to reserve your seat");
+    expect(text).toContain("Living Room, Coimbatore");
+  });
+
+  it("is available in Tanglish and never uses Tamil script", () => {
+    const text = [featuredEventInvite("en", before), featuredEventInvite("tanglish", before)].flat().join("\n");
+    expect(featuredEventInvite("tanglish", before).join("\n")).toContain("*BOOK*");
+    expect(text).not.toMatch(/[\u0B80-\u0BFF]/);
+  });
+
+  it("disappears once the event is over", () => {
+    expect(featuredEventInvite("en", after)).toEqual([]);
   });
 });

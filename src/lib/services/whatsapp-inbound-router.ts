@@ -6,7 +6,7 @@ import { sendMsg91WhatsAppTextMessage } from "@/lib/services/msg91";
 import { formatForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
 import { handleWhatsAppBooking } from "@/lib/services/whatsapp-booking";
 import { detectBookingIntent } from "@/lib/services/whatsapp-booking-intent";
-import { answerFeaturedEventQuestion, featuredEventHighlight, featuredEventPromptSection } from "@/lib/services/featured-event";
+import { answerFeaturedEventQuestion, featuredEventHighlight, featuredEventInvite, featuredEventPromptSection } from "@/lib/services/featured-event";
 import { isAcceptableAgentReply, containsTamilScript } from "@/lib/services/agent-language";
 
 export type SupportedLanguage = "en" | "tanglish";
@@ -115,6 +115,7 @@ export async function routeInboundWhatsAppMessage(
             "",
             "Vanakkam! Instant updates & options therinjuka keela irukkura number illa command-ah reply pannunga:",
             "",
+            ...featuredEventInvite("tanglish"),
             "1️⃣ *Upcoming Events* (Reply: *1* or */events*)",
             "   Next offline founder meetups & masterclasses details.",
             "",
@@ -149,6 +150,7 @@ export async function routeInboundWhatsAppMessage(
             "",
             "Welcome! Reply with a number or slash command below for instant assistance:",
             "",
+            ...featuredEventInvite("en"),
             "1️⃣ *Upcoming Events* (Reply: *1* or */events*)",
             "   Explore upcoming offline founder meetups & masterclasses.",
             "",
