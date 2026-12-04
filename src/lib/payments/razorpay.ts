@@ -10,6 +10,7 @@
 import "server-only";
 import Razorpay from "razorpay";
 import crypto from "crypto";
+import { CircuitBreakerOpenError, CircuitBreakerTimeoutError, withCircuitBreaker } from "@/lib/circuit-breaker";
 
 // ---------------------------------------------------------------------------
 // Configuration & Client Initialization
@@ -60,6 +61,43 @@ export function getRazorpayKeyId(): string {
 }
 
 // ---------------------------------------------------------------------------
+// Resilience: every call to the payment provider has a time limit and a circuit breaker
+// ---------------------------------------------------------------------------
+
+/** Thrown when the payment provider is slow or down, so callers can show a calm, honest message. */
+export class PaymentProviderUnavailableError extends Error {
+  constructor() {
+    super("The payment provider is not responding right now. Please try again in a minute.");
+    this.name = "PaymentProviderUnavailableError";
+  }
+}
+
+/** A 4xx answer means the provider is up and our request was the problem, so it is not an outage. */
+function isProviderOutage(error: unknown): boolean {
+  const status = (error as { statusCode?: number } | null)?.statusCode;
+  return !(typeof status === "number" && status >= 400 && status < 500);
+}
+
+/**
+ * Runs one provider call with a 12 second limit. After 5 outage-type failures in a row the breaker
+ * opens for 30 seconds and calls fail instantly instead of piling up behind a hung connection.
+ * The breaker state lives in each server instance, which is enough to stop a pile-up.
+ */
+function callProvider<T>(action: () => Promise<T>): Promise<T> {
+  return withCircuitBreaker("razorpay", () => action(), undefined, {
+    timeoutMs: 12_000,
+    failureThreshold: 5,
+    recoveryTimeoutMs: 30_000,
+    shouldTrip: isProviderOutage,
+  }).catch((error: unknown) => {
+    if (error instanceof CircuitBreakerOpenError || error instanceof CircuitBreakerTimeoutError) {
+      throw new PaymentProviderUnavailableError();
+    }
+    throw error;
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Order Creation
 // ---------------------------------------------------------------------------
 
@@ -102,12 +140,12 @@ export async function createRazorpayOrder(
 ): Promise<RazorpayOrder> {
   const client = getRazorpayClient();
 
-  const order = await client.orders.create({
+  const order = await callProvider(() => client.orders.create({
     amount: input.amount,
     currency: input.currency || "INR",
     receipt: input.receipt,
     notes: input.notes || {},
-  });
+  }));
 
   return order as RazorpayOrder;
 }
@@ -150,13 +188,13 @@ export async function runCheckoutSelfTest(): Promise<CheckoutSelfTestResult> {
 
   try {
     const client = getRazorpayClient();
-    const created = (await client.orders.create({
+    const created = (await callProvider(() => client.orders.create({
       amount: 100,
       currency: "INR",
       receipt: `selftest-${Date.now()}`,
       notes: { purpose: "admin checkout self-test, never paid" },
-    })) as RazorpayOrder;
-    const readBack = (await client.orders.fetch(created.id)) as RazorpayOrder;
+    }))) as RazorpayOrder;
+    const readBack = (await callProvider(() => client.orders.fetch(created.id))) as RazorpayOrder;
     const matches = readBack.id === created.id && readBack.amount === 100 && readBack.currency === "INR";
     return {
       ...base,
@@ -249,7 +287,7 @@ export async function createPaymentLink(
   // Default expiry: 24 hours from now
   const defaultExpiry = Math.floor(Date.now() / 1000) + 86400;
 
-  const paymentLink = await client.paymentLink.create({
+  const paymentLink = await callProvider(() => client.paymentLink.create({
     amount: input.amount,
     currency: input.currency || "INR",
     description: input.description,
@@ -267,7 +305,7 @@ export async function createPaymentLink(
     expire_by: input.expire_by || defaultExpiry,
     notes: input.notes || {},
     reference_id: input.reference_id,
-  });
+  }));
 
   return paymentLink as unknown as RazorpayPaymentLink;
 }
@@ -279,7 +317,7 @@ export async function fetchPaymentLink(
   linkId: string
 ): Promise<RazorpayPaymentLink> {
   const client = getRazorpayClient();
-  const link = await client.paymentLink.fetch(linkId);
+  const link = await callProvider(() => client.paymentLink.fetch(linkId));
   return link as unknown as RazorpayPaymentLink;
 }
 
@@ -379,7 +417,7 @@ export interface RazorpayPayment {
  */
 export async function fetchPayment(paymentId: string): Promise<RazorpayPayment> {
   const client = getRazorpayClient();
-  const payment = await client.payments.fetch(paymentId);
+  const payment = await callProvider(() => client.payments.fetch(paymentId));
   return payment as unknown as RazorpayPayment;
 }
 

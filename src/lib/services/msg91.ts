@@ -221,6 +221,7 @@ export async function retryMsg91Otp({
     const res = await fetch(url, {
       method: "POST",
       headers: { authkey: authKey },
+      signal: AbortSignal.timeout(6000),
     });
 
     const data = await res.json().catch(() => ({}));
