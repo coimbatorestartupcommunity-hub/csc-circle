@@ -18,10 +18,20 @@ import { fileURLToPath } from "node:url";
 
 process.loadEnvFile(join(dirname(fileURLToPath(import.meta.url)), "..", ".env.local"));
 const APPLY = process.argv.includes("--apply");
+const ONLY = (process.argv.find((a) => a.startsWith("--only=")) || "").slice(7);
 const FOOTER = "Powered by Logic Intelligence Technologies";
 const SIGNATURE = "*Connect • Build • Grow*\nCoimbatore Startup Community";
 
 export const TEMPLATES = [
+  {
+    // Meta only accepts one-time codes in the AUTHENTICATION category (UTILITY is rejected as INCORRECT_CATEGORY).
+    // Its body, footer and copy-code button are fixed by Meta, so there is no custom body text here.
+    name: "csc_login_otp",
+    category: "AUTHENTICATION",
+    authentication: true,
+    body: "{{1}} is your verification code.",
+    samples: ["123456"],
+  },
   {
     name: "csc_agreement_invite",
     category: "UTILITY",
@@ -45,6 +55,17 @@ export const TEMPLATES = [
     samples: ["Priya", "Women Entrepreneurs Networking Meet", "Saturday, 19 December 2026, 4:00 PM", "Living Room, Coimbatore", "CSC-ORD-ABC12345"],
   },
   {
+    name: "csc_event_pass_qr",
+    category: "UTILITY",
+    headerImage: "https://csc.logicintelligencetechnologies.in/brand/csc-circle-seal.png",
+    body:
+      "Hello {{1}},\n\nYour registration is confirmed. Your QR entry pass is shown above.\n\n" +
+      "*Event:* {{2}}\n*Date:* {{3}}\n*Venue:* {{4}}\n*Reference:* {{5}}\n\n" +
+      "Please show this QR at the entrance. The same pass is in your confirmation email and on the website under your profile.\n\n" +
+      SIGNATURE,
+    samples: ["Priya", "Women Entrepreneurs Networking Meet", "Saturday, 19 December 2026, 4:00 PM", "Living Room, Coimbatore", "CSC-ORD-ABC12345"],
+  },
+  {
     name: "csc_event_reminder",
     category: "UTILITY",
     body:
@@ -56,6 +77,7 @@ export const TEMPLATES = [
 ];
 
 function validate(t) {
+  if (t.authentication) return [];
   const vars = [...t.body.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1]));
   const expected = vars.length;
   const problems = [];
@@ -72,6 +94,7 @@ const number = process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "917550067712";
 let failed = false;
 
 for (const t of TEMPLATES) {
+  if (ONLY && t.name !== ONLY) continue;
   const problems = validate(t);
   console.log(`\n=== ${t.name} (${t.category}) ${problems.length ? "INVALID: " + problems.join("; ") : "valid"}`);
   console.log(t.body.replace(/^/gm, "  | "));
@@ -89,7 +112,14 @@ for (const t of TEMPLATES) {
       language: "en",
       category: t.category,
       button_url: false,
-      components: [
+      components: t.authentication
+        ? [
+            { type: "BODY", add_security_recommendation: true },
+            { type: "FOOTER", code_expiration_minutes: 10 },
+            { type: "BUTTONS", buttons: [{ type: "OTP", otp_type: "COPY_CODE", text: "Copy code" }] },
+          ]
+        : [
+        ...(t.headerImage ? [{ type: "HEADER", format: "IMAGE", example: { header_handle: [t.headerImage] } }] : []),
         { type: "BODY", text: t.body, example: { body_text: [t.samples] } },
         { type: "FOOTER", text: FOOTER },
       ],

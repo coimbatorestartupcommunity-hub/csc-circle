@@ -2,6 +2,13 @@ import "server-only";
 import fs from "fs";
 import path from "path";
 import QRCode from "qrcode";
+import { PASS_QR_STYLE } from "@/lib/member/qr";
+
+/** A pass must never carry a placeholder QR: it has to be the registration's own pass QR. */
+function requireQrPayload(payload: string | undefined): string {
+  if (!payload) throw new Error("A pass QR payload (or QR image) is required");
+  return payload;
+}
 import { PDFDocument, rgb, StandardFonts, type PDFFont } from "pdf-lib";
 
 export interface ServerPassPdfOptions {
@@ -375,11 +382,7 @@ export async function generateServerEventPassPdf(
 
   const qrBuffer =
     options.qrBuffer ||
-    (await QRCode.toBuffer(options.qrPayload || "https://csc.circle", {
-      margin: 1,
-      width: 360,
-      color: { dark: "#121826", light: "#ffffff" },
-    }));
+    (await QRCode.toBuffer(requireQrPayload(options.qrPayload), { ...PASS_QR_STYLE, width: 360 }));
 
   const qrImage = await pdf.embedPng(new Uint8Array(qrBuffer.buffer.slice(qrBuffer.byteOffset, qrBuffer.byteOffset + qrBuffer.byteLength)));
   page.drawImage(qrImage, {
@@ -421,10 +424,6 @@ export async function generateServerEventPassPng(
 ): Promise<Buffer> {
   const qrBuffer =
     options.qrBuffer ||
-    (await QRCode.toBuffer(options.qrPayload || "https://csc.circle", {
-      margin: 1,
-      width: 360,
-      color: { dark: "#121826", light: "#ffffff" },
-    }));
+    (await QRCode.toBuffer(requireQrPayload(options.qrPayload), { ...PASS_QR_STYLE, width: 360 }));
   return qrBuffer;
 }

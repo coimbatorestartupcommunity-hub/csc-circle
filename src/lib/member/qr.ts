@@ -34,3 +34,14 @@ export function qrPayloadIsOpaque(serialized: string): boolean {
   const lower = serialized.toLowerCase();
   return !forbiddenQrSubstrings.some((f) => lower.includes(f));
 }
+
+/**
+ * One QR look for every event pass: the website pass card, its PNG/PDF downloads, the standalone QR download,
+ * the confirmation email, the WhatsApp image and the wallet passes. The data inside is always
+ * `buildEventPassQrPayload(passToken)`; the style is fixed here so every copy is the same QR.
+ */
+export const PASS_QR_STYLE = {
+  margin: 1,
+  errorCorrectionLevel: "M" as const,
+  color: { dark: "#121826", light: "#ffffff" },
+};

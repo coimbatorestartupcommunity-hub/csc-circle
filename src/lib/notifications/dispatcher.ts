@@ -6,7 +6,7 @@ import { isTemplateKey, renderNotification } from "@/lib/notifications/templates
 import { sendCommunityEmail } from "@/lib/notifications/email";
 import { classifyEmailFailure } from "@/lib/notifications/failures";
 import QRCode from "qrcode";
-import { buildEventPassQrPayload } from "@/lib/member/qr";
+import { buildEventPassQrPayload, PASS_QR_STYLE } from "@/lib/member/qr";
 import { formatEventRange } from "@/lib/format";
 import { chooseNotificationRecipient } from "@/lib/notifications/recipients";
 import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
@@ -139,6 +139,7 @@ export async function dispatchNotifications(batch = 15) {
       const originalPayload = job.payload && typeof job.payload === "object" && !Array.isArray(job.payload) ? job.payload : {};
       let payload: Record<string, unknown> = originalPayload;
       let attachments: { filename: string; content: Buffer; contentType: string; cid?: string }[] | undefined;
+      let whatsappPassToken: string | undefined;
       if (job.related_record_type === "paid_event_registrations" && job.related_record_id) {
         const { data: registration } = await sb.from("paid_event_registrations").select("full_name,reference,status,review_note,event_id,member_registration_id").eq("id", job.related_record_id).maybeSingle();
         if (registration) {
@@ -179,13 +180,9 @@ export async function dispatchNotifications(batch = 15) {
         }
         if (registration?.pass_token && /^[a-f0-9]{64}$/i.test(registration.pass_token)) {
           const cid = `csc-event-pass-${job.id}@csc`;
+          whatsappPassToken = registration.pass_token;
           payload = { ...payload, eventPassQrCid: cid, reference: registration.reference };
-          const qrBuffer = await QRCode.toBuffer(buildEventPassQrPayload(registration.pass_token), {
-            type: "png",
-            width: 440,
-            margin: 2,
-            color: { dark: "#121826", light: "#ffffff" },
-          });
+          const qrBuffer = await QRCode.toBuffer(buildEventPassQrPayload(registration.pass_token), { ...PASS_QR_STYLE, type: "png", width: 440 });
 
           const passOptions = {
             eventTitle: String(payload.eventTitle || "CSC Event"),
@@ -277,6 +274,7 @@ export async function dispatchNotifications(batch = 15) {
                 // and falls back to the plain text below until then.
                 let templateName: string | undefined;
                 let templateVariables: string[] | undefined;
+                let templateHeaderImageUrl: string | undefined;
                 if (job.template_key === "MembershipApproved") {
                   whatsappMsg = [
                     "🎉 *Coimbatore Startup Community Membership ID Card Activated!*",
@@ -311,6 +309,11 @@ export async function dispatchNotifications(batch = 15) {
                     : buildEventReminderMessage(eventInput);
                   const first = (eventInput.name || "").trim().split(/\s+/)[0] || "there";
                   templateName = job.template_key === "EventConfirmed" ? "csc_event_ticket_confirmed" : "csc_event_reminder";
+                  // The confirmation carries the pass QR itself: same token, same style as the email and the website.
+                  if (job.template_key === "EventConfirmed" && whatsappPassToken) {
+                    templateName = "csc_event_pass_qr";
+                    templateHeaderImageUrl = `https://csc.logicintelligencetechnologies.in/api/pass-qr/${whatsappPassToken}.png`;
+                  }
                   templateVariables = job.template_key === "EventConfirmed"
                     ? [first, eventInput.eventTitle || "the event", eventInput.dateRange || "See your confirmation email", eventInput.venue || "See your confirmation email", eventInput.reference || "-"]
                     : [first, eventInput.eventTitle || "your event", eventInput.dateRange || "soon", eventInput.venue || "the venue"];
@@ -324,6 +327,7 @@ export async function dispatchNotifications(batch = 15) {
                   messageType: job.template_key || "universal_notification",
                   idempotencyKey: `wa-${job.id}-${digest.slice(0, 8)}`,
                   ...(templateName ? { templateName, templateVariables } : {}),
+                  ...(templateHeaderImageUrl ? { templateHeaderImageUrl } : {}),
                 });
 
                 // Mirror simultaneously to viaSocket Flow automation pipeline

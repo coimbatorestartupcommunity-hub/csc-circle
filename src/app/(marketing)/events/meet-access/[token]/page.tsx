@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { Container } from "@/components/common/container";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { buildEventPassQrPayload } from "@/lib/member/qr";
+import { buildEventPassQrPayload, PASS_QR_STYLE } from "@/lib/member/qr";
 import {
   CSC_OFFICIAL_MEET_URL,
   CSC_OFFICIAL_CALENDAR_URL,
@@ -174,11 +174,7 @@ export default async function MeetAccessPage({
   }
 
   // 3. Generate QR Code Server-Side
-  const qrDataUrl = await QRCode.toDataURL(buildEventPassQrPayload(token), {
-    width: 320,
-    margin: 2,
-    color: { dark: "#0f172a", light: "#ffffff" },
-  });
+  const qrDataUrl = await QRCode.toDataURL(buildEventPassQrPayload(token), { ...PASS_QR_STYLE, width: 320 });
 
   const meetUrl = event.online_info || CSC_OFFICIAL_MEET_URL;
 

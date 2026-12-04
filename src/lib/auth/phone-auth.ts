@@ -40,7 +40,7 @@ export async function sendPhoneOtp({
   phone: string;
   channel?: "whatsapp" | "email" | "both";
   email?: string;
-}): Promise<{ success: boolean; phone: string; error?: string }> {
+}): Promise<{ success: boolean; phone: string; error?: string; whatsappDelivered?: boolean | null }> {
   cleanExpiredOtpCodes();
   const { e164 } = normalizePhoneForWhatsApp(phone);
   if (!e164 || e164.length < 10) {
@@ -116,6 +116,7 @@ export async function sendPhoneOtp({
     `Coimbatore Startup Community (CSC Circle)`;
 
   const dispatchJobs: Promise<unknown>[] = [];
+  let whatsappDelivered: boolean | null = null;
 
   if (channel === "whatsapp") {
     // 4a. STRICTLY WhatsApp dispatch ONLY
@@ -124,9 +125,18 @@ export async function sendPhoneOtp({
         recipientPhone: e164,
         text,
         messageType: "phone_login_otp",
+        // Authentication template (Meta requires this category for one-time codes). Used once it is approved and listed
+        // in MSG91_APPROVED_TEMPLATES; until then the code goes as plain text, which only reaches people inside
+        // WhatsApp's 24 hour window.
+        templateName: "csc_login_otp",
         templateVariables: [code],
+        templateButtonParameter: code,
+      }).then((res) => {
+        whatsappDelivered = res.success && res.delivered !== false;
+        return res;
       }).catch((waErr) => {
         console.warn("[phone-auth] WhatsApp notification enqueue notice:", waErr);
+        whatsappDelivered = false;
         return { success: false };
       })
     );
@@ -172,9 +182,18 @@ export async function sendPhoneOtp({
         recipientPhone: e164,
         text,
         messageType: "phone_login_otp",
+        // Authentication template (Meta requires this category for one-time codes). Used once it is approved and listed
+        // in MSG91_APPROVED_TEMPLATES; until then the code goes as plain text, which only reaches people inside
+        // WhatsApp's 24 hour window.
+        templateName: "csc_login_otp",
         templateVariables: [code],
+        templateButtonParameter: code,
+      }).then((res) => {
+        whatsappDelivered = res.success && res.delivered !== false;
+        return res;
       }).catch((waErr) => {
         console.warn("[phone-auth] WhatsApp notification enqueue notice:", waErr);
+        whatsappDelivered = false;
         return { success: false };
       })
     );
@@ -196,7 +215,7 @@ export async function sendPhoneOtp({
   // Await all dispatch channels concurrently
   await Promise.allSettled(dispatchJobs);
 
-  return { success: true, phone: e164 };
+  return { success: true, phone: e164, whatsappDelivered };
 }
 
 /**

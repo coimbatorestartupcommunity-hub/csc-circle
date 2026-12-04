@@ -49,6 +49,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: result.error || "Failed to dispatch code." }, { status: 400 });
     }
 
+    // Be honest when WhatsApp could not deliver the code, so the person can choose email instead of waiting.
+    if (channel === "whatsapp" && result.whatsappDelivered === false) {
+      return NextResponse.json(
+        { error: "We could not deliver the code on WhatsApp right now. Please try again in a moment or choose email instead." },
+        { status: 502 },
+      );
+    }
+
     return NextResponse.json({
       ok: true,
       phone: result.phone,

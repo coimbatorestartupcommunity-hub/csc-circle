@@ -50,7 +50,7 @@ export function buildRegistrationConfirmedMessage(i: EventMessageInput): string 
     masked
       ? `🎟️ Your QR entry pass has been emailed to ${masked}. Please show it at the entrance for check-in.`
       : "🎟️ Your QR entry pass has been emailed to you. Please show it at the entrance for check-in.",
-    i.isMember ? `Members can also open it any time at ${SITE}/profile.` : "",
+    `The same pass can be viewed and downloaded any time at ${SITE}/profile/events (sign in with the same email).`,
     "",
     `Questions? Reply here or write to ${CONTACT_EMAIL}.`,
     "",
@@ -67,7 +67,7 @@ export function buildEventReminderMessage(i: EventMessageInput): string {
     "",
     ...detailLines(i),
     "",
-    "Please keep your QR entry pass (from your confirmation email) ready and arrive about 10 minutes early for a smooth check-in.",
+    `Please keep your QR entry pass ready (from your confirmation email, or at ${SITE}/profile/events) and arrive about 10 minutes early for a smooth check-in.`,
     "",
     `Need help? Reply here or write to ${CONTACT_EMAIL}.`,
     "",
