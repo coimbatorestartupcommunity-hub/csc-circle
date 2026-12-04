@@ -72,6 +72,22 @@ export async function POST(request: Request) {
       return authResponse({ error: "Payment transaction record not found." }, 404);
     }
 
+    // A captured platform-checkout payment is the record of money actually received. It must stay for
+    // the financial report, refunds and audits, so it can never be deleted from here.
+    const { data: gatewayRow } = await dynamicDb
+      .from("event_payment_orders")
+      .select("payment_gateway, status")
+      .eq("id", orderId)
+      .maybeSingle();
+    const gateway = (gatewayRow as { payment_gateway?: string } | null)?.payment_gateway;
+    const orderStatus = (gatewayRow as { status?: string } | null)?.status;
+    if (gateway === "razorpay" && (orderStatus === "reconciled" || orderStatus === "verified")) {
+      return authResponse(
+        { error: "A confirmed platform checkout payment cannot be deleted. Use a refund from the payment provider dashboard instead." },
+        409
+      );
+    }
+
     // 1. Unlink any bank evidence referencing this order
     await admin
       .from("event_payment_evidence")

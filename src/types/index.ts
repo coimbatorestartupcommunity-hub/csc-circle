@@ -112,8 +112,10 @@ export interface EventRecord {
   title: string;
   category: EventCategory;
   description: string;
-  /** Cover image URL (optional). */
+  /** Cover image URL (optional). Shown on the registration form (4:3). */
   coverImage?: string;
+  /** Wide image for the Events page cards (optional). Falls back to coverImage. */
+  listingImage?: string;
   /** ISO 8601 timestamps. Displayed in Asia/Kolkata. */
   startsAt: string;
   endsAt: string;

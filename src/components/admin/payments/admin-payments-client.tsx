@@ -78,6 +78,7 @@ export function AdminPaymentsClient({
         row.attendee.toLowerCase().includes(q) ||
         row.event.toLowerCase().includes(q) ||
         (row.claimedUtr && row.claimedUtr.toLowerCase().includes(q)) ||
+        (row.gatewayPaymentId && row.gatewayPaymentId.toLowerCase().includes(q)) ||
         (row.email && row.email.toLowerCase().includes(q));
 
       if (!matchesSearch) return false;
@@ -108,7 +109,7 @@ export function AdminPaymentsClient({
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by order reference, attendee, email, or UTR..."
+            placeholder="Search by order reference, payment id, attendee, email, or UTR..."
             className="pl-9 text-xs"
           />
         </div>
@@ -193,6 +194,7 @@ export function AdminPaymentsClient({
                   const canReconcile =
                     canVerify &&
                     row.isUpiOrder &&
+                    row.gateway !== "razorpay" &&
                     row.status !== "verified" &&
                     row.status !== "reconciled";
 
@@ -201,6 +203,11 @@ export function AdminPaymentsClient({
                       <tr className="hover:bg-slate-50/50 transition">
                         <td className="py-3.5 px-4 font-mono font-medium text-slate-900">
                           {row.reference}
+                          {row.gatewayPaymentId && (
+                            <span className="block text-[10px] text-slate-400 font-normal">
+                              Payment: {row.gatewayPaymentId}
+                            </span>
+                          )}
                           {row.claimedUtr && (
                             <span className="block text-[10px] text-slate-400 font-normal">
                               UTR: {row.claimedUtr}
@@ -210,6 +217,7 @@ export function AdminPaymentsClient({
                         <td className="py-3.5 px-4">
                           <p className="font-semibold text-slate-800">{row.attendee}</p>
                           <p className="text-[11px] text-slate-500 line-clamp-1">{row.event}</p>
+                          {row.method ? <p className="text-[10px] text-slate-400 line-clamp-1">{row.method}</p> : null}
                         </td>
                         <td className="py-3.5 px-4 font-bold text-slate-900">
                           ₹{row.amount.toFixed(2)}
@@ -260,6 +268,7 @@ export function AdminPaymentsClient({
                               )}
                             </Button>
 
+                            {!(row.gateway === "razorpay" && (row.status === "verified" || row.status === "reconciled")) && (
                             <Button
                               variant="ghost"
                               size="sm"
@@ -269,6 +278,7 @@ export function AdminPaymentsClient({
                             >
                               <Trash2 className="size-3.5" />
                             </Button>
+                            )}
                           </div>
                         </td>
                       </tr>

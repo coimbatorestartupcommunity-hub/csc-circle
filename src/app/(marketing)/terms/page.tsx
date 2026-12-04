@@ -79,22 +79,33 @@ export default function TermsPage() {
             </ul>
           </div>
 
-          {/* Section 4: Events, Passes & Virtual Rooms */}
-          <div className="flex flex-col gap-2">
-            <h2 className="text-xl font-bold tracking-tight text-brand-ink">4. Event Passes, Google Meet &amp; Refund Guarantee</h2>
+          {/* Section 4: Events, Passes, Payments & Refunds */}
+          <div id="ticketing" className="flex scroll-mt-24 flex-col gap-2">
+            <h2 className="text-xl font-bold tracking-tight text-brand-ink">4. Event Passes, Payments, Check-In &amp; Refunds</h2>
             <ul className="list-disc space-y-1.5 pl-5 text-xs leading-relaxed">
               <li>
-                <strong>Cryptographic Passes:</strong> Confirmed registrations issue a unique QR pass. Passes must be presented at
-                entrance check-in kiosks or uploaded to the virtual check-in portal.
+                <strong>Passes:</strong> A confirmed registration issues a unique, non-transferable QR pass. For in-person events, show it at
+                the entrance desk; for online sessions, use it at the virtual check-in portal.
               </li>
               <li>
-                <strong>1-Hour Virtual Gate:</strong> For virtual meetups, the automated check-in portal unlocks exactly 60 minutes
-                prior to the scheduled start time. Attendees must verify their pass reference to access the secure Google Meet link.
+                <strong>Paid Events &amp; Payment:</strong> Registration fees for paid events are collected only through the CSC Circle
+                Logic Intelligence Technologies Platform Checkout, which accepts UPI, cards, netbanking and wallets. Your registration is
+                confirmed automatically once the payment has been verified, and your pass and receipt are then sent to your email and your
+                WhatsApp number. CSC Circle never asks for card details, OTPs or PINs on WhatsApp, email or phone.
               </li>
               <li>
-                <strong>100% Refund Guarantee (48-Hour Notice):</strong> If you cancel a paid workshop registration at least 48 hours
-                before the scheduled session start time, you receive a full 100% refund. Cancellations under 48 hours are non-refundable.
-                If CSC reschedules or cancels a workshop, 100% refunds are automatically disbursed within 5–7 business days to the originating account.
+                <strong>Receipts:</strong> Receipts are issued by Logic Intelligence Technologies, technology partner to CSC (Udyam
+                registration UDYAM-TN-03-0345274). No GST is charged.
+              </li>
+              <li>
+                <strong>Virtual Check-In:</strong> For online sessions only, the check-in portal opens one hour before the scheduled start
+                time. Attendees verify their pass reference to receive the private Google Meet link. In-person events have no virtual gate.
+              </li>
+              <li>
+                <strong>Cancellations &amp; Refunds:</strong> If you cancel a paid registration at least 48 hours before the scheduled start
+                time, your registration fee is refunded to the original payment method. Cancellations made later are not refundable. If the
+                organisers cancel an event and do not reschedule it, every registered attendee is refunded. Approved refunds are processed
+                within 5 to 7 business days. Registration fees are not refundable for non-attendance.
               </li>
             </ul>
           </div>
