@@ -4,8 +4,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { clientIp, distributedRateLimit } from "@/lib/rate-limit";
 import { buildEventPassQrPayload, PASS_QR_STYLE } from "@/lib/member/qr";
 
-export const runtime = "nodejs";
-
 /**
  * The event pass QR as a PNG, so WhatsApp can show the very same QR that the email and the website carry.
  *
