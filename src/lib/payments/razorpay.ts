@@ -21,6 +21,11 @@ const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || process.env.Razorpay_Live
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || process.env.Razorpay_Live_Key_Secret;
 const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.Razorpay_Webhook_Secret;
 
+/** True when a webhook signing secret is present in this runtime. */
+export function isWebhookSecretConfigured(): boolean {
+  return !!RAZORPAY_WEBHOOK_SECRET;
+}
+
 /**
  * Check if Razorpay is configured
  */
