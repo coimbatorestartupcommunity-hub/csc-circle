@@ -1,12 +1,12 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import fontkit from "@pdf-lib/fontkit";
 import sharp from "sharp";
 import { PDFDocument, StandardFonts, rgb, type PDFEmbeddedPage, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PARTNER_NAMES, PARTNER_KEYS, formatRupees, type PaidBy } from "@/lib/finance/event-finance";
 import { ISSUER } from "@/lib/finance/issuer";
+import { sanitizeWinAnsi } from "@/lib/finance/money-words";
 import type { EventFinance, ExpenseRow } from "@/lib/finance/event-report";
 
 /**
@@ -18,37 +18,27 @@ import type { EventFinance, ExpenseRow } from "@/lib/finance/event-report";
  * and "Page X of Y" appear on all pages. Colours follow the CSC Circle brand tokens.
  */
 
-// Brand colours (globals.css --brand-*)
-const INK = rgb(18 / 255, 24 / 255, 38 / 255);
-const SECONDARY = rgb(51 / 255, 65 / 255, 85 / 255);
-const MUTED = rgb(82 / 255, 103 / 255, 124 / 255);
-const ACCENT = rgb(109 / 255, 74 / 255, 255 / 255);
-const SOFT = rgb(241 / 255, 236 / 255, 255 / 255);
-const CLOUD = rgb(247 / 255, 249 / 255, 252 / 255);
-const BORDER = rgb(223 / 255, 231 / 255, 239 / 255);
-const AMBER_BG = rgb(255 / 255, 244 / 255, 217 / 255);
-const AMBER_TEXT = rgb(120 / 255, 80 / 255, 0 / 255);
+// Black-and-white palette, as in the LIT engineering kit's printable documents (pure white paper, #000000 ink).
+const INK = rgb(0, 0, 0);
+const SECONDARY = rgb(0.22, 0.25, 0.3);
+const MUTED = rgb(0.4, 0.43, 0.48);
+const ACCENT = rgb(0, 0, 0);
+const SOFT = rgb(0.93, 0.93, 0.93);
+const CLOUD = rgb(0.96, 0.96, 0.96);
+const BORDER = rgb(0.8, 0.8, 0.8);
+const AMBER_BG = rgb(0.95, 0.95, 0.95);
+const AMBER_TEXT = rgb(0, 0, 0);
 const WHITE = rgb(1, 1, 1);
 
 const PAGE_W = 595.28;
 const PAGE_H = 841.89;
 const M = 44;
 const CONTENT_W = PAGE_W - M * 2;
-const TOP = PAGE_H - M - 66; // first content line under the letterhead
+const TOP = PAGE_H - M - 78; // first content line under the letterhead
 const BOTTOM = M + 36; // last content line above the footer
 
-const PLAIN_TEXT = { calt: false, clig: false, liga: false, rlig: false, dlig: false, ccmp: false };
-
-/** The bold face is a built-in font that only covers basic Latin, so bold text is reduced to plain ASCII. */
-function ascii(value: string): string {
-  return value
-    .replace(/[–—]/g, "-")
-    .replace(/[‘’]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/₹/g, "Rs. ")
-    .replace(/[•·]/g, "|")
-    .replace(/[^\x20-\x7e]/g, "");
-}
+/** The built-in Helvetica draws WinAnsi text only: rupee signs become "Rs." and unsupported characters "?". */
+const ascii = (value: string): string => sanitizeWinAnsi(value);
 
 const CATEGORY_LABEL: Record<string, string> = {
   venue: "Venue",
@@ -82,40 +72,37 @@ class Report {
   readonly sans: PDFFont;
   readonly bold: PDFFont;
   private readonly logo: PDFImage | null;
-  private readonly letterheadRight: string;
-  readonly footerRef: string;
+    readonly footerRef: string;
   private readonly docTitle: string;
   page!: PDFPage;
   y = 0;
 
-  private constructor(doc: PDFDocument, sans: PDFFont, bold: PDFFont, logo: PDFImage | null, letterheadRight: string, footerRef: string, docTitle: string) {
+  private constructor(doc: PDFDocument, sans: PDFFont, bold: PDFFont, logo: PDFImage | null, footerRef: string, docTitle: string) {
     this.doc = doc;
     this.sans = sans;
     this.bold = bold;
     this.logo = logo;
-    this.letterheadRight = letterheadRight;
     this.footerRef = footerRef;
     this.docTitle = docTitle;
   }
 
-  static async create(letterheadRight: string, footerRef: string, docTitle = "Final Financial Report") {
+  static async create(footerRef: string, docTitle = "Final Financial Report") {
     const doc = await PDFDocument.create();
-    doc.registerFontkit(fontkit);
-    const fontBytes = await readFile(path.join(process.cwd(), "public", "fonts", "agreements", "PlusJakartaSans.ttf"));
-    // Ligatures are off: pdf-lib ignores the kerning they rely on, which leaves gaps such as "Eff ective".
-    const sans = await doc.embedFont(new Uint8Array(fontBytes), { subset: true, features: PLAIN_TEXT });
+    // Built-in Helvetica, as in the LIT engineering kit's printable documents.
+    const sans = await doc.embedFont(StandardFonts.Helvetica);
     const bold = await doc.embedFont(StandardFonts.HelveticaBold);
     let logo: PDFImage | null = null;
     try {
       const raw = await readFile(path.join(process.cwd(), "public", "brand", "csc-circle-seal.png"));
-      logo = await doc.embedPng(new Uint8Array(await sharp(raw).resize(240, 240, { fit: "inside" }).png().toBuffer()));
+      const png = await sharp(raw).resize(240, 240, { fit: "inside" }).flatten({ background: "#ffffff" }).greyscale().png().toBuffer();
+      logo = await doc.embedPng(new Uint8Array(png));
     } catch (err) {
       console.warn("[finance] logo could not be loaded:", err instanceof Error ? err.message : err);
     }
     doc.setTitle(docTitle);
     doc.setAuthor(ISSUER.name);
-    doc.setCreator("CSC Circle");
-    const report = new Report(doc, sans, bold, logo, letterheadRight, footerRef, docTitle);
+    doc.setCreator("Coimbatore Startup Community");
+    const report = new Report(doc, sans, bold, logo, footerRef, docTitle);
     report.newPage();
     return report;
   }
@@ -124,22 +111,23 @@ class Report {
 
   newPage() {
     this.page = this.doc.addPage([PAGE_W, PAGE_H]);
+    // Every string passes through the WinAnsi sanitiser, so a stray character can never break the PDF.
+    const draw = this.page.drawText.bind(this.page);
+    this.page.drawText = (text, options) => draw(ascii(text), options);
     this.drawLetterhead();
     this.y = TOP;
   }
 
+  /** Centred letterhead: logo, then "Coimbatore Startup Community", then a solid rule. */
   private drawLetterhead() {
     const p = this.page;
     const top = PAGE_H - M;
-    if (this.logo) p.drawImage(this.logo, { x: M, y: top - 34, width: 34, height: 34 });
-    const textX = M + (this.logo ? 44 : 0);
-    p.drawText("CSC Circle", { x: textX, y: top - 15, size: 14, font: this.bold, color: INK });
-    p.drawText("COIMBATORE STARTUP COMMUNITY", { x: textX, y: top - 28, size: 6.5, font: this.sans, color: MUTED });
-    const right = this.letterheadRight;
-    const w = this.sans.widthOfTextAtSize(right, 8);
-    p.drawText(right, { x: PAGE_W - M - w, y: top - 16, size: 8, font: this.sans, color: MUTED });
-    p.drawRectangle({ x: M, y: top - 46, width: CONTENT_W, height: 0.6, color: BORDER });
-    p.drawRectangle({ x: M, y: top - 46.6, width: 56, height: 2, color: ACCENT });
+    const logoSize = 34;
+    if (this.logo) p.drawImage(this.logo, { x: (PAGE_W - logoSize) / 2, y: top - logoSize, width: logoSize, height: logoSize });
+    const name = "COIMBATORE STARTUP COMMUNITY";
+    const w = this.bold.widthOfTextAtSize(name, 11);
+    p.drawText(name, { x: (PAGE_W - w) / 2, y: top - logoSize - 13, size: 11, font: this.bold, color: INK });
+    p.drawRectangle({ x: M, y: top - logoSize - 24, width: CONTENT_W, height: 1.5, color: INK });
   }
 
   drawFooters() {
@@ -147,11 +135,10 @@ class Report {
     const total = pages.length;
     pages.forEach((p, i) => {
       p.drawRectangle({ x: M, y: M + 24, width: CONTENT_W, height: 0.5, color: BORDER });
-      p.drawText(`CSC Circle  |  ${this.docTitle}  |  ${this.footerRef}`, { x: M, y: M + 11, size: 7.5, font: this.sans, color: MUTED });
+      p.drawText(`Coimbatore Startup Community  |  ${this.docTitle}  |  ${this.footerRef}`, { x: M, y: M + 11, size: 7.5, font: this.sans, color: MUTED });
       const label = `Page ${i + 1} of ${total}`;
       p.drawText(label, { x: PAGE_W - M - this.sans.widthOfTextAtSize(label, 7.5), y: M + 11, size: 7.5, font: this.sans, color: MUTED });
-      const tag = "Connect • Build • Grow  |  Coimbatore Startup Community  |  Powered by Logic Intelligence Technologies";
-      p.drawText(tag, { x: M, y: M, size: 6.5, font: this.sans, color: MUTED });
+      p.drawText("Connect \u2022 Build \u2022 Grow  |  Powered by Logic Intelligence Technologies", { x: M, y: M, size: 6.5, font: this.sans, color: MUTED });
     });
   }
 
@@ -163,7 +150,7 @@ class Report {
 
   wrap(value: string, font: PDFFont, size: number, maxWidth: number): string[] {
     const lines: string[] = [];
-    for (const paragraph of value.split("\n")) {
+    for (const paragraph of ascii(value).split("\n")) {
       let line = "";
       for (const word of paragraph.split(/\s+/).filter(Boolean)) {
         const next = line ? `${line} ${word}` : word;
@@ -178,10 +165,9 @@ class Report {
     return lines;
   }
 
-  /** Fake-bold for text that may contain ₹ (the built-in bold face cannot draw it). */
+  /** Bold text (used for amounts that may contain the rupee sign, which ascii() turns into "Rs."). */
   strong(text: string, x: number, y: number, size: number, color = INK) {
-    this.page.drawText(text, { x, y, size, font: this.sans, color });
-    this.page.drawText(text, { x: x + 0.35, y, size, font: this.sans, color });
+    this.page.drawText(text, { x, y, size, font: this.bold, color });
   }
 
   /** A paragraph with comfortable leading and a clear gap after it. */
@@ -281,7 +267,7 @@ class Report {
       const x = M + i * (w + gap);
       this.page.drawRectangle({
         x, y: this.y - h, width: w, height: h,
-        color: t.accent ? SOFT : CLOUD, borderColor: t.accent ? ACCENT : BORDER, borderWidth: t.accent ? 0.9 : 0.6,
+        color: t.accent ? SOFT : CLOUD, borderColor: t.accent ? INK : BORDER, borderWidth: t.accent ? 1.5 : 0.6,
       });
       this.page.drawText(ascii(t.label.toUpperCase()), { x: x + 12, y: this.y - 18, size: 6.8, font: this.bold, color: MUTED });
       this.strong(t.value, x + 12, this.y - 40, 15, INK);
@@ -301,12 +287,12 @@ class Report {
 
     const drawHeader = () => {
       this.ensure(26);
-      this.page.drawRectangle({ x: M, y: this.y - 22, width: CONTENT_W, height: 22, color: SOFT });
+      this.page.drawRectangle({ x: M, y: this.y - 22, width: CONTENT_W, height: 22, color: INK });
       cols.forEach((c, i) => {
         const t = ascii(c.title.toUpperCase());
         const tw = this.bold.widthOfTextAtSize(t, 6.8);
         const x = c.align === "right" ? xs[i] + c.width - pad - tw : c.align === "center" ? xs[i] + (c.width - tw) / 2 : xs[i] + pad;
-        this.page.drawText(t, { x, y: this.y - 14, size: 6.8, font: this.bold, color: INK });
+        this.page.drawText(t, { x, y: this.y - 14, size: 6.8, font: this.bold, color: WHITE });
       });
       this.y -= 22;
     };
@@ -343,7 +329,7 @@ class Report {
     const lines = this.wrap(text, this.sans, 8.5, CONTENT_W - 28);
     const h = lines.length * 13 + 16;
     this.ensure(h + 10);
-    this.page.drawRectangle({ x: M, y: this.y - h, width: CONTENT_W, height: h, color: AMBER_BG, borderColor: rgb(0.93, 0.8, 0.45), borderWidth: 0.6 });
+    this.page.drawRectangle({ x: M, y: this.y - h, width: CONTENT_W, height: h, color: AMBER_BG, borderColor: INK, borderWidth: 0.8 });
     lines.forEach((l, i) => this.page.drawText(l, { x: M + 14, y: this.y - 17 - i * 13, size: 8.5, font: this.sans, color: AMBER_TEXT }));
     this.y -= h + 12;
   }
@@ -382,7 +368,7 @@ export async function buildFinancialReportPdf(
 ): Promise<Uint8Array> {
   const s = finance.summary;
   const ref = `FIN-${finance.event.id.replace(/[^0-9a-z]/gi, "").slice(0, 8).toUpperCase()}`;
-  const r = await Report.create(finance.event.title.length > 46 ? `${finance.event.title.slice(0, 44)}...` : finance.event.title, `Ref ${ref}`);
+  const r = await Report.create(`Ref ${ref}`);
 
   r.titleBlock(finance);
 

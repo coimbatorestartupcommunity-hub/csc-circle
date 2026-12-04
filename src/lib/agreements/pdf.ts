@@ -49,7 +49,7 @@ const CONTENT_W = A4_W - MARGIN_X * 2; // 523.28
 // Clean, Modern Web Layout Color Palette (Matches Chrome Web Printout)
 const PAGE_BG = rgb(1, 1, 1); // Pure White
 const CARD_BG = rgb(1, 1, 1);
-const CARD_BORDER = rgb(226 / 255, 232 / 255, 240 / 255); // #E2E8F0
+const CARD_BORDER = rgb(203 / 255, 213 / 255, 225 / 255); // #CBD5E1
 const CARD_MUTED_BG = rgb(248 / 255, 250 / 255, 252 / 255); // #F8FAFC
 const TEXT_DARK = rgb(15 / 255, 23 / 255, 42 / 255); // #0F172A
 const TEXT_BODY = rgb(51 / 255, 65 / 255, 85 / 255); // #334155
@@ -122,6 +122,13 @@ function drawRoundedRect(
   }
   const svg = `M ${x + radius} ${y} h ${w - 2 * radius} a ${radius} ${radius} 0 0 1 ${radius} ${radius} v ${h - 2 * radius} a ${radius} ${radius} 0 0 1 -${radius} ${radius} h -${w - 2 * radius} a ${radius} ${radius} 0 0 1 -${radius} -${radius} v -${h - 2 * radius} a ${radius} ${radius} 0 0 1 ${radius} -${radius} Z`;
   page.drawSvgPath(svg, options);
+}
+
+/** Width without kerning: pdf-lib measures standard fonts with kerning pairs but draws them without. */
+function plainWidth(font: PDFFont, text: string, size: number): number {
+  let total = 0;
+  for (const ch of text) total += font.widthOfTextAtSize(ch, size);
+  return total;
 }
 
 function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
@@ -266,27 +273,29 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
   let curY = A4_H - 36;
 
   function drawTopHeader(page: PDFPage) {
+    const logoSize = 22;
     if (cscLogoImg) {
       page.drawImage(cscLogoImg, {
-        x: MARGIN_X,
-        y: A4_H - 38,
-        width: 22,
-        height: 22,
+        x: (A4_W - logoSize) / 2,
+        y: A4_H - 34,
+        width: logoSize,
+        height: logoSize,
       });
     }
-    page.drawText("CSC Circle", {
-      x: MARGIN_X + 28,
-      y: A4_H - 26,
-      size: 10.5,
+    const name = "COIMBATORE STARTUP COMMUNITY";
+    const nameW = plainWidth(bold, name, 7.5);
+    page.drawText(name, {
+      x: (A4_W - nameW) / 2,
+      y: A4_H - 46,
+      size: 7.5,
       font: bold,
       color: TEXT_DARK,
     });
-    page.drawText("COIMBATORE STARTUP COMMUNITY", {
-      x: MARGIN_X + 28,
-      y: A4_H - 36,
-      size: 5.5,
-      font: bold,
-      color: TEXT_MUTED,
+    page.drawLine({
+      start: { x: MARGIN_X, y: A4_H - 52 },
+      end: { x: MARGIN_X + CONTENT_W, y: A4_H - 52 },
+      thickness: 0.8,
+      color: TEXT_DARK,
     });
   }
 
@@ -297,7 +306,7 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
       thickness: 0.5,
       color: CARD_BORDER,
     });
-    page.drawText(`${input.referenceCode} · CSC Circle Official Digital Agreement — Page ${num} of ${total}`, {
+    page.drawText(`${input.referenceCode} · Coimbatore Startup Community · Official Digital Agreement — Page ${num} of ${total}`, {
       x: MARGIN_X,
       y: 18,
       size: 6.5,
@@ -317,7 +326,7 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
     pageNumber++;
     currentPage = doc.addPage([A4_W, A4_H]);
     drawTopHeader(currentPage);
-    curY = A4_H - 56;
+    curY = A4_H - 66;
     return currentPage;
   }
 
@@ -329,7 +338,7 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
 
   // --- PAGE 1 TOP HEADER BAR ---
   drawTopHeader(currentPage);
-  curY -= 20;
+  curY -= 34;
 
   // --- HEADER SUMMARY CARD (White rounded card with border #E2E8F0) ---
   const headerCardH = 96;
@@ -654,7 +663,7 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
             font: bold,
             color: TEXT_DARK,
           });
-          const cTitleW = bold.widthOfTextAtSize(colonTitle + " ", BODY_SIZE);
+          const cTitleW = plainWidth(bold, colonTitle + " ", BODY_SIZE);
           const remainder = line.slice(colonTitle.length).trim();
           if (remainder) {
             currentPage.drawText(remainder, {
