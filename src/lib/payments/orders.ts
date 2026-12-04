@@ -110,6 +110,10 @@ export interface CreateOrderParams {
   consentPaymentTerms?: boolean;
   userId?: string;
   existingGuestToken?: string;
+  /** Defaults to the legacy direct-UPI flow. */
+  gateway?: "upi_direct" | "razorpay";
+  /** Order lifetime override (e.g. 24h for WhatsApp payment links). */
+  expiresInMinutes?: number;
 }
 
 export interface PaymentDeepLinks {
@@ -240,7 +244,10 @@ export async function createPaymentOrder(
   admin: SupabaseClient<Database>,
   params: CreateOrderParams
 ) {
-  if (!hasExplicitProductionMerchantApproval()) {
+  const gateway = params.gateway ?? "upi_direct";
+  // The merchant-approval gate protects the direct-UPI flow only; Razorpay is
+  // gated by its own key configuration in the route.
+  if (gateway === "upi_direct" && !hasExplicitProductionMerchantApproval()) {
     return {
       ok: false as const,
       error: "UPI checkout is unavailable until the production merchant configuration is explicitly approved.",
@@ -458,6 +465,9 @@ export async function createPaymentOrder(
       guest_token_hash: guestTokenHash,
       consent_contact: consentContact,
       consent_payment_terms: consentPaymentTerms,
+      ...(params.expiresInMinutes
+        ? { expires_at: new Date(now + params.expiresInMinutes * 60_000).toISOString() }
+        : {}),
     })
     .select("*")
     .single();

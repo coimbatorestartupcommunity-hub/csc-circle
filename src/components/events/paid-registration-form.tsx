@@ -18,6 +18,7 @@ import {
   toCreateOrderBody,
 } from "@/lib/validations/paid-registration";
 import { UpiCheckoutModal, type OrderInfo } from "@/components/events/upi-checkout-modal";
+import { RazorpayCheckoutModal, type RazorpayCheckoutInfo } from "@/components/payments/razorpay-checkout-modal";
 import { createClient } from "@/lib/supabase/client";
 import type { PaymentDeepLinks } from "@/lib/payments/orders";
 import type { EventRecord } from "@/types";
@@ -35,6 +36,9 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
   // Automated UPI Checkout state
   const [checkoutModalOpen, setCheckoutModalOpen] = React.useState(false);
   const [activeOrder, setActiveOrder] = React.useState<OrderInfo | null>(null);
+  const [activeRazorpay, setActiveRazorpay] = React.useState<RazorpayCheckoutInfo | null>(null);
+  // Razorpay is opt-in per deployment; UPI stays the default until keys are configured.
+  const useRazorpay = process.env.NEXT_PUBLIC_RAZORPAY_ENABLED === "true";
   const [activeDeepLinks, setActiveDeepLinks] = React.useState<PaymentDeepLinks | null>(null);
   const [guestVerificationId, setGuestVerificationId] = React.useState<string | null>(null);
   const [guestVerificationToken, setGuestVerificationToken] = React.useState<string | null>(null);
@@ -371,8 +375,9 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
       const res = await fetch("/api/payments/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          toCreateOrderBody({
+        body: JSON.stringify({
+          gateway: useRazorpay ? "razorpay" : "upi_direct",
+          ...toCreateOrderBody({
             eventId: event.id,
             fullName: currentValues.fullName,
             email: currentValues.email,
@@ -391,8 +396,8 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
             consentPaymentTerms: currentValues.consentPaymentTerms,
             guestVerificationId: usableVerification ? guestVerificationId : null,
             guestEmailVerificationToken: usableVerification ? guestVerificationToken : null,
-          })
-        ),
+          }),
+        }),
       });
 
       const data = await res.json();
@@ -405,7 +410,8 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
       }
 
       setActiveOrder(data.order);
-      setActiveDeepLinks(data.deepLinks);
+      setActiveDeepLinks(data.deepLinks ?? null);
+      setActiveRazorpay(data.razorpay ?? null);
       setCheckoutModalOpen(true);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to create payment order.");
@@ -723,6 +729,17 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
       </div>
 
       {/* UPI Checkout Modal */}
+      {activeRazorpay ? (
+        <RazorpayCheckoutModal
+          isOpen={checkoutModalOpen}
+          onClose={() => setCheckoutModalOpen(false)}
+          order={activeOrder}
+          razorpay={activeRazorpay}
+          eventTitle={event.title}
+          attendeeName={values.fullName || "Attendee"}
+          prefill={{ name: values.fullName, email: values.email, contact: values.whatsapp }}
+        />
+      ) : (
       <UpiCheckoutModal
         isOpen={checkoutModalOpen}
         onClose={() => setCheckoutModalOpen(false)}
@@ -731,6 +748,7 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
         eventTitle={event.title}
         attendeeName={values.fullName || "Attendee"}
       />
+      )}
     </>
   );
 }

@@ -10,16 +10,18 @@ export function AdminAgreementActions({
   id,
   signingUrl,
   status,
+  recipientEmail,
 }: {
   id: string;
   signingUrl: string;
   status: string;
+  recipientEmail?: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
 
-  async function runAction(action: "resend" | "void") {
+  async function runAction(action: "resend" | "void" | "send") {
     setBusy(true);
     try {
       const res = await fetch(`/api/admin/agreements/${id}`, {
@@ -33,7 +35,11 @@ export function AdminAgreementActions({
         return;
       }
       toast.success(
-        action === "resend" ? "Signing link emailed again." : "Agreement voided.",
+        action === "send"
+          ? "Agreement sent to the partner for signing."
+          : action === "resend"
+            ? "Signing link emailed again."
+            : "Agreement voided.",
       );
       router.refresh();
     } finally {
@@ -64,6 +70,20 @@ export function AdminAgreementActions({
         <Download className="size-4" />
         Download Editorial PDF
       </Button>
+      {status === "draft" ? (
+        <Button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            if (!window.confirm(`Send this agreement to ${recipientEmail ?? "the recipient"} for signing now? They will receive an email with the signing link.`)) return;
+            void runAction("send");
+          }}
+          className="gap-2 bg-teal-600 text-white hover:bg-teal-700"
+        >
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <Mail className="size-4" />}
+          Send for Signing
+        </Button>
+      ) : null}
       {status === "sent" || status === "opened" ? (
         <>
           <Button

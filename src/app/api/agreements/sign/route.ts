@@ -68,6 +68,9 @@ export async function POST(request: Request) {
   if (agreement.status === "voided") {
     return authResponse({ error: "This agreement has been voided by CSC." }, 409);
   }
+  if (agreement.status === "draft") {
+    return authResponse({ error: "This agreement has not been issued for signing yet." }, 409);
+  }
   if (agreement.expires_at && new Date(agreement.expires_at).getTime() < Date.now()) {
     return authResponse({ error: "This signing link has expired. Request a fresh link from CSC." }, 410);
   }
