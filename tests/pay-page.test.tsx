@@ -78,12 +78,31 @@ describe("hosted payment page", () => {
     expect(html).toContain("Continue to pay");
   });
 
-  it("masks the email and WhatsApp number, since the link can be forwarded", async () => {
+  it("shows the email and WhatsApp number in full", async () => {
     const html = await render();
-    expect(html).not.toContain("priya@example.com");
-    expect(html).not.toContain("9876543210");
-    expect(html).toContain("@example.com");
-    expect(html).toContain("3210");
+    expect(html).toContain("priya@example.com");
+    expect(html).toContain("+919876543210");
+  });
+
+  it("continues to Razorpay's own payment page by redirect, not a pop-up", async () => {
+    const html = await render();
+    expect(html).toContain('action="https://api.razorpay.com/v1/checkout/embedded"');
+    expect(html).toContain('method="POST"');
+    expect(html).toContain('name="order_id" value="order_new"');
+    expect(html).toContain('name="key_id" value="rzp_test_key"');
+    expect(html).toContain("/api/payments/razorpay/callback?ref=" + REF);
+    expect(html).toContain("/pay/" + REF + "?status=cancelled");
+    expect(html).not.toContain('role="dialog"');
+    expect(html).not.toContain("aria-modal");
+  });
+
+  it("explains what happened when the customer returns from Razorpay", async () => {
+    const cancelled = renderToStaticMarkup(await PayPage({ params: Promise.resolve({ reference: REF }), searchParams: Promise.resolve({ status: "cancelled" }) }));
+    expect(cancelled).toContain("Payment was cancelled");
+    expect(cancelled).toContain("Continue to pay");
+    const processing = renderToStaticMarkup(await PayPage({ params: Promise.resolve({ reference: REF }), searchParams: Promise.resolve({ status: "processing" }) }));
+    expect(processing).toContain("being confirmed");
+    expect(processing).not.toContain("Continue to pay");
   });
 
   it("reuses an existing checkout order instead of creating another", async () => {

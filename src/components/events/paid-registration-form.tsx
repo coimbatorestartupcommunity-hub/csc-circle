@@ -136,6 +136,18 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
     }
   }, [event.slug, setValue]);
 
+  // Back from Google sign-in: land on this form with the saved details, not on the profile page
+  React.useEffect(() => {
+    if (typeof window === "undefined" || !isAuthenticated) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("resume_registration") !== "1") return;
+    params.delete("resume_registration");
+    const query = params.toString();
+    window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+    document.getElementById("registration-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    toast.success("You're signed in. Review your details and continue.");
+  }, [isAuthenticated]);
+
   // Restore draft values
   React.useEffect(() => {
     if (typeof window === "undefined") return;
@@ -473,8 +485,9 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
     <>
       <div className="flex flex-col gap-5">
         <form
+          id="registration-form"
           onSubmit={(e) => { e.preventDefault(); handleProceedToUpi(); }}
-          className="flex flex-col gap-4"
+          className="flex scroll-mt-24 flex-col gap-4"
         >
           {/* Attendee 1 Header (if count > 1) */}
           {Number(values.attendeeCount || 1) > 1 ? (

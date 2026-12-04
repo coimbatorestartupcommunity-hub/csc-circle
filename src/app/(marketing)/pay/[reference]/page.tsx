@@ -11,7 +11,7 @@ import { attachRazorpayOrder } from "@/lib/payments/razorpay-orders";
 import { getRazorpayKeyId, isRazorpayConfigured } from "@/lib/payments/razorpay";
 import { nowMs } from "@/lib/time";
 import { formatEventDate, formatEventTime } from "@/lib/format";
-import { maskEmail, maskPhone, prettyRole } from "@/lib/payments/mask";
+import { siteConfig } from "@/lib/content/site";
 
 export const metadata: Metadata = {
   title: "Secure Payment · CSC Circle",
@@ -19,6 +19,21 @@ export const metadata: Metadata = {
 };
 
 export const instant = false;
+
+/** "startup_founder" becomes "Startup Founder"; values that already read well pass through. */
+function prettyRole(role: string): string {
+  const cleaned = role.replace(/[_-]+/g, " ").trim();
+  return /[A-Z]/.test(cleaned) ? cleaned : cleaned.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** What the page tells the customer after Razorpay sends them back (?status=…). */
+const RETURN_BANNERS: Record<string, { tone: "warn" | "info"; text: string }> = {
+  cancelled: { tone: "info", text: "Payment was cancelled. You have not been charged. You can continue whenever you are ready." },
+  failed: { tone: "warn", text: "The payment did not go through. You have not been charged. Please try again." },
+  unverified: { tone: "warn", text: "We could not verify that payment. If money left your account it is safe, and it will be matched automatically. Otherwise please try again." },
+  processing: { tone: "info", text: "Your payment was received and is being confirmed. Your pass will be emailed in a minute." },
+  review: { tone: "warn", text: "We received your payment but need to check it manually. Our team will email you shortly." },
+};
 
 type PayOrder = {
   id: string;
@@ -78,9 +93,16 @@ function Notice({ icon: Icon, title, body, href, cta }: { icon: React.ElementTyp
   );
 }
 
-export default async function PayPage({ params }: { params: Promise<{ reference: string }> }) {
+export default async function PayPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ reference: string }>;
+  searchParams?: Promise<{ status?: string }>;
+}) {
   await connection();
   const { reference } = await params;
+  const returnStatus = (await searchParams)?.status ?? "";
   if (!/^CSC-ORD-[0-9A-Z]{8,32}$/.test(reference)) notFound();
 
   const admin = createAdminClient();
@@ -100,8 +122,8 @@ export default async function PayPage({ params }: { params: Promise<{ reference:
     return (
       <Notice
         icon={CheckCircle2}
-        title="Payment already received"
-        body="This booking is confirmed. Your QR entry pass and receipt were sent to your email address."
+        title={returnStatus === "paid" ? "Payment successful. You're in!" : "Payment already received"}
+        body="This booking is confirmed. Your QR entry pass, receipt and invoice are on their way to your email, and we will confirm on WhatsApp as well."
         href={eventPath}
         cta="View event details"
       />
@@ -149,6 +171,7 @@ export default async function PayPage({ params }: { params: Promise<{ reference:
     }
   }
 
+  const banner = RETURN_BANNERS[returnStatus] ?? null;
   const totalPaise = Number(order.amount_paise);
   const attendees = Math.max(1, Number(order.attendee_count) || 1);
   const perAttendeePaise = Math.round(totalPaise / attendees);
@@ -163,11 +186,10 @@ export default async function PayPage({ params }: { params: Promise<{ reference:
     { icon: Ticket, label: "Admission", value: `Paid \u00B7 ${money(perAttendeePaise)} per attendee` },
   ];
 
-  // Contact details are masked: this link can be forwarded, so it never shows the full email or number.
   const details: { label: string; value: string }[] = [
     { label: "Full name", value: order.full_name },
-    ...(order.email ? [{ label: "Email", value: maskEmail(order.email) }] : []),
-    ...(order.whatsapp ? [{ label: "WhatsApp", value: maskPhone(order.whatsapp) }] : []),
+    ...(order.email ? [{ label: "Email", value: order.email }] : []),
+    ...(order.whatsapp ? [{ label: "WhatsApp", value: order.whatsapp }] : []),
     ...(order.organization ? [{ label: "Startup / company", value: order.organization }] : []),
     ...(order.role ? [{ label: "Role", value: prettyRole(order.role) }] : []),
     { label: "Attendees", value: String(attendees) },
@@ -215,6 +237,15 @@ export default async function PayPage({ params }: { params: Promise<{ reference:
         </dl>
       </section>
 
+      {banner ? (
+        <p
+          role="status"
+          className={`rounded-xl px-4 py-3 text-sm leading-relaxed ring-1 ${banner.tone === "warn" ? "bg-amber-50 text-amber-900 ring-amber-200" : "bg-brand-cloud text-brand-secondary ring-brand-border"}`}
+        >
+          {banner.text}
+        </p>
+      ) : null}
+
       <div className="flex items-end justify-between gap-4 rounded-2xl bg-brand-ink px-5 py-4 text-white">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-white/70">Total payable</p>
@@ -225,13 +256,23 @@ export default async function PayPage({ params }: { params: Promise<{ reference:
         <p className="text-3xl font-extrabold tracking-tight">{money(totalPaise)}</p>
       </div>
 
+      {returnStatus === "processing" || returnStatus === "review" ? null : (
       <PayPageClient
-        order={{ orderReference: order.order_reference, totalRupees: totalPaise / 100, attendeeCount: attendees }}
-        razorpay={{ keyId: getRazorpayKeyId(), orderId: razorpayOrderId, amount: totalPaise, currency: "INR" }}
-        eventTitle={event.title}
-        attendeeName={firstName}
-        eventPath={eventPath}
-      />
+          totalRupees={totalPaise / 100}
+          description={event.title}
+          checkout={{
+            keyId: getRazorpayKeyId(),
+            orderId: razorpayOrderId,
+            callbackUrl: `${siteConfig.url}/api/payments/razorpay/callback?ref=${order.order_reference}`,
+            cancelUrl: `${siteConfig.url}/pay/${order.order_reference}?status=cancelled`,
+            businessName: siteConfig.legalName,
+            logoUrl: `${siteConfig.url}/brand/csc-icon.png`,
+            themeColor: "#6d4aff",
+            prefill: { name: order.full_name, email: order.email ?? "", contact: order.whatsapp ?? "" },
+            orderReference: order.order_reference,
+          }}
+        />
+      )}
 
       <ul className="space-y-1.5 text-xs text-brand-secondary">
         <li className="flex items-center gap-2"><ShieldCheck className="size-4 shrink-0 text-brand-accent" aria-hidden />UPI, cards, netbanking and wallets accepted</li>
