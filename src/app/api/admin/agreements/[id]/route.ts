@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getAdminContext, can } from "@/lib/admin/gate";
 import { authResponse, isSafeOrigin, readAuthBody } from "@/lib/auth/http";
 import { agreementsTable, type DigitalAgreementRow } from "@/lib/agreements/db";
-import { sendAgreementInvitationEmail } from "@/lib/agreements/notify";
+import { sendAgreementInvitationEmail, sendAgreementInvitationWhatsApp } from "@/lib/agreements/notify";
 import { siteConfig } from "@/lib/content/site";
 
 const patchSchema = z.object({
@@ -94,7 +94,14 @@ export async function PATCH(
       referenceCode: agreement.reference_code,
       signingUrl,
     });
-    return NextResponse.json({ ok: true, signingUrl });
+    const whatsapp = await sendAgreementInvitationWhatsApp({
+      recipientWhatsapp: agreement.recipient_whatsapp,
+      recipientName: agreement.recipient_name,
+      title: agreement.title,
+      referenceCode: agreement.reference_code,
+      signingUrl,
+    }).catch(() => ({ sent: false, reason: "whatsapp_error" }));
+    return NextResponse.json({ ok: true, signingUrl, whatsapp });
   }
 
   if (agreement.status !== "sent" && agreement.status !== "opened") {
@@ -108,8 +115,15 @@ export async function PATCH(
     referenceCode: agreement.reference_code,
     signingUrl,
   });
+  const whatsapp = await sendAgreementInvitationWhatsApp({
+    recipientWhatsapp: agreement.recipient_whatsapp,
+    recipientName: agreement.recipient_name,
+    title: agreement.title,
+    referenceCode: agreement.reference_code,
+    signingUrl,
+  }).catch(() => ({ sent: false, reason: "whatsapp_error" }));
 
-  return NextResponse.json({ ok: true, signingUrl });
+  return NextResponse.json({ ok: true, signingUrl, whatsapp });
 }
 
 export async function DELETE(

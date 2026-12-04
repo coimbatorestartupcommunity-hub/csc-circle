@@ -104,9 +104,10 @@ export async function autoApproveDueMembershipClaims(): Promise<number> {
               "👉 *View & Download your Digital ID Card:*",
               "https://csc.logicintelligencetechnologies.in/profile",
               "",
-              "🚀 *Connect • Build • Grow*",
-              "🌐 *Coimbatore Startup Community (CSC Circle)*",
-              "🤍 ⚙️ *Powered by Logic Intelligence Technologies*",
+              "──────────────",
+              "*Connect • Build • Grow*",
+              "Coimbatore Startup Community",
+              "_Powered by Logic Intelligence Technologies_",
             ].join("\n");
 
             await enqueueWhatsAppNotification({

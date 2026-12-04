@@ -23,9 +23,9 @@ describe("CSC Circle WhatsApp Live Intelligence & Groq AI Agent", () => {
 
       expect(formatted).toContain(rawText);
       expect(formatted).toContain(CSC_WHATSAPP_FOOTER);
-      expect(formatted).toContain("🚀 *Connect • Build • Grow*");
-      expect(formatted).toContain("*Coimbatore Startup Community (CSC Circle)*");
-      expect(formatted).toContain("🤍 ⚙️ *Powered by Logic Intelligence Technologies*");
+      expect(formatted).toContain("*Connect • Build • Grow*");
+      expect(formatted).toContain("Coimbatore Startup Community");
+      expect(formatted).toContain("_Powered by Logic Intelligence Technologies_");
     });
 
     it("omits the footer for brief conversational messages to prevent bloat", () => {
@@ -33,7 +33,7 @@ describe("CSC Circle WhatsApp Live Intelligence & Groq AI Agent", () => {
       const formatted = verifyAndFormatResponse(shortText, false);
 
       expect(formatted).toBe(shortText);
-      expect(formatted).not.toContain("🚀 *Connect • Build • Grow*");
+      expect(formatted).not.toContain("*Connect • Build • Grow*");
     });
 
     it("scrubs any leaked tokens or API keys before sending to WhatsApp", () => {

@@ -4,6 +4,8 @@ import { emailConfiguration } from "@/lib/notifications/config";
 import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
 import { renderMerakiEditorialEmail } from "@/lib/notifications/template-meraki";
 import { escapeHtml } from "@/lib/notifications/email-components";
+import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
+import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
 
 export async function sendAgreementInvitationEmail(input: {
   recipientEmail: string;
@@ -73,6 +75,47 @@ export async function sendAgreementInvitationEmail(input: {
     html,
     notificationId: `agr-inv-${input.referenceCode.replace(/[^a-zA-Z0-9-]/g, "")}-${Date.now()}`,
   });
+}
+
+/**
+ * WhatsApp copy of the signing invitation. Best-effort and only ever called from the same
+ * explicit admin action as the email (Send for Signing / Resend), never automatically.
+ * Skips quietly when no WhatsApp number is on file.
+ */
+export async function sendAgreementInvitationWhatsApp(input: {
+  recipientWhatsapp: string;
+  recipientName: string;
+  title: string;
+  referenceCode: string;
+  signingUrl: string;
+}): Promise<{ sent: boolean; reason?: string }> {
+  const phone = (input.recipientWhatsapp ?? "").trim();
+  if (!phone) return { sent: false, reason: "no_whatsapp_number" };
+
+  const text = [
+    `Hello ${input.recipientName},`,
+    "",
+    "Coimbatore Startup Community has shared a digital agreement for your review and e-signature.",
+    "",
+    `*Agreement:* ${input.title}`,
+    `*Reference:* ${input.referenceCode}`,
+    "",
+    "Please open the secure link and log in with the email address this agreement was issued to:",
+    input.signingUrl,
+    "",
+    CSC_WHATSAPP_FOOTER,
+  ].join("\n");
+
+  const result = await enqueueWhatsAppNotification({
+    recipientPhone: phone,
+    text,
+    messageType: "agreement_invitation",
+    name: input.recipientName,
+    idempotencyKey: `agr-wa-${input.referenceCode}-${Date.now()}`,
+    templateName: "csc_agreement_invite",
+    templateVariables: [input.recipientName, input.title, input.referenceCode, input.signingUrl],
+  });
+  return result.success ? { sent: true } : { sent: false, reason: result.error ?? "enqueue_failed" };
 }
 
 export async function sendSignedAgreementEmailsAndAlerts(input: {

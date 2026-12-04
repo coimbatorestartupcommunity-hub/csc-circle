@@ -1,9 +1,10 @@
 export type PulseLanguage = "en" | "ta" | "tanglish";
 
 export const CSC_WHATSAPP_FOOTER = [
-  "🚀 *Connect • Build • Grow*",
-  "🌐 *Coimbatore Startup Community (CSC Circle)*",
-  "🤍 ⚙️ *Powered by Logic Intelligence Technologies*",
+  "──────────────",
+  "*Connect • Build • Grow*",
+  "Coimbatore Startup Community",
+  "_Powered by Logic Intelligence Technologies_",
 ].join("\n");
 
 /**
