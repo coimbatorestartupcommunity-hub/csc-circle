@@ -9,7 +9,7 @@ const state = {
   profiles: [] as Array<Record<string, unknown>>,
 };
 const createPaymentOrder = vi.fn();
-const attachRazorpayPaymentLink = vi.fn();
+const attachRazorpayOrder = vi.fn();
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -32,7 +32,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 vi.mock("@/lib/payments/orders", () => ({ createPaymentOrder: (...a: unknown[]) => createPaymentOrder(...a) }));
-vi.mock("@/lib/payments/razorpay-orders", () => ({ attachRazorpayPaymentLink: (...a: unknown[]) => attachRazorpayPaymentLink(...a) }));
+vi.mock("@/lib/payments/razorpay-orders", () => ({ attachRazorpayOrder: (...a: unknown[]) => attachRazorpayOrder(...a) }));
 vi.mock("@/lib/payments/razorpay", () => ({
   isRazorpayConfigured: () => true,
   formatINR: (paise: number) => `₹${paise / 100}`,
@@ -49,7 +49,7 @@ beforeEach(() => {
   state.claims = [];
   state.profiles = [];
   createPaymentOrder.mockReset().mockResolvedValue({ ok: true, order: { amount_paise: 79900, order_reference: "CSC-ABC123" } });
-  attachRazorpayPaymentLink.mockReset().mockResolvedValue({ short_url: "https://rzp.io/i/test" });
+  attachRazorpayOrder.mockReset().mockResolvedValue({ id: "order_test" });
 });
 
 describe("WhatsApp booking", () => {
@@ -89,7 +89,9 @@ describe("WhatsApp booking", () => {
       whatsapp: "+919876543210", organization: "Guest", gateway: "razorpay", attendeeCount: 1, consentPaymentTerms: true,
     });
     expect(params.userId).toBeUndefined();
-    expect(reply).toContain("https://rzp.io/i/test");
+    expect(reply).toContain("/pay/CSC-ABC123");
+    expect(reply).not.toContain("rzp.io");
+    expect(attachRazorpayOrder).toHaveBeenCalledTimes(1);
     expect(reply).toContain("emailed to you");
   });
 
@@ -116,7 +118,7 @@ describe("WhatsApp booking", () => {
     createPaymentOrder.mockResolvedValue({ ok: false, error: "Event is full", status: 409 });
     const reply = await handleWhatsAppBooking(TENANT, "BOOK 2 CONFIRM Priya Sharma, priya@example.com");
     expect(reply).toContain("Event is full");
-    expect(attachRazorpayPaymentLink).not.toHaveBeenCalled();
+    expect(attachRazorpayOrder).not.toHaveBeenCalled();
   });
 
   it("matches a member whose stored number has spaces or a +91 prefix", async () => {
