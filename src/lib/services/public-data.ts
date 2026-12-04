@@ -43,6 +43,11 @@ function mapEvent(r: Row): EventRecord {
     coverImage: typeof r.cover_image === "string" && /^event-covers\/[0-9a-f-]{36}\.webp$/i.test(r.cover_image)
       ? `/api/admin/events/cover?event=${String(r.id)}`
       : (r.cover_image as string) ?? undefined,
+    listingImage: (() => {
+      const value = (r.settings as Record<string, unknown> | null)?.listingImage;
+      // Only same-site static assets are accepted, never an arbitrary URL.
+      return typeof value === "string" && /^\/events\/[A-Za-z0-9._-]+\.(webp|jpg|png)$/.test(value) ? value : undefined;
+    })(),
     startsAt,
     endsAt,
     location: (r.location as string) ?? "",

@@ -105,12 +105,12 @@ export default function PrivacyPage() {
                   <tr>
                     <td className="p-4 font-bold text-brand-ink">Event Ticketing</td>
                     <td className="p-4">Event registration ID, cryptographic pass QR token, check-in timestamp, and session admittance.</td>
-                    <td className="p-4">Issuing non-transferable passes, Apple/Google Wallet sync, and unlocking the 1-hour pre-session Google Meet virtual gate.</td>
+                    <td className="p-4">Issuing non-transferable passes, entrance check-in at in-person events, Apple/Google Wallet sync, and, for online sessions only, the pre-session Google Meet virtual gate.</td>
                   </tr>
                   <tr>
-                    <td className="p-4 font-bold text-brand-ink">Financial &amp; UTR</td>
-                    <td className="p-4">Order reference, workshop registration fee, UPI UTR reference, payment reconciliation status.</td>
-                    <td className="p-4">Reconciling paid masterclass seats and maintaining mandatory tax accounting records under Indian law. (Zero raw card data stored).</td>
+                    <td className="p-4 font-bold text-brand-ink">Payments &amp; Receipts</td>
+                    <td className="p-4">Order reference, event registration fee, payment reference and method type, payment confirmation status, and receipt records.</td>
+                    <td className="p-4">Confirming paid event registrations, issuing receipts, reconciling event revenue and maintaining mandatory accounting records under Indian law. Payments are collected through the CSC Circle Platform Checkout, operated by our payment technology partner Logic Intelligence Technologies on PCI-DSS compliant payment infrastructure. CSC Circle never sees or stores card numbers, UPI PINs or OTPs.</td>
                   </tr>
                   <tr>
                     <td className="p-4 font-bold text-brand-ink">Technical &amp; Telemetry</td>
@@ -183,7 +183,7 @@ export default function PrivacyPage() {
             <p className="text-xs leading-relaxed">
               Member profile data is maintained for the duration of your active community participation. Upon submitting an
               account erasure request, profile records and uploaded portraits are permanently purged within 30 calendar days.
-              Transaction records (UPI UTR references and invoice records) are retained for 7 years to comply with statutory
+              Transaction records (payment references and receipt records) are retained for 7 years to comply with statutory
               audit obligations under Indian tax legislation.
             </p>
           </div>

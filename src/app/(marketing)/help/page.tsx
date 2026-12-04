@@ -148,13 +148,21 @@ const faq: FAQCategory[] = [
   },
   {
     category: "Event Passes, Check-In & Google Meet Portal",
-    description: "Ticketing passes, the 1-hour pre-session virtual gate, and 100% refund guarantee.",
+    description: "Paying for events, entry passes, in-person and online check-in, and refunds.",
     items: [
       {
-        q: "How does the virtual Google Meet check-in process work?",
+        q: "How do I pay for a paid event, and what happens next?",
+        a: "Open the event page, fill in your details and pay securely through the CSC Circle Logic Intelligence Technologies Platform Checkout using UPI, a card, netbanking or a wallet. As soon as the payment is verified your registration is confirmed, and you receive your QR entry pass and receipt by email and a confirmation on your WhatsApp number. You can also book by messaging the CSC WhatsApp assistant and following the payment link it sends.",
+      },
+      {
+        q: "I paid but I have not received my pass. What should I do?",
+        a: "Wait a few minutes and check your spam or promotions folder, because the pass is emailed to the address you registered with. If nothing arrives within 30 minutes, write to coimbatorestartupcommunity@gmail.com with your payment reference and the name you registered with, and the team will resolve it. Never share card details, OTPs or PINs with anyone, including on WhatsApp.",
+      },
+      {
+        q: "How does the virtual Google Meet check-in process work for online sessions?",
         a: (
           <>
-            For virtual events, the automated check-in portal unlocks on the{" "}
+            For online sessions only, the automated check-in portal unlocks on the{" "}
             <Link href="/events/google-meet/check-in" className="font-semibold text-brand-accent underline underline-offset-2">
               Virtual Check-in page
             </Link>{" "}
@@ -175,12 +183,12 @@ const faq: FAQCategory[] = [
         ),
       },
       {
-        q: "What is the cancellation and refund policy for paid workshops?",
-        a: "For ticketed masterclasses with fees, cancellation requests submitted up to 48 hours before session start qualify for a 100% refund. If CSC reschedules or cancels an event, full refunds are automatically dispatched within 5 to 7 business days to the originating UPI/bank account.",
+        q: "What is the cancellation and refund policy for paid events?",
+        a: "If you cancel a paid registration at least 48 hours before the event starts, your registration fee is refunded to the original payment method. Later cancellations and non-attendance are not refundable. If the organisers cancel an event and do not reschedule it, every registered attendee is refunded. Approved refunds are processed within 5 to 7 business days. See the Terms of Service for the full policy.",
       },
       {
-        q: "How do express physical check-in kiosks work at in-person meetups?",
-        a: "At offline partner venues, present your digital pass QR code from your phone screen or Apple/Google Wallet. Kiosks verify the signature in under 1 second for express admission.",
+        q: "How does check-in work at an in-person event?",
+        a: "Please arrive about 10 minutes early and show the QR pass from your email, your profile, or Apple/Google Wallet at the entrance desk. It is verified in under a second. In-person events do not use Google Meet.",
       },
     ],
   },

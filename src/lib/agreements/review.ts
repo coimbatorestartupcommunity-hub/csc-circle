@@ -152,14 +152,14 @@ export function buildAgreementReview(a: ReviewInput): ReviewGroup[] {
     groups.push({
       title: "Standard clauses to read",
       items: [
-        { id: "refunds", label: "Attendee refunds (Clause 3.7)", value: "Only if the organisers cancel and do not reschedule, or by joint written decision; no refund for no-shows", status: "confirm", note: "This is a drafted position. Confirm it matches what you will tell attendees, and add it to the event page before the event." },
+        { id: "refunds", label: "Attendee refunds (Clause 3.7)", value: "Governed by the cancellation and refund terms published on the platform at registration; organisers' cancellation without rescheduling offers every attendee a refund; no amounts stated", status: "ok" },
         { id: "cancel", label: "Cancellation & force majeure (Clauses 6.1 to 6.4)", value: "Reschedule within 45 days; costs on cancellation shared in the revenue proportion; mutual indemnity", status: "confirm" },
         { id: "authority", label: "Authority to sign (Clause 9.2)", value: "Each signatory confirms authority and any club-board or district approval", status: "confirm", note: "For the Rotaract club, check that the President can sign for the club without a separate board resolution." },
         { id: "ip-media", label: "Logos, media & publicity (Clause 10)", value: "Logo licence for this event only; co-branded material approved first; photography notice for attendees", status: "ok" },
         { id: "confidentiality", label: "Confidentiality (Clause 11)", value: "Budgets, reports and attendee data stay between the organisers for two years", status: "ok" },
         { id: "default", label: "Assigned tasks & default (Clause 12.1 to 12.3)", value: "Assigned tasks cannot be withdrawn without consent; 5 days to cure; termination settles costs to date", status: "confirm" },
         { id: "disputes", label: "Disputes (Clause 12.4)", value: "15 days of discussion, then a sole arbitrator under the Arbitration and Conciliation Act, 1996, seat Coimbatore", status: "confirm", note: "Have a lawyer glance at the arbitration and stamp duty clauses (12.4 and 13.7) before the first agreement goes out." },
-        { id: "data", label: "Attendee data (Clause 4, DPDP Act)", value: "Partners get aggregate numbers; personal data only with opt-in", status: "confirm" },
+        { id: "data", label: "Attendance data (Clause 4, DPDP Act)", value: "Only attendance data is shared, among the three organisers' Main Persons; contact details only with attendee opt-in; deleted within 30 days of the final report", status: "ok" },
         { id: "law", label: "Governing law & e-signature (Clause 8.2)", value: "India, Coimbatore courts, IT Act s.10A", status: "ok" },
       ],
     });

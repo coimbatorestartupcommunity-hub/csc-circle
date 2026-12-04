@@ -762,6 +762,58 @@ export const adminServices = {
         if (o.status === "reconciled" || o.status === "verified") displayStatus = "verified";
         else if (o.status === "failed" || o.status === "expired" || o.status === "cancelled") displayStatus = "failed";
 
+        // Platform checkout (Razorpay) orders are settled by a server-verified payment, not by bank alerts,
+        // so they get their own method label and timeline instead of the UPI/bank-alert one.
+        const rzp = o as unknown as {
+          payment_gateway?: string;
+          razorpay_order_id?: string | null;
+          razorpay_payment_id?: string | null;
+          razorpay_payment_method?: string | null;
+          razorpay_captured_at?: string | null;
+        };
+        const isPlatformCheckout = rzp.payment_gateway === "razorpay";
+        if (isPlatformCheckout) {
+          timeline.length = 0;
+          timeline.push({
+            id: `created-${o.id}`,
+            stage: "order_created",
+            title: "Checkout Order Created",
+            description: `Order ${o.order_reference} created for ₹${(o.amount_paise / 100).toFixed(2)} (${o.attendee_count} attendee${o.attendee_count > 1 ? "s" : ""}).`,
+            timestamp: o.created_at,
+            status: "info",
+            metadata: { checkoutOrderId: rzp.razorpay_order_id ?? null },
+          });
+          if (rzp.razorpay_captured_at || rzp.razorpay_payment_id) {
+            timeline.push({
+              id: `captured-${o.id}`,
+              stage: "bank_evidence_received",
+              title: "Payment Captured",
+              description: `Payment ${rzp.razorpay_payment_id ?? ""} captured${rzp.razorpay_payment_method ? ` by ${rzp.razorpay_payment_method.toUpperCase()}` : ""} and re-checked with the payment provider for amount and currency.`,
+              timestamp: rzp.razorpay_captured_at ?? o.updated_at,
+              status: "success",
+            });
+          }
+          if (o.status === "reconciled" || o.status === "verified") {
+            timeline.push({
+              id: `recon-${o.id}`,
+              stage: "payment_reconciled",
+              title: "Registration Confirmed",
+              description: "Registration confirmed; QR entry pass, receipt and WhatsApp confirmation issued.",
+              timestamp: o.matched_at || rzp.razorpay_captured_at || o.updated_at,
+              status: "success",
+            });
+          } else if (displayStatus === "failed") {
+            timeline.push({
+              id: `failed-${o.id}`,
+              stage: "order_created",
+              title: o.status === "expired" ? "Order Expired" : "Payment Not Completed",
+              description: "No captured payment was recorded for this order.",
+              timestamp: o.updated_at,
+              status: "warning",
+            });
+          }
+        }
+
         return {
           id: o.id,
           isUpiOrder: true,
@@ -776,7 +828,11 @@ export const adminServices = {
           attendeeCount: o.attendee_count,
           amount: Number(o.amount_paise) / 100,
           currency: o.currency,
-          method: o.claimed_utr ? `UPI (UTR: ${o.claimed_utr})` : "UPI (Axis Bank)",
+          method: isPlatformCheckout
+            ? `Platform Checkout${rzp.razorpay_payment_method ? ` · ${rzp.razorpay_payment_method.toUpperCase()}` : ""}`
+            : o.claimed_utr ? `UPI (UTR: ${o.claimed_utr})` : "UPI (Axis Bank)",
+          gateway: isPlatformCheckout ? "razorpay" : "upi_direct",
+          gatewayPaymentId: isPlatformCheckout ? (rzp.razorpay_payment_id ?? null) : null,
           status: displayStatus,
           verifiedAt: o.matched_at ?? undefined,
           claimedUtr: o.claimed_utr,

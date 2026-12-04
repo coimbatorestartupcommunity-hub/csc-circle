@@ -10,7 +10,7 @@ const sections = buildAgreementSections({
   effectiveDate: "4 Dec 2026",
   durationLabel: "Event Term",
   formData: {
-    eventName: "Women Entrepreneurs Networking Meetup",
+    eventName: "Women Entrepreneurs Networking Meet",
     eventDate: "19 December 2026 (Saturday), 4:00 PM to 7:00 PM IST",
     eventVenue: "Living Room, Coimbatore",
     financialTerms: "Entry fee is INR 799 per attendee. Net revenue is shared equally, one-third (33.3%) each.",
@@ -57,7 +57,7 @@ describe("event collaboration agreement", () => {
 
   it("fills in the partner and the event, and leaves no template placeholders or Tamil script", () => {
     expect(text).toContain("Rotaract Club of Coimbatore Texcity");
-    expect(text).toContain("Women Entrepreneurs Networking Meetup");
+    expect(text).toContain("Women Entrepreneurs Networking Meet");
     expect(text).toContain("rotaractctbetexcity@gmail.com");
     expect(text).not.toMatch(/undefined|\[object|\$\{/);
     expect(text).not.toMatch(/[஀-௿]/);
