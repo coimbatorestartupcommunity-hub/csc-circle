@@ -61,13 +61,15 @@ describe("hosted payment page", () => {
     await expect(render()).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
-  it("shows the event, amount and a secure pay button, and prepares the checkout order once", async () => {
+  it("is just the payment pop-up: no page content of its own, only a button to reopen it", async () => {
     const html = await render();
     expect(attachRazorpayOrder).toHaveBeenCalledTimes(1);
-    expect(html).toContain("Women Entrepreneurs Networking Meet");
-    expect(html).toContain("₹799");
     expect(html).toContain("Pay ₹799 Securely");
-    expect(html).toContain("Hi Priya");
+    // The old page content (heading, event card, bullet list) is gone; the pop-up carries the event and amount.
+    expect(html).not.toContain("Complete your booking");
+    expect(html).not.toContain("Hi Priya");
+    expect(html).not.toContain("Event pass");
+    expect(html).not.toContain("accepted");
   });
 
   it("never exposes the attendee's surname or contact details", async () => {
