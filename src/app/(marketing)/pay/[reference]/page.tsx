@@ -123,9 +123,9 @@ export default async function PayPage({
       <Notice
         icon={CheckCircle2}
         title={returnStatus === "paid" ? "Payment successful. You're in!" : "Payment already received"}
-        body="This booking is confirmed. Your QR entry pass, receipt and invoice are on their way to your email, and we will confirm on WhatsApp as well."
-        href={eventPath}
-        cta="View event details"
+        body="This booking is confirmed. Your QR entry pass, receipt and invoice are on their way to your email, and we will confirm on WhatsApp as well. You can also view and download your event pass from your profile on this website."
+        href="/profile/events"
+        cta="View and download your pass"
       />
     );
   }
@@ -145,7 +145,7 @@ export default async function PayPage({
       <Notice
         icon={Clock}
         title="Payments are briefly unavailable"
-        body="We can't open the secure payment window right now. Please try again in a few minutes. You have not been charged."
+        body="We can't open the secure payment page right now. Please try again in a few minutes. You have not been charged."
         href={eventPath}
         cta="Back to the event"
       />
