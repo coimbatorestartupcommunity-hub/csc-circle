@@ -6,9 +6,9 @@ import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/layout/brand-logo";
 
-/** Same shell, spacing and teal accent as PaymentModal so both checkouts look identical. */
-const BRAND_TEAL = "#0d9488"; // tailwind teal-600, used by every CSC action
-const BACKDROP = "#020617"; // slate-950, same as the modal backdrop
+/** CSC Circle brand colors, mirrored from --brand-accent and --brand-ink in globals.css (Razorpay needs plain hex values). */
+const BRAND_ACCENT = "#6d4aff";
+const BRAND_INK = "#121826";
 
 export interface RazorpayCheckoutInfo {
   keyId: string;
@@ -82,6 +82,8 @@ export interface RazorpayCheckoutModalProps {
   attendeeName: string;
   prefill?: { name?: string; email?: string; contact?: string };
   onPaid?: (orderReference: string) => void;
+  /** Opens the secure payment window immediately, for pages where the person has already chosen to pay. */
+  autoOpen?: boolean;
 }
 
 function RazorpayCheckoutModalInner({
@@ -92,6 +94,7 @@ function RazorpayCheckoutModalInner({
   attendeeName,
   prefill,
   onPaid,
+  autoOpen,
 }: RazorpayCheckoutModalProps) {
   const reduceMotion = useReducedMotion();
   const [state, setState] = React.useState<ModalState>("ready");
@@ -145,7 +148,7 @@ function RazorpayCheckoutModalInner({
       image: `${window.location.origin}/brand/csc-icon.png`,
       prefill: prefill ?? { name: attendeeName },
       notes: { order_reference: order.orderReference },
-      theme: { color: BRAND_TEAL, backdrop_color: BACKDROP },
+      theme: { color: BRAND_ACCENT, backdrop_color: BRAND_INK },
       retry: { enabled: true, max_count: 3 },
       modal: {
         confirm_close: true,
@@ -162,6 +165,14 @@ function RazorpayCheckoutModalInner({
     });
     rzp.open();
   }, [razorpay, order, eventTitle, attendeeName, prefill, verify]);
+
+  const autoStarted = React.useRef(false);
+  React.useEffect(() => {
+    if (autoOpen && !autoStarted.current) {
+      autoStarted.current = true;
+      void openCheckout();
+    }
+  }, [autoOpen, openCheckout]);
 
   if (!order || !razorpay) return null;
   const busy = state === "verifying" || state === "opening";
@@ -195,7 +206,7 @@ function RazorpayCheckoutModalInner({
             {!busy && (
               <button
                 onClick={onClose}
-                className="rounded-full p-1 sm:p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                className="rounded-full p-1 sm:p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/20"
                 aria-label="Close checkout"
               >
                 <X className="size-4 sm:size-5" />
@@ -205,9 +216,9 @@ function RazorpayCheckoutModalInner({
 
           <div className="p-2.5 sm:p-3.5 pb-6 flex flex-col gap-2">
             {/* Order summary strip, identical to the UPI modal */}
-            <div className="flex items-center justify-between rounded-xl bg-slate-900 px-3 py-1.5 sm:py-2 text-white shadow-inner">
+            <div className="flex items-center justify-between rounded-xl bg-brand-ink px-3 py-1.5 sm:py-2 text-white shadow-inner">
               <div className="min-w-0 pr-2">
-                <p className="text-[9px] font-semibold text-teal-400 uppercase tracking-wider">Event Pass</p>
+                <p className="text-[9px] font-semibold text-brand-purple uppercase tracking-wider">Event Pass</p>
                 <p className="font-bold text-xs truncate max-w-[190px] sm:max-w-[220px]">{eventTitle}</p>
                 <p className="text-[10px] text-slate-400 mt-0.5 truncate max-w-[190px] sm:max-w-[220px]">
                   {attendeeName}
@@ -233,21 +244,21 @@ function RazorpayCheckoutModalInner({
                 <Button
                   onClick={openCheckout}
                   disabled={state === "opening"}
-                  className="h-10 w-full gap-1.5 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs sm:text-sm shadow-md rounded-xl"
+                  className="h-10 w-full gap-1.5 bg-brand-accent hover:bg-brand-accent/90 text-white font-semibold text-xs sm:text-sm shadow-md rounded-xl"
                 >
                   {state === "opening" ? <Loader2 className="size-3.5 animate-spin" /> : <Ticket className="size-4" />}
                   {state === "opening" ? "Opening secure payment…" : `Pay ₹${order.totalRupees.toLocaleString("en-IN")} securely`}
                 </Button>
                 <p className="flex items-center justify-center gap-1 text-[10px] text-slate-500">
-                  <ShieldCheck className="size-3 text-teal-600" />
-                  UPI, cards, netbanking &amp; wallets via Razorpay. Your pass is emailed after payment.
+                  <ShieldCheck className="size-3 text-brand-accent" />
+                  UPI, cards, netbanking and wallets. Your entry pass is emailed once payment is confirmed.
                 </p>
               </>
             )}
 
             {state === "verifying" && (
               <div className="flex flex-col items-center py-8 text-center" role="status">
-                <Loader2 className="size-8 animate-spin text-teal-600" />
+                <Loader2 className="size-8 animate-spin text-brand-accent" />
                 <h4 className="mt-3 text-sm font-semibold text-slate-900">Verifying your payment…</h4>
                 <p className="mt-1 text-[11px] text-slate-500 max-w-xs">Please keep this window open. This takes a few seconds.</p>
               </div>
@@ -255,12 +266,12 @@ function RazorpayCheckoutModalInner({
 
             {state === "confirmed" && (
               <div className="flex flex-col items-center py-6 text-center" role="status">
-                <CheckCircle2 className="size-10 text-teal-600" />
+                <CheckCircle2 className="size-10 text-brand-accent" />
                 <h4 className="mt-3 text-sm font-bold text-slate-900">Payment received. You&apos;re in!</h4>
                 <p className="mt-1 text-[11px] text-slate-600 max-w-xs leading-relaxed">
                   Your QR event pass is on its way to your email. Reference <span className="font-mono font-bold">{order.orderReference}</span>.
                 </p>
-                <Button onClick={onClose} className="mt-4 h-9 px-6 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded-xl">Done</Button>
+                <Button onClick={onClose} className="mt-4 h-9 px-6 bg-brand-accent hover:bg-brand-accent/90 text-white font-semibold text-xs rounded-xl">Done</Button>
               </div>
             )}
 
@@ -269,7 +280,7 @@ function RazorpayCheckoutModalInner({
                 <p className="flex items-center gap-1.5 text-xs font-bold text-amber-900"><Clock className="size-3.5" /> We&apos;re confirming your payment</p>
                 <p className="mt-1 text-[11px] text-amber-800 leading-relaxed">{message}</p>
                 <p className="mt-1 text-[10px] text-amber-800">Do not pay again. Quote <span className="font-mono font-bold">{order.orderReference}</span> if you contact us.</p>
-                <Button onClick={onClose} className="mt-3 h-9 w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded-xl">Close</Button>
+                <Button onClick={onClose} className="mt-3 h-9 w-full bg-brand-accent hover:bg-brand-accent/90 text-white font-semibold text-xs rounded-xl">Close</Button>
               </div>
             )}
 
@@ -277,7 +288,7 @@ function RazorpayCheckoutModalInner({
               <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-left" role="alert">
                 <p className="flex items-center gap-1.5 text-xs font-bold text-rose-800"><AlertTriangle className="size-3.5" /> Could not complete payment</p>
                 <p className="mt-1 text-[11px] text-rose-700 leading-relaxed">{message || "Something went wrong. You have not been charged."}</p>
-                <Button onClick={() => { setState("ready"); setMessage(""); }} className="mt-3 h-9 w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded-xl">Try again</Button>
+                <Button onClick={() => { setState("ready"); setMessage(""); }} className="mt-3 h-9 w-full bg-brand-accent hover:bg-brand-accent/90 text-white font-semibold text-xs rounded-xl">Try again</Button>
               </div>
             )}
           </div>
