@@ -35,6 +35,12 @@ const nextConfig: NextConfig = {
       "./node_modules/@fontsource/noto-sans-tamil/files/noto-sans-tamil-tamil-*.woff2",
       "./public/brand/csc-logo.png",
     ],
+    // Receipt, invoice and financial-report PDFs read their fonts and the logo from disk. They are built by the admin
+    // routes and by the notification dispatcher (which several API routes and server actions call), so trace them for
+    // every server route that can run it.
+    "/api/**": ["./public/fonts/documents/*.ttf", "./public/brand/csc-circle-seal.png"],
+    "/admin/**": ["./public/fonts/documents/*.ttf", "./public/brand/csc-circle-seal.png"],
+    "/auth/**": ["./public/fonts/documents/*.ttf", "./public/brand/csc-circle-seal.png"],
   },
   async headers() {
     return [

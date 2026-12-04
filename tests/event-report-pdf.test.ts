@@ -6,7 +6,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ storage: { from: () => ({ download: async () => ({ data: null, error: { message: "none" } }) }) } }) }));
 vi.mock("@/lib/payments/razorpay", () => ({ fetchPayment: vi.fn() }));
 
-import { buildFinancialReportPdf, buildReceiptPdf, ISSUER, type EventFinance } from "../src/lib/finance/event-report";
+import { buildFinancialReportPdf, buildInvoicePdf, buildReceiptPdf, ISSUER, type EventFinance } from "../src/lib/finance/event-report";
 import { computeFinancials } from "../src/lib/finance/event-finance";
 
 const OUT = process.env.PDF_OUT_DIR;
@@ -33,7 +33,26 @@ describe("receipt and report PDFs", () => {
     if (OUT) writeFileSync(`${OUT}/receipt.pdf`, bytes);
   });
 
-  it("still produces the receipt when a payer name uses characters Helvetica cannot draw", async () => {
+  it("builds a one page invoice that matches the receipt numbers", async () => {
+    const input = {
+      orderReference: "CSC-ORD-TEST12345678",
+      eventTitle: "Women Entrepreneurs Networking Meet",
+      eventStartsAt: "2026-12-19T10:30:00Z",
+      venue: "Living Room, Coimbatore",
+      payerName: "Test Attendee",
+      payerEmail: "test@example.com",
+      attendeeCount: 2,
+      amountPaise: 159_800,
+      paymentMethod: "card",
+      razorpayPaymentId: "pay_TEST123456789",
+      paidAt: "2026-12-04T12:00:00Z",
+    };
+    const bytes = await buildInvoicePdf(input);
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+    if (OUT) writeFileSync(`${OUT}/invoice.pdf`, bytes);
+  });
+
+  it("still produces the receipt when a payer name uses characters the font cannot draw", async () => {
     const bytes = await buildReceiptPdf({
       orderReference: "CSC-ORD-TAMIL0000001",
       eventTitle: "Women Entrepreneurs Networking Meet",
@@ -72,6 +91,7 @@ describe("receipt and report PDFs", () => {
     // (its download fails here). Expense 1 has no receipt, so it gets no page of its own.
     const plainPages = (await PDFDocument.load(plain)).getPageCount();
     expect((await PDFDocument.load(withReceipts)).getPageCount()).toBe(plainPages + 2);
-    expect((await PDFDocument.load(withReceipts)).getTitle()).toBe("Final Financial Report");
+    expect((await PDFDocument.load(withReceipts)).getTitle()).toMatch(/^Financial Report with Receipts/);
+    expect((await PDFDocument.load(plain)).getTitle()).toMatch(/^Financial Report FIN-/);
   });
 });

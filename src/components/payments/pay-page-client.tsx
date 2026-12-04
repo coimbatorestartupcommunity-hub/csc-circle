@@ -1,67 +1,72 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import { CheckCircle2, Lock } from "lucide-react";
+import { Loader2, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  RazorpayCheckoutModal,
-  type RazorpayCheckoutInfo,
-  type RazorpayOrderSummary,
-} from "@/components/payments/razorpay-checkout-modal";
 
-/** The pay button on the hosted /pay page. Opens the secure payment window and shows the result in CSC Circle's own design. */
+/** Razorpay's own full-page payment screen. The customer is redirected there; nothing opens as a pop-up. */
+const RAZORPAY_HOSTED_CHECKOUT = "https://api.razorpay.com/v1/checkout/embedded";
+
+export interface HostedCheckout {
+  keyId: string;
+  orderId: string;
+  /** Absolute URL Razorpay sends the customer to after the attempt. Verified on the server. */
+  callbackUrl: string;
+  /** Absolute URL for "back"/cancel on Razorpay's page. */
+  cancelUrl: string;
+  businessName: string;
+  logoUrl: string;
+  themeColor: string;
+  prefill: { name: string; email: string; contact: string };
+  orderReference: string;
+}
+
+/** "Continue to pay" on the /pay review page: a plain form that moves the browser to Razorpay's payment page. */
 export function PayPageClient({
-  order,
-  razorpay,
-  eventTitle,
-  attendeeName,
-  eventPath,
+  checkout,
+  description,
+  totalRupees,
 }: {
-  order: RazorpayOrderSummary;
-  razorpay: RazorpayCheckoutInfo;
-  eventTitle: string;
-  attendeeName: string;
-  eventPath: string;
+  checkout: HostedCheckout;
+  description: string;
+  totalRupees: number;
 }) {
-  const [open, setOpen] = React.useState(false);
-  const [paid, setPaid] = React.useState(false);
-  const amount = `₹${order.totalRupees.toLocaleString("en-IN")}`;
+  const [redirecting, setRedirecting] = React.useState(false);
+  const amount = `₹${totalRupees.toLocaleString("en-IN")}`;
 
-  if (paid) {
-    return (
-      <div className="flex flex-col items-center gap-3 rounded-2xl bg-brand-purple/60 p-6 text-center ring-1 ring-brand-border" role="status">
-        <CheckCircle2 className="size-10 text-brand-accent" aria-hidden />
-        <h2 className="text-lg font-bold text-brand-ink">Payment received. You&apos;re in!</h2>
-        <p className="max-w-sm text-sm leading-relaxed text-brand-secondary">
-          Your QR entry pass and receipt are on their way to your email, and we will confirm on WhatsApp as well.
-        </p>
-        <Link href={eventPath} className="mt-1 text-sm font-semibold text-brand-accent hover:underline">
-          View event details
-        </Link>
-      </div>
-    );
-  }
+  const fields: [string, string][] = [
+    ["key_id", checkout.keyId],
+    ["order_id", checkout.orderId],
+    ["name", checkout.businessName],
+    ["description", description.slice(0, 255)],
+    ["image", checkout.logoUrl],
+    ["prefill[name]", checkout.prefill.name],
+    ["prefill[email]", checkout.prefill.email],
+    ["prefill[contact]", checkout.prefill.contact],
+    ["notes[order_reference]", checkout.orderReference],
+    ["theme[color]", checkout.themeColor],
+    ["callback_url", checkout.callbackUrl],
+    ["cancel_url", checkout.cancelUrl],
+  ];
 
   return (
-    <>
+    <form
+      method="POST"
+      action={RAZORPAY_HOSTED_CHECKOUT}
+      // Lock the button once the browser starts moving, so a double tap cannot submit twice.
+      onSubmit={() => setRedirecting(true)}
+    >
+      {fields.map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       <Button
-        onClick={() => setOpen(true)}
-        className="h-12 w-full gap-2 rounded-xl bg-brand-accent text-sm font-semibold text-white shadow-sm transition hover:bg-brand-accent/90 focus-visible:ring-2 focus-visible:ring-brand-accent/40 focus-visible:ring-offset-2"
+        type="submit"
+        disabled={redirecting}
+        className="h-12 w-full gap-2 rounded-xl bg-brand-accent text-sm font-semibold text-white shadow-sm transition hover:bg-brand-accent/90 focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2"
       >
-        <Lock className="size-4" aria-hidden />
-        Pay {amount} Securely
+        {redirecting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Lock className="size-4" aria-hidden />}
+        {redirecting ? "Taking you to the payment page…" : `Continue to pay ${amount}`}
       </Button>
-      <RazorpayCheckoutModal
-        isOpen={open}
-        onClose={() => setOpen(false)}
-        order={order}
-        razorpay={razorpay}
-        eventTitle={eventTitle}
-        attendeeName={attendeeName}
-        onPaid={() => setPaid(true)}
-        autoOpen
-      />
-    </>
+    </form>
   );
 }

@@ -1,44 +1,64 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import sharp from "sharp";
-import { PDFDocument, StandardFonts, rgb, type PDFEmbeddedPage, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
+import { PDFDocument, type Color, type PDFEmbeddedPage, type PDFImage } from "pdf-lib";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { PARTNER_NAMES, PARTNER_KEYS, formatRupees, type PaidBy } from "@/lib/finance/event-finance";
+import { PARTNER_NAMES, PARTNER_KEYS, type PaidBy } from "@/lib/finance/event-finance";
 import { ISSUER } from "@/lib/finance/issuer";
-import { sanitizeWinAnsi } from "@/lib/finance/money-words";
+import { minorUnitsToIndianRupeesWords } from "@/lib/finance/money-words";
+import { Canvas, embedLogo, fit, hex, inr, longDate, newPdf, shortDate, widthOf, wrap, type DocFonts } from "@/lib/finance/pdf-kit";
 import type { EventFinance, ExpenseRow } from "@/lib/finance/event-report";
 
 /**
- * Final financial report PDF (with or without the expense receipts attached).
+ * Final financial report PDF, with or without the expense receipts attached.
  *
- * Layout, top to bottom: a letterhead with the CSC Circle logo on every page, a title block, summary figures,
- * then numbered sections (income and expenditure, equal split, itemised expenses, notes, sign-off). With
- * receipts, an annexure index follows and every receipt sits on its own framed page, so the logo, reference
- * and "Page X of Y" appear on all pages. Colours follow the CSC Circle brand tokens.
+ * The layout follows the two supplied reference quotations exactly (A4, Poppins, a bar across the top, a title
+ * block with the brand at top right, two party boxes, an event band, a ruled table, a boxed total, a boxed
+ * schedule, numbered conditions, and a footer with "Page X of Y"):
+ *   - the plain report uses the navy and blue quotation colours;
+ *   - the report with receipts uses the black and white quotation.
+ * Only the logo (now the CSC Circle seal) and the wording are ours.
  */
 
-// Black-and-white palette, as in the LIT engineering kit's printable documents (pure white paper, #000000 ink).
-const INK = rgb(0, 0, 0);
-const SECONDARY = rgb(0.22, 0.25, 0.3);
-const MUTED = rgb(0.4, 0.43, 0.48);
-const ACCENT = rgb(0, 0, 0);
-const SOFT = rgb(0.93, 0.93, 0.93);
-const CLOUD = rgb(0.96, 0.96, 0.96);
-const BORDER = rgb(0.8, 0.8, 0.8);
-const AMBER_BG = rgb(0.95, 0.95, 0.95);
-const AMBER_TEXT = rgb(0, 0, 0);
-const WHITE = rgb(1, 1, 1);
+interface Theme {
+  ink: Color;
+  accent: Color;
+  accent2: Color;
+  text: Color;
+  muted: Color;
+  border: Color;
+  box: Color;
+  band: Color;
+  header: Color;
+  rowA: Color;
+  rowB: Color;
+  totalFill: Color;
+  totalStroke: Color;
+  panel: Color;
+  grey: boolean;
+}
 
-const PAGE_W = 595.28;
-const PAGE_H = 841.89;
-const M = 44;
-const CONTENT_W = PAGE_W - M * 2;
-const TOP = PAGE_H - M - 78; // first content line under the letterhead
-const BOTTOM = M + 36; // last content line above the footer
+const THEMES: Record<"blue" | "mono", Theme> = {
+  blue: {
+    ink: hex("#0B2545"), accent: hex("#1463BF"), accent2: hex("#1FA8A1"), text: hex("#334052"), muted: hex("#738094"),
+    border: hex("#D9E0EB"), box: hex("#FBFCFF"), band: hex("#F2F6FB"), header: hex("#F5F9FC"), rowA: hex("#FFFFFF"),
+    rowB: hex("#FCFEFF"), totalFill: hex("#F0F7FF"), totalStroke: hex("#1463BF"), panel: hex("#F9FBFE"), grey: false,
+  },
+  mono: {
+    ink: hex("#000000"), accent: hex("#000000"), accent2: hex("#595959"), text: hex("#262626"), muted: hex("#595959"),
+    border: hex("#D1D1D1"), box: hex("#F7F7F7"), band: hex("#F2F2F2"), header: hex("#F2F2F2"), rowA: hex("#FFFFFF"),
+    rowB: hex("#F7F7F7"), totalFill: hex("#F5F5F5"), totalStroke: hex("#000000"), panel: hex("#F7F7F7"), grey: true,
+  },
+};
 
-/** The built-in Helvetica draws WinAnsi text only: rupee signs become "Rs." and unsupported characters "?". */
-const ascii = (value: string): string => sanitizeWinAnsi(value);
+const W = 595.28;
+const H = 841.89;
+const L = 40;
+const CW = W - L * 2; // 515.28
+const R = L + CW; // 555.28
+const BOTTOM = 770;
+/** A deduction shown with a minus sign, but never "-₹0.00". */
+const less = (paise: number) => (paise === 0 ? inr(0) : `-${inr(paise)}`);
+const NEXT_PAGE_Y = 100;
 
 const CATEGORY_LABEL: Record<string, string> = {
   venue: "Venue",
@@ -57,306 +77,261 @@ const PAID_BY_LABEL: Record<PaidBy, string> = {
   she_builds: "She Builds",
   other: "Other",
 };
-const dateOnly = (iso: string | Date) =>
-  new Date(iso).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" });
-const dateTime = (iso: string | Date) =>
-  new Date(iso).toLocaleString("en-IN", {
-    timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true,
-  }) + " IST";
-
-type Align = "left" | "right" | "center";
-interface Column { title: string; width: number; align?: Align }
 
 class Report {
-  readonly doc: PDFDocument;
-  readonly sans: PDFFont;
-  readonly bold: PDFFont;
-  private readonly logo: PDFImage | null;
-    readonly footerRef: string;
-  private readonly docTitle: string;
-  page!: PDFPage;
+  readonly pages: Canvas[] = [];
+  c!: Canvas;
   y = 0;
 
-  private constructor(doc: PDFDocument, sans: PDFFont, bold: PDFFont, logo: PDFImage | null, footerRef: string, docTitle: string) {
-    this.doc = doc;
-    this.sans = sans;
-    this.bold = bold;
-    this.logo = logo;
-    this.footerRef = footerRef;
-    this.docTitle = docTitle;
+  private constructor(
+    readonly doc: PDFDocument,
+    readonly f: DocFonts,
+    readonly t: Theme,
+    private readonly logo: PDFImage | null,
+    private readonly docTitle: string,
+    private readonly ref: string,
+  ) {}
+
+  static async create(docTitle: string, ref: string, theme: "blue" | "mono") {
+    const { doc, fonts } = await newPdf("poppins");
+    const t = THEMES[theme];
+    const logo = await embedLogo(doc, t.grey);
+    const r = new Report(doc, fonts, t, logo, docTitle, ref);
+    r.newPage(true);
+    return r;
   }
 
-  static async create(footerRef: string, docTitle = "Final Financial Report") {
-    const doc = await PDFDocument.create();
-    // Built-in Helvetica, as in the LIT engineering kit's printable documents.
-    const sans = await doc.embedFont(StandardFonts.Helvetica);
-    const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-    let logo: PDFImage | null = null;
-    try {
-      const raw = await readFile(path.join(process.cwd(), "public", "brand", "csc-circle-seal.png"));
-      const png = await sharp(raw).resize(240, 240, { fit: "inside" }).flatten({ background: "#ffffff" }).greyscale().png().toBuffer();
-      logo = await doc.embedPng(new Uint8Array(png));
-    } catch (err) {
-      console.warn("[finance] logo could not be loaded:", err instanceof Error ? err.message : err);
+  // -- page frame -------------------------------------------------------------------------------------------
+
+  newPage(first = false) {
+    const page = this.doc.addPage([W, H]);
+    this.c = new Canvas(page, H);
+    this.pages.push(this.c);
+    const { t, f, c } = this;
+    c.rect(L, 39, CW, 3, { fill: t.ink });
+
+    if (first) {
+      let size = 20;
+      while (size > 14 && widthOf(this.docTitle, f.strong, size) > 322) size -= 0.5;
+      c.text(this.docTitle, L, 72, { font: f.strong, size, color: t.ink });
+      c.text(`REF: ${this.ref} · Version 1`, L, 86, { font: f.medium, size: 9, color: t.accent });
+      c.text("COIMBATORE STARTUP", 389.3, 72, { font: f.strong, size: 10, color: t.ink });
+      c.text("COMMUNITY", 389.3, 83, { font: f.medium, size: 8, color: t.accent2 });
+      if (this.logo) c.image(this.logo, 519.28, 54, 36, 36);
+      this.y = 104;
+      return;
     }
-    doc.setTitle(docTitle);
-    doc.setAuthor(ISSUER.name);
-    doc.setCreator("Coimbatore Startup Community");
-    const report = new Report(doc, sans, bold, logo, footerRef, docTitle);
-    report.newPage();
-    return report;
-  }
-
-  // ---- pages ---------------------------------------------------------------
-
-  newPage() {
-    this.page = this.doc.addPage([PAGE_W, PAGE_H]);
-    // Every string passes through the WinAnsi sanitiser, so a stray character can never break the PDF.
-    const draw = this.page.drawText.bind(this.page);
-    this.page.drawText = (text, options) => draw(ascii(text), options);
-    this.drawLetterhead();
-    this.y = TOP;
-  }
-
-  /** Centred letterhead: logo, then "Coimbatore Startup Community", then a solid rule. */
-  private drawLetterhead() {
-    const p = this.page;
-    const top = PAGE_H - M;
-    const logoSize = 34;
-    if (this.logo) p.drawImage(this.logo, { x: (PAGE_W - logoSize) / 2, y: top - logoSize, width: logoSize, height: logoSize });
-    const name = "COIMBATORE STARTUP COMMUNITY";
-    const w = this.bold.widthOfTextAtSize(name, 11);
-    p.drawText(name, { x: (PAGE_W - w) / 2, y: top - logoSize - 13, size: 11, font: this.bold, color: INK });
-    p.drawRectangle({ x: M, y: top - logoSize - 24, width: CONTENT_W, height: 1.5, color: INK });
-  }
-
-  drawFooters() {
-    const pages = this.doc.getPages();
-    const total = pages.length;
-    pages.forEach((p, i) => {
-      p.drawRectangle({ x: M, y: M + 24, width: CONTENT_W, height: 0.5, color: BORDER });
-      p.drawText(`Coimbatore Startup Community  |  ${this.docTitle}  |  ${this.footerRef}`, { x: M, y: M + 11, size: 7.5, font: this.sans, color: MUTED });
-      const label = `Page ${i + 1} of ${total}`;
-      p.drawText(label, { x: PAGE_W - M - this.sans.widthOfTextAtSize(label, 7.5), y: M + 11, size: 7.5, font: this.sans, color: MUTED });
-      p.drawText("Connect \u2022 Build \u2022 Grow  |  Powered by Logic Intelligence Technologies", { x: M, y: M, size: 6.5, font: this.sans, color: MUTED });
-    });
+    c.text(this.docTitle, L, 62, { font: f.strong, size: 9, color: t.ink });
+    c.text(`REF: ${this.ref}`, L, 74, { font: f.medium, size: 7.5, color: t.accent });
+    c.textRight("COIMBATORE STARTUP COMMUNITY", R - 28, 62, { font: f.strong, size: 7.5, color: t.ink });
+    if (this.logo) c.image(this.logo, R - 22, 48, 22, 22);
+    this.y = NEXT_PAGE_Y;
   }
 
   ensure(height: number) {
-    if (this.y - height < BOTTOM) this.newPage();
+    if (this.y + height > BOTTOM) this.newPage();
   }
 
-  // ---- text ----------------------------------------------------------------
-
-  wrap(value: string, font: PDFFont, size: number, maxWidth: number): string[] {
-    const lines: string[] = [];
-    for (const paragraph of ascii(value).split("\n")) {
-      let line = "";
-      for (const word of paragraph.split(/\s+/).filter(Boolean)) {
-        const next = line ? `${line} ${word}` : word;
-        if (font.widthOfTextAtSize(next, size) <= maxWidth) line = next;
-        else {
-          if (line) lines.push(line);
-          line = word;
-        }
-      }
-      lines.push(line);
-    }
-    return lines;
-  }
-
-  /** Bold text (used for amounts that may contain the rupee sign, which ascii() turns into "Rs."). */
-  strong(text: string, x: number, y: number, size: number, color = INK) {
-    this.page.drawText(text, { x, y, size, font: this.bold, color });
-  }
-
-  /** A paragraph with comfortable leading and a clear gap after it. */
-  paragraph(text: string, opts: { size?: number; color?: ReturnType<typeof rgb>; x?: number; maxWidth?: number; gap?: number } = {}) {
-    const size = opts.size ?? 9;
-    const leading = Math.round(size * 1.55 * 10) / 10;
-    const x = opts.x ?? M;
-    const maxWidth = opts.maxWidth ?? PAGE_W - M - x;
-    for (const line of this.wrap(text, this.sans, size, maxWidth)) {
-      this.ensure(leading);
-      this.page.drawText(line, { x, y: this.y - size, size, font: this.sans, color: opts.color ?? SECONDARY });
-      this.y -= leading;
-    }
-    this.y -= opts.gap ?? 8;
-  }
-
-  bullets(items: string[], opts: { size?: number; color?: ReturnType<typeof rgb> } = {}) {
-    const size = opts.size ?? 9;
-    const leading = Math.round(size * 1.55 * 10) / 10;
-    for (const item of items) {
-      const lines = this.wrap(item, this.sans, size, CONTENT_W - 16);
-      this.ensure(leading * lines.length);
-      this.page.drawCircle({ x: M + 4, y: this.y - size / 2 - 0.5, size: 1.6, color: ACCENT });
-      lines.forEach((line, i) => {
-        this.page.drawText(line, { x: M + 14, y: this.y - size - leading * i, size, font: this.sans, color: opts.color ?? SECONDARY });
-      });
-      this.y -= leading * lines.length + 3;
-    }
-    this.y -= 5;
-  }
-
-  heading(number: string, title: string) {
-    this.ensure(64);
-    this.y -= 12;
-    this.page.drawRectangle({ x: M, y: this.y - 14, width: 3, height: 15, color: ACCENT });
-    this.page.drawText(ascii(`${number}  ${title}`), { x: M + 11, y: this.y - 11, size: 12, font: this.bold, color: INK });
-    this.y -= 28;
-  }
-
-  // ---- blocks --------------------------------------------------------------
-
-  card(height: number, fill = CLOUD) {
-    this.page.drawRectangle({ x: M, y: this.y - height, width: CONTENT_W, height, color: fill, borderColor: BORDER, borderWidth: 0.6 });
-  }
-
-  /** Title block: report name, event name and a details card. */
-  titleBlock(finance: EventFinance) {
-    const { event } = finance;
-    this.page.drawText("FINAL FINANCIAL REPORT", { x: M, y: this.y - 8, size: 8, font: this.bold, color: ACCENT });
-    this.y -= 22;
-    this.page.drawText(ascii("Event Income, Expenses and Revenue Split"), { x: M, y: this.y - 16, size: 19, font: this.bold, color: INK });
-    this.y -= 30;
-    for (const line of this.wrap(event.title, this.sans, 13, CONTENT_W)) {
-      this.page.drawText(line, { x: M, y: this.y - 13, size: 13, font: this.sans, color: SECONDARY });
-      this.y -= 19;
-    }
-    this.y -= 6;
-
-    const colW = (CONTENT_W - 36) / 2;
-    const pairs: Array<[string, string]> = [
-      ["EVENT DATE", dateTime(event.startsAt)],
-      ["VENUE", event.venue ?? "To be confirmed"],
-      ["PREPARED ON", dateTime(new Date())],
-      ["PREPARED BY", `${ISSUER.name}  |  Udyam ${ISSUER.udyam}`],
-    ];
-    const organisers = PARTNER_KEYS.map((k) => PARTNER_NAMES[k]).join(", ");
-    const cellLines = (value: string, w: number) => this.wrap(value, this.sans, 9, w);
-    const rowH = (a: string, b: string) => 12 + 14 + Math.max(cellLines(a, colW).length, cellLines(b, colW).length) * 13 + 6;
-    const row1 = rowH(pairs[0][1], pairs[1][1]);
-    const row2 = rowH(pairs[2][1], pairs[3][1]);
-    const orgLines = cellLines(organisers, CONTENT_W - 36);
-    const row3 = 12 + 14 + orgLines.length * 13 + 6;
-    const total = row1 + row2 + row3 + 4;
-    this.ensure(total + 10);
-    this.card(total);
-    let cy = this.y - 6;
-    const drawPair = (label: string, value: string, x: number, w: number, y: number) => {
-      this.page.drawText(label, { x, y: y - 12, size: 6.8, font: this.bold, color: MUTED });
-      cellLines(value, w).forEach((l, i) => this.page.drawText(l, { x, y: y - 26 - i * 13, size: 9, font: this.sans, color: INK }));
-    };
-    drawPair(pairs[0][0], pairs[0][1], M + 18, colW, cy);
-    drawPair(pairs[1][0], pairs[1][1], M + 18 + colW, colW, cy);
-    cy -= row1;
-    drawPair(pairs[2][0], pairs[2][1], M + 18, colW, cy);
-    drawPair(pairs[3][0], pairs[3][1], M + 18 + colW, colW, cy);
-    cy -= row2;
-    drawPair("ORGANISED JOINTLY BY", organisers, M + 18, CONTENT_W - 36, cy);
-    this.y -= total + 14;
-  }
-
-  tiles(items: Array<{ label: string; value: string; note: string; accent?: boolean }>) {
-    const gap = 10;
-    const w = (CONTENT_W - gap * (items.length - 1)) / items.length;
-    const h = 70;
-    this.ensure(h + 12);
-    items.forEach((t, i) => {
-      const x = M + i * (w + gap);
-      this.page.drawRectangle({
-        x, y: this.y - h, width: w, height: h,
-        color: t.accent ? SOFT : CLOUD, borderColor: t.accent ? INK : BORDER, borderWidth: t.accent ? 1.5 : 0.6,
-      });
-      this.page.drawText(ascii(t.label.toUpperCase()), { x: x + 12, y: this.y - 18, size: 6.8, font: this.bold, color: MUTED });
-      this.strong(t.value, x + 12, this.y - 40, 15, INK);
-      this.page.drawText(t.note, { x: x + 12, y: this.y - 57, size: 7.5, font: this.sans, color: MUTED });
+  drawFooters() {
+    const total = this.pages.length;
+    const { t, f } = this;
+    const left = `Coimbatore Startup Community · ${this.docTitle} · ${this.ref} · Powered by Logic Intelligence Technologies · MSME Udyam: ${ISSUER.udyam}`;
+    this.pages.forEach((c, i) => {
+      c.rect(L, 783.4, CW, 0.5, { fill: t.border });
+      const pageText = `Page ${i + 1} of ${total}`;
+      const room = CW - widthOf(pageText, f.medium, 6.8) - 16;
+      c.text(fit(left, f.regular, 6.8, room), L, 795.9, { font: f.regular, size: 6.8, color: t.muted });
+      c.textRight(pageText, R, 795.9, { font: f.medium, size: 6.8, color: t.text });
     });
-    this.y -= h + 14;
   }
 
-  /** A table with a shaded header, wrapped cells, zebra rows and an optional totals row. Repeats its header across pages. */
-  table(cols: Column[], rows: string[][], opts: { total?: string[]; emphasise?: number[]; size?: number } = {}) {
-    const size = opts.size ?? 8.5;
-    const leading = 12;
-    const pad = 6;
-    const xs: number[] = [];
-    let acc = M;
-    for (const c of cols) { xs.push(acc); acc += c.width; }
+  // -- blocks -----------------------------------------------------------------------------------------------
 
-    const drawHeader = () => {
-      this.ensure(26);
-      this.page.drawRectangle({ x: M, y: this.y - 22, width: CONTENT_W, height: 22, color: INK });
-      cols.forEach((c, i) => {
-        const t = ascii(c.title.toUpperCase());
-        const tw = this.bold.widthOfTextAtSize(t, 6.8);
-        const x = c.align === "right" ? xs[i] + c.width - pad - tw : c.align === "center" ? xs[i] + (c.width - tw) / 2 : xs[i] + pad;
-        this.page.drawText(t, { x, y: this.y - 14, size: 6.8, font: this.bold, color: WHITE });
+  partyBoxes(
+    left: { label: string; name: string; lines: string[] },
+    right: { label: string; name: string; lines: string[] },
+  ) {
+    const { c, t, f } = this;
+    this.ensure(75);
+    const draw = (x: number, w: number, box: typeof left, labelColor: Color) => {
+      c.rect(x, this.y, w, 75, { fill: t.box, stroke: t.border, strokeWidth: 0.8 });
+      c.text(box.label, x + 12, this.y + 16, { font: f.strong, size: 7.5, color: labelColor });
+      c.text(fit(box.name, f.strong, 9.5, w - 24), x + 12, this.y + 30, { font: f.strong, size: 9.5, color: t.ink });
+      box.lines.slice(0, 3).forEach((line, i) => {
+        c.text(fit(line, f.regular, 7.5, w - 24), x + 12, this.y + 44 + i * 12, { font: f.regular, size: 7.5, color: t.text });
       });
-      this.y -= 22;
     };
-    const drawRow = (cells: string[], index: number, mode: "body" | "total" | "emphasis") => {
-      const lines = cells.map((cell, i) => this.wrap(cell, this.sans, size, cols[i].width - pad * 2));
-      const h = Math.max(...lines.map((l) => l.length), 1) * leading + 11;
-      if (this.y - h < BOTTOM) {
-        this.newPage();
-        drawHeader();
-      }
-      if (mode === "total") this.page.drawRectangle({ x: M, y: this.y - h, width: CONTENT_W, height: h, color: SOFT });
-      else if (mode === "emphasis") this.page.drawRectangle({ x: M, y: this.y - h, width: CONTENT_W, height: h, color: CLOUD });
-      else if (index % 2 === 1) this.page.drawRectangle({ x: M, y: this.y - h, width: CONTENT_W, height: h, color: CLOUD });
-      this.page.drawRectangle({ x: M, y: this.y - h, width: CONTENT_W, height: mode === "total" ? 1 : 0.5, color: mode === "total" ? INK : BORDER });
-      lines.forEach((cellLines, i) => {
-        cellLines.forEach((line, li) => {
-          const tw = this.sans.widthOfTextAtSize(line, size);
-          const x = cols[i].align === "right" ? xs[i] + cols[i].width - pad - tw : cols[i].align === "center" ? xs[i] + (cols[i].width - tw) / 2 : xs[i] + pad;
-          const y = this.y - 14 - li * leading;
-          if (mode === "body") this.page.drawText(line, { x, y, size, font: this.sans, color: INK });
-          else this.strong(line, x, y, size);
-        });
-      });
-      this.y -= h;
-    };
+    draw(L, 252.6, left, t.accent);
+    draw(302.6, 252.68, right, t.accent2);
+    this.y += 75 + 18;
+  }
 
-    drawHeader();
-    rows.forEach((r, i) => drawRow(r, i, opts.emphasise?.includes(i) ? "emphasis" : "body"));
-    if (opts.total) drawRow(opts.total, rows.length, "total");
-    this.y -= 12;
+  eventBand(label: string, title: string, meta: string) {
+    const { c, t, f } = this;
+    this.ensure(42);
+    c.rect(L, this.y, CW, 42, { fill: t.band, stroke: t.border, strokeWidth: 0.5 });
+    c.text(label, L + 12, this.y + 18, { font: f.strong, size: 7.5, color: t.muted });
+    const x = L + 12 + widthOf(label, f.strong, 7.5) + 8;
+    c.text(fit(title, f.strong, 9.5, R - 12 - x), x, this.y + 18, { font: f.strong, size: 9.5, color: t.ink });
+    c.text(fit(meta, f.regular, 8, CW - 24), L + 12, this.y + 32, { font: f.regular, size: 8, color: t.text });
+    this.y += 42 + 12;
   }
 
   notice(text: string) {
-    const lines = this.wrap(text, this.sans, 8.5, CONTENT_W - 28);
-    const h = lines.length * 13 + 16;
-    this.ensure(h + 10);
-    this.page.drawRectangle({ x: M, y: this.y - h, width: CONTENT_W, height: h, color: AMBER_BG, borderColor: INK, borderWidth: 0.8 });
-    lines.forEach((l, i) => this.page.drawText(l, { x: M + 14, y: this.y - 17 - i * 13, size: 8.5, font: this.sans, color: AMBER_TEXT }));
-    this.y -= h + 12;
+    const { c, t, f } = this;
+    const lines = wrap(text, f.regular, 8, CW - 24);
+    const h = 26 + lines.length * 11;
+    this.ensure(h);
+    c.rect(L, this.y, CW, h, { fill: t.band, stroke: t.accent, strokeWidth: 1 });
+    c.text("PLEASE CHECK BEFORE SHARING", L + 12, this.y + 16, { font: f.strong, size: 7.5, color: t.accent });
+    lines.forEach((line, i) => c.text(line, L + 12, this.y + 29 + i * 11, { font: f.regular, size: 8, color: t.text }));
+    this.y += h + 12;
+  }
+
+  sectionTitle(title: string) {
+    this.ensure(14 + 22 + 30);
+    this.c.text(title, L, this.y + 12, { font: this.f.strong, size: 9.5, color: this.t.ink });
+    this.y += 24;
+  }
+
+  paragraph(text: string, o: { size?: number; color?: Color; gap?: number } = {}) {
+    const size = o.size ?? 8;
+    const lines = wrap(text, this.f.regular, size, CW);
+    for (const line of lines) {
+      this.ensure(size + 5);
+      this.c.text(line, L, this.y + size, { font: this.f.regular, size, color: o.color ?? this.t.text });
+      this.y += size + 4;
+    }
+    this.y += o.gap ?? 8;
+  }
+
+  /** The ruled table of the reference quotation: a header band, then rows with a bold title and grey detail lines. */
+  table(
+    cols: { title: string; right: number; center?: boolean }[],
+    mainTitle: string,
+    mainWidth: number,
+    rows: { no: string; title: string; sub?: string; cells: string[]; strong?: boolean }[],
+  ) {
+    const { t, f } = this;
+    const header = () => {
+      const c = this.c;
+      c.rect(L, this.y, CW, 22, { fill: t.header, stroke: t.border, strokeWidth: 0.5 });
+      c.text("#", L + 10, this.y + 15, { font: f.strong, size: 8, color: t.text });
+      c.text(mainTitle, L + 40, this.y + 15, { font: f.strong, size: 8, color: t.text });
+      for (const col of cols) {
+        const draw = col.center ? c.textCenter.bind(c) : c.textRight.bind(c);
+        draw(col.title, col.right, this.y + 15, { font: f.strong, size: 8, color: t.text });
+      }
+      this.y += 22;
+    };
+    this.ensure(22 + 40);
+    header();
+    rows.forEach((row, i) => {
+      const titleLines = wrap(row.title, f.strong, 8.5, mainWidth).slice(0, 3);
+      const subLines = row.sub ? wrap(row.sub, f.regular, 7.5, mainWidth).slice(0, 3) : [];
+      const h = Math.max(28, 12 + titleLines.length * 11 + subLines.length * 10 + 8);
+      if (this.y + h > BOTTOM) {
+        this.newPage();
+        header();
+      }
+      const c = this.c;
+      c.rect(L, this.y, CW, h, { fill: i % 2 === 0 ? t.rowA : t.rowB, stroke: t.border, strokeWidth: 0.4 });
+      c.text(row.no, L + 10, this.y + 16, { font: f.strong, size: 8.5, color: t.ink });
+      titleLines.forEach((line, k) => c.text(line, L + 40, this.y + 16 + k * 11, { font: f.strong, size: 8.5, color: t.ink }));
+      subLines.forEach((line, k) => c.text(line, L + 40, this.y + 16 + titleLines.length * 11 - 1 + k * 10, { font: f.regular, size: 7.5, color: t.text }));
+      cols.forEach((col, k) => {
+        const text = row.cells[k] ?? "";
+        const style = { font: k === cols.length - 1 ? f.strong : f.medium, size: k === cols.length - 1 ? 8.5 : 8, color: k === cols.length - 1 ? t.ink : t.text };
+        if (col.center) c.textCenter(text, col.right, this.y + 16, style);
+        else c.textRight(text, col.right, this.y + 16, style);
+      });
+      this.y += h;
+    });
+    this.y += 8;
+  }
+
+  /** Right-hand totals: small grey lines, then the boxed total and, optionally, the amount in words. */
+  totals(lines: { label: string; value: string; muted?: boolean }[], total?: { label: string; value: string; words?: string }) {
+    const { c, t, f } = this;
+    const need = lines.length * 15 + (total ? 26 + 14 + 20 : 0);
+    this.ensure(need);
+    lines.forEach((line) => {
+      const style = { font: line.muted ? f.regular : f.regular, size: line.muted ? 8 : 8.5, color: line.muted ? t.muted : t.text };
+      c.text(line.label, 315.3, this.y + 11, style);
+      c.textRight(line.value, R - 12, this.y + 11, { font: line.muted ? f.regular : f.medium, size: line.muted ? 8 : 8.5, color: line.muted ? t.muted : t.ink });
+      this.y += 15;
+    });
+    if (total) {
+      this.y += 8;
+      c.rect(307.3, this.y, 248, 26, { fill: t.totalFill, stroke: t.totalStroke, strokeWidth: 1 });
+      c.text(total.label, 315.3, this.y + 18, { font: f.strong, size: 9.5, color: t.ink });
+      c.textRight(total.value, R - 12, this.y + 18, { font: f.strong, size: 11, color: t.accent });
+      this.y += 26;
+      if (total.words) {
+        c.text(fit(`Amount in words: ${total.words}`, f.medium, 7.5, 248), 307.3, this.y + 12, { font: f.medium, size: 7.5, color: t.text });
+        this.y += 20;
+      }
+    }
+    this.y += 14;
+  }
+
+  /** The boxed schedule of the reference quotation, used here for the equal three-way settlement. */
+  panel(title: string, rows: { label: string; value: string; note?: string }[]) {
+    const { c, t, f } = this;
+    const h = 28 + rows.length * 26 + 4;
+    this.ensure(h);
+    c.rect(L, this.y, CW, h, { fill: t.panel, stroke: t.border, strokeWidth: 0.8 });
+    c.text(title, L + 12, this.y + 16, { font: f.strong, size: 8.5, color: t.ink });
+    rows.forEach((row, i) => {
+      const base = this.y + 32 + i * 26;
+      c.text(fit(`${row.label}:`, f.strong, 8, 330), L + 12, base, { font: f.strong, size: 8, color: t.text });
+      c.textRight(row.value, R - 14, base, { font: f.strong, size: 8.5, color: t.ink });
+      if (row.note) c.text(fit(row.note, f.regular, 7.5, 400), L + 12, base + 11, { font: f.regular, size: 7.5, color: t.muted });
+    });
+    this.y += h + 18;
+  }
+
+  /** "COMMERCIAL CONDITIONS" style numbered list of small print. */
+  conditions(title: string, items: string[]) {
+    const { c, t, f } = this;
+    this.ensure(14 + 26);
+    c.text(title, L, this.y + 10, { font: f.strong, size: 8.5, color: t.ink });
+    this.y += 20;
+    items.forEach((item, i) => {
+      const lines = wrap(`${i + 1}. ${item}`, f.regular, 7, CW);
+      lines.forEach((line, k) => {
+        this.ensure(12);
+        c.text(k === 0 ? line : `    ${line}`, L, this.y + 7, { font: f.regular, size: 7, color: t.text });
+        this.y += 10;
+      });
+      this.y += 2;
+    });
+    this.y += 10;
   }
 
   signatures() {
-    const gap = 12;
-    const w = (CONTENT_W - gap * 2) / 3;
-    const h = 128;
-    this.ensure(h + 12);
+    const { c, t, f } = this;
+    const gap = 10;
+    const w = (CW - gap * 2) / 3;
+    const h = 120;
+    this.ensure(h + 10);
     PARTNER_KEYS.forEach((key, i) => {
-      const x = M + i * (w + gap);
-      this.page.drawRectangle({ x, y: this.y - h, width: w, height: h, borderColor: BORDER, borderWidth: 0.8, color: WHITE });
-      this.page.drawText("FOR", { x: x + 10, y: this.y - 17, size: 6.5, font: this.bold, color: MUTED });
-      this.wrap(PARTNER_NAMES[key], this.sans, 8.5, w - 20).forEach((l, li) =>
-        this.strong(l, x + 10, this.y - 30 - li * 11, 8.5),
-      );
-      this.page.drawRectangle({ x: x + 10, y: this.y - 80, width: w - 20, height: 0.6, color: MUTED });
-      this.page.drawText("Authorised signatory", { x: x + 10, y: this.y - 92, size: 7, font: this.sans, color: MUTED });
-      this.page.drawText("Name: ____________________", { x: x + 10, y: this.y - 106, size: 7, font: this.sans, color: MUTED });
-      this.page.drawText("Date: _____ / _____ / _______", { x: x + 10, y: this.y - 119, size: 7, font: this.sans, color: MUTED });
+      const x = L + i * (w + gap);
+      c.rect(x, this.y, w, h, { fill: t.panel, stroke: t.border, strokeWidth: 0.8 });
+      wrap(PARTNER_NAMES[key], f.strong, 8, w - 20)
+        .slice(0, 2)
+        .forEach((line, k) => c.text(line, x + 10, this.y + 17 + k * 11, { font: f.strong, size: 8, color: t.ink }));
+      c.line(x + 10, this.y + 76, x + w - 10, this.y + 76, t.muted, 0.6);
+      c.text("Authorised signatory", x + 10, this.y + 87, { font: f.regular, size: 7, color: t.muted });
+      c.line(x + 10, this.y + 106, x + w - 10, this.y + 106, t.muted, 0.6);
+      c.text("Name and date", x + 10, this.y + 116, { font: f.regular, size: 7, color: t.muted });
     });
-    this.y -= h + 10;
+    this.y += h + 12;
   }
 }
 
 // ---------------------------------------------------------------------------
-// Public builder
+// The report
 // ---------------------------------------------------------------------------
 
 /** Supplies the bytes of an expense receipt. The default reads the private storage bucket. */
@@ -368,111 +343,110 @@ export async function buildFinancialReportPdf(
 ): Promise<Uint8Array> {
   const s = finance.summary;
   const ref = `FIN-${finance.event.id.replace(/[^0-9a-z]/gi, "").slice(0, 8).toUpperCase()}`;
-  const r = await Report.create(`Ref ${ref}`);
+  const r = await Report.create(opts.includeReceipts ? "FINANCIAL REPORT WITH RECEIPTS" : "FINANCIAL REPORT", ref, opts.includeReceipts ? "mono" : "blue");
 
-  r.titleBlock(finance);
-
-  if (finance.warnings.length > 0) {
-    r.notice(`Please check before sharing this report: ${finance.warnings.join(" ")}`);
-  }
-
-  const deductions = s.gatewayFeePaise + s.expensesPaise;
-  r.tiles([
-    { label: "Collected", value: formatRupees(s.collectedPaise), note: `${finance.paymentCount} registrations  |  ${finance.attendeeCount} attendees` },
-    { label: "Total deductions", value: formatRupees(deductions), note: "Gateway fees and event expenses" },
-    { label: "Net amount to share", value: formatRupees(s.netPaise), note: "Divided equally three ways", accent: true },
-  ]);
-
-  // 1. Income and expenditure ------------------------------------------------
-  r.heading("1.", "Income and Expenditure");
-  r.paragraph("This statement shows the money collected from ticket sales and what was deducted before the balance is shared between the three organising partners.", { gap: 10 });
-  r.table(
-    [{ title: "Description", width: CONTENT_W - 130 }, { title: "Amount (INR)", width: 130, align: "right" }],
-    [
-      ["Ticket receipts (gross)", formatRupees(s.grossPaise)],
-      ["Less: refunds", `-${formatRupees(s.refundedPaise)}`],
-      ["Collected (A)", formatRupees(s.collectedPaise)],
-      [finance.feesComplete ? "Less: payment gateway fees and tax on those fees" : "Less: payment gateway fees and tax on those fees (incomplete, see Notes)", `-${formatRupees(s.gatewayFeePaise)}`],
-      ["Less: event expenses (itemised in Section 3)", `-${formatRupees(s.expensesPaise)}`],
-    ],
-    { emphasise: [2], total: ["Net amount to share (B)", formatRupees(s.netPaise)] },
+  r.partyBoxes(
+    { label: "PREPARED FOR", name: "Event partners", lines: Object.values(PARTNER_NAMES) },
+    {
+      label: "ISSUED BY",
+      name: "COIMBATORE STARTUP COMMUNITY",
+      lines: [`Platform: ${ISSUER.name}`, `MSME / Udyam: ${ISSUER.udyam}`, "Eachanari, Coimbatore, Tamil Nadu 641021, India"],
+    },
+  );
+  r.eventBand(
+    "EVENT:",
+    finance.event.title,
+    `Event Date: ${shortDate(finance.event.startsAt)}   |   Venue: ${finance.event.venue ?? "To be announced"}   |   Report Date: ${longDate(new Date())}`,
   );
 
-  // 2. Equal split -----------------------------------------------------------
-  r.heading("2.", "Equal Three-Way Revenue Split");
-  r.paragraph("The net amount is divided equally, one third to each organisation. Each partner is also reimbursed for any event expense it paid from its own funds, so the amount payable is its equal share plus the expenses it advanced.", { gap: 10 });
-  const totals = s.partners.reduce(
-    (a, p) => ({ share: a.share + p.sharePaise, advanced: a.advanced + p.advancedPaise, payout: a.payout + p.payoutPaise }),
-    { share: 0, advanced: 0, payout: 0 },
-  );
+  if (finance.warnings.length > 0) r.notice(finance.warnings.join(" "));
+
+  // 1. Income and expenditure -----------------------------------------------------------------------------------
+  r.sectionTitle("INCOME & EXPENDITURE STATEMENT");
   r.table(
+    [{ title: "AMOUNT (INR)", right: R - 10 }],
+    "PARTICULARS",
+    330,
     [
-      { title: "Organisation", width: CONTENT_W - 330 },
-      { title: "Equal share (1/3)", width: 110, align: "right" },
-      { title: "Expenses advanced", width: 110, align: "right" },
-      { title: "Amount payable", width: 110, align: "right" },
+      { no: "1", title: "Ticket receipts (gross)", sub: `${finance.paymentCount} confirmed registrations, ${finance.attendeeCount} attendees`, cells: [inr(s.grossPaise)] },
+      { no: "2", title: "Less: refunds", sub: "Refunds returned to attendees", cells: [less(s.refundedPaise)] },
+      {
+        no: "3",
+        title: "Less: payment gateway fees and tax on fees",
+        sub: finance.feesComplete ? "Actual fees charged by the payment gateway, including the tax on those fees" : "Incomplete: some fee details could not be retrieved, see the notes",
+        cells: [less(s.gatewayFeePaise)],
+      },
+      { no: "4", title: "Less: event expenses", sub: "Itemised in the next section", cells: [less(s.expensesPaise)] },
     ],
-    s.partners.map((p) => [p.name, formatRupees(p.sharePaise), formatRupees(p.advancedPaise), formatRupees(p.payoutPaise)]),
-    { total: ["Total", formatRupees(totals.share), formatRupees(totals.advanced), formatRupees(totals.payout)] },
+  );
+  r.totals(
+    [
+      { label: "Collected (A):", value: inr(s.collectedPaise) },
+      { label: "Total deductions:", value: inr(s.gatewayFeePaise + s.expensesPaise) },
+      { label: "Tax Treatment:", value: "Exempt / MSME Threshold", muted: true },
+    ],
+    { label: "NET TO SHARE (B):", value: inr(s.netPaise), words: minorUnitsToIndianRupeesWords(s.netPaise) },
+  );
+
+  // 2. Equal three-way settlement ---------------------------------------------------------------------------------
+  r.panel(
+    "EQUAL THREE-WAY SETTLEMENT (ONE THIRD EACH)",
+    s.partners.map((p) => ({
+      label: p.name,
+      value: inr(p.payoutPaise),
+      note: `Equal share ${inr(p.sharePaise)} + expenses advanced ${inr(p.advancedPaise)}`,
+    })),
   );
   if (s.expensesPaidByOtherPaise > 0) {
-    r.paragraph(`Expenses paid by others and not reimbursed through this split: ${formatRupees(s.expensesPaidByOtherPaise)}.`, { size: 8.5, color: MUTED });
+    r.paragraph(`Expenses paid by others and not reimbursed through this split: ${inr(s.expensesPaidByOtherPaise)}.`, { size: 7.5, color: r.t.muted });
   }
 
-  // 3. Expenses --------------------------------------------------------------
-  r.heading("3.", "Itemised Expenses");
+  // 3. Itemised expenses --------------------------------------------------------------------------------------------
+  r.sectionTitle("ITEMISED EVENT EXPENSES");
   if (finance.expenses.length === 0) {
-    r.paragraph("No expenses were recorded for this event.", { color: MUTED });
+    r.paragraph("No expenses were recorded for this event.", { color: r.t.muted });
   } else {
     r.table(
       [
-        { title: "No.", width: 28, align: "center" },
-        { title: "Date", width: 72 },
-        { title: "Category", width: 60 },
-        { title: "Description", width: CONTENT_W - 28 - 72 - 60 - 84 - 54 - 74 },
-        { title: "Paid by", width: 84 },
-        { title: "Receipt", width: 54, align: "center" },
-        { title: "Amount", width: 74, align: "right" },
+        { title: "RECEIPT", right: 440, center: true },
+        { title: "AMOUNT (INR)", right: R - 10 },
       ],
-      finance.expenses.map((e, i) => [
-        String(i + 1),
-        dateOnly(e.incurredOn),
-        CATEGORY_LABEL[e.category] ?? e.category,
-        e.description,
-        PAID_BY_LABEL[e.paidBy],
-        e.receiptPath ? "Yes" : "Pending",
-        formatRupees(e.amountPaise),
-      ]),
-      { total: ["", "", "", "Total expenses", "", "", formatRupees(s.expensesPaise)] },
+      "DESCRIPTION",
+      300,
+      finance.expenses.map((e, i) => ({
+        no: String(i + 1),
+        title: e.description,
+        sub: `${CATEGORY_LABEL[e.category] ?? e.category}  |  Paid by ${PAID_BY_LABEL[e.paidBy]}  |  ${shortDate(e.incurredOn)}`,
+        cells: [e.receiptPath ? "Attached" : "Pending", inr(e.amountPaise)],
+      })),
     );
+    r.totals([], { label: "TOTAL EXPENSES:", value: inr(s.expensesPaise) });
   }
-  r.paragraph(
-    opts.includeReceipts
-      ? "The receipts for the expenses above are attached in Annexure A, in the same order."
-      : "Receipts for the expenses above are held by CSC and are available on request.",
-    { size: 8.5, color: MUTED },
-  );
 
-  // 4. Notes -----------------------------------------------------------------
-  r.heading("4.", "Notes and Basis of Preparation");
-  r.bullets([
+  // 4. Notes ---------------------------------------------------------------------------------------------------------
+  r.conditions("NOTES & BASIS OF PREPARATION", [
     "All amounts are in Indian Rupees (INR). Ticket receipts are the confirmed online payments, each re-checked with the payment gateway before it was counted.",
     finance.feesComplete
       ? "Gateway fees are the actual fees charged by the payment gateway, including the tax on those fees."
-      : "The gateway fee total is incomplete because some fee details could not be retrieved, so net and share figures may change once they are available.",
+      : "The gateway fee total is incomplete because some fee details could not be retrieved, so the net and share figures may change once they are available.",
     "Payouts between the three organisations are settled manually. This report records the amounts due; it does not move money.",
-    `${ISSUER.taxNote} The report is prepared by ${ISSUER.name}, ${ISSUER.address} (Udyam ${ISSUER.udyam}).`,
+    opts.includeReceipts
+      ? "The receipts for the expenses above are attached in Annexure A, in the same order."
+      : "Receipts for the expenses above are held by CSC and are available on request.",
+    `${ISSUER.taxNote} This report is prepared with ${ISSUER.name}, ${ISSUER.address} (Udyam ${ISSUER.udyam}).`,
   ]);
 
-  // 5. Sign-off --------------------------------------------------------------
-  r.ensure(250); // keep the heading, wording and signature boxes on one page
-  r.heading("5.", "Review and Sign-off");
-  r.paragraph("By signing below, each organisation confirms that it has reviewed the figures in this report and agrees with the amounts shown for settlement.", { gap: 12 });
+  // 5. Sign-off ------------------------------------------------------------------------------------------------------
+  r.ensure(14 + 40 + 130);
+  r.sectionTitle("REVIEW & SIGN-OFF");
+  r.paragraph("By signing below, each organisation confirms that it has reviewed the figures in this report and agrees with the amounts shown for settlement.", { gap: 10 });
   r.signatures();
 
   if (opts.includeReceipts) await appendAnnexure(r, finance.expenses, opts.receiptSource ?? storageReceiptSource);
 
   r.drawFooters();
+  r.doc.setTitle(`${r.t === THEMES.mono ? "Financial Report with Receipts" : "Financial Report"} ${ref}`);
+  r.doc.setAuthor("Coimbatore Startup Community");
   return r.doc.save();
 }
 
@@ -523,67 +497,65 @@ async function appendAnnexure(r: Report, expenses: ExpenseRow[], source: Receipt
   const total = items.length;
 
   r.newPage();
-  r.page.drawText("ANNEXURE A", { x: M, y: r.y - 8, size: 8, font: r.bold, color: ACCENT });
-  r.y -= 22;
-  r.page.drawText("Expense Receipts", { x: M, y: r.y - 16, size: 19, font: r.bold, color: INK });
-  r.y -= 34;
-  r.paragraph(`${attached.length} of ${total} receipts are attached on the following pages, in the same order as the itemised expenses in Section 3. Any receipt marked "Not attached" can be requested from CSC.`, { gap: 12 });
+  r.sectionTitle("ANNEXURE A: EXPENSE RECEIPTS");
+  r.paragraph(
+    `${attached.length} of ${total} receipts are attached on the following pages, in the same order as the itemised expenses. A receipt marked "Not attached" can be requested from CSC.`,
+    { gap: 10 },
+  );
   r.table(
     [
-      { title: "No.", width: 28, align: "center" },
-      { title: "Description", width: CONTENT_W - 28 - 70 - 84 - 74 - 76 },
-      { title: "Category", width: 70 },
-      { title: "Paid by", width: 84 },
-      { title: "Amount", width: 74, align: "right" },
-      { title: "Status", width: 76, align: "center" },
+      { title: "STATUS", right: 440, center: true },
+      { title: "AMOUNT (INR)", right: R - 10 },
     ],
-    items.map((it) => [
-      String(it.number),
-      it.expense.description,
-      CATEGORY_LABEL[it.expense.category] ?? it.expense.category,
-      PAID_BY_LABEL[it.expense.paidBy],
-      formatRupees(it.expense.amountPaise),
-      it.kind === "image" || it.kind === "pdf" ? "Attached" : "Not attached",
-    ]),
+    "EXPENSE",
+    300,
+    items.map((it) => ({
+      no: String(it.number),
+      title: it.expense.description,
+      sub: `${CATEGORY_LABEL[it.expense.category] ?? it.expense.category}  |  Paid by ${PAID_BY_LABEL[it.expense.paidBy]}`,
+      cells: [it.kind === "image" || it.kind === "pdf" ? "Attached" : "Not attached", inr(it.expense.amountPaise)],
+    })),
   );
 
   for (const it of items) {
     if (it.kind === "none") continue;
     if (it.kind === "missing") {
-      receiptHeader(r, it, "", total);
+      receiptPage(r, it, "", total);
       const h = 70;
-      r.page.drawRectangle({ x: M, y: r.y - h, width: CONTENT_W, height: h, color: CLOUD, borderColor: BORDER, borderWidth: 0.6 });
-      r.page.drawText("This receipt could not be attached automatically.", { x: M + 18, y: r.y - 28, size: 10, font: r.sans, color: INK });
-      r.page.drawText("Please obtain it from CSC and attach it to this report before sharing.", { x: M + 18, y: r.y - 46, size: 9, font: r.sans, color: MUTED });
+      r.c.rect(L, r.y, CW, h, { fill: r.t.panel, stroke: r.t.border, strokeWidth: 0.8 });
+      r.c.text("This receipt could not be attached automatically.", L + 18, r.y + 28, { font: r.f.medium, size: 9, color: r.t.ink });
+      r.c.text("Please obtain it from CSC and attach it to this report before sharing.", L + 18, r.y + 46, { font: r.f.regular, size: 8, color: r.t.muted });
       continue;
     }
     const sources: Array<{ width: number; height: number; draw: (x: number, y: number, w: number, h: number) => void }> =
       it.kind === "image"
-        ? [{ width: it.image.width, height: it.image.height, draw: (x, y, w, h) => r.page.drawImage(it.image, { x, y, width: w, height: h }) }]
-        : it.pages.map((p) => ({ width: p.width, height: p.height, draw: (x, y, w, h) => r.page.drawPage(p, { x, y, width: w, height: h }) }));
+        ? [{ width: it.image.width, height: it.image.height, draw: (x, y, w, h) => r.c.image(it.image, x, y, w, h) }]
+        : it.pages.map((p) => ({
+            width: p.width,
+            height: p.height,
+            draw: (x, y, w, h) => r.c.page.drawPage(p, { x, y: H - y - h, width: w, height: h }),
+          }));
     sources.forEach((src, idx) => {
-      receiptHeader(r, it, sources.length > 1 ? ` (page ${idx + 1} of ${sources.length})` : "", total);
-      const maxW = CONTENT_W - 16;
-      const maxH = r.y - BOTTOM - 16;
+      receiptPage(r, it, sources.length > 1 ? ` (page ${idx + 1} of ${sources.length})` : "", total);
+      const frameH = BOTTOM - r.y;
+      const maxW = CW - 16;
+      const maxH = frameH - 16;
       const scale = Math.min(maxW / src.width, maxH / src.height, 1);
       const w = src.width * scale;
       const h = src.height * scale;
-      r.page.drawRectangle({ x: M, y: r.y - h - 16, width: CONTENT_W, height: h + 16, borderColor: BORDER, borderWidth: 0.8, color: WHITE });
-      src.draw(M + (CONTENT_W - w) / 2, r.y - h - 8, w, h);
+      r.c.rect(L, r.y, CW, h + 16, { fill: hex("#FFFFFF"), stroke: r.t.border, strokeWidth: 0.8 });
+      src.draw(L + (CW - w) / 2, r.y + 8, w, h);
     });
   }
 }
 
-/** Starts a receipt page: letterhead, then a title and a one-line summary of the expense. */
-function receiptHeader(r: Report, it: ReceiptItem, suffix: string, total: number) {
+/** Starts a receipt page: the page frame, then a band naming the expense, ready for the receipt below it. */
+function receiptPage(r: Report, it: ReceiptItem, suffix: string, total: number) {
   r.newPage();
-  r.page.drawText(ascii(`ANNEXURE A  |  RECEIPT ${it.number} OF ${total}${suffix.toUpperCase()}`), { x: M, y: r.y - 8, size: 7.5, font: r.bold, color: ACCENT });
-  r.y -= 20;
-  const titleLines = r.wrap(it.expense.description, r.sans, 13, CONTENT_W);
-  const title = titleLines.length > 1 ? `${titleLines[0].slice(0, -3).trimEnd()}...` : (titleLines[0] ?? "");
-  r.page.drawText(title, { x: M, y: r.y - 13, size: 13, font: r.sans, color: INK });
-  r.y -= 22;
-  const meta = `${formatRupees(it.expense.amountPaise)}  |  ${CATEGORY_LABEL[it.expense.category] ?? it.expense.category}  |  Paid by ${PAID_BY_LABEL[it.expense.paidBy]}  |  ${dateOnly(it.expense.incurredOn)}`;
-  r.page.drawText(meta, { x: M, y: r.y - 9, size: 9, font: r.sans, color: MUTED });
-  r.y -= 26;
+  r.eventBand(
+    `RECEIPT ${it.number} OF ${total}${suffix.toUpperCase()}:`,
+    it.expense.description,
+    `${inr(it.expense.amountPaise)}   |   ${CATEGORY_LABEL[it.expense.category] ?? it.expense.category}   |   Paid by ${PAID_BY_LABEL[it.expense.paidBy]}   |   ${shortDate(it.expense.incurredOn)}`,
+  );
 }
+

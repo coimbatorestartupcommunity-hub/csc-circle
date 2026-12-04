@@ -49,7 +49,7 @@ export function LoginSuccessTransition({
           {displayName ? `Welcome, ${displayName}. ` : "Welcome to CSC Circle. "}
           {profileComplete ? "Your profile is ready." : "Let's complete your profile."}
         </p>
-        <p className="mt-4 text-xs text-brand-muted">Opening your profile…</p>
+        <p className="mt-4 text-xs text-brand-muted">{next.startsWith("/events/") ? "Taking you back to your registration…" : "Opening your profile…"}</p>
       </motion.section>
     </section>
   );

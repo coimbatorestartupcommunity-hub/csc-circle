@@ -21,6 +21,8 @@ export async function proxy(request: NextRequest) {
     "/maintenance",
     "/updates",
     "/events",
+    // Payment review pages opened from a WhatsApp or email link; the unguessable order reference is the access key.
+    "/pay",
     "/members",
     "/survey/member-onboarding",
     "/auth/callback", "/auth/confirm", "/auth/signout",

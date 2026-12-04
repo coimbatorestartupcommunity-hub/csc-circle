@@ -17,7 +17,7 @@ const OUT = process.env.PDF_OUT_DIR;
 
 describe("admin sample documents", () => {
   it("accepts only the known kinds", () => {
-    expect(SAMPLE_KINDS).toEqual(["receipt", "report", "report-receipts"]);
+    expect(SAMPLE_KINDS).toEqual(["receipt", "invoice", "report", "report-receipts"]);
     expect(isSampleKind("receipt")).toBe(true);
     expect(isSampleKind("../etc/passwd")).toBe(false);
     expect(isSampleKind("")).toBe(false);
@@ -32,6 +32,7 @@ describe("admin sample documents", () => {
       if (OUT) writeFileSync(`${OUT}/sample-${kind}.pdf`, bytes);
     }
     expect(pages.receipt).toBe(1);
+    expect(pages.invoice).toBe(1);
     // The receipts variant adds the annexure index and one page per attached receipt (3 of the 4 expenses).
     expect(pages["report-receipts"]).toBe(pages.report + 1 + 3);
   }, 60_000);
