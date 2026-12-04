@@ -251,6 +251,8 @@ export interface SendWhatsAppTemplateOptions {
   languageCode?: string;
   bodyParameters?: string[];
   headerParameter?: WhatsAppTemplateParameter;
+  /** Text for the first URL/copy-code button (Meta authentication templates need the code here too). */
+  buttonParameter?: string;
   integratedNumber?: string;
 }
 
@@ -263,6 +265,7 @@ export async function sendMsg91WhatsAppTemplate({
   languageCode = "en",
   bodyParameters = [],
   headerParameter,
+  buttonParameter,
   integratedNumber,
 }: SendWhatsAppTemplateOptions): Promise<Msg91ApiResponse> {
   const { authKey, integratedWhatsAppNumber } = getMsg91Config();
@@ -297,6 +300,15 @@ export async function sendMsg91WhatsAppTemplate({
         type: "text",
         text: val,
       })),
+    });
+  }
+
+  if (buttonParameter) {
+    components.push({
+      type: "button",
+      sub_type: "url",
+      index: "0",
+      parameters: [{ type: "text", text: buttonParameter }],
     });
   }
 

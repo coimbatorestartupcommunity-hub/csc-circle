@@ -24,6 +24,15 @@ const SIGNATURE = "*Connect • Build • Grow*\nCoimbatore Startup Community";
 
 export const TEMPLATES = [
   {
+    // Meta only accepts one-time codes in the AUTHENTICATION category (UTILITY is rejected as INCORRECT_CATEGORY).
+    // Its body, footer and copy-code button are fixed by Meta, so there is no custom body text here.
+    name: "csc_login_otp",
+    category: "AUTHENTICATION",
+    authentication: true,
+    body: "{{1}} is your verification code.",
+    samples: ["123456"],
+  },
+  {
     name: "csc_agreement_invite",
     category: "UTILITY",
     body:
@@ -68,6 +77,7 @@ export const TEMPLATES = [
 ];
 
 function validate(t) {
+  if (t.authentication) return [];
   const vars = [...t.body.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1]));
   const expected = vars.length;
   const problems = [];
@@ -102,7 +112,13 @@ for (const t of TEMPLATES) {
       language: "en",
       category: t.category,
       button_url: false,
-      components: [
+      components: t.authentication
+        ? [
+            { type: "BODY", add_security_recommendation: true },
+            { type: "FOOTER", code_expiration_minutes: 10 },
+            { type: "BUTTONS", buttons: [{ type: "OTP", otp_type: "COPY_CODE", text: "Copy code" }] },
+          ]
+        : [
         ...(t.headerImage ? [{ type: "HEADER", format: "IMAGE", example: { header_handle: [t.headerImage] } }] : []),
         { type: "BODY", text: t.body, example: { body_text: [t.samples] } },
         { type: "FOOTER", text: FOOTER },

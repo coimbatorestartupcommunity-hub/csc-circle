@@ -16,6 +16,7 @@ export const SUBMITTED_TEMPLATES = new Set([
   "csc_event_ticket_confirmed",
   "csc_event_reminder",
   "csc_event_pass_qr",
+  "csc_login_otp",
 ]);
 
 export interface WhatsAppNotificationPayload {
@@ -29,6 +30,8 @@ export interface WhatsAppNotificationPayload {
   templateVariables?: string[];
   /** Public https image shown in the template's image header (for example the pass QR). */
   templateHeaderImageUrl?: string;
+  /** Text for the template's first button (the one-time code for authentication templates). */
+  templateButtonParameter?: string;
 }
 
 /**
@@ -81,7 +84,7 @@ export function normalizePhoneForWhatsApp(input: string): { e164: string; chatId
  */
 export async function enqueueWhatsAppNotification(
   payload: WhatsAppNotificationPayload
-): Promise<{ success: boolean; outboxId?: string; error?: string }> {
+): Promise<{ success: boolean; outboxId?: string; error?: string; delivered?: boolean }> {
   try {
     const { e164, chatId } = normalizePhoneForWhatsApp(payload.recipientPhone);
     if (!e164 || e164.length < 10) {
@@ -120,6 +123,7 @@ export async function enqueueWhatsAppNotification(
     }
 
     // Serverless Direct Dispatch via MSG91 WhatsApp Gateway for instant delivery
+    let delivered = false;
     try {
       let sendRes;
 
@@ -176,6 +180,7 @@ export async function enqueueWhatsAppNotification(
           ...(payload.templateHeaderImageUrl
             ? { headerParameter: { type: "image" as const, image: { link: payload.templateHeaderImageUrl } } }
             : {}),
+          ...(payload.templateButtonParameter ? { buttonParameter: payload.templateButtonParameter } : {}),
         });
 
         // If template dispatch fails (e.g. pending approval), seamlessly fall back to text message
@@ -192,6 +197,7 @@ export async function enqueueWhatsAppNotification(
         });
       }
 
+      delivered = Boolean(sendRes.success);
       if (sendRes.success) {
         await admin
           .from("whatsapp_message_outbox")
@@ -214,7 +220,7 @@ export async function enqueueWhatsAppNotification(
       console.warn("[enqueueWhatsAppNotification] Direct dispatch non-fatal error:", dispatchErr);
     }
 
-    return { success: true, outboxId: data.id };
+    return { success: true, outboxId: data.id, delivered };
   } catch (err) {
     console.error("[enqueueWhatsAppNotification] Exception:", err);
     return {
