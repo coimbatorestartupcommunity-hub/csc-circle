@@ -104,7 +104,7 @@ const DEFAULT_MAINTENANCE: WebsiteMaintenanceConfig = {
 const DEFAULT_SUBSYSTEMS: SubsystemMaintenanceConfig = {
   payments: {
     paused: false,
-    reason: "Payment & UTR verification gateway paused for scheduled ledger audit.",
+    reason: "Ticket payments paused for scheduled maintenance.",
     updatedAt: new Date().toISOString(),
   },
   eventRegistrations: {
