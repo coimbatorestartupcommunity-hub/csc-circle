@@ -20,6 +20,10 @@ const GUARDED = [
   "scripts/seed-event-agreements.mjs",
   "scripts/seed-event-knowledge.mjs",
   "scripts/submit-whatsapp-templates.mjs",
+  "scripts/refresh-event-agreement-drafts.mjs",
+  "src/lib/notifications/whatsapp-event-messages.ts",
+  "src/lib/services/whatsapp-booking-intent.ts",
+  "src/lib/services/whatsapp-booking.ts",
   "supabase/migrations/20261204190000_women_entrepreneurs_networking_meet.sql",
 ];
 
