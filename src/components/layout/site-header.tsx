@@ -62,7 +62,7 @@ export function SiteHeader() {
         <BrandLogo className="shrink-0" />
 
         <nav
-          className="hidden min-w-0 flex-1 items-center justify-center gap-0 xl:flex"
+          className="hidden min-w-0 flex-1 items-center justify-center gap-0 2xl:flex"
           aria-label="Primary"
         >
           {primaryNav.map((item) => {
@@ -92,8 +92,8 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          {account.loading ? <span className="hidden h-8 w-20 animate-pulse rounded-lg bg-brand-cloud xl:inline-flex" aria-label="Loading account" /> : account.authenticated ? (
-            <div className="hidden shrink-0 items-center gap-1.5 xl:flex">
+          {account.loading ? <span className="hidden h-8 w-20 animate-pulse rounded-lg bg-brand-cloud 2xl:inline-flex" aria-label="Loading account" /> : account.authenticated ? (
+            <div className="hidden shrink-0 items-center gap-1.5 2xl:flex">
               <Link href="/profile" prefetch={true} className="flex items-center gap-1.5 transition hover:opacity-85">
                 <AccountAvatar name={account.name ?? "Profile"} src={account.avatarUrl} className="size-7 shrink-0" />
                 <span className="hidden max-w-28 truncate text-xs font-semibold text-brand-ink 2xl:inline">{account.name}</span>
@@ -108,11 +108,11 @@ export function SiteHeader() {
               </CtaLink>
             </div>
           ) : (
-            <CtaLink href={routes.login} variant="ghost" size="md" arrow={false} className="hidden h-8 whitespace-nowrap px-2.5 text-xs xl:inline-flex">
+            <CtaLink href={routes.login} variant="ghost" size="md" arrow={false} className="hidden h-8 whitespace-nowrap px-2.5 text-xs 2xl:inline-flex">
               Log In
             </CtaLink>
           )}
-          {!account.authenticated && !account.loading ? <CtaLink href={routes.join} size="md" arrow={false} className="hidden h-8 whitespace-nowrap px-3 text-xs xl:inline-flex">Join Community</CtaLink> : null}
+          {!account.authenticated && !account.loading ? <CtaLink href={routes.join} size="md" arrow={false} className="hidden h-8 whitespace-nowrap px-3 text-xs 2xl:inline-flex">Join Community</CtaLink> : null}
           {account.authenticated ? <MemberNotificationMenu /> : null}
           <MobileNavigation account={account} />
         </div>

@@ -7,7 +7,7 @@ import { sendAgreementInvitationEmail } from "@/lib/agreements/notify";
 import { siteConfig } from "@/lib/content/site";
 
 const patchSchema = z.object({
-  action: z.enum(["void", "resend"]),
+  action: z.enum(["void", "resend", "send"]),
 });
 
 export async function GET(
@@ -69,11 +69,38 @@ export async function PATCH(
     return NextResponse.json({ agreement: updated as DigitalAgreementRow });
   }
 
+  const signingUrl = `${siteConfig.url}/agreements/sign/${agreement.signing_token}`;
+
+  // Explicit, human-triggered issue of a draft: this is the ONLY path that first emails the partner.
+  if (parsed.data.action === "send") {
+    if (agreement.status !== "draft") {
+      return authResponse({ error: "Only draft agreements can be sent for signing." }, 409);
+    }
+    const nowIso = new Date().toISOString();
+    // Start the 30-day signing window now, not at draft creation.
+    const { error: issueError } = await agreementsTable()
+      .update({
+        status: "sent",
+        expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+        updated_at: nowIso,
+      })
+      .eq("id", id)
+      .eq("status", "draft"); // guards against a double click sending twice
+    if (issueError) return authResponse({ error: "Could not issue agreement." }, 503);
+    await sendAgreementInvitationEmail({
+      recipientEmail: agreement.recipient_email,
+      recipientName: agreement.recipient_name,
+      title: agreement.title,
+      referenceCode: agreement.reference_code,
+      signingUrl,
+    });
+    return NextResponse.json({ ok: true, signingUrl });
+  }
+
   if (agreement.status !== "sent" && agreement.status !== "opened") {
     return authResponse({ error: "Only pending or opened agreements can be resent." }, 409);
   }
 
-  const signingUrl = `${siteConfig.url}/agreements/sign/${agreement.signing_token}`;
   await sendAgreementInvitationEmail({
     recipientEmail: agreement.recipient_email,
     recipientName: agreement.recipient_name,

@@ -61,7 +61,7 @@ export function AdminAgreementsClient({
   const [customBody, setCustomBody] = React.useState("");
   const [formData, setFormData] = React.useState<Record<string, string>>({});
   const [partnerLogoFile, setPartnerLogoFile] = React.useState<File | null>(null);
-  const [sendEmail, setSendEmail] = React.useState(true);
+  const [sendEmail, setSendEmail] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const [deletingId, setDeletingId] = React.useState<string | null>(null);
@@ -157,7 +157,7 @@ export function AdminAgreementsClient({
       toast.success(
         sendEmail
           ? "Agreement created and signing link emailed!"
-          : "Agreement created! Copy the signing link below.",
+          : "Draft saved. Nothing has been sent. Review it, then use Send on the agreement page.",
       );
       router.refresh();
     } finally {
@@ -539,11 +539,11 @@ export function AdminAgreementsClient({
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-brand-border pt-4">
             <label className="flex items-center gap-2.5 text-xs text-brand-secondary">
               <Checkbox checked={sendEmail} onCheckedChange={(c) => setSendEmail(c === true)} />
-              <span>Automatically email the signing link to the recipient</span>
+              <span>Email the signing link immediately (leave unchecked to review the draft first)</span>
             </label>
             <Button type="submit" disabled={submitting} className="gap-2">
               {submitting ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-              Create &amp; Generate Signing Link
+              Create Agreement (Draft)
             </Button>
           </div>
         </form>

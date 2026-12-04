@@ -406,7 +406,8 @@ export async function fulfillConfirmedPayment(
   admin: SupabaseClient<Database>,
   order: Database["public"]["Tables"]["event_payment_orders"]["Row"],
   evidence: Database["public"]["Tables"]["event_payment_evidence"]["Row"],
-  matchedBy: "automated_worker" | "user_utr_claim" = "automated_worker"
+  matchedBy: "automated_worker" | "user_utr_claim" = "automated_worker",
+  notes?: string
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     // The settlement actor is not the attendee. The database uses the owner
@@ -415,7 +416,7 @@ export async function fulfillConfirmedPayment(
       p_order_id: order.id,
       p_evidence_id: evidence.id,
       p_matched_by: matchedBy,
-      p_notes: `Axis Bank alert reconciliation: UTR ${evidence.utr}, ₹${Number(evidence.amount_paise) / 100}`,
+      p_notes: notes ?? `Axis Bank alert reconciliation: UTR ${evidence.utr}, ₹${Number(evidence.amount_paise) / 100}`,
       p_user_id: null,
     });
 

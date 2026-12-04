@@ -46,7 +46,8 @@ const createAgreementSchema = z.object({
   cscSignatoryRole: z.string().trim().max(160).optional(),
   formData: z.record(z.string(), z.string().max(4000)).optional().default({}),
   customSections: z.array(sectionSchema).max(15).optional(),
-  sendEmail: z.boolean().optional().default(true),
+  // Default false: agreements are saved as drafts and only issued via the explicit Send action.
+  sendEmail: z.boolean().optional().default(false),
   expiresInDays: z.number().int().min(1).max(365).optional().default(30),
 });
 
@@ -134,7 +135,7 @@ export async function POST(request: Request) {
       csc_signatory_name: v.cscSignatoryName?.trim() || "K. N. Reyash",
       csc_signatory_role: v.cscSignatoryRole?.trim() || "Founder, Coimbatore Startup Community",
       signing_token: signingToken,
-      status: "sent",
+      status: v.sendEmail ? "sent" : "draft",
       expires_at: expiresAt,
       document_hash: documentHash,
       created_by: ctx.userId,

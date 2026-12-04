@@ -41,6 +41,7 @@ export default async function AdminAgreementDetailPage({
         id={agreement.id}
         signingUrl={signingUrl}
         status={agreement.status}
+        recipientEmail={agreement.recipient_email}
       />
 
       <div className="grid gap-4 rounded-2xl border border-brand-border bg-white p-5 text-xs sm:grid-cols-2">
@@ -58,7 +59,7 @@ export default async function AdminAgreementDetailPage({
               <p className="break-all font-mono text-[10px]">Hash: {agreement.document_hash}</p>
             </div>
           ) : (
-            <p className="mt-1 text-brand-muted">Awaiting recipient email login &amp; signature.</p>
+            <p className="mt-1 text-brand-muted">{agreement.status === "draft" ? "Draft: not sent yet. The signing link is inactive until you click Send for Signing." : "Awaiting recipient email login & signature."}</p>
           )}
         </div>
       </div>
