@@ -5,6 +5,7 @@ import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
 import { sendMsg91WhatsAppTextMessage } from "@/lib/services/msg91";
 import { formatForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
 import { handleWhatsAppBooking } from "@/lib/services/whatsapp-booking";
+import { answerFeaturedEventQuestion, featuredEventHighlight, featuredEventPromptSection } from "@/lib/services/featured-event";
 
 export type SupportedLanguage = "en" | "ta" | "tanglish";
 
@@ -347,6 +348,7 @@ export async function routeInboundWhatsAppMessage(
         ? [
             "📅 *வரவிருக்கும் CSC கம்யூனிட்டி நிகழ்வுகள்*",
             "",
+            ...featuredEventHighlight("ta"),
             "கோயம்புத்தூரில் அடுத்த பவுண்டர் மீட்டிங் & மாஸ்டர்கிளாஸ் விவரங்களை அறிய:",
             `👉 ${eventsLink}`,
             "",
@@ -358,6 +360,7 @@ export async function routeInboundWhatsAppMessage(
         ? [
             "📅 *Upcoming CSC Community Events*",
             "",
+            ...featuredEventHighlight("tanglish"),
             "Kovai-la nadaka irukura founder mixers, pitch battles & masterclass details inga paarkalam:",
             `👉 ${eventsLink}`,
             "",
@@ -368,6 +371,7 @@ export async function routeInboundWhatsAppMessage(
         : [
             "📅 *Upcoming CSC Community Events*",
             "",
+            ...featuredEventHighlight("en"),
             "Explore upcoming founder mixers, pitch days, and masterclasses in Coimbatore:",
             `👉 ${eventsLink}`,
             "",
@@ -861,7 +865,7 @@ const CSC_KNOWLEDGE_BASE_SYSTEM_PROMPT = `You are the official 24/7 AI WhatsApp 
 - Official Email: coimbatorestartupcommunity@gmail.com
 - Technical Support Email: hello@logicintelligencetechnologies.in / helpline: +91 75500 67712
 
-### Language Policy & Response Formatting (Strict Rules):
+${featuredEventPromptSection()}### Language Policy & Response Formatting (Strict Rules):
 - If the user asks about the community AND guidelines, provide a concise, balanced summary including BOTH the community overview (mission/purpose) AND the WhatsApp group guidelines (allowed vs prohibited conduct & 3-stage moderation).
 - If the user writes in Tamil script, reply strictly in clean, polite Tamil.
 - If the user writes in Tanglish (Tamil words written in English letters, e.g. "vanakkam bro, events epdi check panradhu?"), reply in natural, relatable, friendly Tanglish!
@@ -1003,6 +1007,9 @@ async function answerWithCommunityAI(userPrompt: string): Promise<string> {
   const lower = userPrompt.toLowerCase();
   const trimmed = userPrompt.trim();
   const lang = detectLanguage(userPrompt);
+
+  const featuredEventAnswer = answerFeaturedEventQuestion(userPrompt, lang);
+  if (featuredEventAnswer) return featuredEventAnswer;
 
   const hasGuidelineIntent = /(guideline|rule|conduct|etiquette|allowed|prohibited|spam|dm|ban|strike|விதிகள்|வழிகாட்டுதல்)/i.test(lower);
   const hasCommunityIntent = /(about (the |our |your )?community|what is (csc|circle)|tell me about (csc|the community|circle)|know about (your |the )?community|ecosystem|mission|tagline|purpose|கம்யூனிட்டி பற்றி|சமூகம்)/i.test(lower);
