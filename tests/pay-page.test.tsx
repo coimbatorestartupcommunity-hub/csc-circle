@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({
 
 const state = {
   order: null as Record<string, unknown> | null,
-  event: { title: "Women Entrepreneurs Networking Meet", slug: "women-entrepreneurs-networking-meet", starts_at: "2026-12-19T10:30:00Z", venue: "Living Room", location: "Coimbatore" } as Record<string, unknown> | null,
+  event: { title: "Women Entrepreneurs Networking Meet", slug: "women-entrepreneurs-networking-meet", starts_at: "2026-12-19T10:30:00Z", ends_at: "2026-12-19T13:30:00Z", venue: "Living Room", location: "Coimbatore" } as Record<string, unknown> | null,
 };
 const attachRazorpayOrder = vi.fn();
 let configured = true;
@@ -39,6 +39,8 @@ import PayPage from "../src/app/(marketing)/pay/[reference]/page";
 const REF = "CSC-ORD-ABCD1234EF56";
 const baseOrder = () => ({
   id: "o1", order_reference: REF, event_id: "e1", full_name: "Priya Sharma", attendee_count: 1, amount_paise: 79900,
+  email: "priya@example.com", whatsapp: "+919876543210", organization: "Bloom Labs", role: "startup_founder",
+  additional_attendee_names: null, dietary_accessibility_notes: "Building a B2B payments tool, looking for a co-founder",
   status: "pending", expires_at: new Date(Date.now() + 3_600_000).toISOString(), payment_gateway: "razorpay", razorpay_order_id: null,
 });
 const render = async (reference = REF) => renderToStaticMarkup(await PayPage({ params: Promise.resolve({ reference }) }));
@@ -61,23 +63,46 @@ describe("hosted payment page", () => {
     await expect(render()).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
-  it("is just the payment pop-up: no page content of its own, only a button to reopen it", async () => {
+  it("shows the event facts, the person's details, the total and a Continue to pay button", async () => {
     const html = await render();
     expect(attachRazorpayOrder).toHaveBeenCalledTimes(1);
-    expect(html).toContain("Pay ₹799 Securely");
-    // The old page content (heading, event card, bullet list) is gone; the pop-up carries the event and amount.
-    expect(html).not.toContain("Complete your booking");
-    expect(html).not.toContain("Hi Priya");
-    expect(html).not.toContain("Event pass");
-    expect(html).not.toContain("accepted");
+    expect(html).toContain("Review your booking");
+    expect(html).toContain("Women Entrepreneurs Networking Meet");
+    for (const label of ["Date", "Time", "Location", "Admission"]) expect(html).toContain(label);
+    expect(html).toContain("Priya Sharma");
+    expect(html).toContain("Bloom Labs");
+    expect(html).toContain("Startup Founder");
+    expect(html).toContain("Building a B2B payments tool");
+    expect(html).toContain("Total payable");
+    expect(html).toContain("\u20B9799");
+    expect(html).toContain("Continue to pay");
   });
 
-  it("never exposes the attendee's surname or contact details", async () => {
-    state.order = { ...baseOrder(), email: "priya@example.com", whatsapp: "+919876543210" };
+  it("shows the email and WhatsApp number in full", async () => {
     const html = await render();
-    expect(html).not.toContain("Sharma");
-    expect(html).not.toContain("priya@example.com");
-    expect(html).not.toContain("9876543210");
+    expect(html).toContain("priya@example.com");
+    expect(html).toContain("+919876543210");
+  });
+
+  it("continues to Razorpay's own payment page by redirect, not a pop-up", async () => {
+    const html = await render();
+    expect(html).toContain('action="https://api.razorpay.com/v1/checkout/embedded"');
+    expect(html).toContain('method="POST"');
+    expect(html).toContain('name="order_id" value="order_new"');
+    expect(html).toContain('name="key_id" value="rzp_test_key"');
+    expect(html).toContain("/api/payments/razorpay/callback?ref=" + REF);
+    expect(html).toContain("/pay/" + REF + "?status=cancelled");
+    expect(html).not.toContain('role="dialog"');
+    expect(html).not.toContain("aria-modal");
+  });
+
+  it("explains what happened when the customer returns from Razorpay", async () => {
+    const cancelled = renderToStaticMarkup(await PayPage({ params: Promise.resolve({ reference: REF }), searchParams: Promise.resolve({ status: "cancelled" }) }));
+    expect(cancelled).toContain("Payment was cancelled");
+    expect(cancelled).toContain("Continue to pay");
+    const processing = renderToStaticMarkup(await PayPage({ params: Promise.resolve({ reference: REF }), searchParams: Promise.resolve({ status: "processing" }) }));
+    expect(processing).toContain("being confirmed");
+    expect(processing).not.toContain("Continue to pay");
   });
 
   it("reuses an existing checkout order instead of creating another", async () => {

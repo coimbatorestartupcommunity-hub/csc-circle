@@ -1,186 +1,187 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-import sharp from "sharp";
-import { PDFDocument, rgb, StandardFonts, type PDFFont } from "pdf-lib";
+import type { PDFFont } from "pdf-lib";
+import { hex, newPdf, embedLogo, Canvas, fit, inr, longDate, shortDate, widthOf, wrap } from "@/lib/finance/pdf-kit";
 import { ISSUER } from "@/lib/finance/issuer";
-import { formatMinorCurrency, minorUnitsToIndianRupeesWords, sanitizeWinAnsi } from "@/lib/finance/money-words";
 import type { ReceiptInput } from "@/lib/finance/event-report";
 
 /**
- * Payment receipt sent to each attendee.
+ * Payer receipt and payer invoice.
  *
- * This follows the LIT engineering kit's black-and-white payment receipt
- * (document-studio/bw-printables/typescript/bw-payment-receipt-pdf.ts): pure white paper, #000000 ink, built-in
- * Helvetica, a bordered PAID stamp, a solid black ledger header, hairline rows, the Total / Paid / Balance block
- * and the amount in words. The only additions are the CSC logo (in greyscale, top right), the event details and
- * the Udyam / no-GST note.
+ * Both follow the supplied reference documents exactly: US Letter, Inter, a thick black bar across the top,
+ * black type on white, hairline rules and a grey footer rule. Only the logo (top right, now the CSC Circle seal)
+ * and the wording are ours. Every coordinate below is measured from the reference files.
  */
-const BLACK = rgb(0, 0, 0);
-const CHARCOAL = rgb(0.24, 0.27, 0.32);
-const HAIRLINE = rgb(0.82, 0.82, 0.82);
-const WHITE = rgb(1, 1, 1);
 
-const PAGE_W = 595.28;
-const PAGE_H = 841.89;
-const MARGIN = 40;
-const CONTENT_W = PAGE_W - MARGIN * 2;
+const W = 612;
+const H = 792;
+const LEFT = 30;
+const RIGHT = 582;
+const BLACK = hex("#000000");
+const HAIRLINE = hex("#EBEBEB");
 
-const istDate = (iso: string | Date) =>
-  new Date(iso).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" });
-const istDateTime = (iso: string | Date) =>
-  new Date(iso).toLocaleString("en-IN", {
-    timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true,
+type Kind = "receipt" | "invoice";
+
+const METHOD_LABEL: Record<string, string> = {
+  upi: "UPI",
+  card: "Card",
+  netbanking: "Netbanking",
+  wallet: "Wallet",
+  emi: "EMI",
+  paylater: "Pay later",
+};
+
+function documentNumbers(orderReference: string) {
+  const suffix = orderReference.replace(/^CSC-ORD-/, "");
+  return { invoice: `CSC-INV-${suffix}`, receipt: `CSC-RCT-${suffix}` };
+}
+
+async function buildBillingDocument(kind: Kind, r: ReceiptInput): Promise<Uint8Array> {
+  const { doc, fonts } = await newPdf("inter");
+  const page = doc.addPage([W, H]);
+  const c = new Canvas(page, H);
+  const logo = await embedLogo(doc, true);
+  const { regular, medium, strong } = fonts;
+  const ink = { color: BLACK };
+
+  const nums = documentNumbers(r.orderReference);
+  const paidOn = longDate(r.paidAt ?? new Date());
+  const qty = Math.max(1, r.attendeeCount);
+  const unitPaise = Math.round(r.amountPaise / qty);
+  const total = inr(r.amountPaise);
+
+  // Top bar, title and logo
+  c.rect(0, 0, W, 4, { fill: BLACK });
+  c.text(kind === "receipt" ? "Receipt" : "Invoice", LEFT, 48, { font: strong, size: 18, ...ink });
+  if (logo) c.image(logo, 541.5, 30, 40.5, 40.5);
+
+  // Reference block
+  const metaX = 104.2;
+  const meta: [string, string, PDFFont][] =
+    kind === "receipt"
+      ? [
+          ["Invoice number", nums.invoice, strong],
+          ["Receipt number", nums.receipt, medium],
+          ["Date paid", paidOn, medium],
+        ]
+      : [
+          ["Invoice number", nums.invoice, strong],
+          ["Date of issue", paidOn, medium],
+          ["Date due", paidOn, medium],
+        ];
+  meta.forEach(([label, value, font], i) => {
+    const y = 78 + i * 13.5;
+    c.text(label, LEFT, y, { font: i === 0 ? strong : medium, size: 9, ...ink });
+    c.text(value, metaX, y, { font, size: 9, ...ink });
   });
 
-/** Cuts text with "..." so it never runs into the next column. */
-function fit(text: string, font: PDFFont, size: number, maxWidth: number): string {
-  let t = sanitizeWinAnsi(text);
-  if (font.widthOfTextAtSize(t, size) <= maxWidth) return t;
-  while (t.length > 1 && font.widthOfTextAtSize(`${t}...`, size) > maxWidth) t = t.slice(0, -1);
-  return `${t.trimEnd()}...`;
-}
+  // Issuer (left) and Bill to (right)
+  c.text(ISSUER.name, LEFT, 133.5, { font: strong, size: 9, ...ink });
+  ["Eachanari, Coimbatore", "Tamil Nadu 641021", "India", "hello@logicintelligencetechnologies.in"].forEach((line, i) => {
+    c.text(line, LEFT, 150 + i * 13.5, { font: regular, size: 9, ...ink });
+  });
+  c.text("MSME / Udyam", LEFT, 207.8, { font: regular, size: 9, ...ink });
+  c.text(ISSUER.udyam, LEFT + widthOf("MSME / Udyam", regular, 9) + 6, 207.8, { font: regular, size: 9, ...ink });
 
-function wrapLines(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
-  const lines: string[] = [];
-  let line = "";
-  for (const word of sanitizeWinAnsi(text).split(/\s+/).filter(Boolean)) {
-    const next = line ? `${line} ${word}` : word;
-    if (font.widthOfTextAtSize(next, size) <= maxWidth) line = next;
-    else {
-      if (line) lines.push(line);
-      line = word;
-    }
-  }
-  if (line) lines.push(line);
-  return lines.length ? lines : [""];
-}
+  const billX = 250.8;
+  c.text("Bill to", billX, 133.5, { font: strong, size: 9, ...ink });
+  const bill = [
+    r.payerName,
+    r.payerOrganization?.trim() || null,
+    r.payerEmail,
+    r.payerWhatsapp?.trim() || null,
+  ].filter((v): v is string => Boolean(v));
+  bill.forEach((line, i) => {
+    c.text(fit(line, regular, 9, RIGHT - billX), billX, 150 + i * 13.5, { font: regular, size: 9, ...ink });
+  });
 
-async function greyscaleLogo(doc: PDFDocument) {
-  try {
-    const raw = await readFile(path.join(process.cwd(), "public", "brand", "csc-circle-seal.png"));
-    const png = await sharp(raw).resize(200, 200, { fit: "inside" }).flatten({ background: "#ffffff" }).greyscale().png().toBuffer();
-    return await doc.embedPng(new Uint8Array(png));
-  } catch (err) {
-    console.warn("[receipt] logo could not be loaded:", err instanceof Error ? err.message : err);
-    return null;
-  }
-}
+  // Headline
+  const headline = kind === "receipt" ? `${total} paid on ${paidOn}` : `${total} paid on ${paidOn}`;
+  c.text(headline, LEFT, 284.2, { font: strong, size: 13.5, ...ink });
 
-export async function buildReceiptPdf(r: ReceiptInput): Promise<Uint8Array> {
-  const doc = await PDFDocument.create();
-  doc.setTitle("Payment Receipt");
-  doc.setAuthor(ISSUER.name);
-  doc.setCreator("Coimbatore Startup Community");
-  const fontRegular = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const logo = await greyscaleLogo(doc);
+  // Line-item table
+  const cols = { qty: 387, unit: 457.5, tax: 507, amount: RIGHT };
+  c.text("Description", LEFT, 321, { font: regular, size: 7.5, ...ink });
+  c.textRight("Qty", cols.qty, 321, { font: regular, size: 7.5, ...ink });
+  c.textRight("Unit price", cols.unit, 320.2, { font: regular, size: 7.5, ...ink });
+  c.textRight("Tax", cols.tax, 321, { font: regular, size: 7.5, ...ink });
+  c.textRight("Amount", cols.amount, 320.2, { font: regular, size: 7.5, ...ink });
+  c.rect(LEFT, 328.5, RIGHT - LEFT, 0.7, { fill: BLACK });
 
-  const page = doc.addPage([PAGE_W, PAGE_H]);
-  let y = PAGE_H - 44;
-  const text = (t: string, x: number, ypos: number, size: number, f = fontRegular, c = BLACK) =>
-    page.drawText(sanitizeWinAnsi(t), { x, y: ypos, size, font: f, color: c });
-
-  const amountMinor = r.amountPaise;
-  const paidAt = r.paidAt ?? new Date().toISOString();
-
-  // Header: title left; greyscale logo top right with the bordered PAID stamp beside it
-  text("PAYMENT RECEIPT", MARGIN, y, 20, fontBold);
-  const logoSize = 44;
-  if (logo) page.drawImage(logo, { x: PAGE_W - MARGIN - logoSize, y: PAGE_H - 24 - logoSize, width: logoSize, height: logoSize });
-  const stampW = 118;
-  const stampX = PAGE_W - MARGIN - (logo ? logoSize + 14 : 0) - stampW;
-  page.drawRectangle({ x: stampX, y: y - 8, width: stampW, height: 26, borderColor: BLACK, borderWidth: 1.5 });
-  text("PAID · VERIFIED", stampX + 14, y + 1, 9, fontBold);
-
-  y -= 26;
-  text(`Receipt No: ${r.orderReference}   |   Date: ${istDate(paidAt)}`, MARGIN, y, 8.5, fontRegular, CHARCOAL);
-  y -= 16;
-  page.drawLine({ start: { x: MARGIN, y }, end: { x: PAGE_W - MARGIN, y }, thickness: 1.5, color: BLACK });
-  y -= 22;
-
-  // Issued by / received from
-  const rightX = MARGIN + 280;
-  text("ISSUED BY", MARGIN, y, 8, fontBold, CHARCOAL);
-  text("RECEIVED FROM", rightX, y, 8, fontBold, CHARCOAL);
-  y -= 13;
-  text(ISSUER.name, MARGIN, y, 10, fontBold);
-  text(fit(r.payerName, fontBold, 10, PAGE_W - MARGIN - rightX), rightX, y, 10, fontBold);
-  y -= 12;
-  text(ISSUER.address, MARGIN, y, 8.5, fontRegular, CHARCOAL);
-  text(fit(r.payerEmail, fontRegular, 8.5, PAGE_W - MARGIN - rightX), rightX, y, 8.5, fontRegular, CHARCOAL);
-  y -= 11;
-  text(`Udyam Registration: ${ISSUER.udyam}`, MARGIN, y, 8.5, fontRegular, CHARCOAL);
-  y -= 26;
-
-  // Event
-  text("EVENT", MARGIN, y, 8, fontBold, CHARCOAL);
-  y -= 13;
-  for (const line of wrapLines(r.eventTitle, fontBold, 10, CONTENT_W)) {
-    text(line, MARGIN, y, 10, fontBold);
-    y -= 12;
-  }
-  const details = [istDateTime(r.eventStartsAt) + " IST", r.venue, `${r.attendeeCount} ${r.attendeeCount === 1 ? "attendee" : "attendees"}`].filter(Boolean).join("   |   ");
-  for (const line of wrapLines(details, fontRegular, 8.5, CONTENT_W)) {
-    text(line, MARGIN, y, 8.5, fontRegular, CHARCOAL);
-    y -= 11;
-  }
-  y -= 15;
-
-  // Solid black transaction ledger header
-  page.drawRectangle({ x: MARGIN, y: y - 18, width: CONTENT_W, height: 22, color: BLACK });
-  text("PAYMENT DATE", MARGIN + 8, y - 11, 8.5, fontBold, WHITE);
-  text("METHOD", MARGIN + 125, y - 11, 8.5, fontBold, WHITE);
-  text("PAYMENT ID", MARGIN + 215, y - 11, 8.5, fontBold, WHITE);
-  text("AMOUNT", PAGE_W - MARGIN - 75, y - 11, 8.5, fontBold, WHITE);
-  y -= 24;
-
-  const method = (r.paymentMethod ?? "online").toUpperCase();
-  text(istDate(paidAt), MARGIN + 8, y - 11, 8.5);
-  text(fit(method, fontRegular, 8.5, 82), MARGIN + 125, y - 11, 8.5);
-  text(fit(r.razorpayPaymentId ?? "-", fontBold, 8.5, 160), MARGIN + 215, y - 11, 8.5, fontBold);
-  text(formatMinorCurrency(amountMinor), PAGE_W - MARGIN - 75, y - 11, 8.5, fontBold);
-  page.drawLine({ start: { x: MARGIN, y: y - 19 }, end: { x: PAGE_W - MARGIN, y: y - 19 }, thickness: 0.5, color: HAIRLINE });
-  y -= 22;
+  const itemLines = [
+    ...wrap(`${r.eventTitle} – event pass`, regular, 9, 330),
+    ...wrap(`${shortDate(r.eventStartsAt)}${r.venue ? ` · ${r.venue}` : ""} · food included`, regular, 9, 330),
+  ].slice(0, 4);
+  itemLines.forEach((line, i) => c.text(line, LEFT, 342.8 + i * 13.4, { font: regular, size: 9, ...ink }));
+  c.textRight(String(qty), cols.qty, 342.8, { font: regular, size: 9, ...ink });
+  c.textRight(inr(unitPaise), cols.unit, 342.8, { font: regular, size: 9, ...ink });
+  // "0%" with a small [1] footnote mark, ending at the column edge
+  const mark = "[1]";
+  const markW = widthOf(mark, regular, 5.4);
+  const taxX = cols.tax - markW - widthOf("0%", regular, 9);
+  c.text("0%", taxX, 342.8, { font: regular, size: 9, ...ink });
+  c.text(mark, cols.tax - markW, 337.5, { font: regular, size: 5.4, ...ink });
+  c.textRight(total, cols.amount, 342.8, { font: regular, size: 9, ...ink });
 
   // Totals
-  y -= 18;
-  const sumX = PAGE_W - MARGIN - 210;
-  const valX = PAGE_W - MARGIN - 80;
-  text("Total Payable:", sumX, y, 9, fontRegular, CHARCOAL);
-  text(formatMinorCurrency(amountMinor), valX, y, 9);
-  y -= 15;
-  text("Amount Paid:", sumX, y, 9.5, fontBold);
-  text(formatMinorCurrency(amountMinor), valX, y, 9.5, fontBold);
-  y -= 15;
-  text("Balance Due:", sumX, y, 9, fontBold);
-  text(formatMinorCurrency(0), valX, y, 9, fontBold);
+  const lastItemBaseline = 342.8 + (itemLines.length - 1) * 13.4;
+  let ty = Math.max(385.5, lastItemBaseline + 29.3);
+  const totals: [string, string, PDFFont][] =
+    kind === "receipt"
+      ? [
+          ["Subtotal", total, regular],
+          ["Total", total, regular],
+          ["Amount paid", total, regular],
+        ]
+      : [
+          ["Subtotal", total, regular],
+          ["Total", total, regular],
+          ["Amount paid", `-${total}`, regular],
+          ["Amount due", inr(0), strong],
+        ];
+  for (const [label, value, font] of totals) {
+    c.rect(306, ty - 10.5, RIGHT - 306, 0.75, { fill: HAIRLINE });
+    c.text(label, 306, ty, { font, size: 9, ...ink });
+    c.textRight(value, RIGHT, ty, { font, size: 9, ...ink });
+    ty += 14.25;
+  }
+  let footnoteY = ty + 29;
 
-  y -= 24;
-  for (const line of wrapLines(`Received in Words: ${minorUnitsToIndianRupeesWords(amountMinor)}`, fontBold, 8, CONTENT_W)) {
-    text(line, MARGIN, y, 8, fontBold, CHARCOAL);
-    y -= 11;
+  // Payment history (receipt only)
+  if (kind === "receipt") {
+    const heading = ty + 25.5;
+    c.text("Payment history", LEFT, heading, { font: strong, size: 13.5, ...ink });
+    const header = heading + 36;
+    c.text("Payment method", LEFT, header, { font: regular, size: 7.5, ...ink });
+    c.text("Date", 321, header, { font: regular, size: 7.5, ...ink });
+    c.textRight("Amount paid", 454.5, header, { font: regular, size: 7.5, ...ink });
+    c.textRight("Receipt number", RIGHT, header, { font: regular, size: 7.5, ...ink });
+    c.rect(LEFT, header + 7.4, RIGHT - LEFT, 0.8, { fill: BLACK });
+
+    const method = r.paymentMethod ? (METHOD_LABEL[r.paymentMethod.toLowerCase()] ?? r.paymentMethod) : "Online payment";
+    const row = header + 24;
+    c.text(method, LEFT, row, { font: regular, size: 9, ...ink });
+    if (r.razorpayPaymentId) c.text(`Payment ID ${r.razorpayPaymentId}`, LEFT, row + 12, { font: regular, size: 7.5, ...ink });
+    c.text(longDate(r.paidAt ?? new Date()), 321, row, { font: regular, size: 9, ...ink });
+    c.textRight(total, 454.5, row, { font: regular, size: 9, ...ink });
+    c.textRight(nums.receipt, RIGHT, row, { font: regular, size: 9, ...ink });
+    footnoteY = row + 41;
   }
 
-  // Notes
-  y -= 14;
-  page.drawLine({ start: { x: MARGIN, y }, end: { x: PAGE_W - MARGIN, y }, thickness: 0.5, color: HAIRLINE });
-  y -= 14;
-  const notes = [
-    ISSUER.taxNote,
-    "The entry fee includes food. This is a computer-generated receipt and needs no signature.",
-    "The event is organised jointly by Coimbatore Startup Community, Rotaract Club of Coimbatore Texcity and She Builds Coimbatore.",
-  ];
-  for (const note of notes) {
-    for (const line of wrapLines(note, fontRegular, 8, CONTENT_W)) {
-      text(line, MARGIN, y, 8, fontRegular, CHARCOAL);
-      y -= 11;
-    }
-  }
+  c.text("[1] Not registered under GST (MSME / Udyam registered). No GST is charged on this document.", LEFT, footnoteY, { font: regular, size: 7.5, ...ink });
 
   // Footer
-  page.drawLine({ start: { x: MARGIN, y: 52 }, end: { x: PAGE_W - MARGIN, y: 52 }, thickness: 0.5, color: HAIRLINE });
-  text("Connect • Build • Grow   |   Coimbatore Startup Community   |   Powered by Logic Intelligence Technologies", MARGIN, 40, 7.5, fontRegular, CHARCOAL);
+  c.rect(LEFT, 731.2, RIGHT - LEFT, 0.8, { fill: HAIRLINE });
+  c.textRight("Page 1 of 1", RIGHT, 754, { font: regular, size: 7.5, ...ink });
 
+  doc.setTitle(kind === "receipt" ? `Receipt ${nums.receipt}` : `Invoice ${nums.invoice}`);
+  doc.setAuthor(ISSUER.name);
   return doc.save();
+}
+
+export function buildReceiptPdf(r: ReceiptInput): Promise<Uint8Array> {
+  return buildBillingDocument("receipt", r);
+}
+
+export function buildInvoicePdf(r: ReceiptInput): Promise<Uint8Array> {
+  return buildBillingDocument("invoice", r);
 }

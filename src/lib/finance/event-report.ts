@@ -154,6 +154,8 @@ export interface ReceiptInput {
   venue: string | null;
   payerName: string;
   payerEmail: string;
+  payerWhatsapp?: string | null;
+  payerOrganization?: string | null;
   attendeeCount: number;
   amountPaise: number;
   paymentMethod: string | null;
@@ -161,5 +163,5 @@ export interface ReceiptInput {
   paidAt: string | null;
 }
 
-export { buildReceiptPdf } from "@/lib/finance/receipt-pdf";
+export { buildReceiptPdf, buildInvoicePdf } from "@/lib/finance/receipt-pdf";
 export { buildFinancialReportPdf } from "@/lib/finance/report-pdf";
