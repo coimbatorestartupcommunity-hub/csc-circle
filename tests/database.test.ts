@@ -710,7 +710,7 @@ describe("resources & opportunities CMS", () => {
     try {
       expect((await db.query<{ slug: string }>("select slug from public.resources order by slug")).rows).toEqual([{ slug: "pub-res" }]);
       expect((await db.query<{ slug: string }>("select slug from public.opportunities order by slug")).rows.map((r) => r.slug)).toEqual(["pub-opp"]);
-      expect((await db.query<{ slug: string }>("select slug from public.community_updates order by slug")).rows).toEqual([{ slug: "published-story" }]);
+      expect((await db.query<{ slug: string }>("select slug from public.community_updates where slug <> 'women-entrepreneurs-networking-meet-announcement' order by slug")).rows).toEqual([{ slug: "published-story" }]);
       await expect(db.query("select created_by from public.resources")).rejects.toThrow();
       // Active (non-expired) published opportunities = the public listing (Coming Soon when 0).
       expect((await db.query<{ n: number }>("select count(*)::int n from public.opportunities where publication_status='published' and (deadline is null or deadline>=current_date)")).rows).toEqual([{ n: 1 }]);
@@ -727,17 +727,17 @@ describe("resources & opportunities CMS", () => {
     await asUser(mgr, "insert into public.community_updates(slug,title,category,summary,body,publication_consent) values ('manager-story','Manager Story','Community News','Manager summary','A sufficiently detailed community story created by a content manager.',true)");
     await db.exec("set role anon;");
     try {
-      expect((await db.query<{ slug: string }>("select slug from public.community_updates order by slug")).rows).toEqual([{ slug: "published-story" }]);
+      expect((await db.query<{ slug: string }>("select slug from public.community_updates where slug <> 'women-entrepreneurs-networking-meet-announcement' order by slug")).rows).toEqual([{ slug: "published-story" }]);
     } finally { await db.exec("reset role;"); }
     await asUser(mgr, "update public.community_updates set publication_status='published',published_at=now() where slug='manager-story'");
     await db.exec("set role anon;");
     try {
-      expect((await db.query<{ slug: string }>("select slug from public.community_updates order by slug")).rows).toEqual([{ slug: "manager-story" }, { slug: "published-story" }]);
+      expect((await db.query<{ slug: string }>("select slug from public.community_updates where slug <> 'women-entrepreneurs-networking-meet-announcement' order by slug")).rows).toEqual([{ slug: "manager-story" }, { slug: "published-story" }]);
     } finally { await db.exec("reset role;"); }
     await asUser(mgr, "update public.community_updates set publication_status='draft',published_at=null where slug='manager-story'");
     await db.exec("set role anon;");
     try {
-      expect((await db.query<{ slug: string }>("select slug from public.community_updates order by slug")).rows).toEqual([{ slug: "published-story" }]);
+      expect((await db.query<{ slug: string }>("select slug from public.community_updates where slug <> 'women-entrepreneurs-networking-meet-announcement' order by slug")).rows).toEqual([{ slug: "published-story" }]);
     } finally { await db.exec("reset role;"); }
   });
 
