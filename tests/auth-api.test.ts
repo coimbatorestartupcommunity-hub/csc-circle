@@ -37,9 +37,18 @@ describe("server auth boundary", () => {
     expect((await request("reset", { password: "Strong-passphrase-42", confirmPassword: "Strong-passphrase-42" })).status).toBe(200);
     expect(recovery.clearRecovery).toHaveBeenCalled(); expect(sb.auth.signOut).toHaveBeenCalledWith({ scope: "global" });
   });
-  it("requires confirmed identity for password changes", async () => {
-    sb.auth.getUser.mockResolvedValue({ data: { user: { id: "a" } } });
+  it("requires a signed-in session for password changes", async () => {
+    sb.auth.getUser.mockResolvedValue({ data: { user: null }, error: null });
     expect((await request("change-password", {})).status).toBe(401);
+    expect(sb.auth.updateUser).not.toHaveBeenCalled();
+  });
+  it("requires the emailed security code (nonce) and a confirmed new password before changing it", async () => {
+    sb.auth.getUser.mockResolvedValue({ data: { user: { id: "a" } } });
+    // No code at all.
+    expect((await request("change-password", { newPassword: "Strong-passphrase-42", confirmPassword: "Strong-passphrase-42" })).status).toBe(422);
+    // A code, but mismatched confirmation.
+    expect((await request("change-password", { newPassword: "Strong-passphrase-42", confirmPassword: "different", nonce: "123456" })).status).toBe(422);
+    expect(sb.auth.updateUser).not.toHaveBeenCalled();
   });
   it("does not reveal account existence during recovery", async () => {
     sb.auth.resetPasswordForEmail.mockResolvedValue({ error: { code: "user_not_found" } });

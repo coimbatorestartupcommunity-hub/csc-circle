@@ -62,7 +62,7 @@ it("allows social media crawlers through for OpenGraph link unfurling", async ()
   expect(response.headers.get("location")).toBeNull();
 });
 
-it.each(["/about", "/directory", "/members", "/members/synthetic-profile", "/collaborations", "/resources", "/opportunities"]) (
+it.each(["/about", "/directory", "/collaborations", "/resources", "/opportunities"]) (
   "requires login for protected community route %s",
   async (path) => {
     configureLocalAuth();
@@ -73,6 +73,14 @@ it.each(["/about", "/directory", "/members", "/members/synthetic-profile", "/col
     expect(new URL(response.headers.get("location")!).searchParams.get("next")).toBe(path);
   },
 );
+
+it.each(["/members", "/members/synthetic-profile"])("keeps the public member directory %s reachable without login", async (path) => {
+  configureLocalAuth();
+  const response = await proxy(new NextRequest(`http://localhost${path}`));
+
+  expect(response.status).toBe(200);
+  expect(response.headers.get("location")).toBeNull();
+});
 
 it("keeps the administrator invitation acceptance page public so email tokens survive the initial navigation", async () => {
   configureLocalAuth();

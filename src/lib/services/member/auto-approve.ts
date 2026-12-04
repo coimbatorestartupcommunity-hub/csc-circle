@@ -94,7 +94,7 @@ export async function autoApproveDueMembershipClaims(): Promise<number> {
             const waText = [
               "🎉 *Coimbatore Startup Community Membership ID Card Activated!*",
               "",
-              `வணக்கம் *${name}*! Your Coimbatore Startup Community Membership ID Card (*${memberNum}*) is now active.`,
+              `Vanakkam *${name}*! Your Coimbatore Startup Community Membership ID Card (*${memberNum}*) is now active.`,
               "",
               "Your digital membership card is unlocked with:",
               "• 🪪 Official CSC Digital ID Card with QR Door Pass",

@@ -21,14 +21,24 @@ describe("featured event knowledge", () => {
     expect(answerFeaturedEventQuestion("tell me about the women networking meet", "en", after)).toBeNull();
   });
 
-  it("states only confirmed facts in every language", () => {
-    for (const lang of ["en", "ta", "tanglish"] as const) {
-      const text = featuredEventHighlight(lang, before).join("\n");
-      expect(text).toContain("Women Entrepreneurs Networking Meet");
-      expect(text).toContain("₹799");
-      expect(text).toContain("Living Room, Coimbatore");
-      expect(text).toContain("/events/women-entrepreneurs-networking-meet");
-    }
+  it("states only confirmed facts, in English", () => {
+    const text = featuredEventHighlight("en", before).join("\n");
+    expect(text).toContain("Women Entrepreneurs Networking Meet");
+    expect(text).toContain("₹799");
+    expect(text).toContain("Living Room, Coimbatore");
+    expect(text).toContain("/events/women-entrepreneurs-networking-meet");
+  });
+
+  it("answers in English or Tanglish (Roman letters) and never in Tamil script, even when asked in Tamil", () => {
+    const tamil = /[\u0B80-\u0BFF]/;
+    const en = answerFeaturedEventQuestion("women event price", "en", before) ?? "";
+    const tanglish = answerFeaturedEventQuestion("rotaract event epdi register panradhu", "tanglish", before) ?? "";
+    expect(en).toContain("Organised by");
+    expect(tanglish).toContain("Register panna:");
+    expect(tanglish).toContain("₹799");
+    const all = [en, tanglish, featuredEventHighlight("en", before).join("\n"), featuredEventHighlight("tanglish", before).join("\n"), featuredEventPromptSection(before)].join("\n");
+    expect(all).not.toMatch(tamil);
+    expect(featuredEventPromptSection(before)).toMatch(/Never use Tamil script/);
   });
 
   it("tells the AI not to invent unannounced details", () => {

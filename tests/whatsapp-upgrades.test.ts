@@ -74,13 +74,13 @@ describe("CSC Circle WhatsApp Strategic Upgrades (v2.0.0)", () => {
       expect(invite).toContain(CSC_COMMUNITY_LINKS.contactUrl);
     });
 
-    it("delivers community onboarding invitation in natural Tamil (தமிழ்)", () => {
-      const inviteTa = formatCommunityHubInvitation("ta");
-      expect(inviteTa).toContain(CSC_COMMUNITY_LINKS.whatsappGroup);
-      expect(inviteTa).toContain("வாட்ஸ்அப் குழுவில் இணைய");
-      expect(inviteTa).toContain("உங்களை அறிமுகப்படுத்துங்கள்");
-      expect(inviteTa).toContain("பாதுகாப்பு");
-      expect(inviteTa).toContain(CSC_COMMUNITY_LINKS.techEmail);
+    it("never delivers the community onboarding invitation in Tamil script", () => {
+      for (const lang of ["en", "tanglish"] as const) {
+        const invite = formatCommunityHubInvitation(lang);
+        expect(invite).toContain(CSC_COMMUNITY_LINKS.whatsappGroup);
+        expect(invite).toContain(CSC_COMMUNITY_LINKS.techEmail);
+        expect(invite).not.toMatch(/[\u0B80-\u0BFF]/);
+      }
     });
 
     it("delivers community onboarding invitation in conversational Tanglish", () => {
