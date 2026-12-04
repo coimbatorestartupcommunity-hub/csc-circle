@@ -1,6 +1,6 @@
 import "server-only";
 import sharp from "sharp";
-import { buildFinancialReportPdf, buildReceiptPdf, type EventFinance, type ExpenseRow } from "@/lib/finance/event-report";
+import { buildFinancialReportPdf, buildInvoicePdf, buildReceiptPdf, type EventFinance, type ExpenseRow } from "@/lib/finance/event-report";
 import { computeFinancials } from "@/lib/finance/event-finance";
 
 /**
@@ -21,20 +21,30 @@ const EVENT_TITLE = "Women Entrepreneurs Networking Meet";
 const EVENT_STARTS = "2026-12-19T10:30:00Z";
 const VENUE = "Living Room, Coimbatore";
 
-export async function buildSampleReceipt(): Promise<Uint8Array> {
-  return buildReceiptPdf({
+function sampleBilling() {
+  return {
     orderReference: "CSC-ORD-SAMPLE0001",
     eventTitle: EVENT_TITLE,
     eventStartsAt: EVENT_STARTS,
     venue: VENUE,
     payerName: "Sample Attendee",
     payerEmail: "sample.attendee@example.com",
+    payerWhatsapp: "+919876543210",
+    payerOrganization: "Sample Startup Pvt Ltd",
     attendeeCount: 2,
     amountPaise: 159_800,
     paymentMethod: "upi",
     razorpayPaymentId: "pay_SAMPLE00000001",
     paidAt: new Date().toISOString(),
-  });
+  };
+}
+
+export async function buildSampleReceipt(): Promise<Uint8Array> {
+  return buildReceiptPdf(sampleBilling());
+}
+
+export async function buildSampleInvoice(): Promise<Uint8Array> {
+  return buildInvoicePdf(sampleBilling());
 }
 
 function sampleFinance(): EventFinance {
@@ -83,5 +93,6 @@ export async function buildSampleReport(includeReceipts: boolean): Promise<Uint8
 
 export async function buildSampleDocument(kind: SampleKind): Promise<Uint8Array> {
   if (kind === "receipt") return buildSampleReceipt();
+  if (kind === "invoice") return buildSampleInvoice();
   return buildSampleReport(kind === "report-receipts");
 }

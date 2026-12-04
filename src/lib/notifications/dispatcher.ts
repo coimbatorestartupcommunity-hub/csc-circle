@@ -12,6 +12,7 @@ import { chooseNotificationRecipient } from "@/lib/notifications/recipients";
 import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
 import { buildEventReminderMessage, buildRegistrationConfirmedMessage } from "@/lib/notifications/whatsapp-event-messages";
 import { triggerViaSocketFlow } from "@/lib/services/viasocket";
+import { buildPayerAttachments } from "@/lib/finance/payer-documents";
 import type { Database } from "@/lib/supabase/database.types";
 type Job = Database["public"]["Tables"]["notifications"]["Row"];
 type Service = NonNullable<ReturnType<typeof createSubmissionClient>>;
@@ -207,6 +208,11 @@ export async function dispatchNotifications(batch = 15) {
               cid,
             },
           ];
+        }
+        // Paid registrations also get the payer receipt and invoice as PDFs (the pass itself stays unchanged).
+        if (registration?.paid_registration_id) {
+          const documents = await buildPayerAttachments(sb as never, registration.paid_registration_id);
+          if (documents.length) attachments = [...(attachments ?? []), ...documents];
         }
       }
       if (!recipients.length || recipients.some(r=>!validEmail(r))) { await finish("failed_permanent","INVALID_RECIPIENT"); continue; }
