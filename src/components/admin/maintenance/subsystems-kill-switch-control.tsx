@@ -39,11 +39,11 @@ interface SubsystemMeta {
 const SUBSYSTEMS_META: SubsystemMeta[] = [
   {
     key: "payments",
-    name: "Payment & UTR Verification Gateway",
+    name: "Ticket Payments (Platform Checkout)",
     category: "Financial Infrastructure",
-    description: "Controls ticket purchasing, corporate UPI QR generation, UTR manual claims, and bank ledger auto-matching.",
+    description: "Controls ticket purchasing on the CSC Circle platform checkout, payment confirmation and entry pass issue. Pausing it stops new bookings; confirmed passes are unaffected.",
     icon: CreditCard,
-    defaultPauseReason: "Payment gateway temporarily paused for routine bank ledger reconciliation.",
+    defaultPauseReason: "Ticket payments are temporarily paused for routine maintenance. Please try again shortly.",
   },
   {
     key: "eventRegistrations",

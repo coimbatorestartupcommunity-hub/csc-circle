@@ -80,7 +80,7 @@ const modules: WorkspaceModule[] = [
   { permission: "content.manage", label: "Collaborations", href: "/admin/collaborations", Icon: MessagesSquare, description: "Manage institutional partnerships, university & incubator MoUs.", sector: "operations" },
 
   // Sector 5: Platform & Security
-  { permission: "payments.verify", label: "Payments & Reconciliation", href: "/admin/payments", Icon: CreditCard, description: "Verify workshop UPI UTR transactions and bank reconciliations.", sector: "platform" },
+  { permission: "payments.verify", label: "Payments", href: "/admin/payments", Icon: CreditCard, description: "Ticket payments from the platform checkout, event revenue split and expenses.", sector: "platform" },
   { permission: "audit.read", label: "Security Audit Logs", href: "/admin/audit-logs", Icon: ScrollText, description: "Inspect tamper-proof administrative history and access logs.", sector: "platform" },
   { permission: "settings.manage", label: "Platform Settings", href: "/admin/settings", Icon: Settings, description: "Configure system switches, maintenance mode, and parameters.", sector: "platform" },
   { permission: "roles.manage", label: "Roles & Admin Access", href: "/admin/roles", Icon: ShieldCheck, description: "Manage administrator assignments, invitations, and permissions.", sector: "platform" },
@@ -178,7 +178,7 @@ export default async function AdminOverview() {
   // Payment metrics
   const paymentList = payments?.ok ? payments.data : [];
   const pendingPayments = paymentList.filter((p) => p.status === "pending_verification").length;
-  const verifiedPayments = paymentList.filter((p) => p.status === "verified").length;
+  const verifiedPayments = paymentList.filter((p) => p.status === "verified" || p.status === "reconciled").length;
 
   // Review metrics
   const reviewList = reviews?.ok ? reviews.data : [];
@@ -450,9 +450,9 @@ export default async function AdminOverview() {
                 <CreditCard className="size-4 text-brand-muted group-hover:text-brand-accent transition-colors" />
               </div>
               <div className="mt-2">
-                <span className="block text-xs font-bold text-brand-ink">Payments to Verify</span>
+                <span className="block text-xs font-bold text-brand-ink">Payments Awaiting</span>
                 <span className="text-[11px] text-brand-secondary font-medium">
-                  {verifiedPayments} Verified UTRs
+                  {verifiedPayments} Confirmed Payments
                 </span>
               </div>
             </Link>

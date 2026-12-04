@@ -42,7 +42,7 @@ const LOCKED_PRESETS = {
   title: "Scheduled Platform Upgrade in Progress",
   tamilTitle: "திட்டமிடப்பட்ட தள மேம்பாட்டுப் பணி நடைபெறுகிறது",
   message:
-    "We are currently upgrading our core platform, payment reconciliation infrastructure, and founder directory to deliver a faster and more secure experience. All member accounts, verified event passes, and data remain safe. Service will be restored shortly.",
+    "We are currently upgrading our core platform, ticketing and payment infrastructure, and founder directory to deliver a faster and more secure experience. All member accounts, verified event passes, and data remain safe. Service will be restored shortly.",
   tamilMessage:
     "எங்கள் கட்டமைப்பு, கட்டண தீர்வு முறைமை மற்றும் நிறுவனர்களின் அடைவு சேவைகளை மேலும் வேகமாகவும் பாதுகாப்பாகவும் மேம்படுத்தும் பணி நடைபெற்று வருகிறது. உங்கள் உறுப்பினர் கணக்குகள் மற்றும் நிகழ்வு அனுமதிச் சீட்டுகள் முற்றிலும் பாதுகாப்பாக உள்ளன. விரைவில் தளம் இயல்பு நிலைக்குத் திரும்பும்.",
   contactEmail: "coimbatorestartupcommunity@gmail.com",

@@ -67,6 +67,10 @@ export interface EnrichedAdminPaymentRow extends Omit<AdminPaymentRow, "status">
   gateway?: "razorpay" | "upi_direct";
   /** Razorpay payment id (pay_...), shown for support and refunds. */
   gatewayPaymentId?: string | null;
+  /** When the order was created. */
+  createdAt?: string;
+  /** When the payment was captured (platform checkout only). */
+  paidAt?: string | null;
   eventId?: string;
   email?: string;
   whatsapp?: string;

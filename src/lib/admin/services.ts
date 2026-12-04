@@ -833,6 +833,8 @@ export const adminServices = {
             : o.claimed_utr ? `UPI (UTR: ${o.claimed_utr})` : "UPI (Axis Bank)",
           gateway: isPlatformCheckout ? "razorpay" : "upi_direct",
           gatewayPaymentId: isPlatformCheckout ? (rzp.razorpay_payment_id ?? null) : null,
+          createdAt: o.created_at,
+          paidAt: isPlatformCheckout ? (rzp.razorpay_captured_at ?? null) : null,
           status: displayStatus,
           verifiedAt: o.matched_at ?? undefined,
           claimedUtr: o.claimed_utr,

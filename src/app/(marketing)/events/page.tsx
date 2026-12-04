@@ -71,6 +71,18 @@ export default async function EventsPage() {
 
       <section className="py-14 sm:py-16 lg:py-20">
         <Container className="flex flex-col gap-12">
+          <FeaturedEventNotices />
+
+          <div className="w-full space-y-5">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-brand-accent">
+                Meet, learn, and build together
+              </p>
+              <h2 className="mt-1 text-2xl font-semibold text-brand-ink sm:text-3xl">Upcoming Events</h2>
+            </div>
+            <EventsClient events={events} />
+          </div>
+
           {/* Quick Actions & Pass Helper */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col justify-between rounded-3xl border border-brand-border bg-brand-white p-6 shadow-xs">
@@ -148,18 +160,6 @@ export default async function EventsPage() {
                 </div>
               ))}
             </div>
-          </div>
-
-          <FeaturedEventNotices />
-
-          <div className="w-full space-y-5">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.16em] text-brand-accent">
-                Meet, learn, and build together
-              </p>
-              <h2 className="mt-1 text-2xl font-semibold text-brand-ink sm:text-3xl">Upcoming Events</h2>
-            </div>
-            <EventsClient events={events} />
           </div>
 
           {/* Host or Organize an Event / Community Gathering Proposal Form */}
