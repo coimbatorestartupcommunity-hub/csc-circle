@@ -182,7 +182,7 @@ export default async function WhatsAppAgentDashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Outbox Activity Log (2 cols) */}
         <div className="lg:col-span-2">
-          <WhatsAppOutboxActivities initialOutbox={recentOutbox as any} />
+          <WhatsAppOutboxActivities initialOutbox={recentOutbox} />
         </div>
 
         {/* Support Tickets & Quick Links (1 col) */}

@@ -43,7 +43,7 @@ export async function callAIModel(
       ? "https://api.groq.com/openai/v1/chat/completions"
       : "https://api.x.ai/v1/chat/completions";
 
-    let rawModel =
+    const rawModel =
       options?.model ||
       process.env.GROK_MODEL ||
       process.env.GROQ_MODEL ||
@@ -147,7 +147,12 @@ async function callModalFallback(
     clearTimeout(timer);
 
     if (res.ok) {
-      const data = (await res.json()) as any;
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+        text?: string;
+        output?: string;
+        response?: string;
+      } | null;
       const reply =
         data?.choices?.[0]?.message?.content ||
         data?.text ||

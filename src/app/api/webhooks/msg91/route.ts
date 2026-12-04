@@ -177,7 +177,7 @@ export async function POST(request: Request) {
     );
 
     // 1. Forward to viaSocket Flow for visual automations
-    triggerViaSocketFlow("whatsapp_inbound_message" as any, {
+    triggerViaSocketFlow("whatsapp_inbound_message", {
       customerNumber: cleanSender,
       integratedNumber,
       text,

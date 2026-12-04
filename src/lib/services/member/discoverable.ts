@@ -2,6 +2,9 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 
+/** Optional columns some deployments of the discover RPCs return; absent from the generated types. */
+type RpcExtras = { member_number?: string | null; membership_status?: string | null };
+
 export type DiscoverableMemberRow = {
   member_id: string;
   display_name: string;
@@ -37,7 +40,7 @@ export async function fetchDiscoverableMembers(options: {
     });
 
     if (!error && Array.isArray(data)) {
-      return data.map((r: any) => ({
+      return data.map((r) => ({
         member_id: r.member_id,
         display_name: r.display_name?.trim() || "CSC Member",
         city: r.city?.trim() || null,
@@ -47,8 +50,8 @@ export async function fetchDiscoverableMembers(options: {
         startup_name: r.startup_name?.trim() || null,
         whatsapp: r.whatsapp || null,
         has_photo: Boolean(r.has_photo),
-        member_number: r.member_number || null,
-        membership_status: r.membership_status || "active",
+        member_number: (r as RpcExtras).member_number || null,
+        membership_status: (r as RpcExtras).membership_status || "active",
       }));
     }
   } catch (err) {
@@ -120,10 +123,10 @@ export async function fetchDiscoverableMembers(options: {
       }
     }
 
-    return profiles.map((p: any) => {
+    return profiles.map((p) => {
       const membership = memberMap.get(p.id);
       const claim = claimsByUser.get(p.id);
-      const shareWa = p.consent?.shareWhatsappWithMembers === true;
+      const shareWa = (p.consent as { shareWhatsappWithMembers?: boolean } | null)?.shareWhatsappWithMembers === true;
 
       const designation =
         p.designations?.[0] ||
@@ -163,7 +166,7 @@ export async function fetchDiscoverableMember(memberId: string): Promise<Discove
   try {
     const { data, error } = await admin.rpc("get_discoverable_member", { p_member_id: memberId });
     if (!error && data?.[0]) {
-      const r = data[0] as any;
+      const r = data[0];
       return {
         member_id: r.member_id,
         display_name: r.display_name?.trim() || "CSC Member",
@@ -175,8 +178,8 @@ export async function fetchDiscoverableMember(memberId: string): Promise<Discove
         whatsapp: r.whatsapp || null,
         has_photo: Boolean(r.has_photo),
         startup_website: r.startup_website || null,
-        member_number: r.member_number || null,
-        membership_status: r.membership_status || "active",
+        member_number: (r as RpcExtras).member_number || null,
+        membership_status: (r as RpcExtras).membership_status || "active",
       };
     }
   } catch (err) {
@@ -199,7 +202,7 @@ export async function fetchDiscoverableMember(memberId: string): Promise<Discove
 
     if (!profile || membership?.status !== "active") return null;
 
-    const shareWa = (profile.consent as any)?.shareWhatsappWithMembers === true;
+    const shareWa = (profile.consent as { shareWhatsappWithMembers?: boolean } | null)?.shareWhatsappWithMembers === true;
     const designation = profile.designations?.[0] || claim?.designation || null;
     const startupName = claim?.startup_affiliation?.trim() || null;
 

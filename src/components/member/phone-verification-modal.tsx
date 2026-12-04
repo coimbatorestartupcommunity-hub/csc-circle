@@ -39,6 +39,7 @@ export function PhoneVerificationModal({
   React.useEffect(() => {
     // If WhatsApp is in 24-hour maintenance lock, suppress modal prompt
     if (WHATSAPP_MAINTENANCE_LOCK.isLocked()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- close the modal when the WhatsApp maintenance lock is active
       setOpen(false);
       return;
     }

@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { nowMs } from "@/lib/time";
 
 export interface WhatsAppLockControlProps {
   initialConfig: {
@@ -59,7 +60,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
     return () => clearInterval(interval);
   }, [config.locked, config.unlockEpochMs]);
 
-  const isCurrentlyLocked = config.locked && Date.now() < config.unlockEpochMs;
+  const isCurrentlyLocked = config.locked && nowMs() < config.unlockEpochMs;
 
   async function handleLock(durationHours: number) {
     setLoading(true);

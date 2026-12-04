@@ -120,6 +120,7 @@ export function ClaimForm({ isDemo }: { isDemo: boolean }) {
 
   React.useEffect(() => {
     if (!portraitBlob) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- object URL is derived from the selected file and must be reset when the file is cleared
       setPortraitPreviewUrl(null);
       return;
     }

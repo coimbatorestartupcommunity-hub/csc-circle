@@ -14,7 +14,7 @@ export interface KnowledgeDocDef {
   title: string;
   slug: string;
   content: string;
-  metadata: Record<string, any>;
+  metadata: Record<string, unknown>;
   tier: number;
 }
 

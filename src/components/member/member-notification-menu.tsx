@@ -138,6 +138,7 @@ export function MemberNotificationMenu() {
 
   React.useEffect(() => {
     if (!open) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- measure the trigger position when the panel opens (DOM read)
     positionPanel();
     window.addEventListener("resize", positionPanel);
     window.addEventListener("scroll", positionPanel, true);

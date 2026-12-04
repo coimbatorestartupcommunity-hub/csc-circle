@@ -63,7 +63,7 @@ export async function GET(request: Request) {
     const nowIso = new Date().toISOString();
 
     for (const r of recipients) {
-      void triggerViaSocketFlow("phone_otp_requested" as any, {
+      void triggerViaSocketFlow("phone_otp_requested", {
         type: "community_pulse_broadcast",
         phone: r.phone,
         name: r.name,
