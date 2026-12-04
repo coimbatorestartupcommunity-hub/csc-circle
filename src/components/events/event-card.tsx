@@ -59,25 +59,12 @@ export function EventCard({
         ) : null}
         {event.listingImage || event.coverImage ? (
           <>
-            {event.listingImage ? (
-              // The wide poster is slightly wider than 5:3. Show all of it and fill the spare strip
-              // with a blurred copy so no logo or footer text is cropped.
-              <Image
-                src={event.listingImage}
-                alt=""
-                aria-hidden="true"
-                fill
-                sizes="(max-width: 768px) 100vw, 400px"
-                className="scale-110 object-cover opacity-90 blur-xl"
-                unoptimized
-              />
-            ) : null}
             <Image
               src={(event.listingImage ?? event.coverImage) as string}
               alt={`${event.title} cover`}
               fill
               sizes="(max-width: 768px) 100vw, 400px"
-              className={`${event.listingImage ? "object-contain" : "object-cover"} transition-transform duration-500 group-hover/cover:scale-[1.03] motion-reduce:transition-none`}
+              className={`object-cover transition-transform duration-500 group-hover/cover:scale-[1.03] motion-reduce:transition-none`}
               unoptimized
             />
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111827]/25 via-transparent to-white/10" />

@@ -110,7 +110,7 @@ export default function PrivacyPage() {
                   <tr>
                     <td className="p-4 font-bold text-brand-ink">Payments &amp; Receipts</td>
                     <td className="p-4">Order reference, event registration fee, payment reference and method type, payment confirmation status, and receipt records.</td>
-                    <td className="p-4">Confirming paid event registrations, issuing receipts, reconciling event revenue and maintaining mandatory accounting records under Indian law. Payments are handled through the CSC Circle Logic Intelligence Technologies Platform Checkout with a PCI-DSS compliant payment partner. CSC Circle never sees or stores card numbers, UPI PINs or OTPs.</td>
+                    <td className="p-4">Confirming paid event registrations, issuing receipts, reconciling event revenue and maintaining mandatory accounting records under Indian law. Payments are collected through the CSC Circle Platform Checkout, operated by our payment technology partner Logic Intelligence Technologies on PCI-DSS compliant payment infrastructure. CSC Circle never sees or stores card numbers, UPI PINs or OTPs.</td>
                   </tr>
                   <tr>
                     <td className="p-4 font-bold text-brand-ink">Technical &amp; Telemetry</td>
