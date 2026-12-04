@@ -266,6 +266,11 @@ export async function dispatchNotifications(batch = 15) {
               } else {
                 const cleanText = message.text.replace(/\r?\n\s*\r?\n/g, "\n\n").trim().slice(0, 900);
                 let whatsappMsg: string;
+                // Business-initiated messages to people who have not messaged us in the last 24 hours need an
+                // approved Meta template. The sender uses the template once it is listed in MSG91_APPROVED_TEMPLATES
+                // and falls back to the plain text below until then.
+                let templateName: string | undefined;
+                let templateVariables: string[] | undefined;
                 if (job.template_key === "MembershipApproved") {
                   whatsappMsg = [
                     "🎉 *Coimbatore Startup Community Membership ID Card Activated!*",
@@ -298,6 +303,11 @@ export async function dispatchNotifications(batch = 15) {
                   whatsappMsg = job.template_key === "EventConfirmed"
                     ? buildRegistrationConfirmedMessage(eventInput)
                     : buildEventReminderMessage(eventInput);
+                  const first = (eventInput.name || "").trim().split(/\s+/)[0] || "there";
+                  templateName = job.template_key === "EventConfirmed" ? "csc_event_ticket_confirmed" : "csc_event_reminder";
+                  templateVariables = job.template_key === "EventConfirmed"
+                    ? [first, eventInput.eventTitle || "the event", eventInput.dateRange || "See your confirmation email", eventInput.venue || "See your confirmation email", eventInput.reference || "-"]
+                    : [first, eventInput.eventTitle || "your event", eventInput.dateRange || "soon", eventInput.venue || "the venue"];
                 } else {
                   whatsappMsg = `📢 *CSC Circle Notification: ${message.subject}*\n\n${cleanText}\n\n🌐 View in your account: https://csc.logicintelligencetechnologies.in/profile`;
                 }
@@ -307,6 +317,7 @@ export async function dispatchNotifications(batch = 15) {
                   text: whatsappMsg,
                   messageType: job.template_key || "universal_notification",
                   idempotencyKey: `wa-${job.id}-${digest.slice(0, 8)}`,
+                  ...(templateName ? { templateName, templateVariables } : {}),
                 });
 
                 // Mirror simultaneously to viaSocket Flow automation pipeline
