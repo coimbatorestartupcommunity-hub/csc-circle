@@ -14,6 +14,12 @@ export interface CircuitBreakerOptions {
   failureThreshold?: number; // consecutive failures to trip circuit (default: 5)
   recoveryTimeoutMs?: number; // time to wait before entering HALF_OPEN (default: 30,000ms)
   timeoutMs?: number; // per-request execution timeout (default: 5,000ms)
+  /**
+   * Decides whether an error means the upstream service is unhealthy. Return false for errors that
+   * are the caller's fault (for example a 4xx answer): the service responded, so they do not count
+   * towards opening the circuit. Defaults to treating every error as a failure.
+   */
+  shouldTrip?: (error: unknown) => boolean;
 }
 
 export interface CircuitBreakerMetrics {
@@ -53,7 +59,7 @@ class CircuitBreaker {
 
   constructor(
     public readonly name: string,
-    public readonly options: Required<CircuitBreakerOptions>
+    public readonly options: Required<Omit<CircuitBreakerOptions, "shouldTrip">> & Pick<CircuitBreakerOptions, "shouldTrip">
   ) {}
 
   public isAvailable(): boolean {
@@ -122,7 +128,7 @@ class CircuitBreaker {
 
 const registry = new Map<string, CircuitBreaker>();
 
-const DEFAULT_OPTIONS: Required<CircuitBreakerOptions> = {
+const DEFAULT_OPTIONS = {
   failureThreshold: 5,
   recoveryTimeoutMs: 30_000,
   timeoutMs: 5_000,
@@ -135,6 +141,7 @@ export function getOrCreateCircuitBreaker(name: string, options?: CircuitBreaker
       failureThreshold: options?.failureThreshold ?? DEFAULT_OPTIONS.failureThreshold,
       recoveryTimeoutMs: options?.recoveryTimeoutMs ?? DEFAULT_OPTIONS.recoveryTimeoutMs,
       timeoutMs: options?.timeoutMs ?? DEFAULT_OPTIONS.timeoutMs,
+      shouldTrip: options?.shouldTrip,
     });
     registry.set(name, breaker);
   }
@@ -160,26 +167,38 @@ export async function withCircuitBreaker<T>(
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => {
-    controller.abort();
-  }, breaker.options.timeoutMs);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+
+  // The timeout has to work even when the action ignores the AbortSignal (most SDK clients do),
+  // so race the action against a timer instead of relying on the signal alone.
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+      reject(new CircuitBreakerTimeoutError(serviceName, breaker.options.timeoutMs));
+    }, breaker.options.timeoutMs);
+  });
 
   try {
-    const result = await action(controller.signal);
+    const pending = action(controller.signal);
+    pending.catch(() => undefined); // a late failure after the timeout must not become an unhandled rejection
+    const result = await Promise.race([pending, deadline]);
     clearTimeout(timer);
     breaker.recordSuccess();
     return result;
   } catch (error: unknown) {
     clearTimeout(timer);
-    breaker.recordFailure();
 
-    if (controller.signal.aborted) {
-      if (fallback) return fallback();
-      throw new CircuitBreakerTimeoutError(serviceName, breaker.options.timeoutMs);
+    // The service answered, and the answer was the caller's fault (such as a 4xx): not an outage.
+    if (!timedOut && breaker.options.shouldTrip && !breaker.options.shouldTrip(error)) {
+      breaker.recordSuccess();
+      throw error;
     }
 
+    breaker.recordFailure();
     if (fallback) return fallback();
-    throw error;
+    throw timedOut || controller.signal.aborted ? new CircuitBreakerTimeoutError(serviceName, breaker.options.timeoutMs) : error;
   }
 }
 

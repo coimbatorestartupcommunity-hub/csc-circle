@@ -170,7 +170,7 @@ export function EventDetailsPanel({
             <p className="mt-1 text-sm text-brand-secondary">
               {(event.admission === "paid" || event.registrationMode === "paid_upi" || (event.pricePerAttendee ?? 0) > 0)
                 ? (razorpayCheckout
-                    ? "Pay with UPI, cards, netbanking or wallets through Razorpay. Your QR entry pass is emailed as soon as the payment is confirmed."
+                    ? "Pay online through the Logic Intelligence platform checkout. Your QR entry pass is emailed as soon as the payment is confirmed."
                     : "Instant automatic confirmation with dynamic QR code and Google Pay, PhonePe, Paytm, or BHIM.")
                 : "Instant automatic confirmation with individual QR code and Google Meet access."}
             </p>

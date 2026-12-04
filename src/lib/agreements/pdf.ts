@@ -63,6 +63,18 @@ const AUDIT_BORDER = rgb(167 / 255, 243 / 255, 208 / 255); // #A7F3D0
 const AUDIT_TEXT = rgb(4 / 255, 120 / 255, 87 / 255); // #047857
 const SIG_BLUE = rgb(30 / 255, 58 / 255, 138 / 255); // #1E3A8A deep signature ink
 
+/** "2026-12-04" -> "4 December 2026". Anything that is not a date is returned unchanged. */
+function longDate(value?: string | null): string {
+  if (!value) return "";
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value);
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+// Agreement body text. Large enough to read comfortably when printed on A4.
+const BODY_SIZE = 8.2;
+const BODY_LEADING = 12;
+
 async function loadFontFile(filename: string): Promise<Uint8Array> {
   const fullPath = path.join(process.cwd(), "public", "fonts", "agreements", filename);
   return new Uint8Array(await readFile(fullPath));
@@ -177,10 +189,14 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
     ),
   ]);
 
-  const sans = await doc.embedFont(sansBytes);
+  // Ligatures and contextual alternates are switched off on purpose. pdf-lib advances each glyph by its
+  // plain width and ignores the kerning data those alternates depend on, which opens visible gaps in the
+  // text ("Eff ective", "Samp l e Part n er"). Plain letters space correctly.
+  const PLAIN_TEXT = { calt: false, clig: false, liga: false, rlig: false, dlig: false, ccmp: false };
+  const sans = await doc.embedFont(sansBytes, { features: PLAIN_TEXT });
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const script = await doc.embedFont(scriptBytes);
-  const serif = await doc.embedFont(serifBytes);
+  const script = await doc.embedFont(scriptBytes, { features: PLAIN_TEXT });
+  const serif = await doc.embedFont(serifBytes, { features: PLAIN_TEXT });
 
   let cscLogoImg: PDFImage | null = null;
   if (cscLogoPng) {
@@ -274,14 +290,14 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
     });
   }
 
-  function drawPageFooter(page: PDFPage, num: number) {
+  function drawPageFooter(page: PDFPage, num: number, total: number) {
     page.drawLine({
       start: { x: MARGIN_X, y: 28 },
       end: { x: MARGIN_X + CONTENT_W, y: 28 },
       thickness: 0.5,
       color: CARD_BORDER,
     });
-    page.drawText(`CSC Circle · Official Digital Agreement — Page ${num}`, {
+    page.drawText(`${input.referenceCode} · CSC Circle Official Digital Agreement — Page ${num} of ${total}`, {
       x: MARGIN_X,
       y: 18,
       size: 6.5,
@@ -298,7 +314,6 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
   }
 
   function startNewPage(): PDFPage {
-    drawPageFooter(currentPage, pageNumber);
     pageNumber++;
     currentPage = doc.addPage([A4_W, A4_H]);
     drawTopHeader(currentPage);
@@ -398,7 +413,7 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
     font: sans,
     color: TEXT_MUTED,
   });
-  currentPage.drawText(`Effective: ${input.effectiveDate} · Term: ${input.durationLabel}`, {
+  currentPage.drawText(`Effective: ${longDate(input.effectiveDate)} · Term: ${input.durationLabel}`, {
     x: col1X,
     y: curY - 87,
     size: 7,
@@ -407,16 +422,14 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
   });
 
   // Right Column: Addressed To
-  currentPage.drawText("Addressed To", {
+  currentPage.drawText("Signatory", {
     x: col2X,
     y: curY - 64,
     size: 7.5,
     font: bold,
     color: TEXT_DARK,
   });
-  const recipientLine = `${input.recipientName}${
-    input.recipientOrg ? ` — ${input.recipientOrg}` : ""
-  }`;
+  const recipientLine = `${input.recipientName}${input.recipientRole ? ` · ${input.recipientRole}` : ""}`;
   currentPage.drawText(recipientLine.slice(0, 50), {
     x: col2X,
     y: curY - 76,
@@ -454,6 +467,56 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
 
   curY -= 14;
 
+  // --- PARTIES BLOCK ("This Agreement is made on ... between") ---
+  {
+    const partyColW = (CONTENT_W - 44) / 2;
+    const partyBlock = (x: number, label: string, name: string, lines: string[]) => {
+      currentPage.drawText(label, { x, y: curY - 30, size: 6.5, font: bold, color: ACCENT_PURPLE });
+      const nameLines = wrapText(name, bold, 8.6, partyColW).slice(0, 2);
+      let y = curY - 42;
+      for (const nl of nameLines) {
+        currentPage.drawText(nl, { x, y, size: 8.6, font: bold, color: TEXT_DARK });
+        y -= 11;
+      }
+      for (const line of lines.filter(Boolean)) {
+        for (const wl of wrapText(line, sans, 7.4, partyColW).slice(0, 2)) {
+          currentPage.drawText(wl, { x, y, size: 7.4, font: sans, color: TEXT_BODY });
+          y -= 10;
+        }
+      }
+    };
+    const secondParty = input.recipientOrg || input.recipientName;
+    const partiesH = 88;
+    ensureSpace(partiesH + 16);
+    drawRoundedRect(currentPage, MARGIN_X, curY - partiesH, CONTENT_W, partiesH, 8, {
+      color: CARD_MUTED_BG,
+      borderColor: CARD_BORDER,
+      borderWidth: 0.8,
+    });
+    currentPage.drawText(`This Agreement is made on ${longDate(input.effectiveDate)} between:`, {
+      x: MARGIN_X + 16,
+      y: curY - 16,
+      size: 7.8,
+      font: bold,
+      color: TEXT_DARK,
+    });
+    partyBlock(MARGIN_X + 16, "FIRST PARTY", "Coimbatore Startup Community (CSC)", [
+      `Represented by ${input.cscSignatoryName}, ${input.cscSignatoryRole}`,
+    ]);
+    partyBlock(MARGIN_X + 28 + partyColW, "SECOND PARTY", secondParty, [
+      `Represented by ${input.recipientName}${input.recipientRole ? `, ${input.recipientRole}` : ""}`,
+      input.recipientEmail,
+    ]);
+    // thin divider between the two parties
+    currentPage.drawLine({
+      start: { x: MARGIN_X + 22 + partyColW, y: curY - 26 },
+      end: { x: MARGIN_X + 22 + partyColW, y: curY - partiesH + 10 },
+      thickness: 0.6,
+      color: CARD_BORDER,
+    });
+    curY -= partiesH + 14;
+  }
+
   // --- SECTIONS & CLAUSES RENDERING (DYNAMIC PAGINATION) ---
   for (let sIdx = 0; sIdx < input.sections.length; sIdx++) {
     const sec = input.sections[sIdx];
@@ -470,10 +533,14 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
     });
 
     const secTitle = sec.heading.toUpperCase();
-    currentPage.drawText(secTitle.slice(0, 80), {
+    // Long headings shrink to fit the space beside the clause-count pill instead of being cut off
+    const secTitleMaxW = CONTENT_W - 110;
+    let secTitleSize = 7.5;
+    while (secTitleSize > 5.8 && bold.widthOfTextAtSize(secTitle, secTitleSize) > secTitleMaxW) secTitleSize -= 0.2;
+    currentPage.drawText(secTitle, {
       x: MARGIN_X + 12,
       y: curY - 16,
-      size: 7.5,
+      size: secTitleSize,
       font: bold,
       color: TEXT_DARK,
     });
@@ -536,9 +603,9 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
       const textIndentX = pillPrefix ? 46 : 14;
       const textMaxW = CONTENT_W - textIndentX - 16;
       const fullText = colonTitle ? `${colonTitle} ${bodyText}` : bodyText;
-      const wrapped = wrapText(fullText, sans, 7.2, textMaxW);
-      const lineHeight = 10.5;
-      const cardInnerH = Math.max(wrapped.length * lineHeight + 12, 28);
+      const wrapped = wrapText(fullText, sans, BODY_SIZE, textMaxW - (colonTitle ? 14 : 0)) // bold lead-ins are wider than the body font;
+      const lineHeight = BODY_LEADING;
+      const cardInnerH = Math.max(wrapped.length * lineHeight + 14, 30);
 
       ensureSpace(cardInnerH + 6);
 
@@ -583,17 +650,17 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
           currentPage.drawText(colonTitle, {
             x: MARGIN_X + textIndentX,
             y: lineY,
-            size: 7.2,
+            size: BODY_SIZE,
             font: bold,
             color: TEXT_DARK,
           });
-          const cTitleW = bold.widthOfTextAtSize(colonTitle + " ", 7.2);
+          const cTitleW = bold.widthOfTextAtSize(colonTitle + " ", BODY_SIZE);
           const remainder = line.slice(colonTitle.length).trim();
           if (remainder) {
             currentPage.drawText(remainder, {
-              x: MARGIN_X + textIndentX + cTitleW,
+              x: MARGIN_X + textIndentX + cTitleW + 1.5,
               y: lineY,
-              size: 7.2,
+              size: BODY_SIZE,
               font: sans,
               color: TEXT_BODY,
             });
@@ -602,7 +669,7 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
           currentPage.drawText(line, {
             x: MARGIN_X + textIndentX,
             y: lineY,
-            size: 7.2,
+            size: BODY_SIZE,
             font: sans,
             color: TEXT_BODY,
           });
@@ -617,10 +684,10 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
   }
 
   // --- DIGITAL EXECUTION & SIGNATURES CARD ---
-  // Ensure enough space for the execution card (~190pt)
-  ensureSpace(190);
+  // Two signature blocks, the audit stamp and the declaration need about 240pt
+  const sigCardH = 240 + (partnerLogoImg ? 36 : 0);
+  ensureSpace(sigCardH + 16);
 
-  const sigCardH = partnerLogoImg ? 186 : 172;
   drawRoundedRect(currentPage, MARGIN_X, curY - sigCardH, CONTENT_W, sigCardH, 8, {
     color: CARD_BG,
     borderColor: CARD_BORDER,
@@ -704,135 +771,92 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
     innerY -= 36;
   }
 
-  // Left Sub-box: Counterparty Signatory
+  // --- Row 1: one signature block for each organisation, side by side ---
   const boxW = (CONTENT_W - 36) / 2;
   const leftBoxX = MARGIN_X + 14;
   const rightBoxX = leftBoxX + boxW + 8;
+  const counterpartyName = isSigned && input.signedName ? input.signedName : input.recipientName;
+  const counterpartyRole = input.signedRole || input.recipientRole || "Authorised Signatory";
+  const counterpartyOrg = input.signedOrg || input.recipientOrg || "";
+  const shortDate = (iso?: string | null) =>
+    iso ? new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "";
+  const issued = input.status !== "draft";
 
-  currentPage.drawText("COUNTERPARTY SIGNATORY SIGNATURE", {
+  const sigTop = innerY - 6;
+  const sigLineY = sigTop - 42;
+  const lineW = boxW - 14;
+
+  currentPage.drawText("FOR COIMBATORE STARTUP COMMUNITY", { x: leftBoxX, y: sigTop, size: 6.5, font: bold, color: TEXT_MUTED });
+  currentPage.drawText(`FOR ${(counterpartyOrg || "THE SECOND PARTY").toUpperCase()}`.slice(0, 46), { x: rightBoxX, y: sigTop, size: 6.5, font: bold, color: TEXT_MUTED });
+
+  // Signature lines
+  for (const x of [leftBoxX, rightBoxX]) {
+    currentPage.drawLine({ start: { x, y: sigLineY }, end: { x: x + lineW, y: sigLineY }, thickness: 0.7, color: TEXT_MUTED });
+  }
+
+  // Community side: issued digitally by CSC Circle once the agreement has been sent
+  currentPage.drawText(issued ? "Issued digitally through CSC Circle" : "Signature", {
     x: leftBoxX,
-    y: innerY - 2,
-    size: 6.5,
-    font: bold,
+    y: sigLineY + 6,
+    size: 6.8,
+    font: sans,
     color: TEXT_MUTED,
   });
 
-  const counterpartyName = isSigned && input.signedName ? input.signedName : input.recipientName;
-  // Cursive signature
-  currentPage.drawText(counterpartyName, {
-    x: leftBoxX,
-    y: innerY - 24,
-    size: 20,
-    font: script,
-    color: SIG_BLUE,
-  });
+  // Second party: the cursive signature once signed, a prompt until then
+  if (isSigned) {
+    currentPage.drawText(counterpartyName, { x: rightBoxX, y: sigLineY + 5, size: 19, font: script, color: SIG_BLUE });
+  } else {
+    currentPage.drawText("Awaiting signature", { x: rightBoxX, y: sigLineY + 6, size: 6.8, font: sans, color: TEXT_MUTED });
+  }
 
-  const signatoryDetails = `${counterpartyName} · ${
-    input.signedRole || input.recipientRole || "Authorized Signatory"
-  }${input.signedOrg || input.recipientOrg ? ` · ${input.signedOrg || input.recipientOrg}` : ""}`;
-  currentPage.drawText(signatoryDetails.slice(0, 52), {
-    x: leftBoxX,
-    y: innerY - 36,
-    size: 6.8,
-    font: bold,
-    color: TEXT_DARK,
-  });
-  currentPage.drawText(
-    `${input.signedEmail || input.recipientEmail} (${
-      isSigned ? "Verified Digital Signature" : "Pending Execution"
-    })`,
-    {
-      x: leftBoxX,
-      y: innerY - 46,
-      size: 6.5,
-      font: sans,
-      color: TEXT_MUTED,
-    },
-  );
+  const detailLines = (x: number, name: string, role: string, org: string, dateText: string) => {
+    let y = sigLineY - 11;
+    currentPage.drawText(name.slice(0, 44), { x, y, size: 7.8, font: bold, color: TEXT_DARK });
+    y -= 10;
+    currentPage.drawText(role.slice(0, 54), { x, y, size: 7, font: sans, color: TEXT_BODY });
+    y -= 9.5;
+    if (org) {
+      currentPage.drawText(org.slice(0, 54), { x, y, size: 7, font: sans, color: TEXT_BODY });
+      y -= 9.5;
+    }
+    currentPage.drawText(`Date: ${dateText || "____ / ____ / ________"}`, { x, y, size: 7, font: sans, color: TEXT_MUTED });
+    y -= 9.5;
+    currentPage.drawText("Place: Coimbatore", { x, y, size: 7, font: sans, color: TEXT_MUTED });
+  };
+  // The role usually already names the community ("Founder, Coimbatore Startup Community"); do not repeat it
+  const communityLine = /coimbatore startup community/i.test(input.cscSignatoryRole) ? "" : "Coimbatore Startup Community";
+  detailLines(leftBoxX, input.cscSignatoryName, input.cscSignatoryRole, communityLine, "");
+  detailLines(rightBoxX, counterpartyName, counterpartyRole, counterpartyOrg, isSigned ? shortDate(input.signedAt) : "");
 
-  // Right Sub-box: Cryptographic Audit Stamp
-  drawRoundedRect(currentPage, rightBoxX, innerY - 54, boxW, 54, 6, {
+  // --- Row 2: audit stamp across the full width, QR code on the right ---
+  const stampTop = sigLineY - 70;
+  const stampH = 54;
+  drawRoundedRect(currentPage, leftBoxX, stampTop - stampH, CONTENT_W - 28, stampH, 6, {
     color: AUDIT_BG,
     borderColor: AUDIT_BORDER,
     borderWidth: 0.8,
   });
-
-  currentPage.drawText("Cryptographic Audit Stamp", {
-    x: rightBoxX + 10,
-    y: innerY - 14,
-    size: 7.5,
-    font: bold,
-    color: AUDIT_TEXT,
+  currentPage.drawText("Cryptographic Audit Stamp", { x: leftBoxX + 10, y: stampTop - 14, size: 7.5, font: bold, color: AUDIT_TEXT });
+  const timestampStr = input.signedAt ? shortDate(input.signedAt) : "Active Session Record";
+  currentPage.drawText(`Timestamp: ${timestampStr} · ${isSigned ? "Signature Verified" : "Awaiting Signature"} · ${input.signedEmail || input.recipientEmail}`, {
+    x: leftBoxX + 10, y: stampTop - 26, size: 6.5, font: sans, color: AUDIT_TEXT,
   });
-
-  const timestampStr = input.signedAt
-    ? new Date(input.signedAt).toLocaleDateString("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      })
-    : "Active Session Record";
-  currentPage.drawText(`Timestamp: ${timestampStr} · Token Verified`, {
-    x: rightBoxX + 10,
-    y: innerY - 26,
-    size: 6.5,
-    font: sans,
-    color: AUDIT_TEXT,
-  });
-  currentPage.drawText(`Ref: ${input.referenceCode}`, {
-    x: rightBoxX + 10,
-    y: innerY - 36,
-    size: 6.5,
-    font: sans,
-    color: AUDIT_TEXT,
-  });
-  const hashPreview = (input.documentHash || "SHA256-AUTHENTICATED-LEDGER-HASH").slice(0, 28);
-  currentPage.drawText(`Hash: ${hashPreview}...`, {
-    x: rightBoxX + 10,
-    y: innerY - 46,
-    size: 6,
-    font: sans,
-    color: AUDIT_TEXT,
-  });
-
-  // QR Code on right inside stamp box
+  currentPage.drawText(`Ref: ${input.referenceCode}`, { x: leftBoxX + 10, y: stampTop - 36, size: 6.5, font: sans, color: AUDIT_TEXT });
+  const hashPreview = (input.documentHash || "SHA256-AUTHENTICATED-LEDGER-HASH").slice(0, 40);
+  currentPage.drawText(`Hash: ${hashPreview}...`, { x: leftBoxX + 10, y: stampTop - 46, size: 6, font: sans, color: AUDIT_TEXT });
   if (qrImg) {
-    currentPage.drawImage(qrImg, {
-      x: rightBoxX + boxW - 46,
-      y: innerY - 50,
-      width: 42,
-      height: 42,
-    });
+    currentPage.drawImage(qrImg, { x: leftBoxX + CONTENT_W - 28 - 48, y: stampTop - stampH + 6, width: 42, height: 42 });
   }
 
-  // Statutory declaration line
-  innerY -= 68;
+  // --- Row 3: statutory declaration ---
+  innerY = stampTop - stampH - 14;
   const statDec =
-    "I confirm that I have read the entire agreement above, am authorized to execute it, and agree to be legally bound under Section 10A of the Information Technology Act, 2000 and the Indian Contract Act, 1872.";
-  const decLines = wrapText(statDec, sans, 6.5, CONTENT_W - 28);
-  decLines.forEach((dl) => {
-    currentPage.drawText(dl, {
-      x: MARGIN_X + 14,
-      y: innerY,
-      size: 6.5,
-      font: sans,
-      color: TEXT_BODY,
-    });
-    innerY -= 9;
-  });
-
-  // CSC Signatory footer inside card
-  innerY -= 2;
-  currentPage.drawText(
-    `CSC Authorized Signatory: ${input.cscSignatoryName} (${input.cscSignatoryRole})`,
-    {
-      x: MARGIN_X + 14,
-      y: innerY,
-      size: 7,
-      font: bold,
-      color: TEXT_DARK,
-    },
-  );
+    "I confirm that I have read the entire agreement above, am authorised to execute it on behalf of the organisation named, and agree to be legally bound by it under Section 10A of the Information Technology Act, 2000 and the Indian Contract Act, 1872.";
+  for (const dl of wrapText(statDec, sans, 6.8, CONTENT_W - 28)) {
+    currentPage.drawText(dl, { x: MARGIN_X + 14, y: innerY, size: 6.8, font: sans, color: TEXT_BODY });
+    innerY -= 9.5;
+  }
 
   curY -= sigCardH + 16;
 
@@ -912,8 +936,9 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
     color: TEXT_MUTED,
   });
 
-  // Draw footer on last page
-  drawPageFooter(currentPage, pageNumber);
+  // Footers go on last, once the real page count is known
+  const allPages = doc.getPages();
+  allPages.forEach((pg, i) => drawPageFooter(pg, i + 1, allPages.length));
 
   const bytes = await doc.save();
   return Buffer.from(bytes);
