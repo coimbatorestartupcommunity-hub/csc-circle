@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 
 process.loadEnvFile(join(dirname(fileURLToPath(import.meta.url)), "..", ".env.local"));
 const APPLY = process.argv.includes("--apply");
+const ONLY = (process.argv.find((a) => a.startsWith("--only=")) || "").slice(7);
 const FOOTER = "Powered by Logic Intelligence Technologies";
 const SIGNATURE = "*Connect • Build • Grow*\nCoimbatore Startup Community";
 
@@ -41,6 +42,17 @@ export const TEMPLATES = [
       "Hello {{1}},\n\nYour registration is confirmed.\n\n" +
       "*Event:* {{2}}\n*Date:* {{3}}\n*Venue:* {{4}}\n*Reference:* {{5}}\n\n" +
       "Your QR entry pass has been emailed to you. Please show it at the entrance.\n\n" +
+      SIGNATURE,
+    samples: ["Priya", "Women Entrepreneurs Networking Meet", "Saturday, 19 December 2026, 4:00 PM", "Living Room, Coimbatore", "CSC-ORD-ABC12345"],
+  },
+  {
+    name: "csc_event_pass_qr",
+    category: "UTILITY",
+    headerImage: "https://csc.logicintelligencetechnologies.in/brand/csc-circle-seal.png",
+    body:
+      "Hello {{1}},\n\nYour registration is confirmed. Your QR entry pass is shown above.\n\n" +
+      "*Event:* {{2}}\n*Date:* {{3}}\n*Venue:* {{4}}\n*Reference:* {{5}}\n\n" +
+      "Please show this QR at the entrance. The same pass is in your confirmation email and on the website under your profile.\n\n" +
       SIGNATURE,
     samples: ["Priya", "Women Entrepreneurs Networking Meet", "Saturday, 19 December 2026, 4:00 PM", "Living Room, Coimbatore", "CSC-ORD-ABC12345"],
   },
@@ -72,6 +84,7 @@ const number = process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "917550067712";
 let failed = false;
 
 for (const t of TEMPLATES) {
+  if (ONLY && t.name !== ONLY) continue;
   const problems = validate(t);
   console.log(`\n=== ${t.name} (${t.category}) ${problems.length ? "INVALID: " + problems.join("; ") : "valid"}`);
   console.log(t.body.replace(/^/gm, "  | "));
@@ -90,6 +103,7 @@ for (const t of TEMPLATES) {
       category: t.category,
       button_url: false,
       components: [
+        ...(t.headerImage ? [{ type: "HEADER", format: "IMAGE", example: { header_handle: [t.headerImage] } }] : []),
         { type: "BODY", text: t.body, example: { body_text: [t.samples] } },
         { type: "FOOTER", text: FOOTER },
       ],

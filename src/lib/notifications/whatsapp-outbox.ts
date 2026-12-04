@@ -15,6 +15,7 @@ export const SUBMITTED_TEMPLATES = new Set([
   "csc_agreement_invite",
   "csc_event_ticket_confirmed",
   "csc_event_reminder",
+  "csc_event_pass_qr",
 ]);
 
 export interface WhatsAppNotificationPayload {
@@ -26,6 +27,8 @@ export interface WhatsAppNotificationPayload {
   idempotencyKey?: string;
   templateName?: string;
   templateVariables?: string[];
+  /** Public https image shown in the template's image header (for example the pass QR). */
+  templateHeaderImageUrl?: string;
 }
 
 /**
@@ -170,6 +173,9 @@ export async function enqueueWhatsAppNotification(
           recipientPhone: e164,
           templateName: targetTemplate,
           bodyParameters: bodyParams,
+          ...(payload.templateHeaderImageUrl
+            ? { headerParameter: { type: "image" as const, image: { link: payload.templateHeaderImageUrl } } }
+            : {}),
         });
 
         // If template dispatch fails (e.g. pending approval), seamlessly fall back to text message
