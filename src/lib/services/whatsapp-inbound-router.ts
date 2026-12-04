@@ -5,6 +5,7 @@ import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
 import { sendMsg91WhatsAppTextMessage } from "@/lib/services/msg91";
 import { formatForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
 import { handleWhatsAppBooking } from "@/lib/services/whatsapp-booking";
+import { detectBookingIntent } from "@/lib/services/whatsapp-booking-intent";
 import { answerFeaturedEventQuestion, featuredEventHighlight, featuredEventPromptSection } from "@/lib/services/featured-event";
 import { isAcceptableAgentReply, containsTamilScript } from "@/lib/services/agent-language";
 
@@ -300,7 +301,7 @@ export async function routeInboundWhatsAppMessage(
 
   // 5b. WhatsApp-native booking: BOOK / REGISTER [n] [CONFIRM] -> Razorpay payment link
   if (/^(book|register)(\s|$)/i.test(cmd)) {
-    const replyText = await handleWhatsAppBooking(cleanPhone, cmd);
+    const replyText = await handleWhatsAppBooking(cleanPhone, cmd, { lang: lang === "tanglish" ? "tanglish" : "en" });
     await sendReplySafely(cleanPhone, replyText);
     return { handled: true, replyText, command: "BOOK" };
   }
@@ -585,6 +586,16 @@ export async function routeInboundWhatsAppMessage(
 
     await sendReplySafely(cleanPhone, replyText);
     return { handled: true, replyText, command: "GUIDELINES" };
+  }
+
+  // 11b. Natural-language booking ("I want to register for the women's event", "ticket venum").
+  if (detectBookingIntent(trimmed)) {
+    const replyText = await handleWhatsAppBooking(cleanPhone, "BOOK", {
+      lang: lang === "tanglish" ? "tanglish" : "en",
+      naturalText: trimmed,
+    });
+    await sendReplySafely(cleanPhone, replyText);
+    return { handled: true, replyText, command: "BOOK" };
   }
 
   // 12. Deep Community AI Knowledge Hub (Groq AI + Modal + xAI Grok / Musk API)
