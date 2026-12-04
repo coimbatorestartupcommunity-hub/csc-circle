@@ -6,7 +6,6 @@ import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchPayment } from "@/lib/payments/razorpay";
 import {
-  PARTNER_NAMES,
   computeFinancials,
   formatRupees,
   type FinancialSummary,
