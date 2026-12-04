@@ -50,6 +50,13 @@ export async function POST(request: Request) {
       return authResponse({ error: res.error || "Failed to dispatch verification code." }, 400);
     }
 
+    if (channel === "whatsapp" && res.whatsappDelivered === false) {
+      return authResponse(
+        { error: "We could not deliver the code on WhatsApp right now. Please try again in a moment or choose email instead." },
+        502,
+      );
+    }
+
     return authResponse({ ok: true, phone: res.phone });
   } catch (err) {
     return authResponse(

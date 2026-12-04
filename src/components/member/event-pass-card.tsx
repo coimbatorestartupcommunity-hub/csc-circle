@@ -12,7 +12,7 @@ import { StatusBadge } from "@/components/member/status-badge";
 import { AccountAvatar } from "@/components/layout/account-avatar";
 import { brandAssets, siteConfig } from "@/lib/content/site";
 import { registrationStatusMeta } from "@/lib/content/member-taxonomy";
-import { buildEventPassQrPayload } from "@/lib/member/qr";
+import { buildEventPassQrPayload, PASS_QR_STYLE } from "@/lib/member/qr";
 import { eventPassViewModel } from "@/lib/member/event-pass-view-model";
 import { createEventPassPdf, createEventPassExportNode, eventPassCaptureOptions, waitForEventPassAssets } from "@/lib/member/card-export";
 import { formatEventRange } from "@/lib/format";
@@ -56,11 +56,7 @@ export function EventPassCard({ pass, isDemo }: { pass: EventPass; isDemo: boole
 
   React.useEffect(() => {
     let active = true;
-    QRCode.toDataURL(buildEventPassQrPayload(pass.verificationToken), {
-      margin: 1,
-      width: 1024,
-      color: { dark: "#121826", light: "#ffffff" },
-    })
+    QRCode.toDataURL(buildEventPassQrPayload(pass.verificationToken), { ...PASS_QR_STYLE, width: 1024 })
       .then((url) => active && setQr(url))
       .catch(() => setQr(null));
     return () => { active = false; };

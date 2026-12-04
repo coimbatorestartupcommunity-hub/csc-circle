@@ -25,9 +25,9 @@ describe("WhatsApp event messages", () => {
     expect(text).not.toMatch(/[஀-௿]/);
   });
 
-  it("only points members to their profile pass page", () => {
-    expect(buildRegistrationConfirmedMessage(input)).not.toContain("/profile");
-    expect(buildRegistrationConfirmedMessage({ ...input, isMember: true })).toContain("/profile");
+  it("points everyone to the same pass on the website, so the email, WhatsApp and website show one QR", () => {
+    expect(buildRegistrationConfirmedMessage(input)).toContain("/profile/events");
+    expect(buildRegistrationConfirmedMessage({ ...input, isMember: true })).toContain("/profile/events");
   });
 
   it("still reads well with missing details", () => {

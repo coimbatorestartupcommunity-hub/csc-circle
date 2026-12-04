@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Lock, X, CheckCircle2, Shield, WifiOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PASS_QR_STYLE } from "@/lib/member/qr";
 
 interface WalletActionsProps {
   type: "member" | "event";
@@ -65,11 +66,7 @@ export function WalletActions({
   React.useEffect(() => {
     if (!qrPayload) return;
     import("qrcode").then((QRCode) => {
-      QRCode.toDataURL(qrPayload, {
-        margin: 1,
-        width: 1024,
-        color: { dark: "#000000", light: "#ffffff" },
-      })
+      QRCode.toDataURL(qrPayload, { ...PASS_QR_STYLE, width: 1024 })
         .then((url) => setOfflineQr(url))
         .catch(() => {});
     });
