@@ -15,9 +15,11 @@ import crypto from "crypto";
 // Configuration & Client Initialization
 // ---------------------------------------------------------------------------
 
-const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID;
-const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET;
-const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET;
+// Canonical names first; the Vercel project currently stores the keys as
+// "Razorpay_Live_API_Key" / "Razorpay_Live_Key_Secret", so accept those too.
+const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || process.env.Razorpay_Live_API_Key;
+const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || process.env.Razorpay_Live_Key_Secret;
+const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.Razorpay_Webhook_Secret;
 
 /**
  * Check if Razorpay is configured
