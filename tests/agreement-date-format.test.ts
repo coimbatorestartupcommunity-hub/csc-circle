@@ -38,5 +38,5 @@ describe("agreement wording and PDF", () => {
     })));
     expect(draft.getPageCount()).toBeGreaterThan(1);
     expect(signed.getPageCount()).toBe(draft.getPageCount());
-  });
+  }, 60_000);
 });

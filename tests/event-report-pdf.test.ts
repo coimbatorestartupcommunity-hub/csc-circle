@@ -47,8 +47,14 @@ describe("receipt and report PDFs", () => {
     const withReceipts = await buildFinancialReportPdf(finance, { includeReceipts: true });
     const plain = await buildFinancialReportPdf(finance, { includeReceipts: false });
     expect(Buffer.from(plain).subarray(0, 5).toString()).toBe("%PDF-");
-    // download fails for expense 2, so a placeholder page is appended; expense 1 has no receipt and is skipped
-    expect((await PDFDocument.load(withReceipts)).getPageCount()).toBe((await PDFDocument.load(plain)).getPageCount() + 1);
-    if (OUT) writeFileSync(`${OUT}/report.pdf`, withReceipts);
+    if (OUT) {
+      writeFileSync(`${OUT}/report.pdf`, withReceipts);
+      writeFileSync(`${OUT}/report-plain.pdf`, plain);
+    }
+    // The receipts variant adds an annexure index page, plus one placeholder page for expense 2
+    // (its download fails here). Expense 1 has no receipt, so it gets no page of its own.
+    const plainPages = (await PDFDocument.load(plain)).getPageCount();
+    expect((await PDFDocument.load(withReceipts)).getPageCount()).toBe(plainPages + 2);
+    expect((await PDFDocument.load(withReceipts)).getTitle()).toBe("Final Financial Report");
   });
 });

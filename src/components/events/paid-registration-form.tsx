@@ -18,7 +18,7 @@ import {
   toCreateOrderBody,
 } from "@/lib/validations/paid-registration";
 import { UpiCheckoutModal, type OrderInfo } from "@/components/events/upi-checkout-modal";
-import { RazorpayCheckoutModal, type RazorpayCheckoutInfo } from "@/components/payments/razorpay-checkout-modal";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { PaymentDeepLinks } from "@/lib/payments/orders";
 import type { EventRecord } from "@/types";
@@ -30,6 +30,7 @@ const selectClass =
   "h-10 w-full rounded-lg border border-input bg-brand-white px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 export function PaidRegistrationForm({ event, isAuthenticated = false }: { event: EventRecord; isAuthenticated?: boolean }) {
+  const router = useRouter();
   const [saving, setSaving] = React.useState(false);
   const isFree = event.admission === "free" || (event.pricePerAttendee ?? 0) <= 0;
   const [freeConfirmedData, setFreeConfirmedData] = React.useState<{ ok: boolean; reference: string; passHref?: string; message?: string } | null>(null);
@@ -37,7 +38,6 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
   // Automated UPI Checkout state
   const [checkoutModalOpen, setCheckoutModalOpen] = React.useState(false);
   const [activeOrder, setActiveOrder] = React.useState<OrderInfo | null>(null);
-  const [activeRazorpay, setActiveRazorpay] = React.useState<RazorpayCheckoutInfo | null>(null);
   // Razorpay is opt-in per deployment; UPI stays the default until keys are configured.
   const useRazorpay = process.env.NEXT_PUBLIC_RAZORPAY_ENABLED === "true";
   const copy = registrationCopy({ event, platformCheckout: useRazorpay });
@@ -374,6 +374,7 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
 
     const usableVerification = guestVerificationEmail === normalizedEmail;
     setSaving(true);
+    let navigating = false;
     try {
       const res = await fetch("/api/payments/create-order", {
         method: "POST",
@@ -412,14 +413,21 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
         throw new Error(data.error || "Unable to initialize UPI payment.");
       }
 
+      // Platform checkout: continue on CSC Circle's own payment page and stay there until the payment is done.
+      if (data.razorpay && data.order?.orderReference) {
+        navigating = true;
+        router.push(`/pay/${encodeURIComponent(data.order.orderReference)}`);
+        return;
+      }
+
       setActiveOrder(data.order);
       setActiveDeepLinks(data.deepLinks ?? null);
-      setActiveRazorpay(data.razorpay ?? null);
       setCheckoutModalOpen(true);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to create payment order.");
     } finally {
-      setSaving(false);
+      // Keep the button busy while the browser moves to the payment page, so it cannot be tapped twice.
+      if (!navigating) setSaving(false);
     }
   };
 
@@ -726,18 +734,7 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
         </form>
       </div>
 
-      {/* UPI Checkout Modal */}
-      {activeRazorpay ? (
-        <RazorpayCheckoutModal
-          isOpen={checkoutModalOpen}
-          onClose={() => setCheckoutModalOpen(false)}
-          order={activeOrder}
-          razorpay={activeRazorpay}
-          eventTitle={event.title}
-          attendeeName={values.fullName || "Attendee"}
-          prefill={{ name: values.fullName, email: values.email, contact: values.whatsapp }}
-        />
-      ) : (
+      {/* UPI checkout (legacy flow). Platform checkout continues on the /pay page instead. */}
       <UpiCheckoutModal
         isOpen={checkoutModalOpen}
         onClose={() => setCheckoutModalOpen(false)}
@@ -746,7 +743,6 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
         eventTitle={event.title}
         attendeeName={values.fullName || "Attendee"}
       />
-      )}
     </>
   );
 }
