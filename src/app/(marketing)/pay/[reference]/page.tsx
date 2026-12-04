@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { CheckCircle2, Clock, Lock } from "lucide-react";
+import { CalendarDays, CheckCircle2, Clock, Lock, MapPin, ShieldCheck, Ticket } from "lucide-react";
 import { Container } from "@/components/common/container";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { PayPageClient } from "@/components/payments/pay-page-client";
@@ -10,6 +10,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { attachRazorpayOrder } from "@/lib/payments/razorpay-orders";
 import { getRazorpayKeyId, isRazorpayConfigured } from "@/lib/payments/razorpay";
 import { nowMs } from "@/lib/time";
+import { formatEventDate, formatEventTime } from "@/lib/format";
+import { maskEmail, maskPhone, prettyRole } from "@/lib/payments/mask";
 
 export const metadata: Metadata = {
   title: "Secure Payment · CSC Circle",
@@ -23,6 +25,12 @@ type PayOrder = {
   order_reference: string;
   event_id: string;
   full_name: string;
+  email?: string | null;
+  whatsapp?: string | null;
+  organization?: string | null;
+  role?: string | null;
+  additional_attendee_names?: string | null;
+  dietary_accessibility_notes?: string | null;
   attendee_count: number;
   amount_paise: number | string;
   status: string;
@@ -82,7 +90,7 @@ export default async function PayPage({ params }: { params: Promise<{ reference:
 
   const { data: event } = await admin
     .from("events")
-    .select("title, slug, starts_at, venue, location")
+    .select("title, slug, starts_at, ends_at, venue, location")
     .eq("id", order.event_id)
     .maybeSingle();
   if (!event) notFound();
@@ -142,21 +150,93 @@ export default async function PayPage({ params }: { params: Promise<{ reference:
   }
 
   const totalPaise = Number(order.amount_paise);
+  const attendees = Math.max(1, Number(order.attendee_count) || 1);
+  const perAttendeePaise = Math.round(totalPaise / attendees);
   const firstName = order.full_name.trim().split(/\s+/)[0] || "there";
+  const place = [event.venue, event.location].filter(Boolean).join(", ");
+  const money = (paise: number) => `\u20B9${(paise / 100).toLocaleString("en-IN")}`;
 
-  // No page content of its own: the secure payment pop-up opens straight away and is the whole experience.
-  // Only a small button stays behind it, so the pop-up can be opened again after it is closed.
+  const facts: { icon: React.ElementType; label: string; value: string }[] = [
+    { icon: CalendarDays, label: "Date", value: formatEventDate(event.starts_at) },
+    { icon: Clock, label: "Time", value: `${formatEventTime(event.starts_at)} \u2013 ${formatEventTime(event.ends_at)} IST` },
+    { icon: MapPin, label: "Location", value: place || "To be announced" },
+    { icon: Ticket, label: "Admission", value: `Paid \u00B7 ${money(perAttendeePaise)} per attendee` },
+  ];
+
+  // Contact details are masked: this link can be forwarded, so it never shows the full email or number.
+  const details: { label: string; value: string }[] = [
+    { label: "Full name", value: order.full_name },
+    ...(order.email ? [{ label: "Email", value: maskEmail(order.email) }] : []),
+    ...(order.whatsapp ? [{ label: "WhatsApp", value: maskPhone(order.whatsapp) }] : []),
+    ...(order.organization ? [{ label: "Startup / company", value: order.organization }] : []),
+    ...(order.role ? [{ label: "Role", value: prettyRole(order.role) }] : []),
+    { label: "Attendees", value: String(attendees) },
+    ...(order.additional_attendee_names?.trim() ? [{ label: "Additional attendees", value: order.additional_attendee_names.trim().split(/\n+/).join(", ") }] : []),
+    ...(order.dietary_accessibility_notes?.trim() ? [{ label: "Building / looking for", value: order.dietary_accessibility_notes.trim() }] : []),
+  ];
+
   return (
-    <section className="flex min-h-[60vh] items-center justify-center bg-brand-cloud px-5 py-10">
-      <div className="w-full max-w-sm">
-        <PayPageClient
-          order={{ orderReference: order.order_reference, totalRupees: totalPaise / 100, attendeeCount: order.attendee_count }}
-          razorpay={{ keyId: getRazorpayKeyId(), orderId: razorpayOrderId, amount: totalPaise, currency: "INR" }}
-          eventTitle={event.title}
-          attendeeName={firstName}
-          eventPath={eventPath}
-        />
+    <Shell>
+      <div>
+        <p className="text-sm font-semibold text-brand-accent">Hi {firstName},</p>
+        <h1 className="mt-1 text-2xl font-bold leading-tight text-brand-ink">Review your booking</h1>
+        <p className="mt-1 text-sm text-brand-secondary">Check the details below, then continue to the secure payment.</p>
       </div>
-    </section>
+
+      <div className="rounded-2xl bg-brand-cloud p-4 ring-1 ring-brand-border sm:p-5">
+        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-muted">
+          <Ticket className="size-4 text-brand-accent" aria-hidden /> Event pass
+        </p>
+        <h2 className="mt-1.5 text-lg font-bold leading-snug text-brand-ink">{event.title}</h2>
+        <dl className="mt-4 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+          {facts.map((fact) => (
+            <div key={fact.label} className="flex min-h-[4.5rem] items-start gap-3 rounded-2xl bg-brand-white p-4 ring-1 ring-brand-border">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-cloud">
+                <fact.icon className="size-4.5 text-brand-accent" aria-hidden />
+              </span>
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <dt className="text-xs font-medium uppercase tracking-wide text-brand-muted">{fact.label}</dt>
+                <dd className="text-sm font-semibold leading-snug text-brand-ink sm:text-base">{fact.value}</dd>
+              </div>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <section aria-labelledby="your-details" className="rounded-2xl bg-brand-white ring-1 ring-brand-border">
+        <h2 id="your-details" className="border-b border-brand-border px-4 py-3 text-sm font-bold text-brand-ink sm:px-5">Your details</h2>
+        <dl className="divide-y divide-brand-border">
+          {details.map((row) => (
+            <div key={row.label} className="grid gap-0.5 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4 sm:px-5">
+              <dt className="text-xs font-medium uppercase tracking-wide text-brand-muted sm:pt-0.5">{row.label}</dt>
+              <dd className="text-sm font-medium leading-snug text-brand-ink break-words">{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <div className="flex items-end justify-between gap-4 rounded-2xl bg-brand-ink px-5 py-4 text-white">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-white/70">Total payable</p>
+          <p className="mt-0.5 text-xs text-white/70">
+            {attendees} {attendees === 1 ? "attendee" : "attendees"} \u00D7 {money(perAttendeePaise)}
+          </p>
+        </div>
+        <p className="text-3xl font-extrabold tracking-tight">{money(totalPaise)}</p>
+      </div>
+
+      <PayPageClient
+        order={{ orderReference: order.order_reference, totalRupees: totalPaise / 100, attendeeCount: attendees }}
+        razorpay={{ keyId: getRazorpayKeyId(), orderId: razorpayOrderId, amount: totalPaise, currency: "INR" }}
+        eventTitle={event.title}
+        attendeeName={firstName}
+        eventPath={eventPath}
+      />
+
+      <ul className="space-y-1.5 text-xs text-brand-secondary">
+        <li className="flex items-center gap-2"><ShieldCheck className="size-4 shrink-0 text-brand-accent" aria-hidden />UPI, cards, netbanking and wallets accepted</li>
+        <li className="flex items-center gap-2"><ShieldCheck className="size-4 shrink-0 text-brand-accent" aria-hidden />Your entry pass and receipt are emailed once payment is confirmed</li>
+      </ul>
+    </Shell>
   );
 }

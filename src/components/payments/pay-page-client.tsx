@@ -10,7 +10,7 @@ import {
   type RazorpayOrderSummary,
 } from "@/components/payments/razorpay-checkout-modal";
 
-/** The pay button on the hosted /pay page. Opens the secure payment window and shows the result in CSC Circle's own design. */
+/** "Continue to pay" on the /pay review page. Opens the secure payment pop-up and shows the result in CSC Circle's own design. */
 export function PayPageClient({
   order,
   razorpay,
@@ -50,7 +50,7 @@ export function PayPageClient({
         className="h-12 w-full gap-2 rounded-xl bg-brand-accent text-sm font-semibold text-white shadow-sm transition hover:bg-brand-accent/90 focus-visible:ring-2 focus-visible:ring-brand-accent/40 focus-visible:ring-offset-2"
       >
         <Lock className="size-4" aria-hidden />
-        Pay {amount} Securely
+        Continue to pay {amount}
       </Button>
       <RazorpayCheckoutModal
         isOpen={open}
@@ -60,7 +60,6 @@ export function PayPageClient({
         eventTitle={eventTitle}
         attendeeName={attendeeName}
         onPaid={() => setPaid(true)}
-        autoOpen
       />
     </>
   );
