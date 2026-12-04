@@ -17,10 +17,9 @@ export interface Msg91Config {
 
 export function getMsg91Config(): Msg91Config {
   return {
-    authKey:
-      process.env.MSG91_AUTH_KEY ||
-      process.env.MSG91_AUTHKEY ||
-      "593367AEcZQeKeoF5c6b05eb92P1",
+    // No hardcoded fallback: the key must come from the environment.
+    // isMsg91Configured() returns false when it is missing.
+    authKey: process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY || "",
     senderId: process.env.MSG91_SENDER_ID,
     otpTemplateId: process.env.MSG91_OTP_TEMPLATE_ID,
     integratedWhatsAppNumber:

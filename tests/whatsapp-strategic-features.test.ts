@@ -158,7 +158,7 @@ describe("CSC Circle WhatsApp Strategic Roadmap Features (v2.1.0)", () => {
       expect(menu).toContain("4️⃣ *Suggest an Event Idea / Feedback*");
       expect(menu).toContain("5️⃣ *Official Community Group*");
       expect(menu).toContain("6️⃣ *Human Support & Organizers*");
-      expect(menu).toContain("🚀 *Connect • Build • Grow*");
+      expect(menu).toContain("*Connect • Build • Grow*");
     });
 
     it("renders the interactive menu in Tamil (தமிழ்)", () => {
@@ -300,7 +300,7 @@ describe("CSC Circle WhatsApp Strategic Roadmap Features (v2.1.0)", () => {
       // 4. Survey link with ignore notice if already submitted
       expect(pulse).toContain("https://csc.logicintelligencetechnologies.in/survey/member-onboarding");
       expect(pulse).toContain("If you have already completed this survey, please feel free to disregard this link!");
-      expect(pulse).toContain("🚀 *Connect • Build • Grow*");
+      expect(pulse).toContain("*Connect • Build • Grow*");
     });
 
     it("contains all 4 components in natural Tamil (தமிழ்)", () => {

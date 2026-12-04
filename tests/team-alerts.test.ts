@@ -12,9 +12,9 @@ vi.mock("server-only", () => ({}));
 
 vi.mock("@/lib/notifications/whatsapp-outbox", () => ({
   CSC_WHATSAPP_FOOTER: [
-    "🚀 *Connect • Build • Grow*",
-    "🌐 *Coimbatore Startup Community (CSC Circle)*",
-    "🤍 ⚙️ *Powered by Logic Intelligence Technologies*",
+    "*Connect • Build • Grow*",
+    "Coimbatore Startup Community",
+    "_Powered by Logic Intelligence Technologies_",
   ].join("\n"),
   enqueueWhatsAppNotification: vi.fn().mockResolvedValue({
     success: true,
@@ -78,8 +78,8 @@ describe("Core Leadership Team WhatsApp Group Automated Alerts", () => {
       expect(formatted).toContain("✦ *Startup:* Alphabet Inc");
       expect(formatted).toContain("🔗 *Review in Admin:* https://csc.logicintelligencetechnologies.in/admin/members");
       expect(formatted).toContain(CSC_WHATSAPP_FOOTER);
-      expect(formatted).toContain("🚀 *Connect • Build • Grow*");
-      expect(formatted).toContain("🤍 ⚙️ *Powered by Logic Intelligence Technologies*");
+      expect(formatted).toContain("*Connect • Build • Grow*");
+      expect(formatted).toContain("_Powered by Logic Intelligence Technologies_");
     });
 
     it("formats event RSVP alerts with pass reference and ticket counts", () => {

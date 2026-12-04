@@ -865,13 +865,13 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
           heading: "3. Ticketing Architecture, Financial Terms & Cost Reconciliation",
           clauses: [
             `3.1 Financial & Commercial Terms: ${financialTerms}`,
-            `3.2 Transparent Financial Ledger: Where ticket sales or sponsor contributions are collected, the collecting party shall maintain an auditable ledger detailing gateway charges, GST payments, and operational disbursements, reconciling balances within seven (7) business days following event conclusion.`,
+            `3.2 Transparent Financial Ledger: Where ticket sales or sponsor contributions are collected, the collecting party shall maintain an auditable ledger detailing payment-gateway charges, any applicable taxes, and operational disbursements, reconciling balances within seven (7) business days following event conclusion.`,
           ],
         },
         {
           heading: "4. Attendee Data Governance, Privacy & Cryptographic Verification",
           clauses: [
-            `4.1 Master Registry & DPDP Act Compliance: All attendee registrations, UPI payment verifications, and cryptographic QR check-in logs processed via CSC Circle remain protected under the Digital Personal Data Protection Act, 2023 (DPDP Act).`,
+            `4.1 Master Registry & DPDP Act Compliance: All attendee registrations, payment verifications, and cryptographic QR check-in logs processed via CSC Circle remain protected under the Digital Personal Data Protection Act, 2023 (DPDP Act).`,
             `4.2 Aggregate Metrics vs. Personal Data: CSC shall provide ${partnerName} with aggregate attendance demographics (attendance count, industry breakdown, founder percentage). Personal phone numbers and emails shall only be transferred if attendees have explicitly opted in during registration.`,
           ],
         },

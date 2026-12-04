@@ -6,6 +6,7 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { Button } from "@/components/ui/button";
 import { agreementsTable, type DigitalAgreementRow } from "@/lib/agreements/db";
 import { AdminAgreementActions } from "@/components/admin/agreements/admin-agreement-actions";
+import { AgreementReviewPanel } from "@/components/admin/agreements/agreement-review-panel";
 import { siteConfig } from "@/lib/content/site";
 
 export const instant = false;
@@ -63,6 +64,10 @@ export default async function AdminAgreementDetailPage({
           )}
         </div>
       </div>
+
+      {agreement.status === "draft" || agreement.status === "sent" || agreement.status === "opened" ? (
+        <AgreementReviewPanel agreement={agreement} />
+      ) : null}
 
       <div className="overflow-hidden rounded-2xl border border-brand-border bg-white shadow-xs">
         <div className="border-b border-brand-border bg-brand-cloud/60 px-4 py-2.5 text-xs font-semibold text-brand-ink">
