@@ -30,7 +30,7 @@ export class Msg91Messenger implements WhatsAppMessenger {
   private readonly authKey: string;
   private readonly integratedNumber: string;
 
-  constructor(authKey: string, integratedNumber = "917550067712") {
+  constructor(authKey: string, integratedNumber = "15558231801") {
     this.authKey = authKey;
     this.integratedNumber = integratedNumber;
   }

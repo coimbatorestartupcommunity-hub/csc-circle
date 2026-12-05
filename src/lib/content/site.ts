@@ -57,8 +57,8 @@ export const siteConfig = {
   social: {
     instagram: "https://www.instagram.com/coimbatorestartupcommunity/",
     whatsapp: "https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB",
-    whatsappAgent: "https://wa.me/917550067712?text=Hi",
-    whatsappAgentPhone: "+91 75500 67712",
+    whatsappAgent: "https://wa.me/15558231801?text=Hi",
+    whatsappAgentPhone: "+1 555-823-1801",
     linkedin: "https://www.linkedin.com/in/csc-coimbatore-startup-community-b27b0b44b?utm_source=share_via&utm_content=profile&utm_medium=member_android",
     linkedinProfile: "https://www.linkedin.com/in/csc-coimbatore-startup-community-b27b0b44b?utm_source=share_via&utm_content=profile&utm_medium=member_android",
     email: "coimbatorestartup.csc@gmail.com",

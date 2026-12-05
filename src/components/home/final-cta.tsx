@@ -44,7 +44,7 @@ export function FinalCta() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="24/7 WhatsApp Community Assistant"
-                    title="Chat with WhatsApp Assistant (+91 75500 67712)"
+                    title="Chat with WhatsApp Assistant (+1 555-823-1801)"
                     className="transition-transform hover:scale-110 active:scale-95"
                   >
                     <CircularSocialIcon network="ai_agent" size={44} />

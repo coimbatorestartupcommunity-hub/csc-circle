@@ -74,7 +74,7 @@ export function SiteFooter() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Chat with 24/7 CSC WhatsApp Assistant"
-                  title="24/7 WhatsApp Community Assistant (+91 75500 67712)"
+                  title="24/7 WhatsApp Community Assistant (+1 555-823-1801)"
                   className="inline-block transition-transform hover:scale-105 active:scale-95"
                 >
                   <CircularSocialIcon network="ai_agent" size={42} />

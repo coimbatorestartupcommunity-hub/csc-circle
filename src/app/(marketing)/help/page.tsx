@@ -39,14 +39,14 @@ interface FAQCategory {
 const faq: FAQCategory[] = [
   {
     category: "WhatsApp AI Concierge (LIT) & 5 Community Circles",
-    description: "24/7 AI hotline (+91 75500 67712), enterprise cloud routing powered by Logic Intelligence Technologies (LIT), and the 5 official community circles.",
+    description: "24/7 AI hotline (+1 555-823-1801), enterprise cloud routing powered by Logic Intelligence Technologies (LIT), and the 5 official community circles.",
     items: [
       {
-        q: "What is the official 24/7 WhatsApp Hotline (+91 75500 67712)?",
+        q: "What is the official 24/7 WhatsApp Hotline (+1 555-823-1801)?",
         a: (
           <>
             CSC Circle operates an enterprise AI hotline on{" "}
-            <strong>+91 75500 67712</strong> powered by Logic Intelligence Technologies (LIT) cloud infrastructure. It provides instant 24/7 support
+            <strong>+1 555-823-1801</strong> powered by Logic Intelligence Technologies (LIT) cloud infrastructure. It provides instant 24/7 support
             for verifying digital membership status, retrieving active event pass QR codes, finding virtual Google Meet
             links, and answering questions in both English and Tamil. You can message anytime at{" "}
             <a
@@ -55,7 +55,7 @@ const faq: FAQCategory[] = [
               rel="noopener noreferrer"
               className="font-semibold text-brand-accent underline underline-offset-2"
             >
-              wa.me/917550067712
+              wa.me/15558231801
             </a>
             .
           </>

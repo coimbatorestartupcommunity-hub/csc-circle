@@ -106,7 +106,7 @@ export default async function MaintenancePage({
     {
       name: "24/7 AI WhatsApp Concierge",
       sub: "Instant answers for community & event passes",
-      href: "https://wa.me/917550067712?text=Hi",
+      href: "https://wa.me/15558231801?text=Hi",
       icon: "/brand/social/whatsapp-agent-circle.png",
       status: "Online",
     },

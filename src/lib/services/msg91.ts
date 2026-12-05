@@ -23,7 +23,7 @@ export function getMsg91Config(): Msg91Config {
     senderId: process.env.MSG91_SENDER_ID,
     otpTemplateId: process.env.MSG91_OTP_TEMPLATE_ID,
     integratedWhatsAppNumber:
-      process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "917550067712",
+      process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "15558231801",
   };
 }
 
@@ -382,7 +382,7 @@ export async function sendMsg91WhatsAppTextMessage({
   integratedNumber,
 }: SendWhatsAppTextMessageOptions): Promise<Msg91ApiResponse> {
   const { authKey, integratedWhatsAppNumber } = getMsg91Config();
-  const activeNumber = integratedNumber || integratedWhatsAppNumber || "917550067712";
+  const activeNumber = integratedNumber || integratedWhatsAppNumber || "15558231801";
 
   if (!authKey) {
     return { success: false, message: "MSG91_AUTH_KEY is not configured" };
