@@ -131,7 +131,7 @@ export async function POST(request: Request) {
 
     // =========================================================================
     // GUARD 2: Self-Message Rejection
-    // If the sender is our own CSC Business Number (+91 7550067712), ignore.
+    // If the sender is our own CSC Business Number (+1 555-823-1801 or the earlier +91 7550067712), ignore.
     // =========================================================================
     if (CSC_BUSINESS_NUMBERS.has(cleanSender)) {
       console.log(

@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     const integratedNumber = (
       body.integratedNumber ||
       body.sender ||
-      "917550067712"
+      "15558231801"
     ).toString();
 
     const result = await routeOutboundWhatsAppWebhook({

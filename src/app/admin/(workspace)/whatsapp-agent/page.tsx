@@ -82,7 +82,7 @@ export default async function WhatsAppAgentDashboardPage() {
               <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">WhatsApp Session</p>
             </div>
             <p className="text-[11px] font-mono text-zinc-500 truncate max-w-[170px] mt-0.5">
-              +91 75500 67712
+              +1 555-823-1801
             </p>
             <span className="text-[10px] text-emerald-700 font-medium">Session: Connected</span>
           </div>

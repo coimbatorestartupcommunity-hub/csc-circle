@@ -25,7 +25,7 @@ export class Msg91WhatsAppProvider implements WhatsAppProvider {
   private authKey: string;
   private integratedNumber: string;
 
-  constructor(authKey: string, integratedNumber = "917550067712") {
+  constructor(authKey: string, integratedNumber = "15558231801") {
     this.authKey = authKey;
     this.integratedNumber = integratedNumber;
   }

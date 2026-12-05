@@ -513,7 +513,7 @@ export async function routeInboundWhatsAppMessage(
             "Neenga organizer kooda connect panna virumbura request-ah namma organizing team-ku alert pannitom.",
             "",
             "• Direct Contact: csc@logicintelligencetechnologies.in",
-            "• Phone: +91 75500 67712",
+            "• Phone: +1 555-823-1801",
             "",
             "Namma organizing team organizer ungalai seekirama reach out pannuvanga!",
             "",
@@ -525,7 +525,7 @@ export async function routeInboundWhatsAppMessage(
             "We've alerted our team that you would like to connect with an organizer.",
             "",
             "• Direct Contact: csc@logicintelligencetechnologies.in",
-            "• Phone: +91 75500 67712",
+            "• Phone: +1 555-823-1801",
             "",
             "An organizer will reach out to you shortly!",
             "",
@@ -702,7 +702,7 @@ const CSC_KNOWLEDGE_BASE_SYSTEM_PROMPT = `You are the official 24/7 AI WhatsApp 
 - Collaborations: https://csc.logicintelligencetechnologies.in/collaborations
 - Community Guidelines: https://csc.logicintelligencetechnologies.in/community-guidelines
 - Official Email: coimbatorestartupcommunity@gmail.com
-- Technical Support Email: hello@logicintelligencetechnologies.in / helpline: +91 75500 67712
+- Technical Support Email: hello@logicintelligencetechnologies.in / helpline: +1 555-823-1801
 
 ${featuredEventPromptSection()}### Language Policy & Response Formatting (Strict Rules):
 - If the user asks about the community AND guidelines, provide a concise, balanced summary including BOTH the community overview (mission/purpose) AND the WhatsApp group guidelines (allowed vs prohibited conduct & 3-stage moderation).

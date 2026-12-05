@@ -136,7 +136,7 @@ export default function PrivacyPage() {
               <div className="rounded-2xl border border-brand-border bg-brand-white p-4 shadow-xs">
                 <strong className="block text-brand-ink text-sm">Logic Intelligence Technologies (LIT) Cloud Communications</strong>
                 <p className="mt-1 text-brand-secondary">
-                  Enterprise WhatsApp Cloud infrastructure provider for hotline (+91 75500 67712), pass delivery, and automated verification dispatch.
+                  Enterprise WhatsApp Cloud infrastructure provider for hotline (+1 555-823-1801), pass delivery, and automated verification dispatch.
                 </p>
               </div>
               <div className="rounded-2xl border border-brand-border bg-brand-white p-4 shadow-xs">
