@@ -1,5 +1,13 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { routeInboundWhatsAppMessage } from "../src/lib/services/whatsapp-inbound-router";
+import { sendMsg91WhatsAppTextMessage } from "../src/lib/services/msg91";
+
+vi.mock("../src/lib/services/whatsapp-login-code", async (orig) => ({
+  ...(await orig<typeof import("../src/lib/services/whatsapp-login-code")>()),
+  handleWhatsAppLoginRequest: vi.fn().mockResolvedValue({ replyText: "code sent", sendReply: false }),
+}));
+
+const sendMock = vi.mocked(sendMsg91WhatsAppTextMessage);
 
 // Mock external network calls
 vi.mock("../src/lib/services/msg91", () => ({
@@ -116,4 +124,32 @@ describe("CSC WhatsApp Inbound Router & Community RAG Knowledge Engine", () => {
     expect(res.replyText).toContain("Group Photography & Gift Hamper Distribution");
     expect(res.replyText).not.toMatch(/[\u0B80-\u0BFF]/);
   }, 15000);
+});
+
+describe("Agent replies switch", () => {
+  const original = process.env.WHATSAPP_AGENT_REPLIES;
+  afterEach(() => {
+    if (original === undefined) delete process.env.WHATSAPP_AGENT_REPLIES;
+    else process.env.WHATSAPP_AGENT_REPLIES = original;
+    sendMock.mockClear();
+  });
+
+  it("sends nothing back for a greeting when replies are off", async () => {
+    process.env.WHATSAPP_AGENT_REPLIES = "off";
+    const res = await routeInboundWhatsAppMessage({ phone: "919342877474", text: "Hi" });
+    expect(res.command).toBe("AGENT_REPLIES_OFF");
+    expect(sendMock).not.toHaveBeenCalled();
+  });
+
+  it("still answers a LOGIN request when replies are off", async () => {
+    process.env.WHATSAPP_AGENT_REPLIES = "off";
+    const res = await routeInboundWhatsAppMessage({ phone: "919342877474", text: "LOGIN" });
+    expect(res.command).toBe("LOGIN");
+  });
+
+  it("replies normally when the switch is not set", async () => {
+    delete process.env.WHATSAPP_AGENT_REPLIES;
+    const res = await routeInboundWhatsAppMessage({ phone: "919342877474", text: "Hi" });
+    expect(res.command).not.toBe("AGENT_REPLIES_OFF");
+  });
 });
