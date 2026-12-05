@@ -8,6 +8,7 @@ import { handleWhatsAppBooking } from "@/lib/services/whatsapp-booking";
 import { detectBookingIntent } from "@/lib/services/whatsapp-booking-intent";
 import { answerFeaturedEventQuestion, featuredEventHighlight, featuredEventInvite, featuredEventPromptSection } from "@/lib/services/featured-event";
 import { isAcceptableAgentReply, containsTamilScript } from "@/lib/services/agent-language";
+import { LOGIN_COMMAND, handleWhatsAppLoginRequest } from "@/lib/services/whatsapp-login-code";
 
 export type SupportedLanguage = "en" | "tanglish";
 
@@ -70,6 +71,13 @@ export async function routeInboundWhatsAppMessage(
 
     await sendReplySafely(cleanPhone, replyText);
     return { handled: true, replyText, command: "VOICE_NOTE" };
+  }
+
+  // 1b. Login code requested from WhatsApp ("LOGIN"). Messaging us first opens the 24 hour window, so the code is always delivered.
+  if (LOGIN_COMMAND.test(cmd)) {
+    const outcome = await handleWhatsAppLoginRequest(cleanPhone);
+    if (outcome.sendReply) await sendReplySafely(cleanPhone, outcome.replyText);
+    return { handled: true, replyText: outcome.replyText, command: "LOGIN" };
   }
 
   // 2. Interactive Navigation Menu & Welcome Greetings
@@ -206,6 +214,7 @@ export async function routeInboundWhatsAppMessage(
             "• *7* or */rules* — Community & WhatsApp Group Guidelines",
             "• */menu* — Main Navigation Menu",
             "• */pulse* — Fortnightly Ecosystem Pulse",
+            "• *LOGIN* — Website login code-ah WhatsApp-la pera",
             "• */help* — Indha Guide-ah paaka",
             "",
             "💡 *Ask Me Anything:* Namma CSC community, events, membership, or leadership team pathi enna question venumnalum natural-a kekalaam!",
@@ -226,6 +235,7 @@ export async function routeInboundWhatsAppMessage(
             "• *7* or */rules* — Community & WhatsApp Group Guidelines",
             "• */menu* — Main Navigation Menu",
             "• */pulse* — Fortnightly Ecosystem Pulse",
+            "• *LOGIN* — Get your website login code on WhatsApp",
             "• */help* — Show this Commands Guide",
             "",
             "💡 *Ask Me Anything:* You can also ask natural questions about our ecosystem, events, membership, or leadership team!",

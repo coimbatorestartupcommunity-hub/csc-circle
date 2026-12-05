@@ -18,11 +18,31 @@ import { LinkEmailModal } from "@/components/auth/link-email-modal";
 import { authRequest } from "@/lib/auth/request";
 import { loginSchema, type LoginValues } from "@/lib/validations/auth";
 import { safeNext } from "@/lib/auth/redirects";
+import { siteConfig } from "@/lib/content/site";
 import { CircularSocialIcon } from "@/components/common/brand-icons";
 import {
   VerificationSuccessView,
   AnimatedOtpInput,
 } from "@/components/common/verification-success-animation";
+
+/** Opens WhatsApp with LOGIN ready to send. Messaging us first opens WhatsApp's 24 hour window, so the code always arrives. */
+const WHATSAPP_LOGIN_LINK = `${siteConfig.social.whatsappAgent.split("?")[0]}?text=LOGIN`;
+
+function WhatsAppStartedLoginHint({ className = "" }: { className?: string }) {
+  return (
+    <p className={`text-[11px] leading-relaxed text-slate-500 ${className}`}>
+      Code not arriving? Send <span className="font-semibold text-slate-800">LOGIN</span> to our WhatsApp number and we will reply with your code.{" "}
+      <a
+        href={WHATSAPP_LOGIN_LINK}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="font-semibold text-slate-900 underline underline-offset-2 hover:no-underline"
+      >
+        Message us on WhatsApp
+      </a>
+    </p>
+  );
+}
 
 export function LoginForm() {
   const [authMode, setAuthMode] = React.useState<"email" | "phone">("phone");
@@ -308,6 +328,7 @@ export function LoginForm() {
                 {sendingOtp ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}
                 Send Verification Code
               </Button>
+              {channel === "whatsapp" ? <WhatsAppStartedLoginHint className="pt-1" /> : null}
             </form>
           ) : (
             <form onSubmit={handleVerifyPhoneOtp} className="flex flex-col gap-3">
@@ -350,6 +371,7 @@ export function LoginForm() {
                     </button>
                   )}
                 </div>
+                <WhatsAppStartedLoginHint className="pt-1" />
               </div>
 
               <Button
