@@ -9,6 +9,11 @@ vi.mock("@/lib/notifications/whatsapp-outbox", () => ({
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ from: () => ({ insert: async () => ({ error: null }), select: () => ({ or: () => ({ maybeSingle: async () => ({ data: null }) }) }) }) }),
 }));
+const widgetSend = vi.fn();
+vi.mock("@/lib/auth/phone-otp-widget", () => ({
+  sendOtpViaWidget: (...a: unknown[]) => widgetSend(...a),
+  verifyOtpViaWidget: async () => false,
+}));
 vi.mock("@/lib/notifications/security-code-email", () => ({ sendSecurityCodeEmail: vi.fn() }), { });
 
 import { sendPhoneOtp } from "../src/lib/auth/phone-auth";
@@ -28,5 +33,22 @@ describe("WhatsApp login code", () => {
     enqueue.mockResolvedValue({ success: true, delivered: false });
     const res = await sendPhoneOtp({ phone: "9342877474", channel: "whatsapp" });
     expect(res.whatsappDelivered).toBe(false);
+  });
+
+  it("uses MSG91's hosted OTP first and sends nothing else when it accepts", async () => {
+    enqueue.mockClear();
+    widgetSend.mockResolvedValueOnce(true);
+    const res = await sendPhoneOtp({ phone: "9342877474", channel: "whatsapp" });
+    expect(res.whatsappDelivered).toBe(true);
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it("falls back to our own WhatsApp message when MSG91's hosted OTP is unavailable", async () => {
+    enqueue.mockClear();
+    widgetSend.mockResolvedValueOnce(false);
+    enqueue.mockResolvedValue({ success: true, delivered: true });
+    const res = await sendPhoneOtp({ phone: "9342877474", channel: "whatsapp" });
+    expect(res.whatsappDelivered).toBe(true);
+    expect(enqueue).toHaveBeenCalledTimes(1);
   });
 });
