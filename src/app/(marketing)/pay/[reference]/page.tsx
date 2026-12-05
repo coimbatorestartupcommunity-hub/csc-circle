@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { CalendarDays, CheckCircle2, Clock, Lock, MapPin, ShieldCheck, Ticket } from "lucide-react";
+import { CalendarDays, CheckCircle2, Clock, Lock, MapPin, MessageCircle, ShieldCheck, Ticket } from "lucide-react";
 import { Container } from "@/components/common/container";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { PayPageClient } from "@/components/payments/pay-page-client";
@@ -76,7 +76,22 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Notice({ icon: Icon, title, body, href, cta }: { icon: React.ElementType; title: string; body: string; href: string; cta: string }) {
+function Notice({
+  icon: Icon,
+  title,
+  body,
+  href,
+  cta,
+  secondary,
+}: {
+  icon: React.ElementType;
+  title: string;
+  body: string;
+  href: string;
+  cta: string;
+  /** Optional second button, opened in a new tab (used for "Get your pass on WhatsApp"). */
+  secondary?: { href: string; label: string; hint: string };
+}) {
   return (
     <Shell>
       <div className="flex flex-col items-center gap-3 py-4 text-center" role="status">
@@ -88,6 +103,20 @@ function Notice({ icon: Icon, title, body, href, cta }: { icon: React.ElementTyp
         <Link href={href} className="mt-1 inline-flex min-h-11 items-center rounded-xl bg-brand-ink px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-ink/90">
           {cta}
         </Link>
+        {secondary ? (
+          <>
+            <a
+              href={secondary.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-brand-border bg-white px-5 py-2.5 text-sm font-semibold text-brand-ink hover:bg-brand-cloud"
+            >
+              <MessageCircle className="size-4 text-brand-accent" aria-hidden />
+              {secondary.label}
+            </a>
+            <p className="max-w-xs text-xs leading-relaxed text-brand-secondary">{secondary.hint}</p>
+          </>
+        ) : null}
       </div>
     </Shell>
   );
@@ -126,6 +155,11 @@ export default async function PayPage({
         body="This booking is confirmed. Your QR entry pass, receipt and invoice are on their way to your email, and we will confirm on WhatsApp as well. You can also view and download your event pass from your profile on this website."
         href="/profile/events"
         cta="View and download your pass"
+        secondary={{
+          href: `${siteConfig.social.whatsappAgent.replace(/\?.*$/, "")}?text=${encodeURIComponent("PASS")}`,
+          label: "Get your pass on WhatsApp",
+          hint: "Opens WhatsApp with a ready message. Tap send and your entry pass and booking details arrive on WhatsApp.",
+        }}
       />
     );
   }
