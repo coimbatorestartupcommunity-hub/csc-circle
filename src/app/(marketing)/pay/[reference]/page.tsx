@@ -60,10 +60,11 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <section className="bg-brand-cloud py-10 sm:py-16">
       <Container className="max-w-xl">
-        <div className="overflow-hidden rounded-3xl bg-brand-white shadow-sm ring-1 ring-brand-border">
-          <div className="flex items-center justify-between border-b border-brand-border bg-brand-cloud px-5 py-3.5 sm:px-7">
-            <BrandLogo showWordmark href={null} markSize={30} priority={false} />
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-secondary">
+        <div className="pay-sheet overflow-hidden rounded-3xl bg-brand-white shadow-sm ring-1 ring-brand-border">
+          <div className="flex items-center justify-between gap-3 border-b border-brand-border bg-brand-cloud px-5 py-3.5 sm:px-7">
+            {/* The long tagline is hidden on phones (it is repeated under the card) so the header never wraps. */}
+            <BrandLogo showWordmark href={null} markSize={30} priority={false} className="min-w-0" taglineClassName="hidden sm:block" />
+            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-brand-secondary">
               <Lock className="size-3.5 text-brand-accent" aria-hidden /> Secure payment
             </span>
           </div>
@@ -287,7 +288,7 @@ export default async function PayPage({
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-white/70">Total payable</p>
           <p className="mt-0.5 text-xs text-white/70">
-            {attendees} {attendees === 1 ? "attendee" : "attendees"} \u00D7 {money(perAttendeePaise)}
+            {attendees} {attendees === 1 ? "attendee" : "attendees"} × {money(perAttendeePaise)} per attendee
           </p>
         </div>
         <p className="text-3xl font-extrabold tracking-tight">{money(totalPaise)}</p>
