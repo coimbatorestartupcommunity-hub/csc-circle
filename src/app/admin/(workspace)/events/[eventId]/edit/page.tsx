@@ -42,6 +42,10 @@ export default async function EditEventPage({
     capacity: row?.capacity != null ? String(row.capacity) : rawSettings.capacity ? String(rawSettings.capacity) : undefined,
     completed: row?.registration_state === "completed" || Boolean(rawSettings.completed) || Boolean(e?.isCompleted),
     timeTba: Boolean(rawSettings.timeTba),
+    // Show the saved deadline as its India date, so saving the form keeps it instead of clearing it.
+    registrationDeadline: row?.registration_deadline
+      ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(row.registration_deadline))
+      : (rawSettings.registrationDeadline as string | undefined)?.slice(0, 10),
     status: (row?.status ?? rawSettings.status ?? (e?.status === "published" ? "published" : "draft")) as "draft" | "published",
     date: row?.starts_at ? row.starts_at.slice(0, 10) : rawSettings.date,
     startTime: row?.starts_at ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(row.starts_at)) : rawSettings.startTime,

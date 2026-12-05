@@ -159,6 +159,18 @@ export function EventDetailsPanel({
             </div>
           </div>
         </div>
+      ) : event.registrationState === "closed" ? (
+        <div className="border-t border-brand-border pt-6">
+          <div className="flex flex-col gap-1 rounded-2xl bg-brand-white p-5 ring-1 ring-brand-border sm:p-6">
+            <span className="inline-flex w-fit rounded-full bg-brand-cloud px-3 py-1 text-xs font-semibold text-brand-secondary">
+              Registration closed
+            </span>
+            <h4 className="text-lg font-bold text-brand-ink">Registration for this event is closed</h4>
+            <p className="text-sm text-brand-secondary">
+              We are no longer accepting new registrations. If you have already registered, your entry pass is still valid. Please bring it to the venue for check-in.
+            </p>
+          </div>
+        </div>
       ) : (
         <div className="border-t border-brand-border pt-6">
           <div className="mb-4">
