@@ -85,6 +85,10 @@ function mapEvent(r: Row): EventRecord {
     onlineInfo: typeof (r.settings as Record<string, unknown> | null)?.onlineInfo === "string" ? (r.settings as Record<string, string>).onlineInfo : undefined,
     format: (r.format as EventRecord["format"]) ?? "offline",
     featured: !!r.featured,
+    allowWaitlist: (r.settings as Record<string, unknown> | null)?.allowWaitlist === true,
+    specialInstructions: typeof (r.settings as Record<string, unknown> | null)?.specialInstructions === "string" && ((r.settings as Record<string, string>).specialInstructions).trim()
+      ? (r.settings as Record<string, string>).specialInstructions.trim().slice(0, 500)
+      : undefined,
     isTestEvent: Boolean((r.settings as Record<string, unknown> | null)?.is_test_event || (r.settings as Record<string, unknown> | null)?.isTestEvent),
     testRunId: typeof (r.settings as Record<string, unknown> | null)?.test_run_id === "string" ? ((r.settings as Record<string, unknown> | null)?.test_run_id as string) : undefined,
   };

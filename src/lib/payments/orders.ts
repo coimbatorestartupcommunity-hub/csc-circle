@@ -112,6 +112,11 @@ export interface CreateOrderParams {
   existingGuestToken?: string;
   /** Defaults to the legacy direct-UPI flow. */
   gateway?: "upi_direct" | "cashfree";
+  /**
+   * Set only by the order route after it has verified a waitlist payment link for this event and email.
+   * It lets that one invited person book after registration has closed.
+   */
+  waitlistInviteEventId?: string;
   /** Order lifetime override (e.g. 24h for WhatsApp payment links). */
   expiresInMinutes?: number;
 }
@@ -304,12 +309,15 @@ export async function createPaymentOrder(
   }
 
   const now = Date.now();
+  // A verified waitlist payment link bypasses the closed registration window, but never a completed or past event.
+  const invitedFromWaitlist =
+    params.waitlistInviteEventId === event.id && ["open", "closed", "full"].includes(String(event.registration_state));
   if (
     event.status !== "published" ||
     event.admission !== "paid" ||
-    event.registration_state !== "open" ||
+    (!invitedFromWaitlist && event.registration_state !== "open") ||
     Date.parse(event.starts_at) <= now ||
-    (event.registration_deadline && Date.parse(event.registration_deadline) <= now)
+    (!invitedFromWaitlist && event.registration_deadline && Date.parse(event.registration_deadline) <= now)
   ) {
     return { ok: false as const, error: "Registration is not open for this event.", status: 409 };
   }
