@@ -64,7 +64,7 @@ export function MemberVisualAnalytics({
       label: "WhatsApp Mobile Verified",
       score: isPhoneVerified ? 100 : 0,
       isComplete: isPhoneVerified,
-      note: isPhoneVerified ? "Verified (+91 75500...)" : "Pending WhatsApp OTP",
+      note: isPhoneVerified ? "Verified" : "Pending WhatsApp OTP",
     },
     {
       label: "Email ID Multi-Channel",

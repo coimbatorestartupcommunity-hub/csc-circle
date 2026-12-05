@@ -77,7 +77,7 @@ export function LiveVerificationTool() {
               <Input
                 id="test-phone"
                 type="tel"
-                placeholder="75500 67712"
+                placeholder="98765 43210"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 className="pl-11 h-10 text-sm"

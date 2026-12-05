@@ -9,7 +9,7 @@ dotenv.config({ path: ".env.local" });
 const BASE_URL = "https://csc.logicintelligencetechnologies.in";
 const SUPPORT_EMAIL = "coimbatorestartupcommunity@gmail.com";
 const MSG91_AUTHKEY = process.env.MSG91_AUTHKEY || process.env.MSG91_AUTH_KEY || "593367AEcZQeKeoF5c6b05eb92P1";
-const SENDER_WHATSAPP_NUMBER = "917550067712";
+const SENDER_WHATSAPP_NUMBER = "15558231801";
 
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST || "smtp.gmail.com",
@@ -361,7 +361,7 @@ async function main() {
         checklistItems: [
           "Instant WhatsApp Event RSVPs & QR Pass delivery",
           "Coimbatore Startup Community Membership ID Card",
-          "24/7 Multi-Lingual WhatsApp Concierge (+91 75500 67712)",
+          "24/7 Multi-Lingual WhatsApp Concierge (+1 555-823-1801)",
           "Priority entry to CSC Founder Mixers & Ecosystem cohorts",
         ],
         buttonText: "View Verified Profile & ID Card →",
@@ -394,7 +394,7 @@ async function main() {
         "• 🎫 Instant WhatsApp Event Passes & RSVPs",
         "• 🪪 Coimbatore Startup Community Membership ID Card",
         "• ⚡ Priority Community Networking & Founder Hub Alerts",
-        "• 🤖 24/7 Multi-Lingual WhatsApp Concierge (+91 75500 67712)",
+        "• 🤖 24/7 Multi-Lingual WhatsApp Concierge (+1 555-823-1801)",
         "",
         `👉 *View your verified profile & ID card:*`,
         `${BASE_URL}/profile`,
