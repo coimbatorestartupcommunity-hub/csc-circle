@@ -6,11 +6,12 @@ import { CheckCircle2, Loader2, Ticket } from "lucide-react";
 import { PaidRegistrationForm } from "@/components/events/paid-registration-form";
 import { getPaidRegistrationPresentation, type PaidRegistrationDisplayState } from "@/lib/events/registration-presentation";
 import type { EventRecord } from "@/types";
+import type { WaitlistInvite } from "@/components/events/closed-registration";
 import { checkInNotice } from "@/lib/events/registration-copy";
 
 type StatusResult = { ok: true; authenticated: boolean; registered: boolean; state?: PaidRegistrationDisplayState; passHref?: string };
 
-export function PaidEventRegistration({ event }: { event: EventRecord }) {
+export function PaidEventRegistration({ event, waitlistInvite }: { event: EventRecord; waitlistInvite?: WaitlistInvite }) {
   const [result, setResult] = React.useState<StatusResult | null>(null);
   const [failed, setFailed] = React.useState(false);
   const [localRegistered, setLocalRegistered] = React.useState<{ reference?: string; passHref?: string } | null>(null);
@@ -87,5 +88,5 @@ export function PaidEventRegistration({ event }: { event: EventRecord }) {
     </section>;
   }
 
-  return <PaidRegistrationForm event={event} isAuthenticated={result?.authenticated ?? false} />;
+  return <PaidRegistrationForm event={event} isAuthenticated={result?.authenticated ?? false} waitlistInvite={waitlistInvite} />;
 }

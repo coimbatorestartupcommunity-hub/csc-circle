@@ -22,6 +22,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { PaymentDeepLinks } from "@/lib/payments/orders";
 import type { EventRecord } from "@/types";
+import type { WaitlistInvite } from "@/components/events/closed-registration";
 import { checkInNotice, isOnlineEvent, registrationCopy } from "@/lib/events/registration-copy";
 import { z } from "zod";
 
@@ -29,7 +30,7 @@ type Values = z.input<typeof paidRegistrationSchema>;
 const selectClass =
   "h-10 w-full rounded-lg border border-input bg-brand-white px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
-export function PaidRegistrationForm({ event, isAuthenticated = false }: { event: EventRecord; isAuthenticated?: boolean }) {
+export function PaidRegistrationForm({ event, isAuthenticated = false, waitlistInvite }: { event: EventRecord; isAuthenticated?: boolean; waitlistInvite?: WaitlistInvite }) {
   const router = useRouter();
   const [saving, setSaving] = React.useState(false);
   const isFree = event.admission === "free" || (event.pricePerAttendee ?? 0) <= 0;
@@ -60,6 +61,8 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
     defaultValues: {
       eventId: event.id,
       attendeeCount: 1,
+      // A waitlist payment link pre-fills the person it was sent to.
+      ...(waitlistInvite ? { fullName: waitlistInvite.fullName, email: waitlistInvite.email, whatsapp: waitlistInvite.whatsapp, organization: waitlistInvite.organization || undefined } : {}),
       totalAmountPaid: event.pricePerAttendee ?? 0,
       consentContact: "true",
       consentPaymentTerms: undefined,
@@ -413,6 +416,7 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
             guestVerificationId: usableVerification ? guestVerificationId : null,
             guestEmailVerificationToken: usableVerification ? guestVerificationToken : null,
           }),
+          ...(waitlistInvite ? { waitlistInviteToken: waitlistInvite.token } : {}),
         }),
       });
 
