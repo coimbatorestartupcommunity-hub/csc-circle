@@ -74,6 +74,10 @@ describe("hosted payment page", () => {
     expect(html).toContain("Startup Founder");
     expect(html).toContain("Building a B2B payments tool");
     expect(html).toContain("Total payable");
+    // The price line reads in plain words and never shows a raw escape such as "\u00D7".
+    expect(html).toContain("1 attendee");
+    expect(html).toContain("per attendee");
+    expect(html).not.toMatch(/\\u00[0-9a-f]{2}/i);
     expect(html).toContain("\u20B9799");
     expect(html).toContain("Continue to pay");
   });
