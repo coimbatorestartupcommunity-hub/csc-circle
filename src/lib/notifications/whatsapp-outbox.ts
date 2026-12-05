@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import {
   sendMsg91WhatsAppTextMessage,
   sendMsg91WhatsAppTemplate,
+  SELF_RECIPIENT_CODE,
 } from "@/lib/services/msg91";
 
 export const SYSTEM_NOTIFICATION_CONTACT_ID = "00000000-0000-0000-0000-000000000000";
@@ -211,6 +212,8 @@ export async function enqueueWhatsAppNotification(
         await admin
           .from("whatsapp_message_outbox")
           .update({
+            // A message to the sending number itself can never be delivered: close it instead of leaving it pending.
+            ...(sendRes.code === SELF_RECIPIENT_CODE ? { status: "cancelled" } : {}),
             last_error_message: sendRes.message || "Gateway dispatch failed",
             last_error_code: String(sendRes.code || "DISPATCH_FAILED"),
           })

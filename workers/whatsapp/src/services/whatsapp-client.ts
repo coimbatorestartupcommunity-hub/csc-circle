@@ -22,6 +22,15 @@ export interface WhatsAppClientOptions {
   timeoutMs?: number;
 }
 
+/** WhatsApp cannot deliver a message from a number to itself (Meta error 100), so such a send is never attempted. */
+function isSameNumber(a: string, b: string): boolean {
+  const norm = (v: string) => {
+    const d = v.replace(/\D/g, "");
+    return d.length === 10 ? `91${d}` : d;
+  };
+  return norm(a).length >= 10 && norm(a) === norm(b);
+}
+
 export interface WhatsAppMessenger {
   sendTextMessage(chatId: string, text: string): Promise<WhatsAppSendTextResult>;
 }
@@ -38,6 +47,15 @@ export class Msg91Messenger implements WhatsAppMessenger {
   async sendTextMessage(chatId: string, text: string): Promise<WhatsAppSendTextResult> {
     const cleanRecipient = chatId.split("@")[0].replace(/\D/g, "");
     const formattedRecipient = cleanRecipient.length === 10 ? `91${cleanRecipient}` : cleanRecipient;
+
+    if (isSameNumber(formattedRecipient, this.integratedNumber)) {
+      return {
+        success: false,
+        errorCategory: "permanent",
+        errorCode: "SELF_RECIPIENT",
+        errorMessage: "Recipient is the sending number itself, so nothing was sent.",
+      };
+    }
 
     const payload = {
       integrated_number: this.integratedNumber,
