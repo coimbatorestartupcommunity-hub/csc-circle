@@ -4,9 +4,23 @@ import * as React from "react";
 import { Copy, Loader2, Lock, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-/** Razorpay's own full-page payment screen. The customer is redirected there; nothing opens as a pop-up. */
+/** Fallback only: Razorpay's older hosted form, used if the current checkout script cannot load. */
 const RAZORPAY_HOSTED_CHECKOUT =
   "https://api.razorpay.com/v1/checkout/embedded";
+const RAZORPAY_CHECKOUT_SCRIPT = "https://checkout.razorpay.com/v1/checkout.js";
+
+interface RazorpayCheckoutInstance {
+  open: () => void;
+}
+type RazorpayConstructor = new (
+  options: Record<string, unknown>,
+) => RazorpayCheckoutInstance;
+
+declare global {
+  interface Window {
+    Razorpay?: RazorpayConstructor;
+  }
+}
 
 type Surface = "server" | "in-app" | "desktop" | "mobile-browser";
 
@@ -113,6 +127,46 @@ export function PayPageClient({
   const [redirecting, setRedirecting] = React.useState(false);
   const amount = `₹${totalRupees.toLocaleString("en-IN")}`;
 
+  // Razorpay's current checkout is what shows the GPay / PhonePe / Paytm app buttons and the UPI QR code.
+  // The older hosted form below only offers "enter your UPI ID", which many banks reject. Load the script
+  // as soon as the page opens so it is ready before the customer taps the button.
+  React.useEffect(() => {
+    if (
+      window.Razorpay ||
+      document.querySelector(`script[src="${RAZORPAY_CHECKOUT_SCRIPT}"]`)
+    )
+      return;
+    const script = document.createElement("script");
+    script.src = RAZORPAY_CHECKOUT_SCRIPT;
+    script.async = true;
+    document.body.appendChild(script);
+  }, []);
+
+  function openCurrentCheckout(event: React.FormEvent<HTMLFormElement>) {
+    const Razorpay = window.Razorpay;
+    // Script blocked or not loaded yet: let the form submit to Razorpay's hosted page instead of failing.
+    if (!Razorpay) {
+      setRedirecting(true);
+      return;
+    }
+    event.preventDefault();
+    setRedirecting(true);
+    new Razorpay({
+      key: checkout.keyId,
+      order_id: checkout.orderId,
+      name: checkout.businessName,
+      description: description.slice(0, 255),
+      image: checkout.logoUrl,
+      prefill: checkout.prefill,
+      notes: { order_reference: checkout.orderReference },
+      theme: { color: checkout.themeColor },
+      // The result is sent to our server, which re-checks it with Razorpay before confirming anything.
+      redirect: true,
+      callback_url: checkout.callbackUrl,
+      modal: { ondismiss: () => setRedirecting(false) },
+    }).open();
+  }
+
   const fields: [string, string][] = [
     ["key_id", checkout.keyId],
     ["order_id", checkout.orderId],
@@ -134,8 +188,8 @@ export function PayPageClient({
       <form
         method="POST"
         action={RAZORPAY_HOSTED_CHECKOUT}
-        // Lock the button once the browser starts moving, so a double tap cannot submit twice.
-        onSubmit={() => setRedirecting(true)}
+        // Lock the button while Razorpay opens, so a double tap cannot start two payments.
+        onSubmit={openCurrentCheckout}
       >
         {fields.map(([name, value]) => (
           <input key={name} type="hidden" name={name} value={value} />
@@ -151,7 +205,7 @@ export function PayPageClient({
             <Lock className="size-4" aria-hidden />
           )}
           {redirecting
-            ? "Taking you to the payment page…"
+            ? "Opening secure payment…"
             : `Continue to pay ${amount}`}
         </Button>
       </form>
