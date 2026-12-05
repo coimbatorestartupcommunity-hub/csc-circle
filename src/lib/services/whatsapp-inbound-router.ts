@@ -47,6 +47,12 @@ export interface InboundRouterResult {
   command?: string;
 }
 
+/** True unless WHATSAPP_AGENT_REPLIES is set to off / false / 0 (case-insensitive). */
+export function areAgentRepliesEnabled(): boolean {
+  const flag = (process.env.WHATSAPP_AGENT_REPLIES ?? "").trim().toLowerCase();
+  return !["off", "false", "0", "disabled"].includes(flag);
+}
+
 export async function routeInboundWhatsAppMessage(
   input: InboundRouterInput
 ): Promise<InboundRouterResult> {
@@ -56,6 +62,12 @@ export async function routeInboundWhatsAppMessage(
   const cmd = trimmed.replace(/^[/#!]\s*/, "").trim();
   const lower = cmd.toLowerCase();
   const lang = detectLanguage(trimmed || cmd);
+
+  // 0. Automatic replies can be switched off (WHATSAPP_AGENT_REPLIES=off), for example while the line has no prepaid
+  // balance. Nothing is sent back, but a "LOGIN" request still gets its code because the person asked for it.
+  if (!areAgentRepliesEnabled() && !LOGIN_COMMAND.test(cmd)) {
+    return { handled: true, replyText: "", command: "AGENT_REPLIES_OFF" };
+  }
 
   // 1. Voice Note / Audio polite refusal (Zero token spend, no Whisper)
   if (input.isAudio) {
