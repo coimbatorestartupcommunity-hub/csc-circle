@@ -16,7 +16,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ord
   const db = admin as unknown as { from: (t: string) => any };
   const { data: order } = await db
     .from("event_payment_orders")
-    .select("order_reference,event_id,full_name,email,attendee_count,amount_paise,status,razorpay_payment_id,razorpay_payment_method,razorpay_captured_at,matched_at")
+    .select("order_reference,event_id,full_name,email,attendee_count,amount_paise,status,cashfree_payment_id,cashfree_payment_method,cashfree_captured_at,razorpay_payment_id,razorpay_payment_method,razorpay_captured_at,matched_at")
     .eq("order_reference", orderReference)
     .maybeSingle();
   if (!order) return authResponse({ error: "Order not found." }, 404);
@@ -34,9 +34,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ord
     payerEmail: order.email,
     attendeeCount: order.attendee_count,
     amountPaise: Number(order.amount_paise),
-    paymentMethod: order.razorpay_payment_method ?? null,
-    razorpayPaymentId: order.razorpay_payment_id ?? null,
-    paidAt: order.razorpay_captured_at ?? order.matched_at ?? null,
+    paymentMethod: order.cashfree_payment_method ?? order.razorpay_payment_method ?? null,
+    gatewayPaymentId: order.cashfree_payment_id ?? order.razorpay_payment_id ?? null,
+    paidAt: order.cashfree_captured_at ?? order.razorpay_captured_at ?? order.matched_at ?? null,
   });
   return new Response(Buffer.from(pdf), {
     headers: {

@@ -4,21 +4,19 @@ import * as React from "react";
 import { Copy, Loader2, Lock, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-/** Fallback only: Razorpay's older hosted form, used if the current checkout script cannot load. */
-const RAZORPAY_HOSTED_CHECKOUT =
-  "https://api.razorpay.com/v1/checkout/embedded";
-const RAZORPAY_CHECKOUT_SCRIPT = "https://checkout.razorpay.com/v1/checkout.js";
+const CASHFREE_SCRIPT = "https://sdk.cashfree.com/js/v3/cashfree.js";
 
-interface RazorpayCheckoutInstance {
-  open: () => void;
+interface CashfreeInstance {
+  checkout: (options: {
+    paymentSessionId: string;
+    redirectTarget?: "_self" | "_blank" | "_top" | "_parent" | "_modal";
+  }) => Promise<{ error?: { message?: string } } | void>;
 }
-type RazorpayConstructor = new (
-  options: Record<string, unknown>,
-) => RazorpayCheckoutInstance;
+type CashfreeFactory = (config: { mode: "sandbox" | "production" }) => CashfreeInstance;
 
 declare global {
   interface Window {
-    Razorpay?: RazorpayConstructor;
+    Cashfree?: CashfreeFactory;
   }
 }
 
@@ -101,113 +99,101 @@ function PaymentSurfaceNotice() {
 }
 
 export interface HostedCheckout {
-  keyId: string;
-  orderId: string;
-  /** Absolute URL Razorpay sends the customer to after the attempt. Verified on the server. */
-  callbackUrl: string;
-  /** Absolute URL for "back"/cancel on Razorpay's page. */
-  cancelUrl: string;
-  businessName: string;
-  logoUrl: string;
-  themeColor: string;
-  prefill: { name: string; email: string; contact: string };
+  /** Cashfree checkout session for this order, created on the server. */
+  paymentSessionId: string;
+  mode: "sandbox" | "production";
   orderReference: string;
 }
 
-/** "Continue to pay" on the /pay review page: a plain form that moves the browser to Razorpay's payment page. */
+/** Waits for Cashfree.js, which is requested as soon as the page opens. */
+function loadCashfree(): Promise<CashfreeFactory | null> {
+  return new Promise((resolve) => {
+    if (window.Cashfree) return resolve(window.Cashfree);
+    let script = document.querySelector<HTMLScriptElement>(`script[src="${CASHFREE_SCRIPT}"]`);
+    if (!script) {
+      script = document.createElement("script");
+      script.src = CASHFREE_SCRIPT;
+      script.async = true;
+      document.body.appendChild(script);
+    }
+    const done = () => resolve(window.Cashfree ?? null);
+    script.addEventListener("load", done, { once: true });
+    script.addEventListener("error", () => resolve(null), { once: true });
+    // A script that finished loading before the listeners were attached.
+    if (window.Cashfree) done();
+  });
+}
+
+/**
+ * "Continue to pay" on the /pay review page. It moves this same browser tab to Cashfree's own payment
+ * page (no pop-up), which shows UPI apps, cards, netbanking and wallets. Cashfree then sends the
+ * customer back to our server, which re-checks the payment before confirming anything.
+ */
 export function PayPageClient({
   checkout,
-  description,
   totalRupees,
 }: {
   checkout: HostedCheckout;
-  description: string;
+  description?: string;
   totalRupees: number;
 }) {
   const [redirecting, setRedirecting] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
   const amount = `₹${totalRupees.toLocaleString("en-IN")}`;
 
-  // Razorpay's current checkout is what shows the GPay / PhonePe / Paytm app buttons and the UPI QR code.
-  // The older hosted form below only offers "enter your UPI ID", which many banks reject. Load the script
-  // as soon as the page opens so it is ready before the customer taps the button.
+  // Start loading Cashfree.js when the page opens so it is ready before the customer taps the button.
   React.useEffect(() => {
-    if (
-      window.Razorpay ||
-      document.querySelector(`script[src="${RAZORPAY_CHECKOUT_SCRIPT}"]`)
-    )
-      return;
-    const script = document.createElement("script");
-    script.src = RAZORPAY_CHECKOUT_SCRIPT;
-    script.async = true;
-    document.body.appendChild(script);
+    void loadCashfree();
   }, []);
 
-  function openCurrentCheckout(event: React.FormEvent<HTMLFormElement>) {
-    const Razorpay = window.Razorpay;
-    // Script blocked or not loaded yet: let the form submit to Razorpay's hosted page instead of failing.
-    if (!Razorpay) {
-      setRedirecting(true);
+  async function continueToPay(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (redirecting) return;
+    setError(null);
+    setRedirecting(true);
+    const Cashfree = await loadCashfree();
+    if (!Cashfree) {
+      setRedirecting(false);
+      setError("The secure payment page could not be loaded. Check your connection and try again.");
       return;
     }
-    event.preventDefault();
-    setRedirecting(true);
-    new Razorpay({
-      key: checkout.keyId,
-      order_id: checkout.orderId,
-      name: checkout.businessName,
-      description: description.slice(0, 255),
-      image: checkout.logoUrl,
-      prefill: checkout.prefill,
-      notes: { order_reference: checkout.orderReference },
-      theme: { color: checkout.themeColor },
-      // The result is sent to our server, which re-checks it with Razorpay before confirming anything.
-      redirect: true,
-      callback_url: checkout.callbackUrl,
-      modal: { ondismiss: () => setRedirecting(false) },
-    }).open();
+    try {
+      const result = await Cashfree({ mode: checkout.mode }).checkout({
+        paymentSessionId: checkout.paymentSessionId,
+        redirectTarget: "_self",
+      });
+      // On success the browser leaves this page. Only a refusal comes back here.
+      if (result && result.error) {
+        setRedirecting(false);
+        setError(result.error.message || "We could not open the payment page. Please try again.");
+      }
+    } catch {
+      setRedirecting(false);
+      setError("We could not open the payment page. Please try again.");
+    }
   }
-
-  const fields: [string, string][] = [
-    ["key_id", checkout.keyId],
-    ["order_id", checkout.orderId],
-    ["name", checkout.businessName],
-    ["description", description.slice(0, 255)],
-    ["image", checkout.logoUrl],
-    ["prefill[name]", checkout.prefill.name],
-    ["prefill[email]", checkout.prefill.email],
-    ["prefill[contact]", checkout.prefill.contact],
-    ["notes[order_reference]", checkout.orderReference],
-    ["theme[color]", checkout.themeColor],
-    ["callback_url", checkout.callbackUrl],
-    ["cancel_url", checkout.cancelUrl],
-  ];
 
   return (
     <>
       <PaymentSurfaceNotice />
-      <form
-        method="POST"
-        action={RAZORPAY_HOSTED_CHECKOUT}
-        // Lock the button while Razorpay opens, so a double tap cannot start two payments.
-        onSubmit={openCurrentCheckout}
-      >
-        {fields.map(([name, value]) => (
-          <input key={name} type="hidden" name={name} value={value} />
-        ))}
+      <form onSubmit={continueToPay}>
         <Button
           type="submit"
           disabled={redirecting}
-          className="h-12 w-full gap-2 rounded-xl bg-brand-accent text-sm font-semibold text-white shadow-sm transition hover:bg-brand-accent/90 focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2"
+          className="h-12 w-full gap-2 rounded-xl bg-brand-accent text-sm font-semibold text-white shadow-sm transition hover:bg-brand-accent/90 focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 disabled:opacity-80"
         >
           {redirecting ? (
             <Loader2 className="size-4 animate-spin" aria-hidden />
           ) : (
             <Lock className="size-4" aria-hidden />
           )}
-          {redirecting
-            ? "Opening secure payment…"
-            : `Continue to pay ${amount}`}
+          {redirecting ? "Opening secure payment…" : `Continue to pay ${amount}`}
         </Button>
+        {error ? (
+          <p role="alert" className="mt-2 text-center text-xs font-medium text-red-700">
+            {error}
+          </p>
+        ) : null}
       </form>
     </>
   );

@@ -4,7 +4,6 @@ const SECRET = "s".repeat(40);
 const admin = { error: null as null | { message: string } };
 
 vi.mock("server-only", () => ({}));
-vi.mock("razorpay", () => ({ default: class {} }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ from: () => ({ select: () => ({ limit: async () => ({ error: admin.error }) }) }) }),
 }));
@@ -17,9 +16,8 @@ describe("health endpoint", () => {
   beforeEach(() => {
     admin.error = null;
     process.env.CRON_SECRET = SECRET;
-    process.env.RAZORPAY_KEY_ID = "rzp_live_x";
-    process.env.RAZORPAY_KEY_SECRET = "k";
-    process.env.RAZORPAY_WEBHOOK_SECRET = "w";
+    process.env.CASHFREE_APP_ID = "app_id";
+    process.env.CASHFREE_SECRET_KEY = "k";
     process.env.MSG91_AUTH_KEY = "m";
   });
 

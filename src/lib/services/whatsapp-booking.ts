@@ -1,8 +1,8 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createPaymentOrder } from "@/lib/payments/orders";
-import { attachRazorpayOrder } from "@/lib/payments/razorpay-orders";
-import { formatINR, isRazorpayConfigured } from "@/lib/payments/razorpay";
+import { ensureCashfreeCheckout } from "@/lib/payments/cashfree-orders";
+import { formatINR, isCashfreeConfigured } from "@/lib/payments/cashfree";
 import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
 import { FEATURED_EVENT, featuredEventInvite, isFeaturedEventActive, type AgentLanguage } from "@/lib/services/featured-event";
 import { mentionsFeaturedEvent, parseGuestDetails } from "@/lib/services/whatsapp-booking-intent";
@@ -52,7 +52,7 @@ export async function findMemberByWhatsApp(
  * WhatsApp-native booking (live path: /api/webhooks/msg91 -> whatsapp-inbound-router).
  *   BOOK            -> numbered list of upcoming events
  *   BOOK 2          -> summary + price + terms; asks the member to confirm
- *   BOOK 2 CONFIRM  -> creates a Razorpay-gated order and replies with a payment link
+ *   BOOK 2 CONFIRM  -> creates a Cashfree-gated order and replies with a payment link
  *
  *   BOOK 2 CONFIRM <name>, <email> -> same, for people who are not CSC members yet (guest checkout)
  *
@@ -60,7 +60,7 @@ export async function findMemberByWhatsApp(
  * whatsapp-booking-intent.ts. The reply language is English or Tanglish.
  *
  * The explicit CONFIRM reply is the attendee's acceptance of the payment terms.
- * Nothing is marked paid here: Razorpay's webhook / the verify route settle the
+ * Nothing is marked paid here: Cashfree's webhook / the return page settle the
  * order through the audited fulfilment RPC, which issues the registration.
  * Members (membership claim matched by WhatsApp number) are booked with their saved name and email;
  * guests give their name and email in the CONFIRM message, and the entry pass and receipt are emailed there.
@@ -141,7 +141,7 @@ export async function handleWhatsAppBooking(
     );
   }
 
-  if (!isRazorpayConfigured()) {
+  if (!isCashfreeConfigured()) {
     return `Booking over WhatsApp isn't available right now. Please book here: ${eventUrl}`;
   }
 
@@ -172,7 +172,7 @@ export async function handleWhatsAppBooking(
     consentContact: true,
     consentPaymentTerms: true,
     userId: member?.userId,
-    gateway: "razorpay",
+    gateway: "cashfree",
     expiresInMinutes: 24 * 60,
   });
   if (!created.ok) {
@@ -180,8 +180,8 @@ export async function handleWhatsAppBooking(
   }
 
   try {
-    // The person pays on our own branded page (/pay/<reference>), which opens the secure payment window.
-    await attachRazorpayOrder(admin, created.order);
+    // The person pays on our own branded page (/pay/<reference>), which then opens the secure Cashfree payment page.
+    await ensureCashfreeCheckout(admin, created.order);
     const payUrl = `${SITE}/pay/${created.order.order_reference}`;
     return (
       `✅ *${ta ? "Ungal booking ready" : "Your booking is ready"} — ${event.title}*\n\n` +

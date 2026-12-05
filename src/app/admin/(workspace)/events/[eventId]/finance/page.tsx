@@ -55,7 +55,7 @@ export default async function EventFinancePage({ params }: { params: Promise<{ e
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           ["Collected", formatRupees(s.collectedPaise), s.refundedPaise > 0 ? `after ${formatRupees(s.refundedPaise)} refunds` : "ticket receipts"],
-          ["Razorpay fees", formatRupees(s.gatewayFeePaise), finance.feesComplete ? "fee plus tax on fee" : "incomplete"],
+          ["Gateway fees", formatRupees(s.gatewayFeePaise), finance.feesComplete ? "fee plus tax on fee" : "incomplete"],
           ["Expenses", formatRupees(s.expensesPaise), `${finance.expenses.length} item(s)`],
           ["Net to share", formatRupees(s.netPaise), "split three ways equally"],
         ].map(([label, value, hint]) => (

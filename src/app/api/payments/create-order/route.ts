@@ -12,8 +12,8 @@ import {
 } from "@/lib/payments/orders";
 import { validateGuestEmailVerification } from "@/lib/payments/guest-email-verification";
 import { getSubsystemMaintenanceConfig } from "@/lib/services/system-settings";
-import { getRazorpayKeyId, isRazorpayConfigured } from "@/lib/payments/razorpay";
-import { attachRazorpayOrder } from "@/lib/payments/razorpay-orders";
+import { isCashfreeConfigured } from "@/lib/payments/cashfree";
+import { ensureCashfreeCheckout } from "@/lib/payments/cashfree-orders";
 
 const createOrderSchema = z.object({
   eventId: z.string().uuid("Invalid event identifier."),
@@ -67,7 +67,7 @@ const createOrderSchema = z.object({
   guestVerificationId: z.string().uuid().optional(),
   guestVerificationToken: z.string().min(32).max(128).optional(),
   guestEmailVerificationToken: z.string().min(32).max(128).optional(),
-  gateway: z.enum(["upi_direct", "razorpay"]).default("upi_direct"),
+  gateway: z.enum(["upi_direct", "cashfree"]).default("upi_direct"),
 });
 
 export async function POST(request: NextRequest) {
@@ -265,7 +265,7 @@ export async function POST(request: NextRequest) {
         : `Group Attendees:\n${attendeeDetailsText}`;
     }
 
-    if (parsed.data.gateway === "razorpay" && !isRazorpayConfigured()) {
+    if (parsed.data.gateway === "cashfree" && !isCashfreeConfigured()) {
       return NextResponse.json(
         { ok: false, error: "Online card/UPI checkout is not available right now." },
         { status: 503, headers: { "Cache-Control": "no-store" } }
@@ -303,20 +303,18 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Razorpay: bind a Razorpay order to ours (reuse it if this is a resumed order).
-    let razorpay: { keyId: string; orderId: string; amount: number; currency: string } | undefined;
-    if (parsed.data.gateway === "razorpay") {
+    // Cashfree: bind a Cashfree order to ours (a resumed order reuses the one it already has).
+    let cashfree: { orderId: string; amount: number; currency: string } | undefined;
+    if (parsed.data.gateway === "cashfree") {
       try {
-        const existingRzpId = (result.order as { razorpay_order_id?: string | null }).razorpay_order_id;
-        const rzpOrderId = existingRzpId ?? (await attachRazorpayOrder(admin, result.order)).id;
-        razorpay = {
-          keyId: getRazorpayKeyId(),
-          orderId: rzpOrderId,
+        await ensureCashfreeCheckout(admin, result.order);
+        cashfree = {
+          orderId: result.order.order_reference,
           amount: Number(result.order.amount_paise),
           currency: "INR",
         };
       } catch (err) {
-        console.error("[razorpay] order creation failed:", err);
+        console.error("[cashfree] order creation failed:", err);
         await admin.from("event_payment_orders").update({ status: "cancelled" }).eq("id", result.order.id);
         return NextResponse.json(
           { ok: false, error: "Could not start online checkout. Please try again." },
@@ -328,7 +326,7 @@ export async function POST(request: NextRequest) {
     const response = NextResponse.json(
       {
         ok: true,
-        razorpay,
+        cashfree,
         order: {
           id: result.order.id,
           orderReference: result.order.order_reference,

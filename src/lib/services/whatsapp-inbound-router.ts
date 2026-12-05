@@ -137,7 +137,7 @@ export async function routeInboundWhatsAppMessage(
             "   Next offline founder meetups & masterclasses details.",
             "",
             "🎟️ *Book & Pay for an Event* (Reply: *BOOK*)",
-            "   Get a secure Razorpay payment link right here on WhatsApp.",
+            "   Get a secure payment link right here on WhatsApp.",
             "",
             "2️⃣ *Digital ID & Event Passes* (Reply: *2* or */pass*)",
             "   Unga verified membership card & QR door entry pass.",
@@ -172,7 +172,7 @@ export async function routeInboundWhatsAppMessage(
             "   Explore upcoming offline founder meetups & masterclasses.",
             "",
             "🎟️ *Book & Pay for an Event* (Reply: *BOOK*)",
-            "   Get a secure Razorpay payment link right here on WhatsApp.",
+            "   Get a secure payment link right here on WhatsApp.",
             "",
             "2️⃣ *Digital ID & Event Passes* (Reply: *2* or */pass*)",
             "   Retrieve your official membership card & QR door entry pass.",
@@ -327,7 +327,7 @@ export async function routeInboundWhatsAppMessage(
     return { handled: true, replyText, command: "EVENTS" };
   }
 
-  // 5b. WhatsApp-native booking: BOOK / REGISTER [n] [CONFIRM] -> Razorpay payment link
+  // 5b. WhatsApp-native booking: BOOK / REGISTER [n] [CONFIRM] -> secure payment link
   if (/^(book|register)(\s|$)/i.test(cmd)) {
     const replyText = await handleWhatsAppBooking(cleanPhone, cmd, { lang: lang === "tanglish" ? "tanglish" : "en" });
     await sendReplySafely(cleanPhone, replyText);

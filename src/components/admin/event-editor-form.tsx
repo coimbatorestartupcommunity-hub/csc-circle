@@ -71,10 +71,10 @@ export function EventEditorForm({
   const coverInput = React.useRef<HTMLInputElement>(null);
   const values = useWatch({ control }) as Partial<EventEditorValues>;
 
-  const isRazorpay = values.paymentGateway === "razorpay";
+  const isCashfree = values.paymentGateway === "cashfree";
 
   React.useEffect(() => {
-    if (values.admission === "paid" && !isRazorpay) {
+    if (values.admission === "paid" && !isCashfree) {
       if (!values.upiPayeeName) {
         setValue("upiPayeeName", "VIKASH S", { shouldDirty: true });
       }
@@ -88,7 +88,7 @@ export function EventEditorForm({
         setValue("registrationMode", "paid_upi", { shouldDirty: true });
       }
     }
-  }, [values.admission, isRazorpay, values.upiPayeeName, values.upiVpa, values.upiQrPath, values.registrationMode, setValue]);
+  }, [values.admission, isCashfree, values.upiPayeeName, values.upiVpa, values.upiQrPath, values.registrationMode, setValue]);
   const coverImagePreview = values.coverImage?.startsWith("event-covers/")
     ? coverPreview || (eventId ? `/api/admin/events/cover?event=${eventId}` : "")
     : values.coverImage || undefined;
@@ -379,7 +379,7 @@ export function EventEditorForm({
                       setValue("pricePerAttendee", "0");
                       setValue("registrationMode", "rsvp");
                     } else {
-                      setValue("registrationMode", getValues("paymentGateway") === "razorpay" ? "rsvp" : "paid_upi");
+                      setValue("registrationMode", getValues("paymentGateway") === "cashfree" ? "rsvp" : "paid_upi");
                       setValue("currency", "INR");
                     }
                   },
@@ -442,28 +442,28 @@ export function EventEditorForm({
                   id="e-gateway"
                   className={selectClass}
                   {...register("paymentGateway", {
-                    onChange: (e) => setValue("registrationMode", e.target.value === "razorpay" ? "rsvp" : "paid_upi", { shouldDirty: true }),
+                    onChange: (e) => setValue("registrationMode", e.target.value === "cashfree" ? "rsvp" : "paid_upi", { shouldDirty: true }),
                   })}
                 >
                   <option value="upi">Manual UPI QR</option>
-                  <option value="razorpay">Razorpay checkout (UPI, cards, netbanking, wallets)</option>
+                  <option value="cashfree">Online checkout (UPI, cards, netbanking, wallets)</option>
                 </select>
               </Field>
 
-              {isRazorpay ? (
+              {isCashfree ? (
                 <div className="rounded-xl border border-brand-border bg-brand-cloud p-4">
                   <div className="flex items-center gap-2 text-sm font-semibold text-brand-ink">
                     <CheckCircle2 className="size-4 text-brand-accent" />
-                    <span>Razorpay checkout active</span>
+                    <span>Online checkout active</span>
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-brand-secondary">
-                    Attendees pay on the event page through Razorpay. Payment is verified server-side before the QR entry pass is issued. No UPI ID or QR is needed.
+                    Attendees pay on a secure payment page. Payment is verified server-side before the QR entry pass is issued. No UPI ID or QR is needed.
                   </p>
                 </div>
               ) : null}
 
               {/* Automated Dynamic UPI QR Section */}
-              {!isRazorpay ? (
+              {!isCashfree ? (
               <>
               <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-4 ring-1 ring-teal-300/40">
                 <div className="flex items-center gap-2 font-semibold text-teal-950 text-sm">

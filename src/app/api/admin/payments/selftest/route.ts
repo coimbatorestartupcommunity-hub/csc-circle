@@ -2,7 +2,7 @@ import { getAdminContext, can } from "@/lib/admin/gate";
 import { authResponse, isSafeOrigin } from "@/lib/auth/http";
 import { distributedRateLimit, clientIp } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { runCheckoutSelfTest } from "@/lib/payments/razorpay";
+import { runCheckoutSelfTest } from "@/lib/payments/cashfree";
 
 /**
  * Admin-only checkout self-test. Creates and reads back an unpaid 1 rupee order with the live keys

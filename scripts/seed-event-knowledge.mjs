@@ -40,7 +40,7 @@ const docs = [
     title: "Women Entrepreneurs Networking Meet: ticket price, food and how to register",
     slug: "women-entrepreneurs-networking-meet-tickets",
     content:
-      "Entry fee: Rs 799 per attendee, food included. Pay online through Razorpay (UPI, cards, netbanking, wallets) on the event page; the QR entry pass is emailed after payment and is scanned at check-in. " +
+      "Entry fee: Rs 799 per attendee, food included. Pay online through our secure checkout (UPI, cards, netbanking, wallets) on the event page; the QR entry pass is emailed after payment and is scanned at check-in. " +
       `Register at ${URL_}, or book by chatting with this WhatsApp agent (see the how-to-register document). ` +
       "No GST is charged; receipts are issued through Logic Intelligence Technologies (Udyam registered).",
   },
@@ -51,7 +51,7 @@ const docs = [
     content:
       `Two ways to register. 1) Website: open ${URL_}, fill in the details and pay online. ` +
       "2) WhatsApp chat: message this number in plain words, for example 'I want to register for the women's networking event'. The agent shows the event, the fee and the payment terms. " +
-      "CSC members reply BOOK 2 CONFIRM (the number in the list may differ; use the number shown) and receive a secure Razorpay payment link valid for 24 hours. " +
+      "CSC members reply BOOK 2 CONFIRM (the number in the list may differ; use the number shown) and receive a secure payment link valid for 24 hours. " +
       "People who are not members reply with their name and email, for example: BOOK 2 CONFIRM Priya Sharma, priya@example.com. The agent then sends the payment link, and the entry pass and receipt are emailed to that address. " +
       "Replying CONFIRM means the person accepts the event registration and payment terms at https://csc.logicintelligencetechnologies.in/terms. " +
       "Each booking is for one attendee; for several attendees, use the website form or book once per attendee.",
@@ -61,7 +61,7 @@ const docs = [
     title: "Women Entrepreneurs Networking Meet: payment help",
     slug: "women-entrepreneurs-networking-meet-payment-help",
     content:
-      "Payments are processed by Razorpay (UPI, debit and credit cards, netbanking, wallets). Payment is confirmed automatically after Razorpay verifies it; the person does not need to send a screenshot. " +
+      "Payments are processed through the Logic Intelligence Technologies platform checkout (UPI, debit and credit cards, netbanking, wallets). Payment is confirmed automatically once it is verified; the person does not need to send a screenshot. " +
       "After a successful payment, the registration is confirmed, a QR entry pass and receipt are emailed, and a confirmation message is sent on WhatsApp. " +
       "If money was deducted but no confirmation arrives within 30 minutes, ask the person to check the spam folder, then write to coimbatorestartupcommunity@gmail.com with the payment reference and the name used for booking. A human will resolve it. " +
       "If a payment failed, the person can try again with the same link while it is valid, or book again on the website. A bank debit for a failed payment is reversed by the bank, usually within 5 to 7 working days. " +

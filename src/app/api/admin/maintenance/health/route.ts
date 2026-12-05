@@ -3,11 +3,13 @@ import { getAdminContext, can } from "@/lib/admin/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getRedisClient, withRedisTimeout, isRedisConfigured } from "@/lib/redis/client";
 import { getWhatsAppLockConfig } from "@/lib/services/system-settings";
+import { getAllCircuitBreakers } from "@/lib/circuit-breaker";
+import { getCashfreeMode, isCashfreeConfigured, isWebhookSecretConfigured } from "@/lib/payments/cashfree";
 
 export interface ServiceHealthMetric {
   id: string;
   name: string;
-  category: "database" | "cache" | "email" | "worker" | "whatsapp";
+  category: "database" | "cache" | "email" | "worker" | "whatsapp" | "payments";
   status: "healthy" | "degraded" | "paused" | "unavailable";
   latencyMs: number | null;
   message: string;
@@ -182,46 +184,54 @@ export async function GET() {
     checkedAt: now,
   });
 
-  // 4. IMAP Bank Reconciliation Worker
-  const imapStatus: "healthy" | "paused" = "healthy";
-  let lastSyncTime = "Standby (Automated Cron)";
-  let lastSyncStatus = "standby";
-  let lastSyncCount = 0;
+  // 4. Online checkout (Cashfree). Reads real state only: keys present, circuit breaker, and the webhook inbox.
+  // It never calls Cashfree here; the "Run checkout self-test" button on the Payments page does that on demand.
+  const checkoutConfigured = isCashfreeConfigured();
+  const checkoutWebhookReady = isWebhookSecretConfigured();
+  const checkoutCircuit = getAllCircuitBreakers().cashfree?.state ?? "CLOSED";
+  let lastWebhookAt: string | null = null;
+  let stuckWebhooks = 0;
   try {
-    const admin = createAdminClient();
-    const { data: recData } = await admin
-      .from("payment_worker_state")
-      .select("last_sync_status, last_sync_started_at, last_sync_completed_at, last_sync_matched_count, mailbox_name, last_error")
-      .eq("id", "primary")
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db = createAdminClient() as unknown as { from: (t: string) => any };
+    const { data: last } = await db
+      .from("cashfree_webhook_events")
+      .select("created_at")
+      .order("created_at", { ascending: false })
+      .limit(1)
       .maybeSingle();
-
-    if (recData) {
-      lastSyncStatus = recData.last_sync_status || "standby";
-      lastSyncCount = recData.last_sync_matched_count || 0;
-      if (recData.last_sync_completed_at) {
-        lastSyncTime = new Date(recData.last_sync_completed_at).toLocaleTimeString("en-IN", {
-          timeZone: "Asia/Kolkata",
-          hour: "2-digit",
-          minute: "2-digit",
-          day: "numeric",
-          month: "short",
-        });
-      }
-    }
-  } catch {}
-
+    lastWebhookAt = (last as { created_at?: string } | null)?.created_at ?? null;
+    // Notifications that were received but not completed. Ones for orders that are not ours are expected and not counted.
+    const { count } = await db
+      .from("cashfree_webhook_events")
+      .select("id", { count: "exact", head: true })
+      .eq("processed", false)
+      .or("error_message.is.null,error_message.neq.no matching CSC order");
+    stuckWebhooks = count ?? 0;
+  } catch {
+    // The table is read-only context; a read failure must not hide the rest of the report.
+  }
+  const checkoutOk = checkoutConfigured && checkoutWebhookReady && checkoutCircuit !== "OPEN";
   results.push({
-    id: "imap",
-    name: "IMAP UTR Bank Reconciliation Worker",
-    category: "worker",
-    status: imapStatus,
-    latencyMs: 18,
-    message: "Bank statement inbox polling & reconciliation active",
+    id: "payments",
+    name: "Online Checkout (Cashfree)",
+    category: "payments",
+    status: checkoutOk && stuckWebhooks === 0 ? "healthy" : "degraded",
+    latencyMs: null,
+    message: !checkoutConfigured
+      ? "Payment keys are not set in this environment"
+      : !checkoutWebhookReady
+        ? "Payment secret key is missing, so payment notifications cannot be verified"
+        : checkoutCircuit === "OPEN"
+          ? "Payment provider is not responding; new payments are paused automatically and will resume by themselves"
+          : stuckWebhooks > 0
+            ? `${stuckWebhooks} payment notification(s) were received but not completed; open Payments to review`
+            : "Keys present; every payment is re-checked with Cashfree before a pass is issued",
     details: {
-      mailbox: "INBOX",
-      workerStatus: lastSyncStatus,
-      lastSync: lastSyncTime,
-      matchedPayments: lastSyncCount,
+      mode: checkoutConfigured ? (getCashfreeMode() === "production" ? "Live" : "Test") : null,
+      circuit: checkoutCircuit,
+      lastPaymentNotification: lastWebhookAt,
+      notificationsNeedingReview: stuckWebhooks,
     },
     checkedAt: now,
   });
@@ -246,7 +256,7 @@ export async function GET() {
   });
 
   // 6. Logic Intelligence Technologies (LIT) Cloud Communications API
-  const msg91AuthKey = process.env.MSG91_AUTHKEY || process.env.MSG91_AUTH_KEY || "593367AEcZQeKeoF5c6b05eb92P1";
+  const msg91AuthKey = process.env.MSG91_AUTHKEY || process.env.MSG91_AUTH_KEY || "";
   const hasMsg91 = Boolean(msg91AuthKey && msg91AuthKey.length >= 10);
   results.push({
     id: "msg91",
@@ -258,7 +268,7 @@ export async function GET() {
       ? "Logic Intelligence Technologies (LIT) Cloud API credentials verified & ready for WhatsApp Business dispatch"
       : "Cloud Gateway AuthKey pending configuration",
     details: {
-      authkey: msg91AuthKey ? `${msg91AuthKey.slice(0, 6)}...` : "Missing",
+      authkey: hasMsg91 ? "Configured" : "Missing",
       senderNumber: process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "+15558231801",
       features: "SendOTP, VerifyOTP, WhatsApp Business Webhooks",
       inboundReceiver: "Active (/api/webhooks/msg91)",
