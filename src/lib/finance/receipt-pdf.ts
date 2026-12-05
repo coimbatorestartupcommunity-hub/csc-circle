@@ -8,8 +8,8 @@ import type { ReceiptInput } from "@/lib/finance/event-report";
  * Payer receipt and payer invoice.
  *
  * Both follow the supplied reference documents exactly: US Letter, Inter, a thick black bar across the top,
- * black type on white, hairline rules and a grey footer rule. Only the logo (top right, now the CSC Circle seal)
- * and the wording are ours. Every coordinate below is measured from the reference files.
+ * black type on white, hairline rules and a grey footer rule. Only the logo (top right, the Logic Intelligence
+ * Technologies logo, because they issue these documents as the technical partner) and the wording are ours. Every coordinate below is measured from the reference files.
  */
 
 const W = 612;
@@ -39,8 +39,12 @@ async function buildBillingDocument(kind: Kind, r: ReceiptInput): Promise<Uint8A
   const { doc, fonts } = await newPdf("inter");
   const page = doc.addPage([W, H]);
   const c = new Canvas(page, H);
-  const logo = await embedLogo(doc, true);
-  const { regular, medium, strong } = fonts;
+  // Issued by Logic Intelligence Technologies (technical partner), so its logo sits top right, in greyscale like the rest.
+  const logo = await embedLogo(doc, true, 400, "lit-logo.png");
+  // One step heavier than the reference so the black text reads thicker: body uses the Medium weight, labels SemiBold.
+  const { medium: bodyFont, strong } = fonts;
+  const regular = bodyFont;
+  const medium = strong;
   const ink = { color: BLACK };
 
   const nums = documentNumbers(r.orderReference);
@@ -52,7 +56,8 @@ async function buildBillingDocument(kind: Kind, r: ReceiptInput): Promise<Uint8A
   // Top bar, title and logo
   c.rect(0, 0, W, 4, { fill: BLACK });
   c.text(kind === "receipt" ? "Receipt" : "Invoice", LEFT, 48, { font: strong, size: 18, ...ink });
-  if (logo) c.image(logo, 541.5, 30, 40.5, 40.5);
+  // Slightly larger than the reference mark so the Logic Intelligence lettering stays readable; right edge unchanged.
+  if (logo) c.image(logo, 528, 24, 54, 54);
 
   // Reference block
   const metaX = 104.2;
@@ -114,12 +119,7 @@ async function buildBillingDocument(kind: Kind, r: ReceiptInput): Promise<Uint8A
   itemLines.forEach((line, i) => c.text(line, LEFT, 342.8 + i * 13.4, { font: regular, size: 9, ...ink }));
   c.textRight(String(qty), cols.qty, 342.8, { font: regular, size: 9, ...ink });
   c.textRight(inr(unitPaise), cols.unit, 342.8, { font: regular, size: 9, ...ink });
-  // "0%" with a small [1] footnote mark, ending at the column edge
-  const mark = "[1]";
-  const markW = widthOf(mark, regular, 5.4);
-  const taxX = cols.tax - markW - widthOf("0%", regular, 9);
-  c.text("0%", taxX, 342.8, { font: regular, size: 9, ...ink });
-  c.text(mark, cols.tax - markW, 337.5, { font: regular, size: 5.4, ...ink });
+  c.textRight("0%", cols.tax, 342.8, { font: regular, size: 9, ...ink });
   c.textRight(total, cols.amount, 342.8, { font: regular, size: 9, ...ink });
 
   // Totals
@@ -144,7 +144,6 @@ async function buildBillingDocument(kind: Kind, r: ReceiptInput): Promise<Uint8A
     c.textRight(value, RIGHT, ty, { font, size: 9, ...ink });
     ty += 14.25;
   }
-  let footnoteY = ty + 29;
 
   // Payment history (receipt only)
   if (kind === "receipt") {
@@ -164,10 +163,7 @@ async function buildBillingDocument(kind: Kind, r: ReceiptInput): Promise<Uint8A
     c.text(longDate(r.paidAt ?? new Date()), 321, row, { font: regular, size: 9, ...ink });
     c.textRight(total, 454.5, row, { font: regular, size: 9, ...ink });
     c.textRight(nums.receipt, RIGHT, row, { font: regular, size: 9, ...ink });
-    footnoteY = row + 41;
   }
-
-  c.text("[1] Not registered under GST (MSME / Udyam registered). No GST is charged on this document.", LEFT, footnoteY, { font: regular, size: 7.5, ...ink });
 
   // Footer
   c.rect(LEFT, 731.2, RIGHT - LEFT, 0.8, { fill: HAIRLINE });
