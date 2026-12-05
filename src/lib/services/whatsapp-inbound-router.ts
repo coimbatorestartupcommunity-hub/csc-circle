@@ -98,29 +98,16 @@ export async function routeInboundWhatsAppMessage(
     cmd.split(/\s+/).length <= 3;
   const isMenu = /^(menu|start|options|select)$/i.test(cmd) || lower === "0";
 
+  // 2a. Whatever the first message is (not only "Hi"), a new contact is welcomed first, then their message is answered.
+  if (!isGreeting && !isMenu && (await isFirstContact(cleanPhone))) {
+    await sendReplySafely(cleanPhone, buildWelcomeText(lang));
+    await new Promise((r) => setTimeout(r, 600));
+  }
+
   if (isGreeting || isMenu) {
     // If it's a greeting ("hi", "hello", "hey", etc.), send the warm Welcome Message FIRST
     if (isGreeting) {
-      const welcomeText =
-        lang === "tanglish"
-          ? [
-              "👋 *Coimbatore Startup Community-ku Anbana Varaverpu!*",
-              "",
-              "Vanakkam! Kovaiyin leading founder & builder network-aana *CSC Circle*-ku ungalai anbodu varaverkirom 🚀",
-              "",
-              "Co-founders-ah meet panna, upcoming offline meetups therinjukka, digital membership pass eduka, illa namma core leadership team kooda ideas share panna — ungalukku help panna naanga 24/7 ready!",
-              "",
-              CSC_WHATSAPP_FOOTER,
-            ].join("\n")
-          : [
-              "👋 *Welcome to Coimbatore Startup Community!*",
-              "",
-              "Hi there! Welcome to *CSC Circle*, Coimbatore's premier founder & builder network 🚀",
-              "",
-              "We are thrilled to have you here. Whether you're connecting with local co-founders, discovering upcoming meetups, retrieving your digital membership pass, or sharing ideas with our core leadership team — we're here to assist you 24/7.",
-              "",
-              CSC_WHATSAPP_FOOTER,
-            ].join("\n");
+      const welcomeText = buildWelcomeText(lang);
 
       await sendReplySafely(cleanPhone, welcomeText);
       // Wait 600ms so MSG91 & WhatsApp strictly deliver Message 1 (Welcome) before Message 2 (Menu)
@@ -628,6 +615,47 @@ export async function routeInboundWhatsAppMessage(
   const finalReply = formatForWhatsApp(`${formattedAiReply}\n\n${CSC_WHATSAPP_FOOTER}`);
   await sendReplySafely(cleanPhone, finalReply);
   return { handled: true, replyText: finalReply, command: "AI_REPLY" };
+}
+
+function buildWelcomeText(lang: "tanglish" | "en"): string {
+  return (
+    lang === "tanglish"
+      ? [
+          "👋 *Coimbatore Startup Community-ku Anbana Varaverpu!*",
+          "",
+          "Vanakkam! Kovaiyin leading founder & builder network-aana *CSC Circle*-ku ungalai anbodu varaverkirom 🚀",
+          "",
+          "Co-founders-ah meet panna, upcoming offline meetups therinjukka, digital membership pass eduka, illa namma core leadership team kooda ideas share panna — ungalukku help panna naanga 24/7 ready!",
+          "",
+          CSC_WHATSAPP_FOOTER,
+        ].join("\n")
+      : [
+          "👋 *Welcome to Coimbatore Startup Community!*",
+          "",
+          "Hi there! Welcome to *CSC Circle*, Coimbatore's premier founder & builder network 🚀",
+          "",
+          "We are thrilled to have you here. Whether you're connecting with local co-founders, discovering upcoming meetups, retrieving your digital membership pass, or sharing ideas with our core leadership team — we're here to assist you 24/7.",
+          "",
+          CSC_WHATSAPP_FOOTER,
+        ].join("\n")
+  );
+}
+
+/** True when this number has never received an agent reply from us, so the very first message gets a welcome. */
+async function isFirstContact(phone: string): Promise<boolean> {
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin
+      .from("whatsapp_message_outbox")
+      .select("id")
+      .eq("recipient_phone", phone)
+      .eq("message_type", "inbound_ai_reply")
+      .limit(1);
+    if (error || !Array.isArray(data)) return false;
+    return data.length === 0;
+  } catch {
+    return false;
+  }
 }
 
 async function sendReplySafely(phone: string, text: string): Promise<void> {

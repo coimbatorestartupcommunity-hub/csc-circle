@@ -1,6 +1,7 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { routeInboundWhatsAppMessage } from "../src/lib/services/whatsapp-inbound-router";
 import { sendMsg91WhatsAppTextMessage } from "../src/lib/services/msg91";
+import { createAdminClient } from "../src/lib/supabase/admin";
 
 vi.mock("../src/lib/services/whatsapp-login-code", async (orig) => ({
   ...(await orig<typeof import("../src/lib/services/whatsapp-login-code")>()),
@@ -151,5 +152,35 @@ describe("Agent replies switch", () => {
     delete process.env.WHATSAPP_AGENT_REPLIES;
     const res = await routeInboundWhatsAppMessage({ phone: "919342877474", text: "Hi" });
     expect(res.command).not.toBe("AGENT_REPLIES_OFF");
+  });
+});
+
+describe("Welcome for a first message", () => {
+  function clientWithPriorReplies(rows: unknown[]) {
+    const chain: Record<string, unknown> = {};
+    chain.select = () => chain;
+    chain.eq = () => chain;
+    chain.limit = () => Promise.resolve({ data: rows, error: null });
+    chain.insert = () => Promise.resolve({ data: null, error: null });
+    return { from: () => chain } as unknown as ReturnType<typeof createAdminClient>;
+  }
+
+  afterEach(() => {
+    sendMock.mockClear();
+  });
+
+  it("welcomes a brand new number even when the first message is not a greeting", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(clientWithPriorReplies([]));
+    await routeInboundWhatsAppMessage({ phone: "919000000001", text: "agenda" });
+    const texts = sendMock.mock.calls.map((c) => String(c[0].text));
+    expect(texts[0]).toMatch(/Welcome to Coimbatore Startup Community/);
+    expect(texts.length).toBeGreaterThan(1);
+  });
+
+  it("does not repeat the welcome for a number we have already replied to", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(clientWithPriorReplies([{ id: "x" }]));
+    await routeInboundWhatsAppMessage({ phone: "919000000002", text: "agenda" });
+    const texts = sendMock.mock.calls.map((c) => String(c[0].text));
+    expect(texts.some((t) => /Welcome to Coimbatore Startup Community/.test(t))).toBe(false);
   });
 });
