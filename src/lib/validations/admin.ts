@@ -60,8 +60,8 @@ export const eventEditorSchema = z.object({
   currency: z.string().trim().min(1).max(8),
   paymentInstructions: z.string().trim().max(500).optional(),
   registrationMode: z.enum(["rsvp", "paid_upi"]),
-  // Online checkout provider for paid events. "razorpay" events never use the manual UPI flow.
-  paymentGateway: z.enum(["upi", "razorpay"]).optional(),
+  // Online checkout provider for paid events. "cashfree" events never use the manual UPI flow.
+  paymentGateway: z.enum(["upi", "cashfree"]).optional(),
   pricePerAttendee: z.string().trim().optional(),
   maxAttendeesPerRegistration: z.coerce.number().int().min(1).max(10),
   upiVpa: z.string().trim().max(120).optional(),
@@ -73,7 +73,7 @@ export const eventEditorSchema = z.object({
   completed: z.boolean().optional(),
 }).transform((event) => {
   const isPaid = event.admission === "paid";
-  const isRazorpay = isPaid && event.paymentGateway === "razorpay";
+  const isCashfree = isPaid && event.paymentGateway === "cashfree";
   const parsedPrice = isPaid
     ? (event.pricePerAttendee?.trim() || event.price?.trim() || "1")
     : "0";
@@ -83,12 +83,12 @@ export const eventEditorSchema = z.object({
     price: parsedPrice,
     pricePerAttendee: parsedPrice,
     currency: "INR",
-    // Razorpay events keep registration_mode "rsvp" (the Razorpay order route only needs admission = paid).
-    registrationMode: isPaid && !isRazorpay ? ("paid_upi" as const) : ("rsvp" as const),
-    paymentGateway: isRazorpay ? ("razorpay" as const) : ("upi" as const),
-    upiQrPath: isPaid && !isRazorpay ? (event.upiQrPath?.trim() || "") : "",
-    upiPayeeName: isPaid && !isRazorpay ? (event.upiPayeeName?.trim() || "") : "",
-    upiVpa: isPaid && !isRazorpay ? (event.upiVpa?.trim() || "") : "",
+    // Cashfree events keep registration_mode "rsvp" (the Cashfree order route only needs admission = paid).
+    registrationMode: isPaid && !isCashfree ? ("paid_upi" as const) : ("rsvp" as const),
+    paymentGateway: isCashfree ? ("cashfree" as const) : ("upi" as const),
+    upiQrPath: isPaid && !isCashfree ? (event.upiQrPath?.trim() || "") : "",
+    upiPayeeName: isPaid && !isCashfree ? (event.upiPayeeName?.trim() || "") : "",
+    upiVpa: isPaid && !isCashfree ? (event.upiVpa?.trim() || "") : "",
     paymentInstructions: isPaid ? (event.paymentInstructions?.trim() || "") : "",
     paymentNote: isPaid ? (event.paymentNote?.trim() || "") : "",
     ...(event.format === "online"
@@ -108,10 +108,10 @@ export const eventEditorSchema = z.object({
       message: "Add the online meeting or calendar link before publishing.",
     });
   }
-  if (event.paymentGateway === "razorpay") {
+  if (event.paymentGateway === "cashfree") {
     const price = Number(event.pricePerAttendee);
     if (!Number.isFinite(price) || price <= 0) {
-      ctx.addIssue({ code: "custom", path: ["pricePerAttendee"], message: "Razorpay checkout requires a positive price per attendee." });
+      ctx.addIssue({ code: "custom", path: ["pricePerAttendee"], message: "Online checkout requires a positive price per attendee." });
     }
   }
   if (event.registrationMode === "paid_upi") {

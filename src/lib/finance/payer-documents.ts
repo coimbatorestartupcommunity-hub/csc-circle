@@ -24,7 +24,7 @@ export async function buildPayerAttachments(admin: SupabaseClient<never>, paidRe
     const db = admin as unknown as LooseClient;
     const { data: order } = await db
       .from("event_payment_orders")
-      .select("order_reference,event_id,full_name,email,whatsapp,organization,attendee_count,amount_paise,status,razorpay_payment_id,razorpay_payment_method,razorpay_captured_at,matched_at")
+      .select("order_reference,event_id,full_name,email,whatsapp,organization,attendee_count,amount_paise,status,cashfree_payment_id,cashfree_payment_method,cashfree_captured_at,razorpay_payment_id,razorpay_payment_method,razorpay_captured_at,matched_at")
       .eq("paid_registration_id", paidRegistrationId)
       .in("status", ["verified", "reconciled"])
       .order("created_at", { ascending: false })
@@ -45,9 +45,9 @@ export async function buildPayerAttachments(admin: SupabaseClient<never>, paidRe
       payerOrganization: (order.organization as string | null) ?? null,
       attendeeCount: Number(order.attendee_count),
       amountPaise: Number(order.amount_paise),
-      paymentMethod: (order.razorpay_payment_method as string | null) ?? null,
-      razorpayPaymentId: (order.razorpay_payment_id as string | null) ?? null,
-      paidAt: ((order.razorpay_captured_at ?? order.matched_at) as string | null) ?? null,
+      paymentMethod: ((order.cashfree_payment_method ?? order.razorpay_payment_method) as string | null) ?? null,
+      gatewayPaymentId: ((order.cashfree_payment_id ?? order.razorpay_payment_id) as string | null) ?? null,
+      paidAt: ((order.cashfree_captured_at ?? order.razorpay_captured_at ?? order.matched_at) as string | null) ?? null,
     };
     const [receipt, invoice] = await Promise.all([buildReceiptPdf(input), buildInvoicePdf(input)]);
     const suffix = input.orderReference.replace(/^CSC-ORD-/, "");

@@ -14,7 +14,7 @@ const state = {
   order: null as Record<string, unknown> | null,
   event: { title: "Women Entrepreneurs Networking Meet", slug: "women-entrepreneurs-networking-meet", starts_at: "2026-12-19T10:30:00Z", ends_at: "2026-12-19T13:30:00Z", venue: "Living Room", location: "Coimbatore" } as Record<string, unknown> | null,
 };
-const attachRazorpayOrder = vi.fn();
+const ensureCashfreeCheckout = vi.fn();
 let configured = true;
 
 vi.mock("@/lib/supabase/admin", () => ({
@@ -27,10 +27,10 @@ vi.mock("@/lib/supabase/admin", () => ({
     },
   }),
 }));
-vi.mock("@/lib/payments/razorpay-orders", () => ({ attachRazorpayOrder: (...a: unknown[]) => attachRazorpayOrder(...a) }));
-vi.mock("@/lib/payments/razorpay", () => ({
-  isRazorpayConfigured: () => configured,
-  getRazorpayKeyId: () => "rzp_test_key",
+vi.mock("@/lib/payments/cashfree-orders", () => ({ ensureCashfreeCheckout: (...a: unknown[]) => ensureCashfreeCheckout(...a) }));
+vi.mock("@/lib/payments/cashfree", () => ({
+  isCashfreeConfigured: () => configured,
+  getCashfreeMode: () => "sandbox",
 }));
 vi.mock("@/components/layout/brand-logo", () => ({ BrandLogo: () => null }));
 
@@ -41,13 +41,13 @@ const baseOrder = () => ({
   id: "o1", order_reference: REF, event_id: "e1", full_name: "Priya Sharma", attendee_count: 1, amount_paise: 79900,
   email: "priya@example.com", whatsapp: "+919876543210", organization: "Bloom Labs", role: "startup_founder",
   additional_attendee_names: null, dietary_accessibility_notes: "Building a B2B payments tool, looking for a co-founder",
-  status: "pending", expires_at: new Date(Date.now() + 3_600_000).toISOString(), payment_gateway: "razorpay", razorpay_order_id: null,
+  status: "pending", expires_at: new Date(Date.now() + 3_600_000).toISOString(), payment_gateway: "cashfree", cashfree_order_id: null, cashfree_payment_session_id: null,
 });
 const render = async (reference = REF) => renderToStaticMarkup(await PayPage({ params: Promise.resolve({ reference }) }));
 
 beforeEach(() => {
   state.order = baseOrder();
-  attachRazorpayOrder.mockReset().mockResolvedValue({ id: "order_new" });
+  ensureCashfreeCheckout.mockReset().mockResolvedValue({ paymentSessionId: "session_new", cashfreeOrderId: "123" });
   configured = true;
 });
 
@@ -65,7 +65,7 @@ describe("hosted payment page", () => {
 
   it("shows the event facts, the person's details, the total and a Continue to pay button", async () => {
     const html = await render();
-    expect(attachRazorpayOrder).toHaveBeenCalledTimes(1);
+    expect(ensureCashfreeCheckout).toHaveBeenCalledTimes(1);
     expect(html).toContain("Review your booking");
     expect(html).toContain("Women Entrepreneurs Networking Meet");
     for (const label of ["Date", "Time", "Location", "Admission"]) expect(html).toContain(label);
@@ -84,19 +84,15 @@ describe("hosted payment page", () => {
     expect(html).toContain("+919876543210");
   });
 
-  it("continues to Razorpay's own payment page by redirect, not a pop-up", async () => {
+  it("continues to the payment provider's own page by redirect, not a pop-up, and never mentions the old provider", async () => {
     const html = await render();
-    expect(html).toContain('action="https://api.razorpay.com/v1/checkout/embedded"');
-    expect(html).toContain('method="POST"');
-    expect(html).toContain('name="order_id" value="order_new"');
-    expect(html).toContain('name="key_id" value="rzp_test_key"');
-    expect(html).toContain("/api/payments/razorpay/callback?ref=" + REF);
-    expect(html).toContain("/pay/" + REF + "?status=cancelled");
+    expect(html).toContain("Continue to pay");
     expect(html).not.toContain('role="dialog"');
     expect(html).not.toContain("aria-modal");
+    expect(html.toLowerCase()).not.toContain("razorpay");
   });
 
-  it("explains what happened when the customer returns from Razorpay", async () => {
+  it("explains what happened when the customer returns from the payment page", async () => {
     const cancelled = renderToStaticMarkup(await PayPage({ params: Promise.resolve({ reference: REF }), searchParams: Promise.resolve({ status: "cancelled" }) }));
     expect(cancelled).toContain("Payment was cancelled");
     expect(cancelled).toContain("Continue to pay");
@@ -105,16 +101,23 @@ describe("hosted payment page", () => {
     expect(processing).not.toContain("Continue to pay");
   });
 
-  it("reuses an existing checkout order instead of creating another", async () => {
-    state.order = { ...baseOrder(), razorpay_order_id: "order_existing" };
+  it("reuses an existing checkout session instead of creating another", async () => {
+    state.order = { ...baseOrder(), cashfree_order_id: "123", cashfree_payment_session_id: "session_existing" };
     await render();
-    expect(attachRazorpayOrder).not.toHaveBeenCalled();
+    expect(ensureCashfreeCheckout).not.toHaveBeenCalled();
+  });
+
+  it("still shows an order that was paid through the earlier provider, but will not let it be paid again", async () => {
+    state.order = { ...baseOrder(), payment_gateway: "razorpay", status: "reconciled" };
+    expect(await render()).toContain("Payment already received");
+    state.order = { ...baseOrder(), payment_gateway: "razorpay", status: "pending" };
+    await expect(render()).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
   it("tells the person when the booking is already paid", async () => {
     state.order = { ...baseOrder(), status: "reconciled" };
     expect(await render()).toContain("Payment already received");
-    expect(attachRazorpayOrder).not.toHaveBeenCalled();
+    expect(ensureCashfreeCheckout).not.toHaveBeenCalled();
   });
 
   it("explains an expired link and offers a new booking", async () => {

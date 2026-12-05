@@ -5,7 +5,7 @@ import { AdminPaymentsClient } from "@/components/admin/payments/admin-payments-
 import { EventFinancePanel, type FinancePanelEvent } from "@/components/admin/payments/event-finance-panel";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadEventFinance } from "@/lib/finance/event-report";
-import { isRazorpayConfigured, isWebhookSecretConfigured } from "@/lib/payments/razorpay";
+import { isCashfreeConfigured, isWebhookSecretConfigured } from "@/lib/payments/cashfree";
 import { formatRupees } from "@/lib/finance/event-finance";
 import { SampleDocumentsPanel } from "@/components/admin/payments/sample-documents-panel";
 import { CheckoutSelfTestButton } from "@/components/admin/payments/checkout-selftest-button";
@@ -28,7 +28,7 @@ async function loadFinanceEvents(): Promise<FinancePanelEvent[]> {
       .order("starts_at", { ascending: false })
       .limit(20);
     const checkoutEvents = ((events ?? []) as { id: string; settings: Record<string, unknown> | null }[])
-      .filter((e) => e.settings?.paymentGateway === "razorpay");
+      .filter((e) => e.settings?.paymentGateway === "cashfree");
     const loaded = await Promise.all(
       checkoutEvents.map((e) => loadEventFinance(e.id).catch((err) => {
         console.error("[admin/payments] finance load failed:", err);
@@ -65,7 +65,7 @@ async function loadFinanceEvents(): Promise<FinancePanelEvent[]> {
 async function lastWebhookAt(): Promise<string | null> {
   try {
     const db = createAdminClient() as unknown as LooseClient;
-    const { data } = await db.from("razorpay_webhook_events").select("created_at").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const { data } = await db.from("cashfree_webhook_events").select("created_at").order("created_at", { ascending: false }).limit(1).maybeSingle();
     return (data as { created_at?: string } | null)?.created_at ?? null;
   } catch {
     return null;
@@ -86,14 +86,14 @@ export default async function AdminPaymentsPage() {
   ]);
 
   // Only payments collected through the platform checkout are shown here.
-  const checkoutRows = (res.ok ? res.data : []).filter((r) => r.gateway === "razorpay");
+  const checkoutRows = (res.ok ? res.data : []).filter((r) => r.gateway === "cashfree" || r.gateway === "razorpay");
 
   const canVerify = can(ctx, "payments.verify") || can(ctx, "registrations.approve");
 
   const confirmed = checkoutRows.filter((r) => r.status === "verified" || r.status === "reconciled");
   const confirmedPaise = Math.round(confirmed.reduce((sum, r) => sum + r.amount * 100, 0));
   const awaiting = checkoutRows.filter((r) => r.status === "pending_verification").length;
-  const checkoutReady = isRazorpayConfigured() && isWebhookSecretConfigured();
+  const checkoutReady = isCashfreeConfigured() && isWebhookSecretConfigured();
 
   return (
     <>

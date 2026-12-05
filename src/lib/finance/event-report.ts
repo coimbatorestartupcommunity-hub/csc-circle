@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { fetchPayment } from "@/lib/payments/razorpay";
+import { fetchCashfreeOrderFees, fetchCashfreeRefunds, refundedPaise as sumRefundedPaise } from "@/lib/payments/cashfree";
 import {
   computeFinancials,
   type FinancialSummary,
@@ -32,7 +32,7 @@ export interface EventFinance {
   attendeeCount: number;
   expenses: ExpenseRow[];
   summary: FinancialSummary;
-  /** False when a Razorpay fee lookup failed: the fee total is then a lower bound. */
+  /** False when a gateway fee is not available yet (it appears after settlement): the fee total is then a lower bound. */
   feesComplete: boolean;
   warnings: string[];
 }
@@ -40,12 +40,6 @@ export interface EventFinance {
 // The finance tables are newer than the generated Supabase types.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type LooseClient = { from: (table: string) => any };
-
-interface RazorpayPaymentFinance {
-  fee?: number | null;
-  tax?: number | null;
-  amount_refunded?: number | null;
-}
 
 export async function loadEventFinance(eventId: string): Promise<EventFinance | null> {
   const admin = createAdminClient();
@@ -60,9 +54,9 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
 
   const { data: orders, error: orderError } = await db
     .from("event_payment_orders")
-    .select("order_reference,amount_paise,attendee_count,razorpay_payment_id,status,payment_gateway")
+    .select("order_reference,amount_paise,attendee_count,cashfree_payment_id,status,payment_gateway")
     .eq("event_id", eventId)
-    .eq("payment_gateway", "razorpay")
+    .eq("payment_gateway", "cashfree")
     .in("status", ["reconciled", "verified"]);
   if (orderError) throw new Error(`Could not load orders: ${orderError.message}`);
 
@@ -70,7 +64,7 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
     order_reference: string;
     amount_paise: number;
     attendee_count: number;
-    razorpay_payment_id: string | null;
+    cashfree_payment_id: string | null;
   }>;
 
   const warnings: string[] = [];
@@ -85,25 +79,50 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
     attendeeCount += Number(o.attendee_count);
   }
 
-  // Real fee + tax-on-fee and refunds come from Razorpay itself, five payments at a time.
-  const withPayment = settled.filter((o) => o.razorpay_payment_id);
+  // Real fee + tax-on-fee and refunds come from Cashfree itself, five orders at a time. Our order
+  // reference is the Cashfree order id.
+  const withPayment = settled.filter((o) => o.cashfree_payment_id);
+  let feesPending = 0;
   for (let i = 0; i < withPayment.length; i += 5) {
     const batch = withPayment.slice(i, i + 5);
-    const results = await Promise.allSettled(batch.map((o) => fetchPayment(o.razorpay_payment_id as string)));
+    const results = await Promise.allSettled(
+      batch.map(async (o) => {
+        const [fees, refunds] = await Promise.all([
+          fetchCashfreeOrderFees(o.order_reference),
+          fetchCashfreeRefunds(o.order_reference),
+        ]);
+        return { fees, refunded: sumRefundedPaise(refunds) };
+      }),
+    );
     results.forEach((r, idx) => {
       if (r.status === "fulfilled") {
-        const p = r.value as unknown as RazorpayPaymentFinance;
-        gatewayFeePaise += Number(p.fee ?? 0) + Number(p.tax ?? 0);
-        refundedPaise += Number(p.amount_refunded ?? 0);
+        refundedPaise += r.value.refunded;
+        if (r.value.fees) gatewayFeePaise += r.value.fees.feePaise + r.value.fees.taxPaise;
+        else feesPending += 1;
       } else {
         feesComplete = false;
-        warnings.push(`Could not read the Razorpay fee for ${batch[idx].order_reference}.`);
+        warnings.push(`Could not read the payment fee for ${batch[idx].order_reference}.`);
       }
     });
   }
+  if (feesPending > 0) {
+    feesComplete = false;
+    warnings.push(`${feesPending} payment(s) are not settled yet, so Cashfree has not reported their fee. Regenerate the report after settlement for the exact fee.`);
+  }
   if (settled.length > withPayment.length) {
     feesComplete = false;
-    warnings.push(`${settled.length - withPayment.length} settled order(s) have no Razorpay payment id, so their fees are unknown.`);
+    warnings.push(`${settled.length - withPayment.length} settled order(s) have no payment id, so their fees are unknown.`);
+  }
+
+  // Money collected through the earlier payment provider is outside this report.
+  const { count: legacyCount } = await db
+    .from("event_payment_orders")
+    .select("id", { count: "exact", head: true })
+    .eq("event_id", eventId)
+    .eq("payment_gateway", "razorpay")
+    .in("status", ["reconciled", "verified"]);
+  if (legacyCount && legacyCount > 0) {
+    warnings.push(`${legacyCount} earlier payment(s) were collected through the previous provider and are not included in these totals.`);
   }
 
   const { data: expenseRows, error: expenseError } = await db
@@ -159,7 +178,7 @@ export interface ReceiptInput {
   attendeeCount: number;
   amountPaise: number;
   paymentMethod: string | null;
-  razorpayPaymentId: string | null;
+  gatewayPaymentId: string | null;
   paidAt: string | null;
 }
 
