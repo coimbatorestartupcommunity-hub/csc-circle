@@ -50,10 +50,15 @@ export async function newPdf(family: FontFamily): Promise<{ doc: PDFDocument; fo
   return { doc, fonts: { regular, medium, strong } };
 }
 
-/** The CSC Circle seal as a PNG, optionally flattened to greyscale for black-and-white documents. */
-export async function embedLogo(doc: PDFDocument, grey: boolean, px = 240): Promise<PDFImage | null> {
+/** A brand logo as a PNG (the CSC Circle seal by default), optionally flattened to greyscale for black-and-white documents. */
+export async function embedLogo(
+  doc: PDFDocument,
+  grey: boolean,
+  px = 240,
+  fileName = "csc-circle-seal.png",
+): Promise<PDFImage | null> {
   try {
-    const file = await readFile(path.join(process.cwd(), "public", "brand", "csc-circle-seal.png"));
+    const file = await readFile(path.join(process.cwd(), "public", "brand", fileName));
     let img = sharp(file).resize(px, px, { fit: "contain", background: "#ffffff" }).flatten({ background: "#ffffff" });
     if (grey) img = img.greyscale();
     return await doc.embedPng(new Uint8Array(await img.png().toBuffer()));

@@ -108,4 +108,12 @@ describe("CSC WhatsApp Inbound Router & Community RAG Knowledge Engine", () => {
     // The answer names the CTO inside a single-asterisk bold span (wording may vary between AI and fallback).
     expect(res.replyText).toMatch(/\*[^*\n]*Vikash[^*\n]*\*/);
   }, 15000);
+
+  it("answers 'agenda' with the full confirmed schedule of the featured event", async () => {
+    const res = await routeInboundWhatsAppMessage({ phone: "917550067712", text: "agenda" });
+    expect(res.handled).toBe(true);
+    expect(res.replyText).toContain("Welcome Address & Welcome Drinks");
+    expect(res.replyText).toContain("Group Photography & Gift Hamper Distribution");
+    expect(res.replyText).not.toMatch(/[\u0B80-\u0BFF]/);
+  }, 15000);
 });
