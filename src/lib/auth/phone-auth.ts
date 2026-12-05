@@ -6,6 +6,7 @@ export { normalizePhoneForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
 import { sendSecurityCodeEmail } from "@/lib/auth/security-code";
 import { getRedisClient, withRedisTimeout } from "@/lib/redis/client";
 import { isRedisEnabled } from "@/lib/redis/config";
+import { sendOtpViaWidget, verifyOtpViaWidget } from "@/lib/auth/phone-otp-widget";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** Shape of the JSON stored in whatsapp_message_outbox.message_payload for one-time codes. */
@@ -118,10 +119,15 @@ export async function sendPhoneOtp({
   const dispatchJobs: Promise<unknown>[] = [];
   let whatsappDelivered: boolean | null = null;
 
-  if (channel === "whatsapp") {
-    // 4a. STRICTLY WhatsApp dispatch ONLY
-    dispatchJobs.push(
-      enqueueWhatsAppNotification({
+  // Code on WhatsApp. First choice is MSG91's hosted OTP (MSG91's own default template, which also reaches people who
+  // never messaged us); if that is not set up or MSG91 refuses, we send our own message as before.
+  const sendCodeOnWhatsApp = async (): Promise<unknown> => {
+    if (await sendOtpViaWidget(e164, raw10)) {
+      whatsappDelivered = true;
+      return { success: true };
+    }
+    try {
+      const res = await enqueueWhatsAppNotification({
         recipientPhone: e164,
         text,
         messageType: "phone_login_otp",
@@ -131,15 +137,19 @@ export async function sendPhoneOtp({
         templateName: "csc_login_otp",
         templateVariables: [code],
         templateButtonParameter: code,
-      }).then((res) => {
-        whatsappDelivered = res.success && res.delivered !== false;
-        return res;
-      }).catch((waErr) => {
-        console.warn("[phone-auth] WhatsApp notification enqueue notice:", waErr);
-        whatsappDelivered = false;
-        return { success: false };
-      })
-    );
+      });
+      whatsappDelivered = res.success && res.delivered !== false;
+      return res;
+    } catch (waErr) {
+      console.warn("[phone-auth] WhatsApp notification enqueue notice:", waErr);
+      whatsappDelivered = false;
+      return { success: false };
+    }
+  };
+
+  if (channel === "whatsapp") {
+    // 4a. STRICTLY WhatsApp dispatch ONLY
+    dispatchJobs.push(sendCodeOnWhatsApp());
   } else if (channel === "email") {
     // 4b. STRICTLY Email dispatch ONLY
     dispatchJobs.push(
@@ -177,26 +187,7 @@ export async function sendPhoneOtp({
     );
   } else if (channel === "both") {
     // Optional fallback only if explicitly requested as 'both'
-    dispatchJobs.push(
-      enqueueWhatsAppNotification({
-        recipientPhone: e164,
-        text,
-        messageType: "phone_login_otp",
-        // Authentication template (Meta requires this category for one-time codes). Used once it is approved and listed
-        // in MSG91_APPROVED_TEMPLATES; until then the code goes as plain text, which only reaches people inside
-        // WhatsApp's 24 hour window.
-        templateName: "csc_login_otp",
-        templateVariables: [code],
-        templateButtonParameter: code,
-      }).then((res) => {
-        whatsappDelivered = res.success && res.delivered !== false;
-        return res;
-      }).catch((waErr) => {
-        console.warn("[phone-auth] WhatsApp notification enqueue notice:", waErr);
-        whatsappDelivered = false;
-        return { success: false };
-      })
-    );
+    dispatchJobs.push(sendCodeOnWhatsApp());
 
     if (email && email.includes("@")) {
       dispatchJobs.push(
@@ -226,6 +217,9 @@ export async function verifyPhoneOtpCode(phone: string, inputCode: string): Prom
   const raw10 = e164.slice(-10);
   const cleanInput = (inputCode || "").trim();
   if (!cleanInput || cleanInput.length < 6) return false;
+
+  // 0. A code MSG91 sent on WhatsApp (hosted OTP). MSG91 checks it, so our own stores are not involved.
+  if (await verifyOtpViaWidget(e164, raw10, cleanInput)) return true;
 
   let storedCode: string | null = null;
 
