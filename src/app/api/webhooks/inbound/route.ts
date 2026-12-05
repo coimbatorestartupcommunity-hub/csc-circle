@@ -76,7 +76,7 @@ export async function POST(request: Request) {
       body.integratedNumber ||
       body.to ||
       body.data?.integratedNumber ||
-      "917550067712"
+      "15558231801"
     ).toString();
 
     const cleanSender = customerNumber.replace(/\D/g, "");

@@ -151,7 +151,7 @@ export function renderCircularSocialIcons(base: string, support: string): string
     },
     {
       label: "24/7 AI WhatsApp Assistant",
-      href: "https://wa.me/917550067712?text=Hi",
+      href: "https://wa.me/15558231801?text=Hi",
       icon: `${base}/brand/social/whatsapp-agent-circle.png`,
       refIcon: `${base}/email-assets/reference/social-whatsapp.png`,
     },

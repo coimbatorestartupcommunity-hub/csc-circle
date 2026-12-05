@@ -28,7 +28,7 @@ async function main() {
 
   // 3. WhatsApp Providers (MSG91 Official Cloud Delivery)
   const msg91AuthKey = env.MSG91_AUTH_KEY || "593367AEcZQeKeoF5c6b05eb92P1";
-  const msg91Number = env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "917550067712";
+  const msg91Number = env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "15558231801";
 
   const whatsappProvider = new Msg91WhatsAppProvider(msg91AuthKey, msg91Number);
   const msg91Messenger = new Msg91Messenger(msg91AuthKey, msg91Number);

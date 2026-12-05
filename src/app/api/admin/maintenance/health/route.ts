@@ -259,7 +259,7 @@ export async function GET() {
       : "Cloud Gateway AuthKey pending configuration",
     details: {
       authkey: msg91AuthKey ? `${msg91AuthKey.slice(0, 6)}...` : "Missing",
-      senderNumber: process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "+917550067712",
+      senderNumber: process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "+15558231801",
       features: "SendOTP, VerifyOTP, WhatsApp Business Webhooks",
       inboundReceiver: "Active (/api/webhooks/msg91)",
     },

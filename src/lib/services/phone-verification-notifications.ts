@@ -35,7 +35,7 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
   // Exclude bot/system sender number and logicintelligencetechnologies@gmail.com per user directive
   if (
     email?.toLowerCase() === "logicintelligencetechnologies@gmail.com" ||
-    e164.endsWith("7550067712")
+    (e164.endsWith("7550067712") || e164.endsWith("5558231801"))
   ) {
     return {
       whatsapp: false,
@@ -62,7 +62,7 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
             "• 🎫 Instant WhatsApp Event Passes & RSVPs",
             "• 🪪 Coimbatore Startup Community Membership ID Card",
             "• ⚡ Priority Community Networking & Founder Hub Alerts",
-            "• 🤖 24/7 Multi-Lingual WhatsApp Concierge (+91 75500 67712)",
+            "• 🤖 24/7 Multi-Lingual WhatsApp Concierge (+1 555-823-1801)",
             "",
             `👉 *View your verified profile & ID card:*`,
             `${BASE_URL}/profile`,
@@ -117,7 +117,7 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
             checklistItems: [
               "Instant WhatsApp Event RSVPs & QR Pass delivery",
               "Coimbatore Startup Community Membership ID Card unlocked",
-              "24/7 Multi-Lingual WhatsApp Concierge access (+91 75500 67712)",
+              "24/7 Multi-Lingual WhatsApp Concierge access (+1 555-823-1801)",
               "Priority entry to CSC Founder Mixers & Ecosystem cohorts",
             ],
             buttonText: "View Verified Profile & ID Card",
@@ -133,7 +133,7 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
             "Unlocked Features:",
             "1. Instant WhatsApp Event Passes & RSVPs",
             "2. Coimbatore Startup Community Membership ID Card",
-            "3. 24/7 Multi-Lingual WhatsApp Concierge (+91 75500 67712)",
+            "3. 24/7 Multi-Lingual WhatsApp Concierge (+1 555-823-1801)",
             "",
             `View Profile: ${BASE_URL}/profile`,
             "",
@@ -299,7 +299,7 @@ export async function backfillPhoneVerificationNotifications() {
   for (const member of verifiedMembers) {
     if (
       member.email.toLowerCase() === "logicintelligencetechnologies@gmail.com" ||
-      member.phone.replace(/\D/g, "").endsWith("7550067712")
+      /(7550067712|5558231801)$/.test(member.phone.replace(/\D/g, ""))
     ) {
       continue;
     }

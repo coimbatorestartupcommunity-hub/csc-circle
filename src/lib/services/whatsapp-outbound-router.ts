@@ -25,6 +25,10 @@ export interface OutboundWebhookResult {
  * Any webhook where the sender is one of these numbers is strictly an outbound message/event.
  */
 export const CSC_BUSINESS_NUMBERS = new Set([
+  // Current live line (+1 555-823-1801)
+  "15558231801",
+  "5558231801",
+  // Earlier line, still on the same MSG91 account
   "917550067712",
   "7550067712",
 ]);

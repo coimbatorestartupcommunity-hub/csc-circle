@@ -146,7 +146,7 @@ export const CSC_PLATFORM_PILLARS = [
 
 export const CSC_COMMUNITY_CONTACTS = {
   whatsappGroup: "https://chat.whatsapp.com/EsMyFEUTzT0G3MpMLkUNhB?s=cl&p=a&iam=2",
-  whatsappAgentPhone: "+91 75500 67712",
+  whatsappAgentPhone: "+1 555-823-1801",
   instagram: "https://www.instagram.com/coimbatorestartupcommunity/",
   linkedin: "https://www.linkedin.com/in/csc-coimbatore-startup-community-b27b0b44b?utm_source=share_via&utm_content=profile&utm_medium=member_android",
   techEmail: "hello@logicintelligencetechnologies.in",
