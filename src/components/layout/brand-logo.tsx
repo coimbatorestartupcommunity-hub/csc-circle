@@ -11,6 +11,8 @@ export interface BrandLogoProps {
   markSize?: number;
   priority?: boolean;
   href?: string | null;
+  /** Extra classes for the small "Coimbatore Startup Community" line, e.g. to hide it on narrow screens. */
+  taglineClassName?: string;
 }
 
 /**
@@ -25,6 +27,7 @@ export function BrandLogo({
   markSize = 40,
   priority = true,
   href = "/",
+  taglineClassName,
 }: BrandLogoProps) {
   const content = (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
@@ -41,7 +44,7 @@ export function BrandLogo({
           <span className="text-base font-bold tracking-tight whitespace-nowrap text-brand-ink">
             CSC Circle
           </span>
-          <span className="mt-0.5 text-[10px] font-medium tracking-[0.14em] whitespace-nowrap text-brand-muted uppercase">
+          <span className={cn("mt-0.5 text-[10px] font-medium tracking-[0.14em] whitespace-nowrap text-brand-muted uppercase", taglineClassName)}>
             Coimbatore Startup Community
           </span>
         </span>
