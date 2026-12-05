@@ -56,7 +56,14 @@ function mapEvent(r: Row): EventRecord {
     registrationDeadline,
     status: "published",
     admission: (r.admission as EventRecord["admission"]) ?? "free",
-    registrationState: Date.parse(endsAt) <= Date.now() ? "completed" : (isJointMeeting ? "open" : ((r.registration_state as EventRecord["registrationState"]) ?? "coming-soon")),
+    registrationState: (() => {
+      if (Date.parse(endsAt) <= Date.now()) return "completed";
+      if (isJointMeeting) return "open";
+      const state = (r.registration_state as EventRecord["registrationState"]) ?? "coming-soon";
+      // Registration closes on its own once the deadline passes, without an admin having to click anything.
+      if (state === "open" && registrationDeadline && Date.parse(registrationDeadline) <= Date.now()) return "closed";
+      return state;
+    })(),
     registrationMode: (r.registration_mode as EventRecord["registrationMode"]) ?? (r.admission === "paid" ? "paid_upi" : "rsvp"),
     pricePerAttendee: typeof r.price_per_attendee === "number"
       ? r.price_per_attendee

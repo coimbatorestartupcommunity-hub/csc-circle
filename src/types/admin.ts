@@ -87,6 +87,8 @@ export interface AdminEventRow {
   status: "draft" | "published" | "cancelled" | "archived";
   admission: "free" | "paid";
   registrationState?: string;
+  registrationDeadline?: string;
+  registrationDeadlinePassed?: boolean;
   isCompleted?: boolean;
 }
 

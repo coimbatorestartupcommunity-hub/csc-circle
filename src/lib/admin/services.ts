@@ -482,6 +482,8 @@ export const adminServices = {
           status: (r.status as AdminEventRow["status"]) ?? "draft",
           admission: (r.admission as AdminEventRow["admission"]) ?? "free",
           registrationState: (r.registration_state as string) ?? undefined,
+          registrationDeadline: (r.registration_deadline as string) ?? undefined,
+          registrationDeadlinePassed: Boolean(r.registration_deadline && Date.parse(String(r.registration_deadline)) <= Date.now()),
           isCompleted: Boolean((r.settings as Record<string, unknown> | null)?.completed) || r.registration_state === "completed",
         };
       });
