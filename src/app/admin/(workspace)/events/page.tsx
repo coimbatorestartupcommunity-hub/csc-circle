@@ -4,6 +4,7 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { DataTable, type Column, type Facet } from "@/components/admin/data-table";
 import { CompleteContentButton } from "@/components/admin/complete-content-button";
 import { EventVisibilityButton } from "@/components/admin/event-visibility-button";
+import { EventRegistrationButton } from "@/components/admin/event-registration-button";
 import { DeleteContentButton } from "@/components/admin/delete-content-button";
 import { InboundProposalsManager, type InboundProposal } from "@/components/admin/inbound-proposals-manager";
 import { requireAdminPagePermission, can } from "@/lib/admin/gate";
@@ -177,6 +178,16 @@ export default async function AdminEventsPage() {
                   ) : null}
                   {can(ctx, "events.publish") ? (
                     <EventVisibilityButton eventId={row.id} title={row.title} status={row.status} />
+                  ) : null}
+                  {can(ctx, "events.publish") ? (
+                    <EventRegistrationButton
+                      eventId={row.id}
+                      title={row.title}
+                      status={row.status}
+                      registrationState={row.registrationState}
+                      deadlinePassed={row.registrationDeadlinePassed}
+                      isCompleted={row.isCompleted}
+                    />
                   ) : null}
                   {can(ctx, "events.publish") ? (
                     <CompleteContentButton

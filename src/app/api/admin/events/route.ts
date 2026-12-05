@@ -20,6 +20,10 @@ export async function POST(request: Request) {
       return authResponse({ error: errorMsg }, 422);
     }
     const { event, id } = parsed.data;
+    // The editor picks a date only. Registration stays open for that whole day, India time.
+    if (event.registrationDeadline && /^\d{4}-\d{2}-\d{2}$/.test(event.registrationDeadline)) {
+      event.registrationDeadline = `${event.registrationDeadline}T23:59:59+05:30`;
+    }
     if (!ctx.permissions.has(id ? "events.update" : "events.create") || (event.status === "published" && !ctx.permissions.has("events.publish"))) return authResponse({ error: "Permission denied." }, 403);
     if (event.registrationMode === "paid_upi" && event.status === "published" && (!event.upiVpa?.trim() || !event.upiPayeeName?.trim())) return authResponse({ error: "Set the UPI VPA and payee name before publishing." }, 422);
     const sb = await createClient();
