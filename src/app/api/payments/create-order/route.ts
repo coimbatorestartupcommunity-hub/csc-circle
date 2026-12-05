@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { isSafeOrigin } from "@/lib/auth/http";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -14,6 +15,7 @@ import { validateGuestEmailVerification } from "@/lib/payments/guest-email-verif
 import { getSubsystemMaintenanceConfig } from "@/lib/services/system-settings";
 import { isCashfreeConfigured } from "@/lib/payments/cashfree";
 import { ensureCashfreeCheckout } from "@/lib/payments/cashfree-orders";
+import { findValidWaitlistInvite } from "@/lib/events/waitlist";
 
 const createOrderSchema = z.object({
   eventId: z.string().uuid("Invalid event identifier."),
@@ -68,6 +70,7 @@ const createOrderSchema = z.object({
   guestVerificationToken: z.string().min(32).max(128).optional(),
   guestEmailVerificationToken: z.string().min(32).max(128).optional(),
   gateway: z.enum(["upi_direct", "cashfree"]).default("upi_direct"),
+  waitlistInviteToken: z.string().min(32).max(128).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -248,6 +251,31 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // A waitlist payment link only counts for the event and the email address it was sent to.
+    let waitlistInviteEventId: string | undefined;
+    if (parsed.data.waitlistInviteToken) {
+      const invite = await findValidWaitlistInvite(admin as unknown as SupabaseClient, parsed.data.waitlistInviteToken);
+      if (!invite || invite.event_id !== parsed.data.eventId) {
+        return NextResponse.json(
+          { ok: false, error: "This payment link is invalid or has expired. Please contact the organisers." },
+          { status: 403, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+      if (invite.email.trim().toLowerCase() !== parsed.data.email.trim().toLowerCase()) {
+        return NextResponse.json(
+          { ok: false, error: `This payment link was sent to ${invite.email}. Please sign in and register with that email address.` },
+          { status: 403, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+      if (parsed.data.attendeeCount !== 1) {
+        return NextResponse.json(
+          { ok: false, error: "A waitlist payment link is for one seat. Please set the number of attendees to 1." },
+          { status: 422, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+      waitlistInviteEventId = invite.event_id;
+    }
+
     const derivedAttendeeNames = parsed.data.additionalAttendees?.length
       ? parsed.data.additionalAttendees.map((a) => a.fullName.trim()).join("\n")
       : parsed.data.additionalAttendeeNames;
@@ -278,6 +306,7 @@ export async function POST(request: NextRequest) {
       dietaryAccessibilityNotes: formattedNotes || undefined,
       userId,
       existingGuestToken,
+      waitlistInviteEventId,
     });
 
     if (!result.ok) {

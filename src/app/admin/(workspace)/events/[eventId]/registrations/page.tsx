@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { ArrowLeft, Download } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { DataTable } from "@/components/admin/data-table";
@@ -6,6 +7,7 @@ import { requireAdminPagePermission, can } from "@/lib/admin/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { GoogleFormImport } from "@/components/admin/google-form-import";
 import { ResendAllPassesButton } from "@/components/admin/resend-all-passes-button";
+import { EventWaitlistManager, type WaitlistRow } from "@/components/admin/event-waitlist-manager";
 
 export const metadata = { title: "Paid event registrations" };
 
@@ -21,6 +23,39 @@ export default async function PaidEventRegistrationsPage({ params }: { params: P
   ]);
   const { data: importMetadata } = imported?.length ? await client.from("event_registration_import_metadata").select("registration_id,metadata").in("registration_id", imported.map((row) => row.id)) : { data: [] };
   if (!event) return <p className="text-brand-muted">Event not found.</p>;
+  // Waitlist: anyone whose email now has a confirmed paid registration or pass is shown as paid.
+  const { data: waitlistData } = await (client as unknown as SupabaseClient)
+    .from("event_waitlist")
+    .select("id,full_name,email,whatsapp,organization,notes,status,created_at,invited_at,invite_expires_at")
+    .eq("event_id", eventId)
+    .neq("status", "cancelled")
+    .order("created_at", { ascending: true });
+  const waitlist = (waitlistData ?? []) as { id: string; full_name: string; email: string; whatsapp: string; organization: string | null; notes: string | null; status: string; created_at: string; invited_at: string | null; invite_expires_at: string | null }[];
+  const paidEmails = new Set([
+    ...(records ?? []).filter((r) => r.status === "confirmed").map((r) => String(r.email).toLowerCase()),
+    ...(freePasses ?? []).concat(imported ?? []).filter((r) => r.status === "confirmed" || r.status === "checked_in").map((r) => String(r.source_email ?? "").toLowerCase()),
+  ]);
+  const { data: platformPasses } = waitlist.length
+    ? await client.from("event_registrations").select("source_email").eq("event_id", eventId).in("status", ["confirmed", "checked_in"]).in("source_email", waitlist.map((w) => String(w.email).toLowerCase()))
+    : { data: [] };
+  for (const pass of platformPasses ?? []) paidEmails.add(String(pass.source_email ?? "").toLowerCase());
+  const nowMs = new Date().getTime();
+  const waitlistRows: WaitlistRow[] = waitlist.map((w) => ({
+    id: w.id,
+    fullName: w.full_name,
+    email: w.email,
+    whatsapp: w.whatsapp,
+    organization: w.organization,
+    notes: w.notes,
+    status: paidEmails.has(String(w.email).toLowerCase())
+      ? "paid"
+      : w.status === "invited" && w.invite_expires_at && Date.parse(w.invite_expires_at) <= nowMs
+        ? "expired"
+        : (w.status as "waiting" | "invited"),
+    joinedAt: w.created_at,
+    invitedAt: w.invited_at,
+    inviteExpiresAt: w.invite_expires_at,
+  }));
   const rows = (records ?? []).map((row) => ({
     id: row.id, name: row.full_name, contact: `${row.email} · ${row.whatsapp}`,
     attendees: row.attendee_count, amount: `₹${Number(row.total_amount_paid).toLocaleString("en-IN")}`,
@@ -89,6 +124,7 @@ export default async function PaidEventRegistrationsPage({ params }: { params: P
           </div>
         }
       />
+    {waitlistRows.length > 0 ? <EventWaitlistManager eventId={eventId} rows={waitlistRows} canManage={ctx.mode === "live" && can(ctx, "registrations.approve")} /> : null}
     {can(ctx, "registrations.approve") ? <GoogleFormImport eventId={eventId} /> : null}
     {importedRows.length > 0 ? <section className="grid gap-3"><h2 className="text-lg font-semibold text-brand-ink">Google Form imports</h2><DataTable rows={importedRows} columns={[{ key: "name", header: "Name", sortable: true }, { key: "contact", header: "Contact" }, { key: "attendees", header: "Attendees" }, { key: "amount", header: "Amount paid" }, { key: "txnRef", header: "UPI transaction reference" }, { key: "proof", header: "Payment screenshot", type: "link" }, { key: "status", header: "Status", type: "badge" }, { key: "createdAt", header: "Form submitted", type: "date" }]} searchKeys={["name", "contact", "txnRef"]} actions={can(ctx, "registrations.approve") ? [{ operation: ctx.mode === "live" ? { kind: "imported_registration", decision: "confirmed" } : undefined, label: "Approve and issue pass", message: "Confirm the recorded payment. This issues a member-portal pass and queues the pass email.", visibleForStatuses: ["pending_review"] }, { operation: ctx.mode === "live" ? { kind: "resend_event_pass", decision: "resend" } : undefined, label: "Resend pass", message: "Queue another event pass email for this attendee.", visibleForStatuses: ["confirmed"] }, { operation: ctx.mode === "live" ? { kind: "delete_registration", decision: "delete" } : undefined, label: "Delete", variant: "destructive", message: "Are you sure you want to permanently delete this registration record and revoke the pass?", confirm: "Delete Registration" }] : undefined} /></section> : null}
     <DataTable rows={[...rows, ...freeRows]} columns={[{ key: "name", header: "Name", sortable: true }, { key: "contact", header: "Contact" }, { key: "attendees", header: "Attendees", sortable: true }, { key: "amount", header: "Amount" }, { key: "txnRef", header: "UPI transaction ref" }, { key: "proof", header: "Payment proof", type: "link" }, { key: "status", header: "Status", type: "badge" }, { key: "createdAt", header: "Submitted", type: "date" }]} searchKeys={["name", "contact", "txnRef"]} emptyMessage={error ? "Registrations could not be loaded." : "No registrations yet."} actions={can(ctx, "registrations.approve") ? [{ operation: ctx.mode === "live" ? { kind: "paid_registration", decision: "confirmed" } : undefined, label: "Approve", message: "Confirm this payment and registration.", visibleForStatuses: ["pending_verification"] }, { operation: ctx.mode === "live" ? { kind: "paid_registration", decision: "rejected" } : undefined, label: "Reject", variant: "destructive", message: "Reject this payment proof and include a note for the registrant.", visibleForStatuses: ["pending_verification"] }, { operation: ctx.mode === "live" ? { kind: "resend_event_pass", decision: "resend" } : undefined, label: "Resend pass", message: "Queue another event pass email for this attendee.", visibleForStatuses: ["confirmed"] }, { operation: ctx.mode === "live" ? { kind: "delete_registration", decision: "delete" } : undefined, label: "Delete", variant: "destructive", message: "Are you sure you want to permanently delete this registration record and revoke the pass?", confirm: "Delete Registration" }] : undefined} />

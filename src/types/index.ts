@@ -142,6 +142,10 @@ export interface EventRecord {
   format?: "offline" | "online" | "hybrid";
   featured?: boolean;
   timeTba?: boolean;
+  /** Admin "Allow waitlist": after registration closes, visitors can join a waitlist instead. */
+  allowWaitlist?: boolean;
+  /** Admin "Special instructions": shown to visitors once registration has closed. */
+  specialInstructions?: string;
   isFixture?: boolean;
   isTestEvent?: boolean;
   testRunId?: string;
