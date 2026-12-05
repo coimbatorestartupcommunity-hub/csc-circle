@@ -4,7 +4,7 @@ import { PDFDocument } from "pdf-lib";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ storage: { from: () => ({ download: async () => ({ data: null, error: { message: "none" } }) }) } }) }));
-vi.mock("@/lib/payments/razorpay", () => ({ fetchPayment: vi.fn() }));
+vi.mock("@/lib/payments/cashfree", () => ({ fetchCashfreeOrderFees: vi.fn(), fetchCashfreeRefunds: vi.fn(), refundedPaise: vi.fn() }));
 
 import { buildFinancialReportPdf, buildInvoicePdf, buildReceiptPdf, ISSUER, type EventFinance } from "../src/lib/finance/event-report";
 import { computeFinancials } from "../src/lib/finance/event-finance";
@@ -23,7 +23,7 @@ describe("receipt and report PDFs", () => {
       attendeeCount: 2,
       amountPaise: 159_800,
       paymentMethod: "upi",
-      razorpayPaymentId: "pay_TEST123456789",
+      gatewayPaymentId: "5114910000001",
       paidAt: "2026-12-04T12:00:00Z",
     });
     expect(Buffer.from(bytes).subarray(0, 5).toString()).toBe("%PDF-");
@@ -44,7 +44,7 @@ describe("receipt and report PDFs", () => {
       attendeeCount: 2,
       amountPaise: 159_800,
       paymentMethod: "card",
-      razorpayPaymentId: "pay_TEST123456789",
+      gatewayPaymentId: "5114910000001",
       paidAt: "2026-12-04T12:00:00Z",
     };
     const bytes = await buildInvoicePdf(input);
@@ -63,7 +63,7 @@ describe("receipt and report PDFs", () => {
       attendeeCount: 1,
       amountPaise: 79_900,
       paymentMethod: null,
-      razorpayPaymentId: null,
+      gatewayPaymentId: null,
       paidAt: null,
     });
     expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);

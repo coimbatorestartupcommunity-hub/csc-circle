@@ -1,21 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const create = vi.fn();
 vi.mock("server-only", () => ({}));
-vi.mock("razorpay", () => ({
-  default: class {
-    orders = { create, fetch: vi.fn() };
-    payments = { fetch: vi.fn() };
-    paymentLink = { create: vi.fn(), fetch: vi.fn() };
-  },
-}));
+
+const fetchMock = vi.fn();
+vi.stubGlobal("fetch", (...args: unknown[]) => fetchMock(...args));
+
+const ok = (json: unknown) => new Response(JSON.stringify(json), { status: 200 });
+const fail = (status: number, json: unknown = {}) => new Response(JSON.stringify(json), { status });
 
 async function load() {
   vi.resetModules(); // fresh circuit breaker registry for every test
-  process.env.RAZORPAY_KEY_ID = "rzp_live_x";
-  process.env.RAZORPAY_KEY_SECRET = "secret";
-  return import("../src/lib/payments/razorpay");
+  process.env.CASHFREE_APP_ID = "app_id";
+  process.env.CASHFREE_SECRET_KEY = "secret";
+  process.env.CASHFREE_ENV = "sandbox";
+  return import("../src/lib/payments/cashfree");
 }
+
+const input = (ref: string) => ({
+  orderId: ref,
+  amountPaise: 100,
+  customer: { id: "csc_1", name: "A", email: "a@example.com", phone: "9999999999" },
+  returnUrl: "https://example.com/r",
+  notifyUrl: "https://example.com/n",
+  expiresAt: new Date(Date.now() + 3_600_000),
+});
 
 describe("circuit breaker: timeouts and error classes", () => {
   it("times out an action that ignores the AbortSignal", async () => {
@@ -40,47 +48,54 @@ describe("circuit breaker: timeouts and error classes", () => {
   });
 });
 
-/** Resolves with whatever the promise rejected with (the provider SDK rejects with plain objects, not Errors). */
+/** Resolves with whatever the promise rejected with. */
 const failure = (promise: Promise<unknown>) => promise.then(() => undefined, (error: unknown) => error);
 
-describe("Razorpay calls: time limit and breaker", () => {
+describe("Cashfree calls: time limit and breaker", () => {
   // Block bodies on purpose: a hook that returns a function is treated as a cleanup callback and called.
   beforeEach(() => {
-    create.mockReset();
+    fetchMock.mockReset();
   });
   afterEach(() => {
     vi.useRealTimers();
   });
 
   it("gives up on a hung provider after 12 seconds with a friendly error", async () => {
-    create.mockImplementation(() => new Promise(() => undefined));
-    const { createRazorpayOrder, PaymentProviderUnavailableError } = await load();
+    fetchMock.mockImplementation(() => new Promise(() => undefined));
+    const { createCashfreeOrder, PaymentProviderUnavailableError } = await load();
     vi.useFakeTimers(); // after the import: loading a module while timers are faked can hang
-    const call = createRazorpayOrder({ amount: 79900, receipt: "r1" });
+    const call = createCashfreeOrder(input("r1"));
     const assertion = expect(call).rejects.toBeInstanceOf(PaymentProviderUnavailableError);
     await vi.advanceTimersByTimeAsync(12_001);
     await assertion;
   });
 
   it("opens after 5 provider failures and then fails instantly without calling the provider", async () => {
-    create.mockRejectedValue({ statusCode: 502 });
-    const { createRazorpayOrder, PaymentProviderUnavailableError } = await load();
-    for (let i = 0; i < 5; i++) expect(await failure(createRazorpayOrder({ amount: 100, receipt: `r${i}` }))).toMatchObject({ statusCode: 502 });
-    expect(create).toHaveBeenCalledTimes(5);
-    expect(await failure(createRazorpayOrder({ amount: 100, receipt: "r6" }))).toBeInstanceOf(PaymentProviderUnavailableError);
-    expect(create).toHaveBeenCalledTimes(5); // the sixth call never reached the provider
+    fetchMock.mockImplementation(async () => fail(502, { message: "bad gateway" }));
+    const { createCashfreeOrder, PaymentProviderUnavailableError } = await load();
+    for (let i = 0; i < 5; i++) expect(await failure(createCashfreeOrder(input(`r${i}`)))).toMatchObject({ statusCode: 502 });
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(await failure(createCashfreeOrder(input("r6")))).toBeInstanceOf(PaymentProviderUnavailableError);
+    expect(fetchMock).toHaveBeenCalledTimes(5); // the sixth call never reached the provider
   });
 
   it("does not open for a 4xx answer (the provider is fine, the request was wrong)", async () => {
-    create.mockRejectedValue({ statusCode: 400, error: { description: "bad amount" } });
-    const { createRazorpayOrder } = await load();
-    for (let i = 0; i < 8; i++) expect(await failure(createRazorpayOrder({ amount: 1, receipt: `r${i}` }))).toMatchObject({ statusCode: 400 });
-    expect(create).toHaveBeenCalledTimes(8); // every call still reached the provider
+    fetchMock.mockImplementation(async () => fail(400, { message: "bad amount", code: "order_amount_invalid" }));
+    const { createCashfreeOrder } = await load();
+    for (let i = 0; i < 8; i++) expect(await failure(createCashfreeOrder(input(`r${i}`)))).toMatchObject({ statusCode: 400 });
+    expect(fetchMock).toHaveBeenCalledTimes(8); // every call still reached the provider
+  });
+
+  it("treats a network error as an outage and counts it towards opening the breaker", async () => {
+    fetchMock.mockRejectedValue(new Error("socket hang up"));
+    const { createCashfreeOrder, PaymentProviderUnavailableError } = await load();
+    for (let i = 0; i < 5; i++) await failure(createCashfreeOrder(input(`r${i}`)));
+    expect(await failure(createCashfreeOrder(input("r6")))).toBeInstanceOf(PaymentProviderUnavailableError);
   });
 
   it("passes a normal order through unchanged", async () => {
-    create.mockResolvedValue({ id: "order_1", amount: 79900, currency: "INR" });
-    const { createRazorpayOrder } = await load();
-    await expect(createRazorpayOrder({ amount: 79900, receipt: "ok" })).resolves.toMatchObject({ id: "order_1" });
+    fetchMock.mockImplementation(async () => ok({ cf_order_id: 1, order_id: "ok", order_amount: 1, order_currency: "INR", order_status: "ACTIVE", payment_session_id: "s" }));
+    const { createCashfreeOrder } = await load();
+    await expect(createCashfreeOrder(input("ok"))).resolves.toMatchObject({ order_id: "ok", payment_session_id: "s" });
   });
 });

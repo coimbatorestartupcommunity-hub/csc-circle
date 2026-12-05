@@ -43,8 +43,8 @@ export function EventDetailsPanel({
   loginHref?: string;
 }) {
   const handleEventChange = onEventChange ?? (() => undefined);
-  // Same switch the registration form uses to pick Razorpay over the manual UPI flow.
-  const razorpayCheckout = process.env.NEXT_PUBLIC_RAZORPAY_ENABLED === "true";
+  // Same switch the registration form uses to pick online checkout over the manual UPI flow.
+  const onlineCheckout = process.env.NEXT_PUBLIC_CASHFREE_ENABLED === "true";
   const isTimeTba = Boolean(event.timeTba);
   const registrationCover =
     event.slug === "csc-joint-online-meeting" || event.slug === "csc-first-online-google-meet"
@@ -164,12 +164,12 @@ export function EventDetailsPanel({
           <div className="mb-4">
             <h4 className="text-xl font-bold text-brand-ink">
               {(event.admission === "paid" || event.registrationMode === "paid_upi" || (event.pricePerAttendee ?? 0) > 0)
-                ? (razorpayCheckout ? "Book Your Ticket · Pay Securely Online" : "Book Your Ticket · Pay via UPI")
+                ? (onlineCheckout ? "Book Your Ticket · Pay Securely Online" : "Book Your Ticket · Pay via UPI")
                 : "Register for Your Spot · Free Admission"}
             </h4>
             <p className="mt-1 text-sm text-brand-secondary">
               {(event.admission === "paid" || event.registrationMode === "paid_upi" || (event.pricePerAttendee ?? 0) > 0)
-                ? (razorpayCheckout
+                ? (onlineCheckout
                     ? "Pay online through the Logic Intelligence platform checkout. Your QR entry pass is emailed as soon as the payment is confirmed."
                     : "Instant automatic confirmation with dynamic QR code and Google Pay, PhonePe, Paytm, or BHIM.")
                 : "Instant automatic confirmation with individual QR code and Google Meet access."}

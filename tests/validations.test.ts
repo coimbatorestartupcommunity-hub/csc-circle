@@ -199,11 +199,11 @@ describe("event editor schema", () => {
   describe("paid events", () => {
     const paid = { ...valid, admission: "paid" as const, pricePerAttendee: "799", status: "published" as const };
 
-    it("a Razorpay event publishes without any UPI details and stays rsvp-mode", () => {
-      const result = eventEditorSchema.safeParse({ ...paid, paymentGateway: "razorpay" as const });
+    it("an online-checkout event publishes without any UPI details and stays rsvp-mode", () => {
+      const result = eventEditorSchema.safeParse({ ...paid, paymentGateway: "cashfree" as const });
       expect(result.success).toBe(true);
       if (result.success) {
-        expect(result.data.paymentGateway).toBe("razorpay");
+        expect(result.data.paymentGateway).toBe("cashfree");
         expect(result.data.registrationMode).toBe("rsvp");
         expect(result.data.pricePerAttendee).toBe("799");
         expect(result.data.upiVpa).toBe("");
@@ -211,8 +211,8 @@ describe("event editor schema", () => {
       }
     });
 
-    it("a Razorpay event still needs a positive price", () => {
-      expect(eventEditorSchema.safeParse({ ...paid, paymentGateway: "razorpay" as const, pricePerAttendee: "0" }).success).toBe(false);
+    it("an online-checkout event still needs a positive price", () => {
+      expect(eventEditorSchema.safeParse({ ...paid, paymentGateway: "cashfree" as const, pricePerAttendee: "0" }).success).toBe(false);
     });
 
     it("a manual UPI event still requires the UPI details to publish", () => {

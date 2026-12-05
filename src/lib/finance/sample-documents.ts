@@ -34,7 +34,7 @@ function sampleBilling() {
     attendeeCount: 2,
     amountPaise: 159_800,
     paymentMethod: "upi",
-    razorpayPaymentId: "pay_SAMPLE00000001",
+    gatewayPaymentId: "5114910000000001",
     paidAt: new Date().toISOString(),
   };
 }

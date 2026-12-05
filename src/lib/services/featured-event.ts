@@ -119,9 +119,9 @@ export function featuredEventPromptSection(now: Date = new Date()): string {
 - Co-organised by ${e.organisers.join(", ")}. Tagline: "${e.tagline}".
 - An evening for women founders, entrepreneurs and changemakers to meet, share ideas and build together.
 - Date: ${e.dateLabel}. Time: ${e.timeLabel}. Venue: ${e.venue}.
-- Entry fee: ${e.feeLabel}. Payment is online through Razorpay (UPI, cards, netbanking, wallets); the QR entry pass is emailed after payment.
+- Entry fee: ${e.feeLabel}. Payment is online through our secure checkout (UPI, cards, netbanking, wallets); the QR entry pass is emailed after payment.
 - Register here: ${e.url}
-- Booking in this chat: anyone can say they want to register (for example "I want to register for the women's event") or send BOOK, and the system guides them. Members reply BOOK <number> CONFIRM; people who are not members reply BOOK <number> CONFIRM <full name>, <email>. They then get a secure Razorpay payment link, and the QR pass and receipt are emailed after payment. Do not collect payment details yourself and never ask for card numbers or OTPs.
+- Booking in this chat: anyone can say they want to register (for example "I want to register for the women's event") or send BOOK, and the system guides them. Members reply BOOK <number> CONFIRM; people who are not members reply BOOK <number> CONFIRM <full name>, <email>. They then get a secure payment link, and the QR pass and receipt are emailed after payment. Do not collect payment details yourself and never ask for card numbers or OTPs.
 - After payment the attendee gets a confirmation email with the QR pass, a WhatsApp confirmation, and a reminder before the event. If money was deducted but nothing arrived within 30 minutes, ask them to check spam, then email ${e.contactEmail} with the payment reference.
 - Give these event details in English or Tanglish (Tamil in English letters) to match the user. Never use Tamil script.
 - Agenda for the evening (confirmed):

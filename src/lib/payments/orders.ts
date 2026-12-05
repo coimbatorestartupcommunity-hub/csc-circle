@@ -111,7 +111,7 @@ export interface CreateOrderParams {
   userId?: string;
   existingGuestToken?: string;
   /** Defaults to the legacy direct-UPI flow. */
-  gateway?: "upi_direct" | "razorpay";
+  gateway?: "upi_direct" | "cashfree";
   /** Order lifetime override (e.g. 24h for WhatsApp payment links). */
   expiresInMinutes?: number;
 }
@@ -245,7 +245,7 @@ export async function createPaymentOrder(
   params: CreateOrderParams
 ) {
   const gateway = params.gateway ?? "upi_direct";
-  // The merchant-approval gate protects the direct-UPI flow only; Razorpay is
+  // The merchant-approval gate protects the direct-UPI flow only; Cashfree is
   // gated by its own key configuration in the route.
   if (gateway === "upi_direct" && !hasExplicitProductionMerchantApproval()) {
     return {

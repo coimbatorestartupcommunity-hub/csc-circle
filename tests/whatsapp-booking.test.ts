@@ -9,7 +9,7 @@ const state = {
   profiles: [] as Array<Record<string, unknown>>,
 };
 const createPaymentOrder = vi.fn();
-const attachRazorpayOrder = vi.fn();
+const ensureCashfreeCheckout = vi.fn();
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -32,9 +32,9 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 vi.mock("@/lib/payments/orders", () => ({ createPaymentOrder: (...a: unknown[]) => createPaymentOrder(...a) }));
-vi.mock("@/lib/payments/razorpay-orders", () => ({ attachRazorpayOrder: (...a: unknown[]) => attachRazorpayOrder(...a) }));
-vi.mock("@/lib/payments/razorpay", () => ({
-  isRazorpayConfigured: () => true,
+vi.mock("@/lib/payments/cashfree-orders", () => ({ ensureCashfreeCheckout: (...a: unknown[]) => ensureCashfreeCheckout(...a) }));
+vi.mock("@/lib/payments/cashfree", () => ({
+  isCashfreeConfigured: () => true,
   formatINR: (paise: number) => `₹${paise / 100}`,
 }));
 
@@ -49,7 +49,7 @@ beforeEach(() => {
   state.claims = [];
   state.profiles = [];
   createPaymentOrder.mockReset().mockResolvedValue({ ok: true, order: { amount_paise: 79900, order_reference: "CSC-ABC123" } });
-  attachRazorpayOrder.mockReset().mockResolvedValue({ id: "order_test" });
+  ensureCashfreeCheckout.mockReset().mockResolvedValue({ paymentSessionId: "session_test", cashfreeOrderId: "1" });
 });
 
 describe("WhatsApp booking", () => {
@@ -80,18 +80,18 @@ describe("WhatsApp booking", () => {
     expect(createPaymentOrder).not.toHaveBeenCalled();
   });
 
-  it("creates a Razorpay order for a guest and sends the payment link", async () => {
+  it("creates a Cashfree order for a guest and sends the payment link", async () => {
     const reply = await handleWhatsAppBooking(TENANT, "BOOK 2 CONFIRM Priya Sharma, priya@example.com");
     expect(createPaymentOrder).toHaveBeenCalledTimes(1);
     const params = createPaymentOrder.mock.calls[0][1];
     expect(params).toMatchObject({
       eventId: "e-women", fullName: "Priya Sharma", email: "priya@example.com",
-      whatsapp: "+919876543210", organization: "Guest", gateway: "razorpay", attendeeCount: 1, consentPaymentTerms: true,
+      whatsapp: "+919876543210", organization: "Guest", gateway: "cashfree", attendeeCount: 1, consentPaymentTerms: true,
     });
     expect(params.userId).toBeUndefined();
     expect(reply).toContain("/pay/CSC-ABC123");
     expect(reply).not.toContain("rzp.io");
-    expect(attachRazorpayOrder).toHaveBeenCalledTimes(1);
+    expect(ensureCashfreeCheckout).toHaveBeenCalledTimes(1);
     expect(reply).toContain("emailed to you");
   });
 
@@ -118,7 +118,7 @@ describe("WhatsApp booking", () => {
     createPaymentOrder.mockResolvedValue({ ok: false, error: "Event is full", status: 409 });
     const reply = await handleWhatsAppBooking(TENANT, "BOOK 2 CONFIRM Priya Sharma, priya@example.com");
     expect(reply).toContain("Event is full");
-    expect(attachRazorpayOrder).not.toHaveBeenCalled();
+    expect(ensureCashfreeCheckout).not.toHaveBeenCalled();
   });
 
   it("matches a member whose stored number has spaces or a +91 prefix", async () => {

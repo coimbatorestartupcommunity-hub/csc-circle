@@ -159,7 +159,7 @@ async function buildBillingDocument(kind: Kind, r: ReceiptInput): Promise<Uint8A
     const method = r.paymentMethod ? (METHOD_LABEL[r.paymentMethod.toLowerCase()] ?? r.paymentMethod) : "Online payment";
     const row = header + 24;
     c.text(method, LEFT, row, { font: regular, size: 9, ...ink });
-    if (r.razorpayPaymentId) c.text(`Payment ID ${r.razorpayPaymentId}`, LEFT, row + 12, { font: regular, size: 7.5, ...ink });
+    if (r.gatewayPaymentId) c.text(`Payment ID ${r.gatewayPaymentId}`, LEFT, row + 12, { font: regular, size: 7.5, ...ink });
     c.text(longDate(r.paidAt ?? new Date()), 321, row, { font: regular, size: 9, ...ink });
     c.textRight(total, 454.5, row, { font: regular, size: 9, ...ink });
     c.textRight(nums.receipt, RIGHT, row, { font: regular, size: 9, ...ink });

@@ -8,7 +8,11 @@ dotenv.config({ path: ".env.local" });
 
 const BASE_URL = "https://csc.logicintelligencetechnologies.in";
 const SUPPORT_EMAIL = "coimbatorestartupcommunity@gmail.com";
-const MSG91_AUTHKEY = process.env.MSG91_AUTHKEY || process.env.MSG91_AUTH_KEY || "593367AEcZQeKeoF5c6b05eb92P1";
+const MSG91_AUTHKEY = process.env.MSG91_AUTHKEY || process.env.MSG91_AUTH_KEY || "";
+if (!MSG91_AUTHKEY) {
+  console.error("MSG91_AUTHKEY (or MSG91_AUTH_KEY) is not set. Add it to the environment first.");
+  process.exit(1);
+}
 const SENDER_WHATSAPP_NUMBER = "15558231801";
 
 const transporter = nodemailer.createTransport({

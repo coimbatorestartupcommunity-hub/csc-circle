@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { getAllCircuitBreakers } from "@/lib/circuit-breaker";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isRazorpayConfigured, isWebhookSecretConfigured } from "@/lib/payments/razorpay";
+import { isCashfreeConfigured, isWebhookSecretConfigured } from "@/lib/payments/cashfree";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -56,9 +56,9 @@ export async function GET(request: Request) {
   }
 
   const payments = {
-    configured: isRazorpayConfigured(),
+    configured: isCashfreeConfigured(),
     webhookSecret: isWebhookSecretConfigured(),
-    circuit: base.circuits.razorpay?.state ?? "CLOSED",
+    circuit: base.circuits.cashfree?.state ?? "CLOSED",
   };
   const whatsapp = { configured: Boolean(process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY) };
 

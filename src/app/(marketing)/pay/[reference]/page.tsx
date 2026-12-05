@@ -7,8 +7,8 @@ import { Container } from "@/components/common/container";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { PayPageClient } from "@/components/payments/pay-page-client";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { attachRazorpayOrder } from "@/lib/payments/razorpay-orders";
-import { getRazorpayKeyId, isRazorpayConfigured } from "@/lib/payments/razorpay";
+import { ensureCashfreeCheckout } from "@/lib/payments/cashfree-orders";
+import { getCashfreeMode, isCashfreeConfigured } from "@/lib/payments/cashfree";
 import { nowMs } from "@/lib/time";
 import { formatEventDate, formatEventTime } from "@/lib/format";
 import { siteConfig } from "@/lib/content/site";
@@ -26,7 +26,7 @@ function prettyRole(role: string): string {
   return /[A-Z]/.test(cleaned) ? cleaned : cleaned.replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-/** What the page tells the customer after Razorpay sends them back (?status=…). */
+/** What the page tells the customer after the payment page sends them back (?status=…). */
 const RETURN_BANNERS: Record<string, { tone: "warn" | "info"; text: string }> = {
   cancelled: { tone: "info", text: "Payment was cancelled. You have not been charged. You can continue whenever you are ready." },
   failed: { tone: "warn", text: "The payment did not go through. You have not been charged. Please try again." },
@@ -51,7 +51,8 @@ type PayOrder = {
   status: string;
   expires_at: string;
   payment_gateway?: string | null;
-  razorpay_order_id?: string | null;
+  cashfree_order_id?: string | null;
+  cashfree_payment_session_id?: string | null;
 };
 
 
@@ -137,7 +138,8 @@ export default async function PayPage({
   const admin = createAdminClient();
   const { data } = await admin.from("event_payment_orders").select("*").eq("order_reference", reference).maybeSingle();
   const order = data as unknown as PayOrder | null;
-  if (!order || order.payment_gateway !== "razorpay") notFound();
+  // Orders paid through the earlier provider stay viewable (confirmation page); only Cashfree orders can still be paid.
+  if (!order || !["cashfree", "razorpay"].includes(order.payment_gateway ?? "")) notFound();
 
   const { data: event } = await admin
     .from("events")
@@ -174,7 +176,8 @@ export default async function PayPage({
       />
     );
   }
-  if (!isRazorpayConfigured()) {
+  if (order.payment_gateway !== "cashfree") notFound();
+  if (!isCashfreeConfigured()) {
     return (
       <Notice
         icon={Clock}
@@ -186,11 +189,11 @@ export default async function PayPage({
     );
   }
 
-  let razorpayOrderId = order.razorpay_order_id ?? null;
-  if (!razorpayOrderId) {
+  let paymentSessionId = order.cashfree_payment_session_id ?? null;
+  if (!paymentSessionId) {
     try {
-      const created = await attachRazorpayOrder(admin, order as never);
-      razorpayOrderId = created.id;
+      const created = await ensureCashfreeCheckout(admin, order as never);
+      paymentSessionId = created.paymentSessionId;
     } catch (err) {
       console.error("[pay] could not prepare checkout:", err instanceof Error ? err.message : err);
       return (
@@ -295,14 +298,8 @@ export default async function PayPage({
           totalRupees={totalPaise / 100}
           description={event.title}
           checkout={{
-            keyId: getRazorpayKeyId(),
-            orderId: razorpayOrderId,
-            callbackUrl: `${siteConfig.url}/api/payments/razorpay/callback?ref=${order.order_reference}`,
-            cancelUrl: `${siteConfig.url}/pay/${order.order_reference}?status=cancelled`,
-            businessName: siteConfig.legalName,
-            logoUrl: `${siteConfig.url}/brand/csc-icon.png`,
-            themeColor: "#6d4aff",
-            prefill: { name: order.full_name, email: order.email ?? "", contact: order.whatsapp ?? "" },
+            paymentSessionId,
+            mode: getCashfreeMode(),
             orderReference: order.order_reference,
           }}
         />

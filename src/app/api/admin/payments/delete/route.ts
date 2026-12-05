@@ -81,7 +81,7 @@ export async function POST(request: Request) {
       .maybeSingle();
     const gateway = (gatewayRow as { payment_gateway?: string } | null)?.payment_gateway;
     const orderStatus = (gatewayRow as { status?: string } | null)?.status;
-    if (gateway === "razorpay" && (orderStatus === "reconciled" || orderStatus === "verified")) {
+    if ((gateway === "cashfree" || gateway === "razorpay") && (orderStatus === "reconciled" || orderStatus === "verified")) {
       return authResponse(
         { error: "A confirmed platform checkout payment cannot be deleted. Use a refund from the payment provider dashboard instead." },
         409

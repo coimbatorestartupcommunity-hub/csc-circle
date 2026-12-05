@@ -8,7 +8,7 @@ vi.mock("@/lib/supabase/admin", () => ({
     throw new Error("sample documents must not touch the database or storage");
   },
 }));
-vi.mock("@/lib/payments/razorpay", () => ({ fetchPayment: vi.fn() }));
+vi.mock("@/lib/payments/cashfree", () => ({ fetchCashfreeOrderFees: vi.fn(), fetchCashfreeRefunds: vi.fn(), refundedPaise: vi.fn() }));
 
 import { buildSampleDocument, isSampleKind } from "../src/lib/finance/sample-documents";
 import { SAMPLE_KINDS } from "../src/lib/finance/sample-documents-meta";

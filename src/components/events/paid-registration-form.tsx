@@ -38,9 +38,9 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
   // Automated UPI Checkout state
   const [checkoutModalOpen, setCheckoutModalOpen] = React.useState(false);
   const [activeOrder, setActiveOrder] = React.useState<OrderInfo | null>(null);
-  // Razorpay is opt-in per deployment; UPI stays the default until keys are configured.
-  const useRazorpay = process.env.NEXT_PUBLIC_RAZORPAY_ENABLED === "true";
-  const copy = registrationCopy({ event, platformCheckout: useRazorpay });
+  // Online checkout (Cashfree) is opt-in per deployment; UPI stays the default until keys are configured.
+  const useCashfree = process.env.NEXT_PUBLIC_CASHFREE_ENABLED === "true";
+  const copy = registrationCopy({ event, platformCheckout: useCashfree });
   const [activeDeepLinks, setActiveDeepLinks] = React.useState<PaymentDeepLinks | null>(null);
   const [guestVerificationId, setGuestVerificationId] = React.useState<string | null>(null);
   const [guestVerificationToken, setGuestVerificationToken] = React.useState<string | null>(null);
@@ -392,7 +392,7 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          gateway: useRazorpay ? "razorpay" : "upi_direct",
+          gateway: useCashfree ? "cashfree" : "upi_direct",
           ...toCreateOrderBody({
             eventId: event.id,
             fullName: currentValues.fullName,
@@ -426,7 +426,7 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
       }
 
       // Platform checkout: continue on the /pay review page, where the details are shown and "Continue to pay" opens the payment pop-up.
-      if (data.razorpay && data.order?.orderReference) {
+      if (data.cashfree && data.order?.orderReference) {
         navigating = true;
         router.push(`/pay/${encodeURIComponent(data.order.orderReference)}`);
         return;
@@ -720,14 +720,14 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
               disabled={saving}
               className="h-12 w-full gap-2 rounded-xl bg-brand-accent text-sm font-semibold text-white shadow-sm transition hover:bg-brand-accent/90 focus-visible:ring-2 focus-visible:ring-brand-accent/40 focus-visible:ring-offset-2"
             >
-              {saving ? <Loader2 className="size-4 animate-spin" /> : isFree ? <CheckCircle2 className="size-4" /> : useRazorpay ? <Lock className="size-4" /> : <Smartphone className="size-4" />}
+              {saving ? <Loader2 className="size-4 animate-spin" /> : isFree ? <CheckCircle2 className="size-4" /> : useCashfree ? <Lock className="size-4" /> : <Smartphone className="size-4" />}
               {saving
                 ? isFree ? "Confirming Registration…" : "Generating Payment Session…"
                 : !isAuthenticated
                   ? isFree ? "Register Now · Continue with Google" : "Continue with Google to Pay Securely"
                   : isFree
                     ? "Register Now — Free Admission"
-                    : useRazorpay
+                    : useCashfree
                       ? `Pay ₹${Number(total).toLocaleString("en-IN")} Securely`
                       : "Pay with UPI · Instant Confirmation"}
               {!saving && <ArrowRight className="size-4" />}
@@ -739,7 +739,7 @@ export function PaidRegistrationForm({ event, isAuthenticated = false }: { event
             <span>
               {isFree
                 ? "Instant Registration · Individual Encrypted QR Pass Delivered Automatically"
-                : useRazorpay
+                : useCashfree
                   ? "Secure Checkout · UPI, Cards & Netbanking · Entry Pass Emailed Instantly"
                   : "Direct Bank UPI Checkout · Verified Automatically · Event Pass Delivered Instantly"}
             </span>
