@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Server,
   Loader2,
+  CreditCard,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -67,6 +68,8 @@ export function InfrastructureHealthMonitor() {
         return RefreshCw;
       case "whatsapp":
         return Radio;
+      case "payments":
+        return CreditCard;
       default:
         return Server;
     }

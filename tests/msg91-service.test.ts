@@ -11,7 +11,7 @@ import { triggerViaSocketFlow } from "@/lib/services/viasocket";
 
 describe("MSG91 & viaSocket Services", () => {
   beforeEach(() => {
-    vi.stubEnv("MSG91_AUTH_KEY", "593367AEcZQeKeoF5c6b05eb92P1");
+    vi.stubEnv("MSG91_AUTH_KEY", "test_auth_key_for_unit_tests_only");
     vi.stubEnv("MSG91_WHATSAPP_INTEGRATED_NUMBER", "919876543210");
   });
 
@@ -45,7 +45,7 @@ describe("MSG91 & viaSocket Services", () => {
     expect(calledUrl.toString()).toContain("mobile=919876543210");
     expect(calledUrl.toString()).toContain("otp=123456");
     expect(calledUrl.toString()).toContain("template_id=tpl_12345");
-    expect(calledInit?.headers).toHaveProperty("authkey", "593367AEcZQeKeoF5c6b05eb92P1");
+    expect(calledInit?.headers).toHaveProperty("authkey", "test_auth_key_for_unit_tests_only");
   });
 
   it("verifies OTP via MSG91 verify endpoint", async () => {

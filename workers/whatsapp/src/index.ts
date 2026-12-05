@@ -27,7 +27,10 @@ async function main() {
   const redis = createRedisConnection(env.REDIS_URL);
 
   // 3. WhatsApp Providers (MSG91 Official Cloud Delivery)
-  const msg91AuthKey = env.MSG91_AUTH_KEY || "593367AEcZQeKeoF5c6b05eb92P1";
+  const msg91AuthKey = env.MSG91_AUTH_KEY || "";
+  if (!msg91AuthKey) {
+    console.error("[whatsapp-worker] MSG91_AUTH_KEY is not set; WhatsApp sending will fail until it is configured.");
+  }
   const msg91Number = env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "15558231801";
 
   const whatsappProvider = new Msg91WhatsAppProvider(msg91AuthKey, msg91Number);
