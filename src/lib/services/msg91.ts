@@ -45,6 +45,20 @@ export function formatPhoneForMsg91(phone: string): string {
   return digits;
 }
 
+/**
+ * True when the recipient is the very number the message would be sent from. WhatsApp cannot deliver a message
+ * from a number to itself: Meta rejects it with error 100 ("invalid parameter"), and repeated rejections count
+ * against the number's health, so such a send must never reach MSG91.
+ */
+export function isSelfRecipient(recipientPhone: string, senderPhone: string): boolean {
+  const a = formatPhoneForMsg91(recipientPhone);
+  const b = formatPhoneForMsg91(senderPhone);
+  return a.length >= 10 && a === b;
+}
+
+export const SELF_RECIPIENT_CODE = "SELF_RECIPIENT";
+const SELF_RECIPIENT_MESSAGE = "Recipient is the sending number itself, so nothing was sent.";
+
 export interface SendOtpOptions {
   phone: string;
   templateId?: string;
@@ -284,6 +298,10 @@ export async function sendMsg91WhatsAppTemplate({
   const formattedRecipient = formatPhoneForMsg91(recipientPhone);
   const formattedSender = formatPhoneForMsg91(activeNumber);
 
+  if (isSelfRecipient(recipientPhone, activeNumber)) {
+    return { success: false, code: SELF_RECIPIENT_CODE, message: SELF_RECIPIENT_MESSAGE };
+  }
+
   const components: Array<Record<string, unknown>> = [];
 
   if (headerParameter) {
@@ -390,6 +408,10 @@ export async function sendMsg91WhatsAppTextMessage({
 
   const formattedRecipient = formatPhoneForMsg91(recipientPhone);
   const formattedSender = formatPhoneForMsg91(activeNumber);
+
+  if (isSelfRecipient(recipientPhone, activeNumber)) {
+    return { success: false, code: SELF_RECIPIENT_CODE, message: SELF_RECIPIENT_MESSAGE };
+  }
 
   const payload = {
     integrated_number: formattedSender,
