@@ -85,8 +85,9 @@ describe("MSG91 & viaSocket Services", () => {
       new Response(JSON.stringify({ status: "success" }), { status: 200 })
     );
 
+    // The recipient must differ from the sending number (919876543210): WhatsApp cannot send a message to itself.
     const result = await sendMsg91WhatsAppTemplate({
-      recipientPhone: "9876543210",
+      recipientPhone: "9123456780",
       templateName: "event_pass_confirmation",
       bodyParameters: ["Vikash", "Founder Meetup Nov 2026"],
     });
@@ -98,7 +99,7 @@ describe("MSG91 & viaSocket Services", () => {
     expect(calledUrl.toString()).toContain("/whatsapp/whatsapp-outbound-message/");
     const parsedBody = JSON.parse(calledInit?.body as string);
     expect(parsedBody.payload.template.name).toBe("event_pass_confirmation");
-    expect(parsedBody.payload.to).toBe("919876543210");
+    expect(parsedBody.payload.to).toBe("919123456780");
   });
 
   it("gracefully skips viaSocket dispatch if VIASOCKET_FLOW_WEBHOOK_URL is not set", async () => {
