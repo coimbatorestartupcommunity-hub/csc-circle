@@ -9,6 +9,7 @@ import { detectBookingIntent } from "@/lib/services/whatsapp-booking-intent";
 import { answerFeaturedEventQuestion, featuredEventHighlight, featuredEventInvite, featuredEventPromptSection } from "@/lib/services/featured-event";
 import { isAcceptableAgentReply, containsTamilScript } from "@/lib/services/agent-language";
 import { LOGIN_COMMAND, handleWhatsAppLoginRequest } from "@/lib/services/whatsapp-login-code";
+import { findEventPassForPhone, formatEventPassReply } from "@/lib/services/whatsapp-event-pass";
 
 export type SupportedLanguage = "en" | "tanglish";
 
@@ -47,6 +48,13 @@ export interface InboundRouterResult {
   command?: string;
 }
 
+const ICE_BREAKER_COMMANDS: Record<string, string> = {
+  "upcoming events": "events",
+  "book an event ticket": "book",
+  "get my event pass": "pass",
+  "talk to support": "support",
+};
+
 /** True unless WHATSAPP_AGENT_REPLIES is set to off / false / 0 (case-insensitive). */
 export function areAgentRepliesEnabled(): boolean {
   const flag = (process.env.WHATSAPP_AGENT_REPLIES ?? "").trim().toLowerCase();
@@ -59,7 +67,9 @@ export async function routeInboundWhatsAppMessage(
   const cleanPhone = input.phone.replace(/\D/g, "");
   const trimmed = (input.text || "").trim();
   // Strip optional leading slash or hash (e.g. /menu -> menu, /events -> events, #events -> events)
-  const cmd = trimmed.replace(/^[/#!]\s*/, "").trim();
+  const cmdRaw = trimmed.replace(/^[/#!]\s*/, "").trim();
+  // The four WhatsApp ice-breaker buttons send these exact phrases; map them to the commands they stand for.
+  const cmd = ICE_BREAKER_COMMANDS[cmdRaw.toLowerCase()] ?? cmdRaw;
   const lower = cmd.toLowerCase();
   const lang = detectLanguage(trimmed || cmd);
 
@@ -247,7 +257,14 @@ export async function routeInboundWhatsAppMessage(
   }
 
   // 4. Digital Gate Pass & Membership Card Lookup
-  if (/^(pass|ticket|my pass|id|id-card|2)$/i.test(cmd)) {
+  if (/^(pass|ticket|my pass|get my pass|my event pass|id|id-card|2)$/i.test(cmd)) {
+    // An attendee asking for "pass" first gets their upcoming event pass (QR), found by this WhatsApp number.
+    const eventPass = await findEventPassForPhone(cleanPhone);
+    if (eventPass) {
+      const passReply = formatEventPassReply(eventPass, lang === "tanglish");
+      await sendReplySafely(cleanPhone, passReply);
+      return { handled: true, replyText: passReply, command: "EVENT_PASS" };
+    }
     const passLink = "https://csc.logicintelligencetechnologies.in/profile/id-card";
     const replyText =
       lang === "tanglish"
