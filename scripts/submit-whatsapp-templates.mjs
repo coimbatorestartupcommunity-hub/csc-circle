@@ -90,7 +90,7 @@ function validate(t) {
 }
 
 const key = process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY;
-const number = process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "917550067712";
+const number = process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "15558231801";
 let failed = false;
 
 for (const t of TEMPLATES) {

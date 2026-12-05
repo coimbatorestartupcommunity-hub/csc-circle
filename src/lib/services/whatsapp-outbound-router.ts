@@ -63,7 +63,7 @@ export function isOutboundWebhookPayload(rawBody: Record<string, unknown>): bool
   const direction = (body.direction || "").toString().toLowerCase();
   const rawStatus = (body.status || "").toString().toLowerCase();
 
-  // 0. Sender check: If sender/from is our business number (+91 7550067712), this is an outbound event (echo of our send)
+  // 0. Sender check: If sender/from is our business number (+1 555-823-1801, or the earlier +91 7550067712), this is an outbound event (echo of our send)
   const senderCandidate = (
     body.sender ||
     body.from ||
