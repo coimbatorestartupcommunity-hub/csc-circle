@@ -184,3 +184,16 @@ describe("Welcome for a first message", () => {
     expect(texts.some((t) => /Welcome to Coimbatore Startup Community/.test(t))).toBe(false);
   });
 });
+
+describe("Event pass on WhatsApp and ice breaker phrases", () => {
+  afterEach(() => {
+    sendMock.mockClear();
+  });
+
+  it("maps the ice breaker phrases to their commands", async () => {
+    const res = await routeInboundWhatsAppMessage({ phone: "919000000003", text: "Get my event pass" });
+    expect(res.command).not.toBe("AGENT_REPLIES_OFF");
+    const events = await routeInboundWhatsAppMessage({ phone: "919000000003", text: "Upcoming events" });
+    expect(String(events.replyText).length).toBeGreaterThan(0);
+  });
+});
