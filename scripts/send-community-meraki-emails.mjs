@@ -132,7 +132,7 @@ function renderTechnicalPartnerBadge(base) {
 function renderCircularSocialIcons(base, support) {
   const circles = [
     { label: "WhatsApp Community", href: "https://chat.whatsapp.com/EsMyFEUTzT0G3MpMLkUNhB?s=cl&p=a&iam=2", icon: `${base}/brand/social/whatsapp-circle.png` },
-    { label: "24/7 AI WhatsApp Assistant", href: "https://wa.me/917550067712?text=Hi", icon: `${base}/brand/social/whatsapp-agent-circle.png` },
+    { label: "24/7 AI WhatsApp Assistant", href: "https://wa.me/15558231801?text=Hi", icon: `${base}/brand/social/whatsapp-agent-circle.png` },
     { label: "LinkedIn Official Profile", href: "https://www.linkedin.com/in/csc-coimbatore-startup-community-b27b0b44b?utm_source=share_via&utm_content=profile&utm_medium=member_android", icon: `${base}/brand/social/linkedin-circle.png` },
     { label: "Instagram Highlights", href: "https://www.instagram.com/coimbatorestartupcommunity/", icon: `${base}/brand/social/instagram-circle.png` },
     { label: "Email Community Desk", href: `mailto:${support}`, icon: `${base}/brand/social/email-circle.png` },
