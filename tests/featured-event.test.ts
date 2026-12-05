@@ -8,6 +8,8 @@ import {
   featuredEventInvite,
   featuredEventPromptSection,
   isFeaturedEventActive,
+  featuredEventAgendaMessage,
+  FEATURED_EVENT_AGENDA,
 } from "../src/lib/services/featured-event";
 
 const before = new Date("2026-12-10T09:00:00+05:30");
@@ -78,5 +80,22 @@ describe("featuredEventInvite", () => {
 
   it("disappears once the event is over", () => {
     expect(featuredEventInvite("en", after)).toEqual([]);
+  });
+
+  it("gives the full confirmed agenda on request, in English and Tanglish, never in Tamil script", () => {
+    expect(FEATURED_EVENT_AGENDA).toHaveLength(23);
+    expect(FEATURED_EVENT_AGENDA[0]).toEqual(["4:00 – 4:05 PM", "Welcome Address & Welcome Drinks"]);
+    expect(FEATURED_EVENT_AGENDA.at(-1)).toEqual(["6:45 – 7:00 PM", "Group Photography & Gift Hamper Distribution"]);
+    for (const ask of ["agenda", "What is the agenda for the women event?", "event schedule please", "Rotaract meet timeline"]) {
+      const text = answerFeaturedEventQuestion(ask, "en", before) ?? "";
+      expect(text, ask).toContain("Snack Break (Spring Rolls / Podi Idly)");
+      expect(text, ask).toContain("Vote of Thanks");
+    }
+    const tanglish = featuredEventAgendaMessage("tanglish");
+    expect(tanglish).toContain("Register panna:");
+    expect(`${tanglish}${featuredEventAgendaMessage("en")}`).not.toMatch(/[\u0B80-\u0BFF]/);
+    expect(featuredEventPromptSection(before)).toContain("Open Networking Discussion");
+    expect(answerFeaturedEventQuestion("agenda", "en", after)).toBeNull();
+    expect(answerFeaturedEventQuestion("how do I get a membership card", "en", before)).toBeNull();
   });
 });
