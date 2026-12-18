@@ -5,7 +5,15 @@ import {
   formatRupees,
   parseRupeesToPaise,
   splitEqually,
+  calculateMandatoryPlatformFeePaise,
 } from "../src/lib/finance/event-finance";
+
+describe("mandatory platform fee", () => {
+  it("calculates 4.0% per ₹799 registration exactly in paise", () => {
+    expect(calculateMandatoryPlatformFeePaise(79_900, 1)).toBe(3_196);
+    expect(calculateMandatoryPlatformFeePaise(79_900, 4)).toBe(12_784);
+  });
+});
 
 describe("splitEqually", () => {
   it("always sums exactly to the total, leftover paise go to the first recipients", () => {
@@ -74,8 +82,26 @@ describe("computeFinancials", () => {
       expenses: [{ amountPaise: 300_000, paidBy: "csc" }],
     });
     expect(s.netPaise).toBe(-202_000);
-    expect(s.partners.reduce((a, p) => a + p.sharePaise, 0)).toBe(-202_000);
+    expect(s.interimDeficit).toBe(true);
+    expect(s.partners.reduce((a, p) => a + p.sharePaise, 0)).toBe(0);
     expect(s.unallocatedPaise).toBe(0);
+  });
+
+  it("separates pool disbursements from reimbursable advances", () => {
+    const s = computeFinancials({
+      grossPaise: 319_600,
+      refundedPaise: 0,
+      gatewayFeePaise: 12_784,
+      packagePaise: 49_900,
+      expenses: [
+        { amountPaise: 500_000, paidBy: "csc", fundingSource: "event_collections" },
+        { amountPaise: 125_000, paidBy: "she_builds", fundingSource: "out_of_pocket_advance" },
+      ],
+    });
+    expect(s.directDisbursementPaise).toBe(500_000);
+    expect(s.reimbursableAdvancePaise).toBe(125_000);
+    expect(s.interimDeficit).toBe(true);
+    expect(s.partners.find((p) => p.key === "she_builds")?.advancedPaise).toBe(125_000);
   });
 
   it("rejects bad inputs", () => {

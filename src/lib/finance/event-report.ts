@@ -5,6 +5,7 @@ import {
   computeFinancials,
   type FinancialSummary,
   type PaidBy,
+  type ExpenseFundingSource,
 } from "@/lib/finance/event-finance";
 
 import { ISSUER } from "@/lib/finance/issuer";
@@ -24,6 +25,7 @@ export interface ExpenseRow {
   receiptPath: string | null;
   receiptMime: string | null;
   notes: string | null;
+  fundingSource?: ExpenseFundingSource;
 }
 
 export interface EventFinance {
@@ -47,7 +49,7 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
 
   const { data: event } = await db
     .from("events")
-    .select("id,title,starts_at,venue")
+    .select("id,title,starts_at,venue,include_financial_reporting_package,financial_reporting_package_paise")
     .eq("id", eventId)
     .maybeSingle();
   if (!event) return null;
@@ -127,7 +129,7 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
 
   const { data: expenseRows, error: expenseError } = await db
     .from("event_expenses")
-    .select("id,description,category,amount_paise,paid_by,incurred_on,receipt_path,receipt_mime,notes")
+    .select("id,description,category,amount_paise,paid_by,funding_source,incurred_on,receipt_path,receipt_mime,notes")
     .eq("event_id", eventId)
     .order("incurred_on", { ascending: true })
     .order("created_at", { ascending: true });
@@ -143,6 +145,7 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
     receiptPath: (r.receipt_path as string | null) ?? null,
     receiptMime: (r.receipt_mime as string | null) ?? null,
     notes: (r.notes as string | null) ?? null,
+    fundingSource: ((r.funding_source as ExpenseFundingSource | null) ?? "out_of_pocket_advance"),
   }));
 
   const missingReceipts = expenses.filter((e) => !e.receiptPath).length;
@@ -152,7 +155,16 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
     grossPaise,
     refundedPaise,
     gatewayFeePaise,
-    expenses: expenses.map((e) => ({ amountPaise: e.amountPaise, paidBy: e.paidBy })),
+    packagePaise:
+      (event as unknown as { include_financial_reporting_package?: boolean; financial_reporting_package_paise?: number })
+        .include_financial_reporting_package
+        ? Number((event as unknown as { financial_reporting_package_paise?: number }).financial_reporting_package_paise ?? 49_900)
+        : 0,
+    expenses: expenses.map((e) => ({
+      amountPaise: e.amountPaise,
+      paidBy: e.paidBy,
+      fundingSource: e.fundingSource,
+    })),
   });
 
   return {

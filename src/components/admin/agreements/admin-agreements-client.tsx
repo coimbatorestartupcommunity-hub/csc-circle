@@ -29,6 +29,7 @@ import {
   type LeadershipRoleKey,
 } from "@/lib/agreements/templates";
 import type { DigitalAgreementRow } from "@/lib/agreements/db";
+import { getTodayIstDate } from "@/lib/agreements/dates";
 
 const AGREEMENT_TYPES = Object.values(AGREEMENT_TYPE_META);
 const LEADER_OPTIONS = Object.values(LEADERSHIP_PROFILES);
@@ -52,7 +53,7 @@ export function AdminAgreementsClient({
   const [recipientOrg, setRecipientOrg] = React.useState("Logic Intelligence Technologies");
   const [recipientWhatsapp, setRecipientWhatsapp] = React.useState("");
   const [effectiveDate, setEffectiveDate] = React.useState(() =>
-    new Date().toISOString().slice(0, 10),
+    getTodayIstDate(),
   );
   const [durationLabel, setDurationLabel] = React.useState(
     AGREEMENT_TYPE_META.tech_partner.defaultDuration,
@@ -101,6 +102,16 @@ export function AdminAgreementsClient({
     e.preventDefault();
     setSubmitting(true);
     try {
+      const agreementFormData = { ...formData };
+      if (selectedType === "event_collaboration") {
+        const date = agreementFormData.eventDateOnly ?? "";
+        const start = agreementFormData.eventStartTime ?? "";
+        const end = agreementFormData.eventEndTime ?? "";
+        agreementFormData.eventDate = [
+          date,
+          start && end ? `${start} to ${end} IST` : "",
+        ].filter(Boolean).join(", ");
+      }
       const payload: Record<string, unknown> = {
         agreementType: selectedType,
         recipientName: recipientName.trim(),
@@ -110,7 +121,7 @@ export function AdminAgreementsClient({
         recipientWhatsapp: recipientWhatsapp.trim(),
         effectiveDate,
         durationLabel: durationLabel.trim(),
-        formData,
+        formData: agreementFormData,
         sendEmail,
       };
       if (selectedType === "leadership_charter") {
@@ -314,6 +325,15 @@ export function AdminAgreementsClient({
                 />
               </label>
               <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                WhatsApp Number (Optional)
+                <Input
+                  value={recipientWhatsapp}
+                  onChange={(e) => setRecipientWhatsapp(e.target.value)}
+                  placeholder="+91 98765 43210"
+                  inputMode="tel"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
                 Effective Date *
                 <Input
                   required
@@ -434,29 +454,131 @@ export function AdminAgreementsClient({
                   />
                 </label>
                 <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Event Date &amp; Venue
+                  Event Date
                   <Input
-                    value={formData.eventVenue ?? ""}
-                    onChange={(e) => setFormData((p) => ({ ...p, eventVenue: e.target.value }))}
-                    placeholder="e.g. TICEL Bio Park, Coimbatore"
+                    type="date"
+                    value={formData.eventDateOnly ?? ""}
+                    onChange={(e) => setFormData((p) => ({ ...p, eventDateOnly: e.target.value }))}
                   />
                 </label>
                 <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Partner Responsibilities
+                  Start Time (IST)
                   <Input
+                    type="time"
+                    value={formData.eventStartTime ?? ""}
+                    onChange={(e) => setFormData((p) => ({ ...p, eventStartTime: e.target.value }))}
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  End Time (IST)
+                  <Input
+                    type="time"
+                    value={formData.eventEndTime ?? ""}
+                    onChange={(e) => setFormData((p) => ({ ...p, eventEndTime: e.target.value }))}
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
+                  Venue
+                  <Input
+                    value={formData.eventVenue ?? ""}
+                    onChange={(e) => setFormData((p) => ({ ...p, eventVenue: e.target.value }))}
+                    placeholder="e.g. Living Room, Coimbatore"
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Partner Will
+                  <Textarea
+                    rows={4}
                     value={formData.partnerResponsibilities ?? ""}
                     onChange={(e) =>
                       setFormData((p) => ({ ...p, partnerResponsibilities: e.target.value }))
                     }
+                    placeholder="Describe promotion, venue, equipment, volunteers, or other partner obligations..."
                   />
                 </label>
                 <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Financial / Ticketing Terms
-                  <Input
-                    value={formData.financialTerms ?? "Zero-cost / in-kind collaboration"}
+                  CSC Will
+                  <Textarea
+                    rows={4}
+                    value={formData.cscResponsibilities ?? ""}
+                    onChange={(e) =>
+                      setFormData((p) => ({ ...p, cscResponsibilities: e.target.value }))
+                    }
+                    placeholder="Describe ticketing, event page, passes, marketing, check-in, and moderation duties..."
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
+                  Financial Terms
+                  <select
+                    value={formData.financialMode ?? "paid_revenue_share"}
+                    onChange={(e) => setFormData((p) => ({ ...p, financialMode: e.target.value }))}
+                    className="h-9 rounded-lg border border-brand-border bg-white px-3 text-xs"
+                  >
+                    <option value="paid_revenue_share">Paid Event - Revenue Share &amp; Platform Fee</option>
+                    <option value="zero_cost">Zero-Cost / No Revenue Sharing</option>
+                    <option value="sponsorship">Sponsorship / Custom</option>
+                  </select>
+                  <Textarea
+                    className="mt-2"
+                    rows={3}
+                    value={formData.financialTerms ?? ""}
                     onChange={(e) =>
                       setFormData((p) => ({ ...p, financialTerms: e.target.value }))
                     }
+                    placeholder="Summarize ticketing, sponsorship, and revenue terms..."
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Revenue Split Stated
+                  <select
+                    value={formData.revenueSplit ?? "equal_thirds"}
+                    onChange={(e) => setFormData((p) => ({ ...p, revenueSplit: e.target.value }))}
+                    className="h-9 rounded-lg border border-brand-border bg-white px-3 text-xs"
+                  >
+                    <option value="equal_thirds">Equal 3-way split (33.33% each)</option>
+                    <option value="equal_half">Equal 2-way split (50% / 50%)</option>
+                    <option value="custom">Custom organisation-by-organisation split</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Receipts Required
+                  <select
+                    value={formData.receiptsRequired ?? "yes"}
+                    onChange={(e) => setFormData((p) => ({ ...p, receiptsRequired: e.target.value }))}
+                    className="h-9 rounded-lg border border-brand-border bg-white px-3 text-xs"
+                  >
+                    <option value="yes">Yes - valid bills/receipts mandatory</option>
+                    <option value="no">No</option>
+                    <option value="custom">Custom</option>
+                  </select>
+                  <Textarea className="mt-2" rows={2} value={formData.receiptsNotes ?? ""} onChange={(e) => setFormData((p) => ({ ...p, receiptsNotes: e.target.value }))} placeholder="Receipt exceptions or instructions..." />
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Final Financial Report
+                  <select
+                    value={formData.finalReport ?? "yes"}
+                    onChange={(e) => setFormData((p) => ({ ...p, finalReport: e.target.value }))}
+                    className="h-9 rounded-lg border border-brand-border bg-white px-3 text-xs"
+                  >
+                    <option value="yes">Yes - consolidated report and ledger</option>
+                    <option value="opted_out">Opted out - net transfer after 4.0% fee only</option>
+                    <option value="custom">Custom</option>
+                  </select>
+                  <Textarea className="mt-2" rows={2} value={formData.finalReportNotes ?? ""} onChange={(e) => setFormData((p) => ({ ...p, finalReportNotes: e.target.value }))} placeholder="Reporting scope or package details..." />
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Settlement Timeline
+                  <Input
+                    value={formData.settlementTimeline ?? "Following the T+2 gateway settlement cycle; final net payout within 7 business days after event completion"}
+                    onChange={(e) => setFormData((p) => ({ ...p, settlementTimeline: e.target.value }))}
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
+                  Tax Position
+                  <Textarea
+                    rows={2}
+                    value={formData.taxPosition ?? "Applicable payment gateway GST is included within the mandatory 4.0% processing fee; each organisation is responsible for its own applicable taxes and statutory compliance"}
+                    onChange={(e) => setFormData((p) => ({ ...p, taxPosition: e.target.value }))}
                   />
                 </label>
               </div>

@@ -6,7 +6,7 @@ import { EventFinancePanel, type FinancePanelEvent } from "@/components/admin/pa
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadEventFinance } from "@/lib/finance/event-report";
 import { isCashfreeConfigured, isWebhookSecretConfigured } from "@/lib/payments/cashfree";
-import { formatRupees } from "@/lib/finance/event-finance";
+import { calculateMandatoryPlatformFeePaise, formatRupees } from "@/lib/finance/event-finance";
 import { SampleDocumentsPanel } from "@/components/admin/payments/sample-documents-panel";
 import { CheckoutSelfTestButton } from "@/components/admin/payments/checkout-selftest-button";
 import { CheckCircle2, ShieldCheck, Webhook } from "lucide-react";
@@ -52,9 +52,14 @@ async function loadFinanceEvents(): Promise<FinancePanelEvent[]> {
           gatewayFeePaise: f.summary.gatewayFeePaise,
           expensesPaise: f.summary.expensesPaise,
           netPaise: f.summary.netPaise,
+          packagePaise: f.summary.packagePaise,
+          directDisbursementPaise: f.summary.directDisbursementPaise,
+          reimbursableAdvancePaise: f.summary.reimbursableAdvancePaise,
+          finalNetPaise: f.summary.finalNetPaise,
+          interimDeficit: f.summary.interimDeficit,
           partners: f.summary.partners.map((p) => ({ key: p.key, name: p.name, sharePaise: p.sharePaise, advancedPaise: p.advancedPaise, payoutPaise: p.payoutPaise })),
         },
-        expenses: f.expenses.map((x) => ({ id: x.id, description: x.description, category: x.category, amountPaise: x.amountPaise, paidBy: x.paidBy, incurredOn: x.incurredOn, hasReceipt: Boolean(x.receiptPath) })),
+        expenses: f.expenses.map((x) => ({ id: x.id, description: x.description, category: x.category, amountPaise: x.amountPaise, paidBy: x.paidBy, fundingSource: x.fundingSource, incurredOn: x.incurredOn, hasReceipt: Boolean(x.receiptPath) })),
       }));
   } catch (err) {
     console.error("[admin/payments] finance panel unavailable:", err);
@@ -92,6 +97,7 @@ export default async function AdminPaymentsPage() {
 
   const confirmed = checkoutRows.filter((r) => r.status === "verified" || r.status === "reconciled");
   const confirmedPaise = Math.round(confirmed.reduce((sum, r) => sum + r.amount * 100, 0));
+  const womenNetworkingFeePaise = calculateMandatoryPlatformFeePaise(79_900, confirmed.length);
   const awaiting = checkoutRows.filter((r) => r.status === "pending_verification").length;
   const checkoutReady = isCashfreeConfigured() && isWebhookSecretConfigured();
 
@@ -104,7 +110,7 @@ export default async function AdminPaymentsPage() {
       />
 
       {/* Platform checkout overview */}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
           <div className="flex items-center gap-2 text-slate-500 text-xs font-medium">
             <ShieldCheck className="size-4 text-teal-600" />
@@ -126,6 +132,15 @@ export default async function AdminPaymentsPage() {
           </div>
           <p className="mt-2 font-semibold text-slate-900 text-sm">{confirmed.length} · {formatRupees(confirmedPaise)}</p>
           <p className="text-[11px] text-slate-400 mt-0.5">{awaiting > 0 ? `${awaiting} awaiting payment` : "No payments awaiting"}</p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+          <div className="flex items-center gap-2 text-slate-500 text-xs font-medium">
+            <ShieldCheck className="size-4 text-teal-600" />
+            <span>Mandatory 4.0% Fee</span>
+          </div>
+          <p className="mt-2 font-semibold text-slate-900 text-sm">{formatRupees(womenNetworkingFeePaise)}</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">₹31.96 per ₹799 registration · gateway MDR/GST, infrastructure, webhooks and receipts</p>
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">

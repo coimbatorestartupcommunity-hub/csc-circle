@@ -23,9 +23,14 @@ export interface FinancePanelEvent {
     gatewayFeePaise: number;
     expensesPaise: number;
     netPaise: number;
+    packagePaise: number;
+    directDisbursementPaise: number;
+    reimbursableAdvancePaise: number;
+    finalNetPaise: number;
+    interimDeficit: boolean;
     partners: { key: string; name: string; sharePaise: number; advancedPaise: number; payoutPaise: number }[];
   };
-  expenses: { id: string; description: string; category: string; amountPaise: number; paidBy: string; incurredOn: string; hasReceipt: boolean }[];
+  expenses: { id: string; description: string; category: string; amountPaise: number; paidBy: string; fundingSource?: "event_collections" | "out_of_pocket_advance"; incurredOn: string; hasReceipt: boolean }[];
 }
 
 const CATEGORIES = ["venue", "food", "decor", "printing", "marketing", "equipment", "speaker", "transport", "other"] as const;
@@ -49,6 +54,7 @@ function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent; canEdi
   const router = useRouter();
   const [saving, setSaving] = React.useState(false);
   const [removing, setRemoving] = React.useState<string | null>(null);
+  const [packageSaving, setPackageSaving] = React.useState(false);
   const formRef = React.useRef<HTMLFormElement>(null);
   const s = event.summary;
 
@@ -83,6 +89,25 @@ function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent; canEdi
     }
   }
 
+  async function setPackage(enabled: boolean) {
+    setPackageSaving(true);
+    try {
+      const res = await fetch(`/api/admin/events/${event.id}/finance/package`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not update the package.");
+      toast.success(enabled ? "₹499 reporting package enabled." : "₹499 reporting package removed.");
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update the package.");
+    } finally {
+      setPackageSaving(false);
+    }
+  }
+
   return (
     <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm" aria-label={`Finance for ${event.title}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -111,10 +136,29 @@ function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent; canEdi
         <Stat label="Gross collected" value={formatRupees(s.grossPaise)} />
         <Stat label="Refunded" value={formatRupees(s.refundedPaise)} />
         <Stat label="Gateway fees" value={formatRupees(s.gatewayFeePaise)} />
-        <Stat label="Approved expenses" value={formatRupees(s.expensesPaise)} />
-        <Stat label="Net to share" value={formatRupees(s.netPaise)} strong />
-        <Stat label="Each organiser (one third)" value={formatRupees(s.partners[0]?.sharePaise ?? 0)} strong />
+        <Stat label="Optional ₹499 package" value={formatRupees(s.packagePaise)} />
+        <Stat label="Pool disbursements" value={formatRupees(s.directDisbursementPaise)} />
+        <Stat label="Reimbursable advances" value={formatRupees(s.reimbursableAdvancePaise)} />
       </div>
+      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <Stat label="Approved expenses" value={formatRupees(s.expensesPaise)} />
+        <Stat label={s.interimDeficit ? "Interim deficit" : "Final net distributable"} value={formatRupees(s.finalNetPaise)} strong />
+        <Stat label="Each organiser share" value={s.interimDeficit ? "Pending registrations" : formatRupees(s.partners[0]?.sharePaise ?? 0)} strong />
+      </div>
+
+      {canEdit ? (
+        <label className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-700">
+          <input
+            type="checkbox"
+            checked={s.packagePaise === 49_900}
+            disabled={packageSaving}
+            onChange={(e) => void setPackage(e.target.checked)}
+            className="size-4 accent-slate-900"
+          />
+          <span className="font-semibold">Include Financial Reporting, Reconciliation &amp; Data Handling Package - ₹499.00</span>
+          <span className="text-slate-500">₹199.00 reporting + ₹150.00 reconciliation + ₹150.00 data handling</span>
+        </label>
+      ) : null}
 
       <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-[34rem] text-left text-xs">
@@ -143,7 +187,12 @@ function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent; canEdi
             <li key={x.id} className="flex items-center justify-between gap-3 py-2">
               <span className="min-w-0">
                 <span className="font-medium text-slate-800">{x.description}</span>
-                <span className="block text-[11px] text-slate-500 capitalize">{x.category} · {x.incurredOn} · paid by {PAID_BY.find((p) => p.value === x.paidBy)?.label ?? x.paidBy} · {x.hasReceipt ? "receipt on file" : "no receipt yet"}</span>
+                <span className="block text-[11px] text-slate-500 capitalize">
+                  {x.category} · {x.incurredOn} · paid by {PAID_BY.find((p) => p.value === x.paidBy)?.label ?? x.paidBy} ·
+                  {" "}{x.fundingSource === "event_collections"
+                    ? "Paid from event collections · ₹0 reimbursement owed"
+                    : "Out-of-pocket reimbursable advance"} · {x.hasReceipt ? "receipt on file" : "no receipt yet"}
+                </span>
               </span>
               <span className="flex items-center gap-2">
                 <span className="font-semibold tabular-nums">{formatRupees(x.amountPaise)}</span>
@@ -168,6 +217,10 @@ function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent; canEdi
           </select>
           <select name="paidBy" required defaultValue="csc" aria-label="Paid by" className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs sm:col-span-2">
             {PAID_BY.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+          </select>
+          <select name="fundingSource" required defaultValue="out_of_pocket_advance" aria-label="Funding source" className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs sm:col-span-3">
+            <option value="event_collections">Paid from event collections / pool</option>
+            <option value="out_of_pocket_advance">Out-of-pocket reimbursable advance</option>
           </select>
           <input name="receipt" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" aria-label="Receipt (PDF or image, up to 8 MB)" className="text-xs file:mr-2 file:rounded-md file:border-0 file:bg-slate-200 file:px-2 file:py-1.5 sm:col-span-2" />
           <div className="sm:col-span-6">

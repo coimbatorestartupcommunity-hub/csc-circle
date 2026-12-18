@@ -15,6 +15,7 @@
 export const PARTNER_KEYS = ["csc", "rotaract_texcity", "she_builds"] as const;
 export type PartnerKey = (typeof PARTNER_KEYS)[number];
 export type PaidBy = PartnerKey | "other";
+export type ExpenseFundingSource = "event_collections" | "out_of_pocket_advance";
 
 export const PARTNER_NAMES: Record<PartnerKey, string> = {
   csc: "Coimbatore Startup Community",
@@ -25,12 +26,15 @@ export const PARTNER_NAMES: Record<PartnerKey, string> = {
 export interface ExpenseInput {
   amountPaise: number;
   paidBy: PaidBy;
+  fundingSource?: ExpenseFundingSource;
 }
 
 export interface FinancialInputs {
   grossPaise: number;
   refundedPaise: number;
   gatewayFeePaise: number;
+  packagePaise?: number;
+  mandatoryFeeRateBasisPoints?: number;
   expenses: ExpenseInput[];
 }
 
@@ -50,6 +54,12 @@ export interface FinancialSummary {
   expensesPaise: number;
   expensesPaidByOtherPaise: number;
   netPaise: number;
+  packagePaise: number;
+  directDisbursementPaise: number;
+  reimbursableAdvancePaise: number;
+  finalNetPaise: number;
+  surplusPaise: number;
+  interimDeficit: boolean;
   partners: PartnerSettlement[];
   /** Cash that should be left in the collecting account once everyone is paid. Must be 0. */
   unallocatedPaise: number;
@@ -82,27 +92,68 @@ export function splitEqually<K extends string>(totalPaise: number, keys: readonl
   return out;
 }
 
+export function calculatePercentageFeePaise(grossPaise: number, basisPoints: number): number {
+  assertPaise("gross", grossPaise);
+  if (!Number.isSafeInteger(basisPoints) || basisPoints < 0) {
+    throw new Error("basis points must be a non-negative integer");
+  }
+  return Math.floor((grossPaise * basisPoints + 5_000) / 10_000);
+}
+
+export function calculateMandatoryPlatformFeePaise(
+  ticketPricePaise: number,
+  confirmedRegistrationCount: number,
+): number {
+  assertPaise("ticket price", ticketPricePaise);
+  if (!Number.isSafeInteger(confirmedRegistrationCount) || confirmedRegistrationCount < 0) {
+    throw new Error("confirmed registration count must be a non-negative integer");
+  }
+  return calculatePercentageFeePaise(ticketPricePaise, 400) * confirmedRegistrationCount;
+}
+
 export function computeFinancials(input: FinancialInputs): FinancialSummary {
   assertPaise("gross", input.grossPaise);
   assertPaise("refunded", input.refundedPaise);
   assertPaise("gateway fee", input.gatewayFeePaise);
   if (input.refundedPaise > input.grossPaise) throw new Error("refunds cannot exceed gross receipts");
+  const packagePaise = input.packagePaise ?? 0;
+  assertPaise("financial reporting package", packagePaise);
+  if (packagePaise !== 0 && packagePaise !== 49_900) {
+    throw new Error("financial reporting package must be 0 or 49900 paise");
+  }
   input.expenses.forEach((e, i) => assertPaise(`expense #${i + 1}`, e.amountPaise));
 
   const collectedPaise = input.grossPaise - input.refundedPaise;
   const expensesPaise = input.expenses.reduce((sum, e) => sum + e.amountPaise, 0);
   const advanced: Record<PaidBy, number> = { csc: 0, rotaract_texcity: 0, she_builds: 0, other: 0 };
-  for (const e of input.expenses) advanced[e.paidBy] += e.amountPaise;
+  let directDisbursementPaise = 0;
+  let reimbursableAdvancePaise = 0;
+  for (const e of input.expenses) {
+    const source = e.fundingSource ?? "out_of_pocket_advance";
+    if (source === "event_collections") {
+      directDisbursementPaise += e.amountPaise;
+    } else {
+      reimbursableAdvancePaise += e.amountPaise;
+      advanced[e.paidBy] += e.amountPaise;
+    }
+  }
 
-  const netPaise = collectedPaise - input.gatewayFeePaise - expensesPaise;
-  const shares = splitEqually(netPaise, PARTNER_KEYS);
+  const finalNetPaise =
+    collectedPaise -
+    input.gatewayFeePaise -
+    packagePaise -
+    directDisbursementPaise -
+    reimbursableAdvancePaise;
+  const interimDeficit = finalNetPaise < 0;
+  const surplusPaise = interimDeficit ? 0 : finalNetPaise;
+  const shares = splitEqually(surplusPaise, PARTNER_KEYS);
 
   const partners: PartnerSettlement[] = PARTNER_KEYS.map((key) => ({
     key,
     name: PARTNER_NAMES[key],
     sharePaise: shares[key],
     advancedPaise: advanced[key],
-    payoutPaise: shares[key] + advanced[key],
+    payoutPaise: interimDeficit ? advanced[key] : shares[key] + advanced[key],
   }));
 
   const payouts = partners.reduce((sum, p) => sum + p.payoutPaise, 0);
@@ -113,9 +164,22 @@ export function computeFinancials(input: FinancialInputs): FinancialSummary {
     gatewayFeePaise: input.gatewayFeePaise,
     expensesPaise,
     expensesPaidByOtherPaise: advanced.other,
-    netPaise,
+    netPaise: finalNetPaise,
+    packagePaise,
+    directDisbursementPaise,
+    reimbursableAdvancePaise,
+    finalNetPaise,
+    surplusPaise,
+    interimDeficit,
     partners,
-    unallocatedPaise: collectedPaise - input.gatewayFeePaise - payouts - advanced.other,
+    unallocatedPaise: interimDeficit
+      ? 0
+      : collectedPaise -
+        input.gatewayFeePaise -
+        packagePaise -
+        directDisbursementPaise -
+        payouts -
+        advanced.other,
   };
 }
 

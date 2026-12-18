@@ -15,6 +15,7 @@ const fieldsSchema = z.object({
   paidBy: z.enum(["csc", "rotaract_texcity", "she_builds", "other"]),
   incurredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   notes: z.string().trim().max(1000).optional(),
+  fundingSource: z.enum(["event_collections", "out_of_pocket_advance"]),
 });
 
 /** Adds an expense, optionally with its receipt (PDF or image, up to 8 MB). */
@@ -35,6 +36,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
     paidBy: form.get("paidBy"),
     incurredOn: form.get("incurredOn"),
     notes: (form.get("notes") as string | null) || undefined,
+    fundingSource: form.get("fundingSource") || "out_of_pocket_advance",
   });
   if (!parsed.success) return authResponse({ error: parsed.error.issues[0]?.message ?? "Invalid expense fields." }, 422);
 
@@ -64,6 +66,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
       category: parsed.data.category,
       amount_paise: amountPaise,
       paid_by: parsed.data.paidBy,
+      funding_source: parsed.data.fundingSource,
       incurred_on: parsed.data.incurredOn,
       notes: parsed.data.notes ?? null,
       created_by: ctx.userId,
