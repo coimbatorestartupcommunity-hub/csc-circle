@@ -16,6 +16,7 @@ import { brandAssets } from "@/lib/content/site";
 import { FormattedLegalSection } from "@/components/agreements/formatted-legal-section";
 import { CommunityShowcaseDeck } from "@/components/agreements/community-showcase-deck";
 import { SigningFooter } from "@/components/agreements/signing-footer";
+import { getTodayIstDate } from "@/lib/agreements/dates";
 
 const AGREEMENT_TYPES = Object.values(AGREEMENT_TYPE_META);
 const LEADER_OPTIONS = Object.values(LEADERSHIP_PROFILES);
@@ -50,7 +51,7 @@ export function AgreementPdfStudio() {
         ? leader.roleTitle
         : "Managing Partner";
 
-  const effectiveDate = new Date().toISOString().slice(0, 10);
+  const effectiveDate = getTodayIstDate();
 
   const sections = React.useMemo(() => {
     return buildAgreementSections({

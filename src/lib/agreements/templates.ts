@@ -848,9 +848,18 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
       const partnerResp =
         fd.partnerResponsibilities ||
         "Providing dedicated venue space, audio/visual equipment (mics, projection screens, sound systems), high-speed Wi-Fi connectivity, uninterrupted backup power (UPS/DG), stage setup, and local security.";
+      const splitLabel =
+        fd.revenueSplit === "equal_half"
+          ? "Equal 50% / 50% split"
+          : fd.revenueSplit === "custom"
+            ? "Custom organisation-by-organisation revenue split"
+            : "Equal 33.33% three-way split";
+      const feeTerms =
+        "A mandatory 4.0% payment gateway and platform processing fee applies to every confirmed paid registration, plus an optional 499.00 INR financial reporting, reconciliation and data handling package.";
       const financialTerms =
-        fd.financialTerms ||
-        "Zero-cost community collaboration model with no ticket revenue sharing unless separately agreed in an explicit commercial annexure.";
+        fd.financialTerms
+          ? `${fd.financialTerms} ${splitLabel}. ${feeTerms}`
+          : `Paid event revenue sharing is not a side promise. ${splitLabel}. ${feeTerms}`;
 
       return [
         {
@@ -873,11 +882,11 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
           heading: "3. Ticketing Architecture, Financial Terms & Cost Reconciliation",
           clauses: [
             `3.1 Financial & Commercial Terms: ${financialTerms}`,
-            `3.2 Transparent Financial Ledger: Where ticket sales or sponsor contributions are collected, the collecting party shall maintain an auditable ledger detailing payment-gateway charges, any applicable taxes, and operational disbursements, reconciling balances within seven (7) business days following event conclusion.`,
-            `3.3 Approved Budget & Receipts: Event expenses shall be incurred only within a budget approved in writing (an email or a message in the organisers' group is sufficient) by every organiser. An expense is reimbursable only if a receipt (PDF or clear photograph) has been shared with CSC. No party may commit another party to any expense beyond the approved budget without that party's prior written consent.`,
+            `3.2 Transparent Financial Ledger: ${fd.settlementTimeline || "Following the T+2 gateway settlement cycle, final net payout shall be completed within seven (7) business days after event completion."}`,
+            `3.3 Approved Budget & Receipts: ${fd.receiptsRequired === "yes" ? "Valid bills or receipts are mandatory for all shared and reimbursable expenses." : fd.receiptsRequired === "no" ? "Receipts are not mandatory under the agreed custom terms." : fd.receiptsNotes || "Receipts are governed by the custom receipts terms stated above."} Event expenses shall be incurred only within a budget approved in writing (an email or a message in the organisers' group is sufficient) by every organiser. An expense is reimbursable only if a receipt (PDF or clear photograph) has been shared with CSC unless the parties agreed otherwise. No party may commit another party to any expense beyond the approved budget without that party's prior written consent.`,
             `3.4 Equal Sharing & No Side Promises: Unless the financial terms above state otherwise, net event revenue is shared equally among the organising parties. No party shall promise or pay any share, commission, discount or complimentary entitlement to a third party out of event revenue without the written consent of all organisers.`,
-            `3.5 Final Financial Report & Settlement: Within seven (7) business days after the event, CSC shall email ${partnerName} a final financial report showing ticket receipts, payment-gateway charges, itemised expenses with supporting receipts, the closing balance and each organiser's share. ${partnerName} may raise any objection in writing within seven (7) days of receiving the report. Undisputed shares shall be settled by bank transfer or UPI; disputed items are resolved under Clause 12.`,
-            `3.6 Payment Collection, Gateway Charges & Taxes: Ticket payments shall be collected only through the CSC Circle Logic Intelligence Technologies Platform Checkout, and no organiser shall accept ticket money by any other route. Payment-gateway charges are treated as an event expense. Each party is responsible for its own tax obligations on the share it receives, including any tax deducted at source.`,
+            `3.5 Final Financial Report & Settlement: ${fd.finalReport === "opted_out" ? "The parties opt out of the optional reporting package. No consolidated final reporting package is required; net transfer will proceed after the mandatory 4.0% processing fee." : fd.finalReportNotes || `Within seven (7) business days after the event, CSC shall email ${partnerName} a final financial report showing ticket receipts, payment-gateway charges, itemised expenses with supporting receipts, the closing balance and each organiser's share.`} ${partnerName} may raise any objection in writing within seven (7) days of receiving the report. Undisputed shares shall be settled by bank transfer or UPI; disputed items are resolved under Clause 12.`,
+            `3.6 Payment Collection, Gateway Charges & Taxes: Ticket payments shall be collected only through the CSC Circle Logic Intelligence Technologies Platform Checkout, and no organiser shall accept ticket money by any other route. A mandatory 4.0% payment gateway and platform processing fee shall be deducted per confirmed paid registration. ${fd.taxPosition || "Applicable payment gateway GST is included within the 4.0% processing fee; each organisation is responsible for its own applicable taxes and statutory compliance."}`,
             `3.7 Attendee Refunds & Cancellations: Requests from attendees for cancellation or refund are governed by the cancellation and refund terms published on the CSC Circle platform at the time of registration, and CSC shall administer them on behalf of all organisers. Where the organisers cancel the event and do not reschedule it, every registered attendee shall be offered a refund to the original payment method. No organiser shall promise an attendee any refund, credit or exception outside that published policy. Refunds processed shall appear in the final financial report, and any payment-gateway charge that cannot be recovered is treated as an event expense.`,
           ],
         },

@@ -74,14 +74,14 @@ export function buildAgreementReview(a: ReviewInput): ReviewGroup[] {
         id: "whatsapp",
         label: "WhatsApp number",
         value: present(a.recipient_whatsapp) ? a.recipient_whatsapp : "Not on file",
-        status: present(a.recipient_whatsapp) ? "ok" : "missing",
+        status: "ok",
         note: present(a.recipient_whatsapp) ? undefined : "The invitation will go by email only.",
       },
       {
         id: "logo",
         label: "Partner logo",
         value: a.partner_logo_path ? "Attached" : "Not attached",
-        status: a.partner_logo_path ? "ok" : "missing",
+        status: "ok",
         note: a.partner_logo_path ? undefined : "Optional, the partner can still upload one while signing.",
       },
     ],
@@ -103,11 +103,11 @@ export function buildAgreementReview(a: ReviewInput): ReviewGroup[] {
 
   if (a.agreement_type === "event_collaboration") {
     const fin = fd.financialTerms ?? "";
-    const splitStated = /33\.3|one-third|equal/i.test(fin);
-    const gstStated = /not registered for GST|no GST/i.test(fin);
-    const receiptsStated = /receipt/i.test(fin);
-    const reportStated = /final financial report/i.test(fin);
-    const settlementStated = /seven \(7\) business days/i.test(fin);
+    const splitStated = present(fd.revenueSplit);
+    const gstStated = present(fd.taxPosition);
+    const receiptsStated = present(fd.receiptsRequired);
+    const reportStated = present(fd.finalReport);
+    const settlementStated = present(fd.settlementTimeline);
 
     groups.push({
       title: "Event",
@@ -141,11 +141,11 @@ export function buildAgreementReview(a: ReviewInput): ReviewGroup[] {
       title: "Money",
       items: [
         { id: "terms", label: "Financial terms", value: present(fin) ? clip(fin, 320) : "Template default: zero-cost, no revenue sharing", status: present(fin) ? "confirm" : "missing" },
-        { id: "split", label: "Revenue split stated", value: splitStated ? "Equal thirds (33.3% each)" : "Not stated", status: splitStated ? "ok" : "missing" },
-        { id: "receipts", label: "Receipts required for expenses", value: receiptsStated ? "Yes" : "Not stated", status: receiptsStated ? "ok" : "missing" },
-        { id: "report", label: "Final financial report after the event", value: reportStated ? "Yes, emailed to partners" : "Not stated", status: reportStated ? "ok" : "missing" },
-        { id: "settlement", label: "Settlement timeline", value: settlementStated ? "Within 7 business days after the event" : "Not stated", status: settlementStated ? "confirm" : "missing", note: "Confirm 7 business days is achievable for all three organisations." },
-        { id: "tax", label: "Tax position", value: gstStated ? "No GST charged (Udyam registered, not GST registered)" : "Not stated", status: gstStated ? "ok" : "missing" },
+        { id: "split", label: "Revenue split stated", value: fd.revenueSplit === "equal_thirds" ? "Equal thirds (33.33% each)" : fd.revenueSplit === "equal_half" ? "Equal halves (50% / 50%)" : fd.revenueSplit === "custom" ? "Custom organisation-by-organisation split" : "Not stated", status: splitStated ? "ok" : "missing" },
+        { id: "receipts", label: "Receipts required for expenses", value: fd.receiptsRequired === "yes" ? "Yes - valid bills/receipts mandatory" : fd.receiptsRequired === "no" ? "No" : fd.receiptsNotes || "Custom", status: receiptsStated ? "ok" : "missing" },
+        { id: "report", label: "Final financial report after the event", value: fd.finalReport === "yes" ? "Yes - consolidated report and ledger" : fd.finalReport === "opted_out" ? "Opted out - net transfer after 4.0% fee only" : fd.finalReportNotes || "Custom", status: reportStated ? "ok" : "missing" },
+        { id: "settlement", label: "Settlement timeline", value: fd.settlementTimeline || "Not stated", status: settlementStated ? "confirm" : "missing", note: "Confirm the stated T+2 and post-event payout timing is achievable." },
+        { id: "tax", label: "Tax position", value: fd.taxPosition || "Not stated", status: gstStated ? "ok" : "missing" },
       ],
     });
 

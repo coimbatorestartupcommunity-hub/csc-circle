@@ -22,18 +22,29 @@ const financialTerms =
   "CSC shall email a final financial report within seven (7) business days. Not registered for GST; no GST is charged.";
 
 describe("buildAgreementReview", () => {
-  it("flags blank partner responsibilities and a missing WhatsApp number", () => {
+  it("flags blank partner responsibilities while WhatsApp remains optional", () => {
     const groups = buildAgreementReview({ ...base, form_data: { eventName: "Meetup", eventDate: "19 Dec", eventVenue: "Living Room" } });
     const items = groups.flatMap((g) => g.items);
     expect(items.find((i) => i.id === "partner-resp")?.status).toBe("missing");
-    expect(items.find((i) => i.id === "whatsapp")?.status).toBe("missing");
+    expect(items.find((i) => i.id === "whatsapp")?.status).toBe("ok");
     expect(items.find((i) => i.id === "split")?.status).toBe("missing");
   });
 
   it("recognises split, receipts, report, settlement and tax wording", () => {
     const groups = buildAgreementReview({
       ...base,
-      form_data: { eventName: "Meetup", eventDate: "19 Dec", eventVenue: "Living Room", partnerResponsibilities: "Promote", financialTerms },
+      form_data: {
+        eventName: "Meetup",
+        eventDate: "19 Dec",
+        eventVenue: "Living Room",
+        partnerResponsibilities: "Promote",
+        financialTerms,
+        revenueSplit: "equal_thirds",
+        receiptsRequired: "yes",
+        finalReport: "yes",
+        settlementTimeline: "Within 7 business days after the event",
+        taxPosition: "No GST charged",
+      },
     });
     const byId = Object.fromEntries(groups.flatMap((g) => g.items).map((i) => [i.id, i.status]));
     expect(byId.split).toBe("ok");
