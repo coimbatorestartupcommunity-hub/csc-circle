@@ -1,11 +1,12 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { fetchCashfreeOrderFees, fetchCashfreeRefunds, refundedPaise as sumRefundedPaise } from "@/lib/payments/cashfree";
+import { fetchCashfreeRefunds, refundedPaise as sumRefundedPaise } from "@/lib/payments/cashfree";
 import {
   computeFinancials,
   type FinancialSummary,
   type PaidBy,
   type ExpenseFundingSource,
+  calculateMandatoryPlatformFeePaise,
 } from "@/lib/finance/event-finance";
 
 import { ISSUER } from "@/lib/finance/issuer";
@@ -49,7 +50,7 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
 
   const { data: event } = await db
     .from("events")
-    .select("id,title,starts_at,venue,include_financial_reporting_package,financial_reporting_package_paise")
+    .select("id,title,starts_at,venue,price_minor,include_financial_reporting_package,financial_reporting_package_paise")
     .eq("id", eventId)
     .maybeSingle();
   if (!event) return null;
@@ -81,40 +82,34 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
     attendeeCount += Number(o.attendee_count);
   }
 
-  // Real fee + tax-on-fee and refunds come from Cashfree itself, five orders at a time. Our order
-  // reference is the Cashfree order id.
+  // Refunds come from Cashfree itself. The mandatory platform fee is calculated from confirmed
+  // registrations, never from transaction/order count.
   const withPayment = settled.filter((o) => o.cashfree_payment_id);
-  let feesPending = 0;
   for (let i = 0; i < withPayment.length; i += 5) {
     const batch = withPayment.slice(i, i + 5);
     const results = await Promise.allSettled(
       batch.map(async (o) => {
-        const [fees, refunds] = await Promise.all([
-          fetchCashfreeOrderFees(o.order_reference),
-          fetchCashfreeRefunds(o.order_reference),
-        ]);
-        return { fees, refunded: sumRefundedPaise(refunds) };
+        const refunds = await fetchCashfreeRefunds(o.order_reference);
+        return { refunded: sumRefundedPaise(refunds) };
       }),
     );
     results.forEach((r, idx) => {
       if (r.status === "fulfilled") {
         refundedPaise += r.value.refunded;
-        if (r.value.fees) gatewayFeePaise += r.value.fees.feePaise + r.value.fees.taxPaise;
-        else feesPending += 1;
       } else {
         feesComplete = false;
-        warnings.push(`Could not read the payment fee for ${batch[idx].order_reference}.`);
+        warnings.push(`Could not read the refund status for ${batch[idx].order_reference}.`);
       }
     });
   }
-  if (feesPending > 0) {
-    feesComplete = false;
-    warnings.push(`${feesPending} payment(s) are not settled yet, so Cashfree has not reported their fee. Regenerate the report after settlement for the exact fee.`);
-  }
-  if (settled.length > withPayment.length) {
-    feesComplete = false;
-    warnings.push(`${settled.length - withPayment.length} settled order(s) have no payment id, so their fees are unknown.`);
-  }
+  const eventRow = event as unknown as { price_minor?: number };
+  const configuredTicketPaise = Number(eventRow.price_minor ?? 0);
+  const derivedTicketPaise =
+    attendeeCount > 0 ? Math.floor(grossPaise / attendeeCount) : 0;
+  const ticketPricePaise = configuredTicketPaise > 0
+    ? configuredTicketPaise
+    : derivedTicketPaise;
+  gatewayFeePaise = calculateMandatoryPlatformFeePaise(ticketPricePaise, attendeeCount);
 
   // Money collected through the earlier payment provider is outside this report.
   const { count: legacyCount } = await db

@@ -97,7 +97,14 @@ export default async function AdminPaymentsPage() {
 
   const confirmed = checkoutRows.filter((r) => r.status === "verified" || r.status === "reconciled");
   const confirmedPaise = Math.round(confirmed.reduce((sum, r) => sum + r.amount * 100, 0));
-  const womenNetworkingFeePaise = calculateMandatoryPlatformFeePaise(79_900, confirmed.length);
+  const registrationCount = financeEvents.reduce((sum, event) => sum + event.attendeeCount, 0);
+  const mandatoryFeePaise = financeEvents.reduce((sum, event) => {
+    if (event.attendeeCount <= 0) return sum;
+    const ticketPricePaise = Math.floor(
+      (event.summary.collectedPaise - event.summary.refundedPaise) / event.attendeeCount,
+    );
+    return sum + calculateMandatoryPlatformFeePaise(ticketPricePaise, event.attendeeCount);
+  }, 0);
   const awaiting = checkoutRows.filter((r) => r.status === "pending_verification").length;
   const checkoutReady = isCashfreeConfigured() && isWebhookSecretConfigured();
 
@@ -139,8 +146,8 @@ export default async function AdminPaymentsPage() {
             <ShieldCheck className="size-4 text-teal-600" />
             <span>Mandatory 4.0% Fee</span>
           </div>
-          <p className="mt-2 font-semibold text-slate-900 text-sm">{formatRupees(womenNetworkingFeePaise)}</p>
-          <p className="text-[11px] text-slate-400 mt-0.5">₹31.96 per ₹799 registration · gateway MDR/GST, infrastructure, webhooks and receipts</p>
+          <p className="mt-2 font-semibold text-slate-900 text-sm">{registrationCount} registrations · {formatRupees(mandatoryFeePaise)}</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">Calculated as confirmed registrations × 4.0% of each registration fee, never by transaction count.</p>
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">

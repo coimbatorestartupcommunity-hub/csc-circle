@@ -12,6 +12,7 @@ describe("mandatory platform fee", () => {
   it("calculates 4.0% per ₹799 registration exactly in paise", () => {
     expect(calculateMandatoryPlatformFeePaise(79_900, 1)).toBe(3_196);
     expect(calculateMandatoryPlatformFeePaise(79_900, 4)).toBe(12_784);
+    expect(calculateMandatoryPlatformFeePaise(79_900, 23)).toBe(73_508);
   });
 });
 
