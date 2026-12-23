@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { createSubmissionClient } from "@/lib/supabase/submissions";
 import { emailConfiguration, validEmail } from "@/lib/notifications/config";
 import { isTemplateKey, renderNotification } from "@/lib/notifications/templates";
-import { sendCommunityEmail } from "@/lib/notifications/email";
+import { sendCommunityEmail, usesResend } from "@/lib/notifications/email";
 import { classifyEmailFailure } from "@/lib/notifications/failures";
 import QRCode from "qrcode";
 import { buildEventPassQrPayload, PASS_QR_STYLE } from "@/lib/member/qr";
@@ -227,7 +227,7 @@ export async function dispatchNotifications(batch = 15) {
           continue;
         }
         try {
-          const response = await sendCommunityEmail({ to:recipient,...message,notificationId:job.id,attachments });
+          const response = await sendCommunityEmail({ to:recipient,...message,notificationId:job.id,attachments,viaResend:usesResend(job.template_key) });
           if (!response.accepted?.some((a: unknown)=>String(a).toLowerCase()===recipient.toLowerCase())) throw { responseCode:550 };
           const recorded = await sb.rpc("csc_finish_email_delivery", { job:job.id,lease,digest,outcome:"accepted",code:"" });
           if (recorded.error) throw new Error("ACCEPTANCE_RECORD_FAILED");

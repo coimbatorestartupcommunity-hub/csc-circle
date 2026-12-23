@@ -40,7 +40,21 @@ export async function verifyEmailTransport() {
   if (!transport) throw new Error("EMAIL_CONFIGURATION_INVALID");
   return transport.verify();
 }
-/** Resend is used first once RESEND_API_KEY and RESEND_FROM_EMAIL are set; Gmail stays as the backup. */
+/** Tickets, passes and payment emails go through Resend. Every other email goes through Gmail. */
+const RESEND_TEMPLATES = new Set([
+  "EventConfirmed",
+  "GuestEmailVerification",
+  "PaidEventRegistrationReceived",
+  "PaidEventRegistrationConfirmed",
+  "PaidEventRegistrationNotConfirmed",
+  "PaymentPendingVerification",
+  "PaymentVerified",
+  "PaymentRejected",
+  "PaymentRefunded",
+]);
+export const usesResend = (templateKey: string | null | undefined): boolean => RESEND_TEMPLATES.has(templateKey ?? "");
+
+/** Resend is ready once RESEND_API_KEY and RESEND_FROM_EMAIL are set. Gmail is the backup when it refuses an email. */
 export function resendConfiguration() {
   const key = process.env.RESEND_API_KEY?.trim() ?? "";
   const from = process.env.RESEND_FROM_EMAIL?.trim() ?? "";
@@ -75,11 +89,11 @@ async function sendWithResend(config: { key: string; from: string }, sender: { n
   return { messageId: id ?? "", accepted: [input.to], rejected: [] as string[] };
 }
 
-export async function sendCommunityEmail(input: { to: string; subject: string; text: string; html?: string; notificationId: string; attachments?: { filename: string; content: Buffer; contentType: string; cid?: string }[] }) {
+export async function sendCommunityEmail(input: { to: string; subject: string; text: string; html?: string; notificationId: string; attachments?: { filename: string; content: Buffer; contentType: string; cid?: string }[]; viaResend?: boolean }) {
   const c = emailConfiguration(); const transport = createEmailTransport();
   if (!c.enabled || !transport) throw new Error("EMAIL_DISABLED_OR_UNCONFIGURED");
   if (!validEmail(input.to) || /[\r\n]/.test(input.subject) || input.subject.length>180 || !/^[a-zA-Z0-9-]{1,100}$/.test(input.notificationId)) throw new Error("EMAIL_INPUT_INVALID");
-  const resend = c.localCapture ? null : resendConfiguration();
+  const resend = input.viaResend && !c.localCapture ? resendConfiguration() : null;
   if (resend) {
     const sent = await sendWithResend(resend, { name: c.fromName, replyTo: c.support }, input);
     if (sent) return sent;

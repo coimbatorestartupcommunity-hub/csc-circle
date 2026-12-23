@@ -130,7 +130,7 @@ ${price ? `<tr><td style="padding:6px 0;color:#6b6880">Entry fee</td><td style="
   ].filter((line, i, all) => !(line === "" && all[i - 1] === "")).join("\n");
 
   const [emailResult, whatsappResult] = await Promise.allSettled([
-    sendCommunityEmail({ to: String(entry.email), subject: `Your seat is available: ${String(event.title).slice(0, 120)}`, text, html, notificationId: `waitlist-${entry.id}-${Date.now()}` }),
+    sendCommunityEmail({ to: String(entry.email), subject: `Your seat is available: ${String(event.title).slice(0, 120)}`, text, html, notificationId: `waitlist-${entry.id}-${Date.now()}`, viaResend: true }),
     enqueueWhatsAppNotification({ recipientPhone: String(entry.whatsapp), text: whatsappText, name: String(entry.full_name), messageType: "waitlist_payment_link", idempotencyKey: `waitlist-${entry.id}-${hash.slice(0, 12)}` }),
   ]);
   const emailSent = emailResult.status === "fulfilled";

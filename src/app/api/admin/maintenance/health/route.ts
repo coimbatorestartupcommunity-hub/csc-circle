@@ -149,11 +149,11 @@ export async function GET() {
   }
   results.push({
     id: "smtp",
-    name: resendConfiguration() ? "Email (Resend, with Gmail as backup)" : "Email (Gmail SMTP)",
+    name: resendConfiguration() ? "Email (Gmail; Resend for tickets and payments)" : "Email (Gmail SMTP)",
     category: "email",
     status: mail.ok ? "healthy" : "degraded",
     latencyMs: mail.latencyMs,
-    message: mail.ok ? (resendConfiguration() ? "Resend is set up; signed in to the backup Gmail server" : "Signed in to the mail server") : "Could not sign in to the mail server; check the SMTP settings",
+    message: mail.ok ? (resendConfiguration() ? "Signed in to Gmail; Resend is set up for tickets and payments" : "Signed in to the mail server") : "Could not sign in to the mail server; check the SMTP settings",
     details: { emailsWaiting, failedLast7Days: emailsFailed, lastSignInTest: mail.checkedAt },
     checkedAt: now,
   });

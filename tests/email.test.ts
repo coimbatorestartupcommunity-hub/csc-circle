@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ createTransport: vi.fn(), sendMail: vi.fn() }));
 vi.mock("nodemailer", () => ({ default: { createTransport: mocks.createTransport } }));
-import { createEmailTransport, sendCommunityEmail } from "@/lib/notifications/email";
+import { createEmailTransport, sendCommunityEmail, usesResend } from "@/lib/notifications/email";
 import { classifyEmailFailure } from "@/lib/notifications/failures";
 afterEach(() => { vi.unstubAllEnvs(); vi.resetAllMocks(); });
 it("fails closed without SMTP configuration", () => {
@@ -75,7 +75,7 @@ it("classifies missing email configuration as an explicit permanent failure", ()
 });
 
 describe("Resend", () => {
-  const email = { to: "member@example.test", subject: "Hello", text: "Hi", notificationId: "resend-1", attachments: [{ filename: "pass.pdf", content: Buffer.from("pdf"), contentType: "application/pdf" }] };
+  const email = { to: "member@example.test", subject: "Hello", text: "Hi", notificationId: "resend-1", attachments: [{ filename: "pass.pdf", content: Buffer.from("pdf"), contentType: "application/pdf" }], viaResend: true };
   afterEach(() => vi.unstubAllGlobals());
   it("sends through Resend when it is set up, and through Gmail when Resend refuses", async () => {
     for (const [k, v] of Object.entries({ SMTP_HOST: "smtp.gmail.com", SMTP_USER: "sender@example.test", SMTP_PASSWORD: "synthetic-test-value", SMTP_FROM: "sender@example.test", CSC_SUPPORT_EMAIL: "support@example.test", CSC_ADMIN_NOTIFICATION_EMAILS: "admin@example.test", EMAIL_NOTIFICATIONS_ENABLED: "true" })) vi.stubEnv(k, v);
@@ -90,5 +90,13 @@ describe("Resend", () => {
     expect(mocks.sendMail).not.toHaveBeenCalled();
     await sendCommunityEmail(email);
     expect(mocks.sendMail).toHaveBeenCalledTimes(1);
+    await sendCommunityEmail({ ...email, viaResend: false });
+    expect(mocks.sendMail).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+});
+
+it("uses Resend for tickets and payments only", () => {
+  for (const key of ["EventConfirmed", "PaidEventRegistrationConfirmed", "PaymentVerified", "PaymentRefunded"]) expect(usesResend(key)).toBe(true);
+  for (const key of ["FirstLoginWelcome", "MembershipApproved", "EventPublishedBroadcast", null]) expect(usesResend(key)).toBe(false);
 });

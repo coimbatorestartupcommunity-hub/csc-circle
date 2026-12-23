@@ -28,12 +28,12 @@ const serviceProviders = [
     role: "Processes payments for paid events. It receives your name, email address, phone number and the amount.",
   },
   {
-    name: "Resend — Email Delivery",
-    role: "Delivers our emails, such as sign-in codes, passes and receipts, from Tokyo, Japan.",
+    name: "Resend — Ticket and Payment Emails",
+    role: "Delivers event passes, payment updates and receipts, from Tokyo, Japan.",
   },
   {
-    name: "Google — Sign-In and Backup Email",
-    role: "Provides Google sign-in and delivers our emails when Resend is not available.",
+    name: "Google — Sign-In and Email",
+    role: "Provides Google sign-in and delivers our other emails, such as sign-in codes and community updates.",
   },
   {
     name: "Meta Platforms — WhatsApp Business Platform",
