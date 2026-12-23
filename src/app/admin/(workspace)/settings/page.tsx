@@ -64,7 +64,7 @@ export default async function AdminSettingsPage() {
             <Field label="General & Membership Desk" value="coimbatorestartup.csc@gmail.com (24h SLA)" mono />
             <Field label="Event Passes & Check-In Desk" value="coimbatorestartupcommunity@gmail.com (12-24h SLA)" mono />
             <Field label="Engineering & Platform Architecture" value="hello@logicintelligencetechnologies.in (48h SLA)" mono />
-            <Field label="Technical Partner" value="Logic Intelligence Technologies" />
+            <Field label="Official Technology Partner" value="Logic Intelligence Technologies" />
             <Field label="Regional Ecosystem Hub" value={`${siteConfig.city}, ${siteConfig.region}, India`} />
             <Field label="Member ID Format" value="CSC-2026-000000" mono />
             <Field label="Platform Timezone" value={`${siteConfig.timezone} (India Standard Time)`} />

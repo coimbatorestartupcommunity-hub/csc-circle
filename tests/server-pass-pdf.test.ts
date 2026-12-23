@@ -13,8 +13,8 @@ describe("generateServerEventPassPdf", () => {
     const pdfBuffer = await generateServerEventPassPdf({
       eventTitle: "CSC CONNECT — Edition 2",
       name: "Vikash Saravanan",
-      phone: "+91 9342877474",
-      email: "createwithvikash@gmail.com",
+      phone: "+91 98765 43210",
+      email: "attendee@example.com",
       uid: "CSC-EVT-E8D92261EC8F4507BA4ED934BFACC369",
       dateRange: "Sunday, 1 Nov 2026 · 11:30 AM – 2:30 PM IST",
       location: "TICEL Bio Park, 12th Floor, Coimbatore",

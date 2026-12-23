@@ -1,14 +1,15 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileText, Loader2, Lock, LockOpen, Paperclip, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, FileText, Loader2, Lock, LockOpen, Paperclip, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { errorText, jsonInit, requestJson } from "@/lib/client/request";
 import { fitForUpload } from "@/lib/client/upload";
-import { EXPENSE_CATEGORIES, MAX_PARTNERS, formatRupees } from "@/lib/finance/event-finance";
+import { EXPENSE_CATEGORIES, formatRupees } from "@/lib/finance/event-finance";
 import type { FinancePanelEvent } from "@/lib/finance/panel-types";
 
 const RECEIPT_TYPES = "application/pdf,image/jpeg,image/png,image/webp";
@@ -35,10 +36,14 @@ async function shrinkFile(form: FormData, field: string) {
   if (file instanceof File && file.size > 0) form.set(field, await fitForUpload(file));
 }
 
-export function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent; canEdit: boolean }) {
+/**
+ * One event's ledger. A closed event is folded down to its name; Open shows it again without reopening its payments.
+ */
+export function EventFinanceCard({ event, canEdit, startOpen = false }: { event: FinancePanelEvent; canEdit: boolean; startOpen?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = React.useState<string | null>(null);
   const [confirmClose, setConfirmClose] = React.useState(false);
+  const [showClosed, setShowClosed] = React.useState(startOpen);
   const s = event.summary;
   const base = `/api/admin/events/${event.id}/finance`;
   const closed = Boolean(event.closedAt);
@@ -92,12 +97,26 @@ export function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent;
   }
 
   async function setClosed(next: boolean) {
-    const failed = next ? "Could not close the payments." : "Could not reopen the payments.";
-    const ok = await run("close", () => requestJson(`${base}/close`, jsonInit("POST", { closed: next }), failed), next ? "Payments for this event are closed." : "Payments for this event are open again.", failed);
-    if (ok) setConfirmClose(false);
+    const failed = next ? "Could not close the event finance." : "Could not reopen the event finance.";
+    const ok = await run("close", () => requestJson(`${base}/close`, jsonInit("POST", { closed: next }), failed), next ? "Event finance and revenue split closed." : "Event finance and revenue split reopened.", failed);
+    if (!ok) return;
+    setConfirmClose(false);
+    setShowClosed(false);
   }
 
   const spinner = <Loader2 className="size-3.5 animate-spin" aria-hidden />;
+
+  if (closed && !showClosed) {
+    return (
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm sm:px-5" aria-label={`Finance for ${event.title}`}>
+        <h3 className="flex min-w-0 flex-wrap items-center gap-2 text-base font-bold text-slate-900">
+          <span className="break-words">{event.title}</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700"><Lock className="size-3" aria-hidden />Closed</span>
+        </h3>
+        <Button type="button" variant="outline" size="sm" aria-expanded={false} onClick={() => setShowClosed(true)} className="h-9 gap-1.5"><ChevronDown className="size-3.5" aria-hidden /> Open</Button>
+      </section>
+    );
+  }
 
   return (
     <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5" aria-label={`Finance for ${event.title}`}>
@@ -106,7 +125,7 @@ export function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent;
           <h3 className="flex flex-wrap items-center gap-2 text-base font-bold text-slate-900">
             <span className="break-words">{event.title}</span>
             <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${closed ? "bg-slate-200 text-slate-700" : "bg-emerald-50 text-emerald-700"}`}>
-              {closed ? <Lock className="size-3" aria-hidden /> : null}{closed ? "Payments closed" : "Payments open"}
+              {closed ? <Lock className="size-3" aria-hidden /> : null}{closed ? "Closed" : "Payments open"}
             </span>
           </h3>
           <p className="text-xs text-slate-500">{count(event.paymentCount, "confirmed payment")} · {count(event.attendeeCount, "attendee")}</p>
@@ -114,6 +133,7 @@ export function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent;
         <div className="flex flex-wrap gap-2">
           <a href={`${base}/report`} target="_blank" rel="noreferrer" className={LINK}><FileText className="size-3.5" aria-hidden /> Financial report (PDF)</a>
           <a href={`${base}/report?receipts=1`} target="_blank" rel="noreferrer" className={LINK}><FileText className="size-3.5" aria-hidden /> Report with receipts (PDF)</a>
+          {closed ? <Button type="button" variant="outline" size="sm" aria-expanded onClick={() => setShowClosed(false)} className="h-9 gap-1.5"><ChevronUp className="size-3.5" aria-hidden /> Hide</Button> : null}
         </div>
       </div>
 
@@ -127,7 +147,7 @@ export function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent;
         <Stat label="Platform and gateway fee (4%)" value={formatRupees(s.gatewayFeePaise)} />
         <Stat label="PG taxes and charges" value={formatRupees(s.pgTaxPaise)} />
         <Stat label="Total expenses" value={formatRupees(s.expensesPaise)} />
-        <Stat label="Partner adjustments" value={formatRupees(s.adjustmentsPaise)} />
+        <Stat label="Adjustments" value={formatRupees(s.adjustmentsPaise)} />
         <Stat label="Net event expenses" value={formatRupees(s.netExpensesPaise)} strong />
         <Stat label={s.interimDeficit ? "Net deficit" : "Net to share"} value={formatRupees(s.netPaise)} strong />
       </div>
@@ -149,13 +169,16 @@ export function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent;
         </label>
       ) : null}
 
-      <h4 className="mt-5 text-sm font-bold text-slate-900">Partners and settlement</h4>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-sm font-bold text-slate-900">Organizations and settlement</h4>
+        {editable ? <Link href={`/admin/events/${event.id}/edit#organizers`} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 underline-offset-4 hover:underline"><Pencil className="size-3" aria-hidden /> Change organizations</Link> : null}
+      </div>
       <div className="mt-1 overflow-x-auto">
         <table className="w-full min-w-[42rem] text-left text-xs">
           <thead className="text-[11px] text-slate-500">
             <tr>
               <th className="py-2 pr-3 font-semibold">Organisation</th><th className="py-2 pr-3 font-semibold">Share</th><th className="py-2 pr-3 font-semibold">Advanced</th>
-              <th className="py-2 pr-3 font-semibold">Adjustments</th><th className="py-2 pr-3 font-semibold">Reimbursement</th><th className="py-2 pr-3 font-semibold">Still to pay</th><th className="py-2"><span className="sr-only">Actions</span></th>
+              <th className="py-2 pr-3 font-semibold">Adjustments</th><th className="py-2 pr-3 font-semibold">Reimbursement</th><th className="py-2 font-semibold">Still to pay</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -183,17 +206,7 @@ export function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent;
                     </label>
                   )}
                 </td>
-                <td className="py-2 pr-3 font-semibold tabular-nums">{formatRupees(p.payoutPaise)}</td>
-                <td className="py-2 text-right">
-                  {editable && s.partners.length > 1 ? (
-                    <Button type="button" variant="ghost" size="sm" disabled={busy !== null} aria-label={`Remove partner ${p.name}`} className="h-7 px-2 text-rose-600 hover:bg-rose-50"
-                      onClick={() => {
-                        if (window.confirm(`Remove ${p.name} from this event's split?`)) void run(`partner:${p.key}`, () => requestJson(`${base}/partners`, jsonInit("DELETE", { key: p.key }), "Could not remove the partner."), "Partner removed.", "Could not remove the partner.");
-                      }}>
-                      {busy === `partner:${p.key}` ? spinner : <Trash2 className="size-3.5" />}
-                    </Button>
-                  ) : null}
-                </td>
+                <td className="py-2 font-semibold tabular-nums">{formatRupees(p.payoutPaise)}</td>
               </tr>
             ))}
           </tbody>
@@ -201,20 +214,12 @@ export function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent;
       </div>
 
       {editable ? (
-        <div className="mt-3 grid gap-3 lg:grid-cols-2">
-          <form onSubmit={(e) => void submitForm(e, "partner", "partners", "logo", "Partner saved.", "Could not save the partner.")} className="grid content-start gap-2 rounded-xl border border-slate-200/70 bg-slate-50/60 p-3 sm:grid-cols-2">
-            <label className={LABEL}>Partner name<Input name="name" required minLength={2} maxLength={80} placeholder="Organisation name" className="h-9 text-xs" /></label>
-            <label className={LABEL}>Logo for the report<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" className="w-full min-w-0 text-xs file:mr-2 file:rounded-md file:border-0 file:bg-slate-200 file:px-2 file:py-1.5" /></label>
-            <p className="text-[11px] text-slate-500 sm:col-span-2">Up to {MAX_PARTNERS} partners share the net amount equally. To change a logo, enter the same name and choose the new file.</p>
-            <div className="sm:col-span-2"><Button type="submit" size="sm" disabled={busy !== null} className="h-9 gap-1.5 bg-slate-900 text-white hover:bg-slate-800">{busy === "partner" ? spinner : <Plus className="size-3.5" />} Save partner</Button></div>
-          </form>
-          <form key={`${s.pgTaxPaise}:${event.reportDate}`} onSubmit={saveSettings} className="grid content-start gap-2 rounded-xl border border-slate-200/70 bg-slate-50/60 p-3 sm:grid-cols-2">
-            <label className={LABEL}>PG taxes and charges (₹)<Input name="pgTax" inputMode="decimal" defaultValue={s.pgTaxPaise ? (s.pgTaxPaise / 100).toFixed(2) : ""} placeholder="0.00" className="h-9 text-xs" /></label>
-            <label className={LABEL}>Date printed on the report<Input name="reportDate" type="date" defaultValue={event.reportDate ?? ""} className="h-9 text-xs" /></label>
-            <p className="text-[11px] text-slate-500 sm:col-span-2">Take the taxes and charges from your Cashfree settlement. Leave the date empty to print the date the report is downloaded.</p>
-            <div className="sm:col-span-2"><Button type="submit" size="sm" disabled={busy !== null} className="h-9 gap-1.5 bg-slate-900 text-white hover:bg-slate-800">{busy === "settings" ? spinner : null} Save report details</Button></div>
-          </form>
-        </div>
+        <form key={`${s.pgTaxPaise}:${event.reportDate}`} onSubmit={saveSettings} className="mt-3 grid content-start gap-2 rounded-xl border border-slate-200/70 bg-slate-50/60 p-3 sm:grid-cols-2">
+          <label className={LABEL}>PG taxes and charges (₹)<Input name="pgTax" inputMode="decimal" defaultValue={s.pgTaxPaise ? (s.pgTaxPaise / 100).toFixed(2) : ""} placeholder="0.00" className="h-9 text-xs" /></label>
+          <label className={LABEL}>Date printed on the report<Input name="reportDate" type="date" defaultValue={event.reportDate ?? ""} className="h-9 text-xs" /></label>
+          <p className="text-[11px] text-slate-500 sm:col-span-2">Take the taxes and charges from your Cashfree settlement. Leave the date empty to print the date the report is downloaded.</p>
+          <div className="sm:col-span-2"><Button type="submit" size="sm" disabled={busy !== null} className="h-9 gap-1.5 bg-slate-900 text-white hover:bg-slate-800">{busy === "settings" ? spinner : null} Save report details</Button></div>
+        </form>
       ) : null}
 
       <h4 className="mt-5 text-sm font-bold text-slate-900">Expenses</h4>
@@ -231,7 +236,7 @@ export function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent;
                   <span className="break-words font-medium text-slate-800">{x.description}</span>
                   <span className="block text-[11px] text-slate-500">
                     {(EXPENSE_CATEGORIES as Record<string, string>)[x.category] ?? x.category} · {x.incurredOn} · {source}
-                    {adjustment ? null : <> · <span className={x.hasReceipt ? "" : "font-semibold text-amber-700"}>{x.hasReceipt ? "Receipt attached" : "No receipt yet"}</span></>}
+                    {x.hasReceipt ? " · Receipt attached" : null}
                   </span>
                   {x.notes ? <span className="block break-words text-[11px] text-slate-500">{x.notes}</span> : null}
                 </span>
@@ -239,7 +244,7 @@ export function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent;
                   <span className={`font-semibold tabular-nums ${adjustment ? "text-rose-700" : ""}`}>{adjustment ? "-" : ""}{formatRupees(x.amountPaise)}</span>
                   {editable && !adjustment ? (
                     <label className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-2 font-medium text-slate-700 hover:bg-slate-100 focus-within:ring-2 focus-within:ring-slate-400">
-                      {busy === `receipt:${x.id}` ? spinner : <Paperclip className="size-3.5" aria-hidden />}{x.hasReceipt ? "Replace" : "Attach receipt"}
+                      {busy === `receipt:${x.id}` ? spinner : <Paperclip className="size-3.5" aria-hidden />}{x.hasReceipt ? "Replace receipt" : "Add receipt"}
                       <input type="file" accept={RECEIPT_TYPES} className="sr-only" disabled={busy !== null} aria-label={`Receipt for ${x.description}`} onChange={(e) => { attachReceipt(x.id, e.target.files?.[0]); e.target.value = ""; }} />
                     </label>
                   ) : null}
@@ -270,7 +275,7 @@ export function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent;
                 {s.partners.map((p) => <option key={p.key} value={`advance:${p.key}`}>Advanced by {p.name}</option>)}
                 <option value="advance:other">Advanced by someone else</option>
               </optgroup>
-              <optgroup label="Adjustment (reduces what a partner is owed)">
+              <optgroup label="Adjustment (reduces what an organization is owed)">
                 {s.partners.map((p) => <option key={p.key} value={`adjust:${p.key}`}>Charge to {p.name}</option>)}
               </optgroup>
             </select>
@@ -280,8 +285,8 @@ export function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent;
               {Object.entries(EXPENSE_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
           </label>
-          <label className={LABEL}>Receipt (PDF or photo)<input name="receipt" type="file" accept={RECEIPT_TYPES} className="w-full min-w-0 text-xs file:mr-2 file:rounded-md file:border-0 file:bg-slate-200 file:px-2 file:py-1.5" /></label>
-          <label className={`${LABEL} sm:col-span-2 lg:col-span-4`}>Note for the report (optional)<Input name="notes" maxLength={1000} placeholder="Shown under an adjustment or a partner's advance" className="h-9 text-xs" /></label>
+          <label className={LABEL}>Receipt (optional)<input name="receipt" type="file" accept={RECEIPT_TYPES} className="w-full min-w-0 text-xs file:mr-2 file:rounded-md file:border-0 file:bg-slate-200 file:px-2 file:py-1.5" /></label>
+          <label className={`${LABEL} sm:col-span-2 lg:col-span-4`}>Note for the report (optional)<Input name="notes" maxLength={1000} placeholder="Shown under an adjustment or an organization's advance" className="h-9 text-xs" /></label>
           <div className="sm:col-span-2 lg:col-span-4">
             <Button type="submit" size="sm" disabled={busy !== null} className="h-9 gap-1.5 bg-slate-900 text-white hover:bg-slate-800">{busy === "add" ? spinner : <Plus className="size-3.5" />} Add entry</Button>
           </div>
@@ -293,22 +298,22 @@ export function EventFinanceCard({ event, canEdit }: { event: FinancePanelEvent;
           {closed ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="min-w-0 flex-1 basis-64 text-xs text-slate-600">
-                Payments were closed on {new Date(event.closedAt as string).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}. New payments are refused and the records are locked. Both reports can still be downloaded.
+                Closed on {new Date(event.closedAt as string).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}. New payments are refused and the records are locked. Both reports can still be downloaded.
               </p>
-              <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => void setClosed(false)} className="h-9 gap-1.5">{busy === "close" ? spinner : <LockOpen className="size-3.5" />} Reopen this event payment</Button>
+              <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => void setClosed(false)} className="h-9 gap-1.5">{busy === "close" ? spinner : <LockOpen className="size-3.5" />} Reopen event finance and revenue split</Button>
             </div>
           ) : confirmClose ? (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3" role="alertdialog" aria-label="Close this event payment">
-              <p className="text-xs text-amber-900"><span className="font-semibold">Close payments for {event.title}?</span> Nobody will be able to pay for this event, and its expenses, partners and report details will be locked. You can reopen it later.</p>
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3" role="alertdialog" aria-label="Close event finance and revenue split">
+              <p className="text-xs text-amber-900"><span className="font-semibold">Close event finance and revenue split for {event.title}?</span> Nobody will be able to pay for this event, and its expenses, organizations and report details will be locked. You can open it to view at any time, and reopen it later.</p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <Button type="button" size="sm" disabled={busy !== null} onClick={() => void setClosed(true)} className="h-9 gap-1.5 bg-slate-900 text-white hover:bg-slate-800">{busy === "close" ? spinner : <Lock className="size-3.5" />} Yes, close payments</Button>
+                <Button type="button" size="sm" disabled={busy !== null} onClick={() => void setClosed(true)} className="h-9 gap-1.5 bg-slate-900 text-white hover:bg-slate-800">{busy === "close" ? spinner : <Lock className="size-3.5" />} Yes, close it</Button>
                 <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => setConfirmClose(false)} className="h-9">Keep open</Button>
               </div>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="min-w-0 flex-1 basis-64 text-xs text-slate-600">Event finished and everything recorded? Close it to stop new payments and lock the records.</p>
-              <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => setConfirmClose(true)} className="h-9 gap-1.5"><Lock className="size-3.5" /> Close this event payment</Button>
+              <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => setConfirmClose(true)} className="h-9 gap-1.5"><Lock className="size-3.5" /> Close event finance and revenue split</Button>
             </div>
           )}
         </div>
@@ -324,7 +329,7 @@ export function EventFinancePanel({ events, canEdit }: { events: FinancePanelEve
     <div className="mb-8 space-y-4">
       <div>
         <h2 className="text-lg font-bold text-slate-900">Event finance and revenue split</h2>
-        <p className="text-xs text-slate-500">The amount left after refunds, fees, taxes and net expenses is shared equally between the event partners.</p>
+        <p className="text-xs text-slate-500">The amount left after refunds, fees, taxes and net expenses is shared equally between the organizations chosen for each event.</p>
       </div>
       {events.map((e) => <EventFinanceCard key={e.id} event={e} canEdit={canEdit} />)}
     </div>

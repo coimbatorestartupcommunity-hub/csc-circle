@@ -29,6 +29,7 @@ export function TechnologyPartnerSection({ className }: { className?: string }) 
           <p className="text-base leading-relaxed text-brand-secondary sm:text-[17px]">
             {techPartnership.body}
           </p>
+          <p className="text-sm font-semibold text-brand-ink">{siteConfig.technologyPartner.credit}</p>
         </div>
       </div>
     </Section>

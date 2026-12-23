@@ -26,7 +26,7 @@ export default function TermsPage() {
           <p className="text-base leading-relaxed">
             These Terms and Conditions (&ldquo;Terms&rdquo;) constitute a legally binding electronic agreement between you
             (&ldquo;User&rdquo;, &ldquo;Member&rdquo;, or &ldquo;Partner&rdquo;) and{" "}
-            <strong>Coimbatore Startup Community (CSC)</strong>, administered in technology partnership with{" "}
+            <strong>Coimbatore Startup Community (CSC)</strong>, whose Official Technology Partner is{" "}
             <strong>Logic Intelligence Technologies</strong>, governing your access to the CSC Circle platform,
             digital membership cards, event booking portals, founder directories, WhatsApp circles, and ecosystem initiatives.
           </p>
@@ -91,7 +91,7 @@ export default function TermsPage() {
                 WhatsApp number. CSC Circle never asks for card details, OTPs or PINs on WhatsApp, email or phone.
               </li>
               <li>
-                <strong>Receipts:</strong> Receipts are issued by Logic Intelligence Technologies, technology partner to CSC (Udyam
+                <strong>Receipts:</strong> Receipts are issued by Logic Intelligence Technologies, Official Technology Partner of CSC (Udyam
                 registration UDYAM-TN-03-0345274). No GST is charged.
               </li>
               <li>
@@ -140,9 +140,15 @@ export default function TermsPage() {
             </p>
           </div>
 
-          {/* Section 7: Limitation of Liability */}
+          {/* Section 7: Availability and Limitation of Liability */}
           <div className="flex flex-col gap-2">
-            <h2 className="text-xl font-bold tracking-tight text-brand-ink">7. Disclaimers &amp; Limitation of Liability</h2>
+            <h2 className="text-xl font-bold tracking-tight text-brand-ink">7. Availability, Disclaimers &amp; Limitation of Liability</h2>
+            <p className="text-xs leading-relaxed">
+              We work to keep CSC Circle available at all times. Planned maintenance is carried out outside busy hours wherever
+              possible. Emergency maintenance may take place without notice to deal with a security threat, a serious fault or an
+              outage at a service provider. The platform relies on other companies for hosting, storage, payments and messages. We
+              are not responsible for their outages, but we will restore the service as quickly as we can.
+            </p>
             <p className="text-xs leading-relaxed">
               CSC Circle is a community platform for founder collaboration and peer networking.
               CSC does not guarantee angel investment, grant awards, customer revenue, or commercial outcomes. To the fullest extent

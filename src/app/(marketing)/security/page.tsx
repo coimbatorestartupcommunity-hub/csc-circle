@@ -29,7 +29,7 @@ export default function SecurityPage() {
     {
       icon: Lock,
       title: "PostgreSQL Row-Level Security (RLS)",
-      body: "Database policies enforced natively in PostgreSQL. They stop signed-in users and visitors from reading the private records of other community members.",
+      body: "Database policies enforced natively in PostgreSQL. They stop signed-in users and visitors from reading the private records of other community members. Stored data is encrypted at rest (AES-256) by our database provider.",
     },
     {
       icon: Fingerprint,
@@ -39,7 +39,7 @@ export default function SecurityPage() {
     {
       icon: Layers,
       title: "Edge Shielding & Hardened CSP",
-      body: "The website is served over an encrypted connection from Vercel's network, which includes DDoS mitigation. A Content Security Policy limits which scripts can run.",
+      body: "The website is served over an encrypted connection (TLS 1.2 or higher) from Vercel's network, which includes DDoS mitigation. A Content Security Policy limits which scripts can run.",
     },
     {
       icon: Server,
@@ -132,6 +132,17 @@ export default function SecurityPage() {
                 </p>
               </div>
             </div>
+          </div>
+
+          {/* Section: Maintenance and incidents */}
+          <div className="flex flex-col gap-2">
+            <h2 className="text-xl font-bold tracking-tight text-brand-ink">Maintenance and Security Incidents</h2>
+            <p className="text-xs leading-relaxed">
+              Logic Intelligence Technologies monitors the platform and responds to incidents. Planned maintenance is carried out
+              outside busy hours wherever possible. During an active threat, a critical vulnerability or a provider outage, the
+              website may be placed in maintenance mode without notice to protect members&apos; data. If personal data is affected, we
+              follow the steps in our <Link href="/privacy" className="font-semibold text-brand-accent underline">Privacy Policy</Link>.
+            </p>
           </div>
 
           {/* Section: Responsible Disclosure SLA */}

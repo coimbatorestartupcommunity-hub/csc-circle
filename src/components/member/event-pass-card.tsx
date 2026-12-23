@@ -265,6 +265,7 @@ export function EventPassCard({ pass, isDemo }: { pass: EventPass; isDemo: boole
           <p className="text-center text-[11px] text-brand-muted">
             Show this pass at the entrance. All times in India Standard Time.
           </p>
+          <p className="-mt-2 text-center text-[10px] text-balance text-brand-muted">{siteConfig.technologyPartner.credit}</p>
         </div>
 
         {isDemo ? (
@@ -278,8 +279,8 @@ export function EventPassCard({ pass, isDemo }: { pass: EventPass; isDemo: boole
 
       {/* Action Buttons matching Member ID Card design */}
       <div className="grid w-full max-w-md grid-cols-2 gap-2.5">
-        {/* Primary CTA: Online Google Meet Check-In */}
-        <div className="col-span-2">
+        {/* Online and hybrid events only: in-person events are checked in at the entrance */}
+        {pass.hasOnlineCheckIn && <div className="col-span-2">
           <Button
             nativeButton={false}
             className="h-12 w-full gap-2 rounded-xl bg-teal-600 text-sm font-bold text-white shadow-sm transition hover:bg-teal-700"
@@ -291,7 +292,7 @@ export function EventPassCard({ pass, isDemo }: { pass: EventPass; isDemo: boole
           >
             <Video className="size-4" /> Check In to Google Meet <ExternalLink className="size-3.5" />
           </Button>
-        </div>
+        </div>}
 
         <Button
           onClick={() => void download("png")}

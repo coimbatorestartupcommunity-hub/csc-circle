@@ -22,6 +22,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import { apiFetch } from "@/lib/client/request";
+import { siteConfig } from "@/lib/content/site";
+import { formatEventDate } from "@/lib/format";
 
 type Step = "upload" | "decoding" | "verifying" | "otp" | "success" | "error" | "early" | "concluded" | "in_person_only";
 
@@ -529,7 +531,7 @@ export function QrCheckInClient({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/events/csc-joint-online-meeting-banner.webp"
-            alt="CSC First Online Meeting Banner"
+            alt=""
             className="size-full object-cover"
           />
         </div>
@@ -538,11 +540,11 @@ export function QrCheckInClient({
             <ShieldCheck className="size-4" /> Official Event Check-in
           </div>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">
-            Coimbatore Startup Community — First Online Meeting
+            {eventTitle}
           </h1>
           <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-slate-600">
             <span className="flex items-center gap-1.5 font-medium">
-              <Calendar className="size-3.5 text-teal-600" /> Sunday, Nov 22, 2026
+              <Calendar className="size-3.5 text-teal-600" /> {formatEventDate(startsAt)}
             </span>
             <span className="flex items-center gap-1.5 font-medium">
               <Video className="size-3.5 text-teal-600" /> Online — Google Meet
@@ -942,6 +944,7 @@ export function QrCheckInClient({
           </div>
         )}
       </div>
+      <p className="mt-4 text-center text-[11px] text-slate-500">{siteConfig.technologyPartner.credit}</p>
     </div>
   );
 }

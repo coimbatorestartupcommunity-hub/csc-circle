@@ -17,7 +17,7 @@ export default async function AdminEmailPreviewPage() {
     <div className="space-y-6">
       <AdminPageHeader
         title="Email Template Studio"
-        description="Inspect and test the official CSC email designs: Meraki Editorial Journal & Nomu High-Conversion Showcase with all 7 Core Leaders."
+        description="Preview the official CSC email designs and send yourself a test copy."
       />
       <EmailPreviewViewer
         baseUrl={config.base}

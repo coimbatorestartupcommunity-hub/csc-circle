@@ -41,7 +41,7 @@ const FACTS = `FACTS
 - Payments: made only on the event page through our secure online checkout (UPI, cards, netbanking, wallets), processed by Cashfree Payments.
 - Personal data: kept in a protected database in Seoul, South Korea. Phone numbers are private. Details and deletion requests: ${SITE_URL}/privacy
 - Links: events ${SITE_URL}/events | directory ${SITE_URL}/directory | opportunities ${SITE_URL}/opportunities | resources ${SITE_URL}/resources | collaborations ${SITE_URL}/collaborations | guidelines ${SITE_URL}/community-guidelines | WhatsApp group https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB
-- Leadership: Founder *K. N. Reyash* (Belvoria); Co-Founder *E. R. Sharan* (CECIL Groups); CEO *Mirra Mahendran* (PSG IAS); CTO *Vikash Saravanan* (Founder & CEO, Logic Intelligence Technologies); CCO *Swathi*; COO *Kishore C* (APARÈ Clothing); CBO *Jaibharath V* (Flickkora Agency).
+- Leadership: Founder & President *K. N. Reyash* (Belvoria); Co-Founder & Vice President *E. R. Sharan* (CECIL Groups); CEO *Mirra Mahendran* (PSG IAS); CTO *Vikash Saravanan* (Founder & CEO, Logic Intelligence Technologies); CCO *Swathi*; COO *Kishore C* (APARÈ Clothing); CBO *Jaibharath V* (Flickkora Agency).
 - Digital partner: Logic Intelligence Technologies (WhatsApp +91 75500 67712, hello@logicintelligencetechnologies.in)
 - Five WhatsApp groups: CSC Announcements (official updates, admins only), CSC Circle (main founder discussion), CSC Mindsprint (challenges and hackathons), CSC Business Network (B2B, corporate and investor links), CSC Opportunities (grants, funding and accelerator calls).
 - Grants often asked about: TANSEED (Startup TN), SISFS (Startup India Seed Fund). Send people to the opportunities page for current details.

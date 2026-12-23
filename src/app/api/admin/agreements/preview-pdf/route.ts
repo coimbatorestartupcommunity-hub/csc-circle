@@ -83,7 +83,7 @@ export async function GET(request: Request) {
     recipientOrg: sampleOrg,
     recipientEmail: sampleEmail,
     cscSignatoryName: "K. N. Reyash",
-    cscSignatoryRole: "Founder, Coimbatore Startup Community",
+    cscSignatoryRole: "Founder & President, Coimbatore Startup Community",
     sections,
     status: "signed",
     signedName: sampleName,

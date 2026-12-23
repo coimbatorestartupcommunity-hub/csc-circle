@@ -3,6 +3,13 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { deflateRawSync } from "node:zlib";
 import sharp from "sharp";
+import { siteConfig } from "@/lib/content/site";
+
+const PARTNER_FIELD = {
+  key: "partner",
+  label: "OFFICIAL TECHNOLOGY PARTNER",
+  value: `${siteConfig.technologyPartner.name} (${siteConfig.technologyPartner.shortName})`,
+};
 
 interface ZipFileEntry {
   name: string;
@@ -180,6 +187,7 @@ export async function generateAppleMemberPass(data: MemberPassData): Promise<Buf
           label: "OFFICIAL PORTAL",
           value: "https://csc.logicintelligencetechnologies.in",
         },
+        PARTNER_FIELD,
       ],
     },
     barcode: {
@@ -262,6 +270,7 @@ export async function generateAppleEventPass(data: EventPassData): Promise<Buffe
             day: "numeric",
             month: "short",
             year: "numeric",
+            timeZone: "Asia/Kolkata",
           }),
         },
       ],
@@ -288,6 +297,7 @@ export async function generateAppleEventPass(data: EventPassData): Promise<Buffe
           label: "SUPPORT",
           value: "coimbatorestartup.csc@gmail.com",
         },
+        PARTNER_FIELD,
       ],
     },
     barcode: {

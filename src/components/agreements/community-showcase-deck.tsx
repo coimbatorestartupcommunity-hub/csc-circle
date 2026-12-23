@@ -51,7 +51,7 @@ const LEADERSHIP_TEAM: LeaderProfile[] = [
   {
     id: "sharan",
     name: "E. R. Sharan",
-    role: "Co-Founder & VP",
+    role: "Co-Founder & Vice President",
     focus: "Strategic Growth",
     posterImage: "/images/agreements/leaders/2-sharan.jpg",
     circularImage: "/images/agreements/circular-image/sharan.jpg",

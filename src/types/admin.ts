@@ -208,22 +208,3 @@ export interface AdminRoleAssignment {
   assignedAt: string;
 }
 
-export interface DashboardMetric {
-  key: string;
-  label: string;
-  value: number;
-  href?: string;
-}
-
-export interface AdminDashboardData {
-  metrics: DashboardMetric[];
-  pendingStartupCount?: number;
-  recentClaims: AdminClaimRow[];
-  upcomingEvents: AdminEventRow[];
-  pendingRegistrations: EventRegistration[];
-  recentConsultations: AdminConsultationRow[];
-  reviewQueue: AdminReviewRow[];
-  recentAudit: AuditLog[];
-  ratingDistribution: { rating: number; count: number }[];
-  registrationsByEvent: { event: string; count: number }[];
-}

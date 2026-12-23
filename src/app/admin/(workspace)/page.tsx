@@ -112,6 +112,7 @@ export default async function AdminOverview() {
     agreements,
     subscribersRes,
     subscribersListRes,
+    auditTotal,
   ] = await Promise.all([
     add("members.read", () => adminServices.listMembers()),
     add("members.approve", () => adminServices.listClaims()),
@@ -137,6 +138,8 @@ export default async function AdminOverview() {
       .select("id, full_name, email, member_category, city, created_at")
       .order("created_at", { ascending: false })
       .limit(6),
+    // listAudit returns the newest 100 entries only, so the total is counted separately.
+    add("audit.read", async () => (await adminClient.from("audit_logs").select("id", { count: "exact", head: true })).count),
   ]);
 
   // Member metrics
@@ -168,7 +171,7 @@ export default async function AdminOverview() {
   // Registration metrics
   const regList = registrations?.ok ? registrations.data : [];
   const totalRegistrations = regList.length;
-  const confirmedRegistrations = regList.filter((r) => r.status === "confirmed").length;
+  const confirmedRegistrations = regList.filter((r) => r.status === "confirmed" || r.status === "checked_in").length;
   const pendingRegistrations = regList.filter((r) => ["pending", "pending_approval"].includes(r.status)).length;
 
   // Consultation metrics
@@ -194,7 +197,7 @@ export default async function AdminOverview() {
   // Content (Website CMS) & Audit metrics
   const contentCount = content?.ok ? content.data.length : 0;
   const auditList = audit?.ok ? audit.data : [];
-  const auditCount = auditList.length;
+  const auditCount = auditTotal ?? auditList.length;
 
   // Total pending items requiring moderator review
   const totalActionRequired =
@@ -222,9 +225,9 @@ export default async function AdminOverview() {
   ).length;
   const otherCount = Math.max(0, totalMembers - (founderCount + techCount + mentorCount));
 
-  const founderPct = totalMembers ? Math.round((founderCount / totalMembers) * 100) : 60;
-  const techPct = totalMembers ? Math.round((techCount / totalMembers) * 100) : 25;
-  const mentorPct = totalMembers ? Math.round((mentorCount / totalMembers) * 100) : 10;
+  const founderPct = totalMembers ? Math.round((founderCount / totalMembers) * 100) : 0;
+  const techPct = totalMembers ? Math.round((techCount / totalMembers) * 100) : 0;
+  const mentorPct = totalMembers ? Math.round((mentorCount / totalMembers) * 100) : 0;
   const otherPct = Math.max(0, 100 - (founderPct + techPct + mentorPct));
 
   const allowedModules = modules.filter((item) => can(ctx, item.permission));
@@ -484,7 +487,7 @@ export default async function AdminOverview() {
             >
               <div className="flex items-center justify-between">
                 <span className="text-2xl sm:text-3xl font-extrabold text-brand-ink tabular-nums">
-                  {auditCount}+
+                  {auditCount}
                 </span>
                 <ScrollText className="size-4 text-brand-muted group-hover:text-brand-accent transition-colors" />
               </div>
@@ -1040,7 +1043,7 @@ export default async function AdminOverview() {
                     Live Security &amp; Administrative Audit Stream
                   </h3>
                 </div>
-                <span className="text-xs text-brand-muted font-mono">{auditCount}+ events recorded</span>
+                <span className="text-xs text-brand-muted font-mono">{auditCount} events recorded</span>
               </div>
 
               <div className="space-y-2">

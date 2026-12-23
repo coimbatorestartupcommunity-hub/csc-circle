@@ -250,6 +250,8 @@ export interface EventPass {
   status: RegistrationStatus;
   /** Opaque, event-scoped verification token — resolved server-side. */
   verificationToken: string;
+  /** Online or hybrid event: the attendee joins through the Google Meet check-in. */
+  hasOnlineCheckIn: boolean;
 }
 
 /* -------------------------------------------------------------------------- */

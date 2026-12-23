@@ -23,7 +23,7 @@ export const leaders: Leader[] = [
   {
     id: "reyash",
     name: "K. N. Reyash",
-    role: "Founder, Coimbatore Startup Community",
+    role: "Founder & President, Coimbatore Startup Community",
     additionalRole: "Independent Startup Developer",
     responsibility:
       "K. N. Reyash is the Founder of CSC, providing overall community leadership, vision, and strategic direction. He builds entrepreneur networks, approves plans, and drives meetups — shaping the startup ecosystem and fostering entrepreneurial growth across Coimbatore.",
@@ -34,7 +34,7 @@ export const leaders: Leader[] = [
   {
     id: "sharan",
     name: "E. R. Sharan",
-    role: "Co-Founder, Coimbatore Startup Community",
+    role: "Co-Founder & Vice President, Coimbatore Startup Community",
     additionalRole: "Founder, CECIL Groups of Companies & Industries",
     responsibility:
       "E. R. Sharan is Co-Founder of CSC and Founder of CECIL Groups of Companies & Industries. He provides strategic leadership, builds industry connections, and develops partnerships — bridging emerging startups with established networks to drive CSC's sustainable expansion.",

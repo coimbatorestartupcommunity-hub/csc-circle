@@ -7,10 +7,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { authResponse, readAuthBody } from "@/lib/auth/http";
 import { eventEditorSchema } from "@/lib/validations/admin";
 import { invalidatePublicContent } from "@/lib/redis/cache";
+import { planOrganizers, saveOrganizers } from "@/lib/finance/event-organizers";
 export async function POST(request: Request) {
   try {
     const ctx = await getAdminContext();
-    if (ctx.mode !== "live") return authResponse({ error: "Administrator access required." }, 403);
+    if (ctx.mode !== "live" || !ctx.userId) return authResponse({ error: "Administrator access required." }, 403);
     const parsed = z.object({ event: eventEditorSchema, id: z.string().uuid().optional() }).safeParse(await readAuthBody(request));
     if (!parsed.success) {
       const firstIssue = parsed.error.issues[0];
@@ -19,7 +20,9 @@ export async function POST(request: Request) {
         : "Check the event details.";
       return authResponse({ error: errorMsg }, 422);
     }
-    const { event, id } = parsed.data;
+    const { id } = parsed.data;
+    // The organizers are kept with the event's finance records, not in its settings.
+    const { organizerIds, ...event } = parsed.data.event;
     // The editor picks a date only. Registration stays open for that whole day, India time.
     if (event.registrationDeadline && /^\d{4}-\d{2}-\d{2}$/.test(event.registrationDeadline)) {
       event.registrationDeadline = `${event.registrationDeadline}T23:59:59+05:30`;
@@ -39,6 +42,9 @@ export async function POST(request: Request) {
       // Automated dynamic UPI QR codes are generated dynamically for each checkout order;
       // static QR storage download check is bypassed so saving events never fails.
     }
+    const organizers = organizerIds ? await planOrganizers(id ?? null, organizerIds) : null;
+    if (organizers?.error != null) return authResponse({ error: organizers.error }, organizers.status);
+    if (organizers) event.organizer = organizers.plan.names;
     const previous = id ? await sb.from("events").select("cover_image,upi_qr_path,slug").eq("id", id).maybeSingle() : null;
     const { data, error } = await sb.rpc("csc_save_event", { payload: event, target: id ?? undefined });
     if (error) {
@@ -59,7 +65,7 @@ export async function POST(request: Request) {
         price: event.admission === "paid" ? String(priceNum) : "0",
       };
 
-      await createAdminClient().from("events").update({
+      const { error: syncError } = await createAdminClient().from("events").update({
         price_per_attendee: priceNum > 0 ? priceNum : null,
         price_minor: Math.round(priceNum * 100),
         admission: event.admission,
@@ -70,6 +76,13 @@ export async function POST(request: Request) {
         format: event.format || "offline",
         settings: updatedSettings,
       }).eq("id", targetId);
+      if (syncError) {
+        console.error("[admin/events] price and settings update failed:", syncError.message);
+        return authResponse({ error: "The event was saved, but its price and settings were not. Open the event and save it again.", id: targetId }, 503);
+      }
+      if (organizers && !(await saveOrganizers(targetId, ctx.userId, organizers.plan))) {
+        return authResponse({ error: "The event was saved, but its organizers were not. Open the event and save it again.", id: targetId }, 503);
+      }
     }
     const oldCover = previous?.data?.cover_image;
     if (oldCover && oldCover !== event.coverImage && /^event-covers\/[0-9a-f-]{36}\.webp$/i.test(oldCover)) {

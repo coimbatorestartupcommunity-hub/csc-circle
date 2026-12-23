@@ -17,8 +17,10 @@
 export interface Partner {
   key: string;
   name: string;
-  /** "builtin:<file>" for a logo shipped with the site, or a path in the private receipts bucket. */
+  /** "builtin:<file>" for a logo prepared for the report, or the organization's own logo path. */
   logo: string | null;
+  /** The organization this partner was chosen from. */
+  organizationId?: string;
 }
 
 export const CSC_PARTNER: Partner = { key: "csc", name: "Coimbatore Startup Community", logo: "builtin:csc" };
@@ -133,15 +135,9 @@ export function calculatePercentageFeePaise(grossPaise: number, basisPoints: num
   return Math.floor((grossPaise * basisPoints + 5_000) / 10_000);
 }
 
-export function calculateMandatoryPlatformFeePaise(
-  ticketPricePaise: number,
-  confirmedRegistrationCount: number,
-): number {
-  assertPaise("ticket price", ticketPricePaise);
-  if (!Number.isSafeInteger(confirmedRegistrationCount) || confirmedRegistrationCount < 0) {
-    throw new Error("confirmed registration count must be a non-negative integer");
-  }
-  return calculatePercentageFeePaise(ticketPricePaise, 400) * confirmedRegistrationCount;
+/** 4% of each successful payment. Taking it from what was really paid keeps it right after a ticket price change. */
+export function calculatePlatformFeePaise(paymentPaise: readonly number[]): number {
+  return paymentPaise.reduce((sum, paise) => sum + calculatePercentageFeePaise(paise, 400), 0);
 }
 
 export function computeFinancials(input: FinancialInputs): FinancialSummary {

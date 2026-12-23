@@ -22,19 +22,38 @@ import {
 
 export const metadata = { title: "WhatsApp Agent" };
 
+type OutboxStatus = { status: string; message_type: string | null; openwa_message_id: string | null };
+
+/** The database returns at most 1,000 rows per request, so the totals are read page by page. */
+async function loadAllOutboxStatuses(admin: ReturnType<typeof createAdminClient>): Promise<OutboxStatus[]> {
+  const pageSize = 1000;
+  const rows: OutboxStatus[] = [];
+  for (;;) {
+    const { data, error } = await admin
+      .from("whatsapp_message_outbox")
+      .select("status, message_type, openwa_message_id")
+      .order("id")
+      .range(rows.length, rows.length + pageSize - 1);
+    if (error) console.error("[admin/whatsapp-agent] message totals could not be read:", error.message);
+    if (!data?.length) return rows;
+    rows.push(...data);
+    if (data.length < pageSize) return rows;
+  }
+}
+
 export default async function WhatsAppAgentDashboardPage() {
   const ctx = await requireAdminPagePermission("members.read");
   const admin = createAdminClient();
 
   // Parallel fetches for live dashboard metrics
   const [
-    outboxRes,
+    outboxRows,
     recentOutboxRes,
     knowledgeCountRes,
     ticketsRes,
     whatsappLockConfig,
   ] = await Promise.all([
-    admin.from("whatsapp_message_outbox").select("status, message_type, openwa_message_id"),
+    loadAllOutboxStatuses(admin),
     admin
       .from("whatsapp_message_outbox")
       .select("id, recipient_phone, message_type, status, openwa_message_id, created_at, sent_at, last_error_message")
@@ -55,7 +74,7 @@ export default async function WhatsAppAgentDashboardPage() {
   // Messages we received and saved sign-in codes share this table but are not sent messages.
   const isSentMessage = (m: { message_type: string | null; openwa_message_id: string | null }) =>
     m.message_type !== "inbound_user_message" && m.message_type !== "auth_security_code" && !(m.message_type === "phone_login_otp" && !m.openwa_message_id);
-  const allOutbox = (outboxRes.data || []).filter(isSentMessage);
+  const allOutbox = outboxRows.filter(isSentMessage);
   const sentCount = allOutbox.filter((m) => m.status === "accepted_by_gateway" || m.status === "delivered").length;
   const pendingCount = allOutbox.filter((m) => ["pending", "queued", "processing"].includes(m.status)).length;
   const failedCount = allOutbox.filter((m) => m.status === "failed").length;

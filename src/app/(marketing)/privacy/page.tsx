@@ -106,6 +106,10 @@ export default function PrivacyPage() {
                 You can ask to access, correct, download or erase your personal data at any time. Some payment records must be kept by law, as explained below.
               </li>
             </ul>
+            <p className="text-xs leading-relaxed">
+              <strong>We do not sell your data.</strong> CSC and Logic Intelligence Technologies never sell, rent or trade personal
+              data. Logic Intelligence Technologies processes it only on CSC&apos;s instructions and only to run the platform.
+            </p>
           </div>
 
           {/* Section: Data Inventory */}
@@ -139,7 +143,7 @@ export default function PrivacyPage() {
                   <tr>
                     <td className="p-4 font-bold text-brand-ink">Event Ticketing</td>
                     <td className="p-4">Event registration ID, cryptographic pass QR token, check-in timestamp, and session admittance.</td>
-                    <td className="p-4">Issuing non-transferable passes, entrance check-in at in-person events, and, for online sessions only, the pre-session Google Meet virtual gate.</td>
+                    <td className="p-4">Issuing non-transferable passes, entrance check-in at in-person events, and, for online sessions only, the pre-session Google Meet virtual gate. When an event is organised with partner organisations, their named contacts receive each attendee&apos;s name, organisation, ticket status and check-in status. Your phone number and email address are shared with them only if you agree.</td>
                   </tr>
                   <tr>
                     <td className="p-4 font-bold text-brand-ink">Payments &amp; Receipts</td>
@@ -207,6 +211,16 @@ export default function PrivacyPage() {
             </p>
           </div>
 
+          {/* Section: Personal Data Breaches */}
+          <div className="flex flex-col gap-2">
+            <h2 className="text-xl font-bold tracking-tight text-brand-ink">If a Personal Data Breach Occurs</h2>
+            <p className="text-xs leading-relaxed">
+              Logic Intelligence Technologies must inform CSC of any personal data breach on the platform without undue delay. CSC
+              will then inform the affected members and the Data Protection Board of India as the law requires. Our notice will
+              explain what happened, which data is affected, what we are doing about it and what you can do to protect yourself.
+            </p>
+          </div>
+
           {/* Section: Grievance Officer */}
           <div className="rounded-3xl border-2 border-brand-accent/30 bg-brand-white p-6 sm:p-8 shadow-sm">
             <h2 className="text-lg font-bold text-brand-ink">Designated Data Grievance Officer</h2>
@@ -224,7 +238,7 @@ export default function PrivacyPage() {
                 </a>
               </p>
               <p>
-                <strong>Technical Partner Desk:</strong>{" "}
+                <strong>Technology Partner Desk:</strong>{" "}
                 <a href="mailto:hello@logicintelligencetechnologies.in" className="break-words text-brand-accent underline">
                   hello@logicintelligencetechnologies.in
                 </a>

@@ -15,9 +15,9 @@ import { collaborationSaveSchema, type CollaborationSaveValues } from "@/lib/val
 import type { z } from "zod";
 import { apiFetch } from "@/lib/client/request";
 import { fitForUpload } from "@/lib/client/upload";
+import { OrganizationPicker, type OrganizationOption } from "@/components/admin/organization-picker";
 
 type Values = z.input<typeof collaborationSaveSchema>;
-type OrganizationOption = { id: string; name: string; slug: string; logoPath?: string | null; organizationType?: string; description?: string | null; websiteUrl?: string | null };
 type EventOption = { id: string; title: string; startsAt: string };
 
 const inputClass = "min-w-0 max-w-full w-full break-words [overflow-wrap:anywhere] rounded-xl border border-brand-border bg-white px-3 py-2.5 text-sm text-brand-ink outline-none focus-visible:ring-2 focus-visible:ring-brand-accent";
@@ -42,21 +42,10 @@ export function CollaborationEditor({
   });
   const [uploadingImage, setUploadingImage] = React.useState(false);
   const [imageMessage, setImageMessage] = React.useState("");
-  const [organizationOptions, setOrganizationOptions] = React.useState(organizations);
-  const [addingOrganization, setAddingOrganization] = React.useState(false);
-  const [editingOrganizationId, setEditingOrganizationId] = React.useState<string | null>(null);
-  const [uploadingLogo, setUploadingLogo] = React.useState(false);
-  const [logoMessage, setLogoMessage] = React.useState("");
-  const [logoPreview, setLogoPreview] = React.useState("");
   const [uploadingGalleryImage, setUploadingGalleryImage] = React.useState(false);
   const [galleryMessage, setGalleryMessage] = React.useState("");
   const [galleryReplaceIndex, setGalleryReplaceIndex] = React.useState<number | null>(null);
-  const logoInputRef = React.useRef<HTMLInputElement>(null);
   const galleryInputRef = React.useRef<HTMLInputElement>(null);
-  const [newOrganization, setNewOrganization] = React.useState({
-    name: "", slug: "", organizationType: "community", description: "",
-    logoPath: "", websiteUrl: "", publicationApproved: false,
-  });
   const form = useForm<Values>({
     resolver: zodResolver(collaborationSaveSchema),
     defaultValues: {
@@ -100,89 +89,6 @@ export function CollaborationEditor({
     } finally {
       setUploadingImage(false);
     }
-  }
-
-  async function uploadPartnerLogo(file?: File) {
-    if (!file || mode !== "live") return;
-    setUploadingLogo(true);
-    setLogoMessage("");
-    try {
-      const body = new FormData(); body.append("file", await fitForUpload(file));
-      const response = await apiFetch("/api/admin/collaboration-organizations/logo", { method: "POST", body });
-      const result = await response.json();
-      if (!response.ok || !result.ok) throw new Error(result.error ?? "Could not upload the partner logo.");
-      setNewOrganization((current) => ({ ...current, logoPath: result.path }));
-      setLogoPreview(result.previewUrl);
-      setLogoMessage("Logo uploaded and ready to save with this organization.");
-    } catch (error) {
-      setLogoMessage(error instanceof Error ? error.message : "Could not upload the partner logo.");
-    } finally { setUploadingLogo(false); }
-  }
-
-  async function removePartnerLogo() {
-    const path = newOrganization.logoPath;
-    if (!path) { setLogoPreview(""); return; }
-    if (path.startsWith("collaboration-logos/") && !editingOrganizationId) {
-      const response = await apiFetch("/api/admin/collaboration-organizations/logo", {
-        method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ path }),
-      }).catch(() => null);
-      if (!response?.ok) {
-        const result = await response?.json().catch(() => ({})) ?? {};
-        setLogoMessage(result.error ?? "The uploaded logo could not be removed.");
-        return;
-      }
-    }
-    setNewOrganization((current) => ({ ...current, logoPath: "" }));
-    setLogoPreview("");
-    setLogoMessage("Logo removed from this organization.");
-  }
-
-  function editOrganization(org: OrganizationOption) {
-    const path = org.logoPath ?? "";
-    const stored = path.match(/^collaboration-logos\/([0-9a-f-]{36})\.webp$/i);
-    setEditingOrganizationId(org.id);
-    setNewOrganization({
-      name: org.name, slug: org.slug, organizationType: org.organizationType ?? "other",
-      description: org.description ?? "", logoPath: path, websiteUrl: org.websiteUrl ?? "", publicationApproved: true,
-    });
-    setLogoPreview(stored ? `/api/collaborations/logo/${stored[1]}` : path);
-    setLogoMessage("");
-  }
-
-  function resetOrganizationEditor() {
-    setEditingOrganizationId(null);
-    setNewOrganization({ name: "", slug: "", organizationType: "community", description: "", logoPath: "", websiteUrl: "", publicationApproved: false });
-    setLogoPreview("");
-    setLogoMessage("");
-  }
-
-  async function saveOrganization() {
-    if (mode !== "live") return;
-    setAddingOrganization(true);
-    const previous = editingOrganizationId ? organizationOptions.find((item) => item.id === editingOrganizationId)?.logoPath : null;
-    try {
-      const response = await apiFetch("/api/admin/collaboration-organizations", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...newOrganization, ...(editingOrganizationId ? { id: editingOrganizationId } : {}) }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Could not save organization.");
-      const option: OrganizationOption = {
-        id: result.id, name: result.name, slug: result.slug, logoPath: result.logoPath || null,
-        organizationType: result.organizationType, description: result.description, websiteUrl: result.websiteUrl,
-      };
-      setOrganizationOptions((current) => current.some((item) => item.id === option.id)
-        ? current.map((item) => item.id === option.id ? option : item).sort((a, b) => a.name.localeCompare(b.name))
-        : [...current, option].sort((a, b) => a.name.localeCompare(b.name)));
-      if (!editingOrganizationId) form.setValue("partnerIds", [...(form.getValues("partnerIds") ?? []), option.id], { shouldValidate: true });
-      if (previous && previous !== option.logoPath && previous.startsWith("collaboration-logos/")) {
-        await apiFetch("/api/admin/collaboration-organizations/logo", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: previous }) }).catch(() => undefined);
-      }
-      resetOrganizationEditor();
-      notifySubmissionSuccess({ title: editingOrganizationId ? "Partner organization updated" : "Partner organization added", message: "The organization details were saved." });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save organization.");
-    } finally { setAddingOrganization(false); }
   }
 
   async function uploadGalleryImage(file?: File, replaceIndex?: number) {
@@ -255,6 +161,7 @@ export function CollaborationEditor({
   const highlightsText = (form.getValues("highlights") ?? [])
     .map((item) => `${item.icon}|${item.title}|${item.body}`).join("\n");
   const galleryItems = useWatch({ control: form.control, name: "media" }) ?? [];
+  const partnerIds = useWatch({ control: form.control, name: "partnerIds" }) ?? [];
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -271,47 +178,14 @@ export function CollaborationEditor({
 
       <section className="grid gap-4 rounded-2xl border border-brand-border bg-white p-4 sm:grid-cols-2 sm:p-6">
         <h2 className="text-base font-semibold text-brand-ink sm:col-span-2">Partners and related event</h2>
-        <fieldset className="sm:col-span-2">
-          <legend className="mb-2 text-sm font-medium text-brand-ink">Participating organizations (choose at least two)</legend>
-          {organizationOptions.length ? <div className="grid gap-2 sm:grid-cols-2">{organizationOptions.map((org) => {
-            const logo = org.logoPath?.match(/^collaboration-logos\/([0-9a-f-]{36})\.webp$/i);
-            const logoSrc = logo ? `/api/collaborations/logo/${logo[1]}` : org.logoPath;
-            return <div key={org.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-brand-border p-3 text-sm">
-              <input type="checkbox" value={org.id} aria-label={`Select ${org.name}`} {...form.register("partnerIds")} />
-              <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-cloud p-1 ring-1 ring-brand-border">
-                {logoSrc ? <Image src={logoSrc} alt="" width={40} height={40} unoptimized className="size-full object-contain" /> : <span aria-hidden="true" className="text-xs font-bold text-brand-muted">CSC</span>}
-              </span>
-              <span className="min-w-0 flex-1 truncate">{org.name}</span>
-              <Button type="button" variant="ghost" size="sm" onClick={() => editOrganization(org)}>Edit</Button>
-            </div>;
-          })}</div> : <p className="text-sm text-brand-muted">No organization records are available.</p>}
-          {form.formState.errors.partnerIds ? <p className="mt-1 text-xs text-red-700">Choose two or more partners.</p> : null}
-        </fieldset>
-        <fieldset className="grid gap-3 rounded-xl bg-brand-cloud p-4 sm:col-span-2 sm:grid-cols-2">
-          <legend className="px-1 text-sm font-semibold text-brand-ink">{editingOrganizationId ? "Edit partner organization" : "Add a partner organization"}</legend>
-          <label className={labelClass}>Organization name<input className={inputClass} value={newOrganization.name} onChange={(e) => setNewOrganization({ ...newOrganization, name: e.target.value })} /></label>
-          <label className={labelClass}>Unique slug<input className={inputClass} placeholder="partner-name" value={newOrganization.slug} onChange={(e) => setNewOrganization({ ...newOrganization, slug: e.target.value })} /></label>
-          <label className={labelClass}>Organization type<select className={inputClass} value={newOrganization.organizationType} onChange={(e) => setNewOrganization({ ...newOrganization, organizationType: e.target.value })}><option value="community">Community</option><option value="startup">Startup</option><option value="company">Company</option><option value="college">College</option><option value="incubator">Incubator</option><option value="accelerator">Accelerator</option><option value="other">Other</option></select></label>
-          <div className={`${labelClass} sm:col-span-2`}>
-            <span>Partner organization logo <span className="font-normal text-brand-muted">(optional)</span></span>
-            <div className="flex flex-wrap items-center gap-4 rounded-xl border border-brand-border bg-white p-3">
-              <span className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-cloud p-2 ring-1 ring-brand-border">
-                {logoPreview ? <Image src={logoPreview} alt="Partner logo preview" width={80} height={80} unoptimized className="size-full object-contain" /> : <ImagePlus className="size-6 text-brand-muted" aria-hidden="true" />}
-              </span>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" disabled={uploadingLogo || mode !== "live"} onClick={() => logoInputRef.current?.click()}>{uploadingLogo ? <Loader2 className="size-4 animate-spin" /> : null}{logoPreview ? "Replace logo" : "Upload logo"}</Button>
-                {logoPreview ? <Button type="button" variant="ghost" disabled={uploadingLogo || addingOrganization} onClick={() => void removePartnerLogo()}>Remove logo</Button> : null}
-                <input ref={logoInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={uploadingLogo || mode !== "live"} onChange={(event) => { void uploadPartnerLogo(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
-              </div>
-              <p className="basis-full text-xs leading-5 text-brand-muted">JPEG, PNG or WebP up to 5 MB. Rectangular artwork is preserved inside a clean circular preview without stretching or cropping.</p>
-              {logoMessage ? <p role="status" aria-live="polite" className="basis-full text-xs text-brand-secondary">{logoMessage}</p> : null}
-            </div>
-          </div>
-          <label className={`${labelClass} sm:col-span-2`}>Description<textarea rows={2} className={inputClass} value={newOrganization.description} onChange={(e) => setNewOrganization({ ...newOrganization, description: e.target.value })} /></label>
-          <label className={`${labelClass} sm:col-span-2`}>Verified official website (optional)<input className={inputClass} placeholder="https://example.org" value={newOrganization.websiteUrl} onChange={(e) => setNewOrganization({ ...newOrganization, websiteUrl: e.target.value })} /></label>
-          <label className="flex items-start gap-2 text-xs leading-relaxed text-brand-secondary sm:col-span-2"><input type="checkbox" checked={newOrganization.publicationApproved} onChange={(e) => setNewOrganization({ ...newOrganization, publicationApproved: e.target.checked })} /><span>I confirm this organization name and supplied logo/website are approved for public display.</span></label>
-          <div className="flex flex-wrap gap-2 sm:col-span-2"><Button type="button" variant="outline" disabled={addingOrganization || uploadingLogo || mode !== "live" || !newOrganization.publicationApproved} onClick={() => void saveOrganization()}>{addingOrganization ? <Loader2 className="size-4 animate-spin" /> : null}{editingOrganizationId ? "Save organization changes" : "Add approved organization"}</Button>{editingOrganizationId ? <Button type="button" variant="ghost" disabled={addingOrganization} onClick={resetOrganizationEditor}>Cancel edit</Button> : null}</div>
-        </fieldset>
+        <OrganizationPicker
+          legend="Participating organizations (choose at least two)"
+          organizations={organizations}
+          selected={partnerIds}
+          onChange={(ids) => form.setValue("partnerIds", ids, { shouldDirty: true, shouldValidate: true })}
+          error={form.formState.errors.partnerIds ? "Choose two or more partners." : undefined}
+          mode={mode}
+        />
         <label className={`${labelClass} sm:col-span-2`}>Existing event<select className={inputClass} {...form.register("eventId")}><option value="">No linked event</option>{events.map((event) => <option key={event.id} value={event.id}>{event.title} · {new Date(event.startsAt).toLocaleDateString("en-IN")}</option>)}</select><span className="mt-1 block text-xs font-normal text-brand-muted">When you publish this page, people who checked in at the linked event get one WhatsApp message with its link.</span></label>
         <label className={labelClass}>Verified event date<input type="datetime-local" className={inputClass} {...form.register("eventDate")} /></label>
         <label className={labelClass}>Venue name<input className={inputClass} {...form.register("venueName")} /></label>

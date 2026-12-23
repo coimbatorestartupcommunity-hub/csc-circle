@@ -1,6 +1,6 @@
 import "server-only";
 import sharp from "sharp";
-import { buildFinancialReportPdf, buildInvoicePdf, buildReceiptPdf, type EventFinance, type ExpenseRow } from "@/lib/finance/event-report";
+import { buildFinancialReportPdf, buildInvoicePdf, buildReceiptPdf, type EventFinance, type ExpenseRow, type PaymentRow } from "@/lib/finance/event-report";
 import { computeFinancials, CSC_PARTNER, type Partner } from "@/lib/finance/event-finance";
 
 /**
@@ -8,7 +8,7 @@ import { computeFinancials, CSC_PARTNER, type Partner } from "@/lib/finance/even
  *
  * Everything here is made-up data: no database row is read or written and nothing is sent to anyone. The
  * receipt is the payer receipt exactly as customers get it; the two reports show the final financial report
- * layout, with and without the expense receipts attached.
+ * layout, with and without the payment details and expense receipts.
  */
 import { SAMPLE_KINDS, type SampleKind } from "@/lib/finance/sample-documents-meta";
 export { SAMPLE_KINDS, type SampleKind };
@@ -71,10 +71,23 @@ function sampleFinance(): EventFinance {
     reimbursedPartners: ["she_builds"],
     expenses,
   });
+  const payments: PaymentRow[] = Array.from({ length: 10 }, (_, i) => ({
+    orderReference: `CSC-ORD-SAMPLE${String(i + 1).padStart(6, "0")}`,
+    name: `Sample Attendee ${i + 1}`,
+    email: `sample.attendee${i + 1}@example.com`,
+    phone: "+919876543210",
+    organization: "Sample Startup Pvt Ltd",
+    attendeeCount: 10,
+    additionalAttendees: "nine sample guests",
+    amountPaise: 799_000,
+    refundedPaise: 0,
+    paidAt: new Date(Date.UTC(2026, 11, 5 + Math.floor(i / 10), 4 + (i % 10), 15)).toISOString(),
+  }));
   return {
     event: { id: "sample0000", title: EVENT_TITLE, startsAt: EVENT_STARTS, venue: VENUE },
-    paymentCount: 100,
+    paymentCount: 10,
     attendeeCount: 100,
+    payments,
     expenses,
     summary,
     feesComplete: true,

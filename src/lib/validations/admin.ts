@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_PARTNERS } from "@/lib/finance/event-finance";
 
 const urlOrEmpty = z
   .string()
@@ -32,7 +33,7 @@ export const eventEditorSchema = z.object({
     "networking",
     "consultation",
   ]),
-  organizer: z.string().trim().max(120).optional(),
+  organizer: z.string().trim().max(600).optional(),
   // B. Media
   coverImage: eventCoverImage,
   imageAlt: z.string().trim().max(160).optional(),
@@ -48,6 +49,8 @@ export const eventEditorSchema = z.object({
   venueAddress: z.string().trim().max(300).optional(),
   mapsUrl: urlOrEmpty,
   onlineInfo: urlOrEmpty,
+  // E. Participating organizations. They share the event's net amount on the payments page and the reports.
+  organizerIds: z.array(z.string().uuid()).min(1, "Choose at least one organization.").max(MAX_PARTNERS, `Choose up to ${MAX_PARTNERS} organizations.`).optional(),
   // F. Registration
   capacity: z.string().trim().optional(),
   approvalMode: z.enum(["automatic", "manual"]),

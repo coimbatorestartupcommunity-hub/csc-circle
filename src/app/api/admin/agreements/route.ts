@@ -133,7 +133,7 @@ export async function POST(request: Request) {
       form_data: v.formData,
       sections,
       csc_signatory_name: v.cscSignatoryName?.trim() || "K. N. Reyash",
-      csc_signatory_role: v.cscSignatoryRole?.trim() || "Founder, Coimbatore Startup Community",
+      csc_signatory_role: v.cscSignatoryRole?.trim() || "Founder & President, Coimbatore Startup Community",
       signing_token: signingToken,
       status: v.sendEmail ? "sent" : "draft",
       expires_at: expiresAt,

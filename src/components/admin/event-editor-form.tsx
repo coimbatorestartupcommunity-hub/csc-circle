@@ -23,13 +23,14 @@ import {
 import type { EventRecord } from "@/types";
 import { apiFetch } from "@/lib/client/request";
 import { fitForUpload } from "@/lib/client/upload";
+import { OrganizationPicker, type OrganizationOption } from "@/components/admin/organization-picker";
 
 const selectClass =
   "h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
   return (
-    <fieldset className="flex min-w-0 flex-col gap-4 rounded-2xl bg-brand-white p-5 ring-1 ring-brand-border">
+    <fieldset id={id} className="scroll-mt-24 flex min-w-0 flex-col gap-4 rounded-2xl bg-brand-white p-5 ring-1 ring-brand-border">
       <legend className="px-1 text-sm font-semibold text-brand-ink">{title}</legend>
       {children}
     </fieldset>
@@ -42,12 +43,19 @@ export function EventEditorForm({
   isDemo,
   eventId,
   canPublishSurfaces,
+  organizations,
+  organizersLocked = false,
+  canManageOrganizations,
 }: {
   initial?: Partial<EventEditorValues>;
   mode: "create" | "edit";
   isDemo: boolean;
   eventId?: string;
   canPublishSurfaces: boolean;
+  organizations: OrganizationOption[];
+  /** True once the event's payments are closed. */
+  organizersLocked?: boolean;
+  canManageOrganizations: boolean;
 }) {
   const router = useRouter();
   const {
@@ -132,7 +140,12 @@ export function EventEditorForm({
     try {
       const res = await apiFetch("/api/admin/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: v, id: eventId }) });
       const data = await res.json();
-      if (!res.ok || !data.ok) { toast.error(data.error ?? "Event was not saved."); return; }
+      if (!res.ok || !data.ok) {
+        toast.error(data.error ?? "Event was not saved.");
+        // Part of a new event may be stored already. Saving it again from here would create a second one.
+        if (data.id && !eventId) router.push(`/admin/events/${data.id}/edit`);
+        return;
+      }
       if (v.status === "published") {
         const surfaces = await apiFetch(`/api/admin/events/${data.id}/publish-surfaces`, {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -186,10 +199,6 @@ export function EventEditorForm({
                 <option value="networking">Networking</option>
                 <option value="consultation">Consultation</option>
               </select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="e-org">Organizer</FieldLabel>
-              <Input id="e-org" {...register("organizer")} />
             </Field>
           </div>
           <Field>
@@ -327,6 +336,24 @@ export function EventEditorForm({
               {errors.onlineInfo ? <FieldError>{errors.onlineInfo.message}</FieldError> : null}
             </Field>
           ) : null}
+        </Section>
+
+        <Section title="E · Participating organizations" id="organizers">
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+            <OrganizationPicker
+              legend="Organizations running this event (choose at least one)"
+              hint={organizersLocked
+                ? "Payments for this event are closed, so its organizations are locked. Reopen them on the Payments page to make a change."
+                : "The net amount of a paid event is shared equally between these organizations. Their names and logos appear on the Payments page and on both financial reports."}
+              organizations={organizations}
+              selected={values.organizerIds ?? []}
+              onChange={(ids) => setValue("organizerIds", ids, { shouldDirty: true, shouldValidate: true })}
+              error={errors.organizerIds?.message}
+              mode={isDemo ? "preview" : "live"}
+              disabled={organizersLocked}
+              canManage={canManageOrganizations}
+            />
+          </div>
         </Section>
 
         <Section title="F · Registration">

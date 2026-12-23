@@ -18,7 +18,6 @@ import {
 import type {
   AdminClaimRow,
   AdminConsultationRow,
-  AdminDashboardData,
   AdminEventRow,
   AdminMemberDetails,
   AdminMemberRow,
@@ -47,7 +46,6 @@ import {
   demoClaims,
   demoConsultations,
   demoContent,
-  demoDashboard,
   demoEvents,
   demoMedia,
   demoMembers,
@@ -81,68 +79,6 @@ async function guard<T>(
 }
 
 export const adminServices = {
-  getDashboard(): Promise<ServiceResult<AdminDashboardData>> {
-    return guard("members.read", demoDashboard, async (ctx) => {
-      const sb = await createClient();
-      const head = { count: "exact" as const, head: true };
-      const n = (p: { count: number | null }) => p.count ?? 0;
-
-      const [
-        accounts,
-        active,
-        claims,
-        events,
-        rsvps,
-        confirmed,
-        consults,
-        reviews,
-        startups,
-      ] = await Promise.all([
-        sb.from("profiles").select("*", head),
-        sb.from("memberships").select("*", head).eq("status", "active"),
-        sb.from("membership_claims").select("*", head).in("status", ["claim_submitted", "pending_verification"]),
-        sb.from("events").select("*", head).eq("status", "published"),
-        sb.from("rsvp_submissions").select("*", head).eq("status", "pending"),
-        sb.from("rsvp_submissions").select("*", head).eq("status", "confirmed"),
-        sb.from("consultation_submissions").select("*", head).in("status", ["submitted", "under_review"]),
-        sb.from("reviews").select("*", head).eq("moderation", "approved"),
-        ctx.permissions.has("directory.manage")
-          ? sb.from("directory_startups").select("*", head).eq("status", "pending")
-          : Promise.resolve({ count: 0, error: null }),
-      ]);
-
-      if ([accounts, active, claims, events, rsvps, confirmed, consults, reviews, startups].some(r => r.error)) return fail("unknown", "Dashboard data could not be loaded.");
-      const metrics = [
-        { key: "accounts", label: "Website accounts", value: n(accounts), href: "/admin/members" },
-        { key: "active", label: "Active memberships", value: n(active), href: "/admin/members" },
-        { key: "claims", label: "Pending claims", value: n(claims), href: "/admin/membership-claims" },
-        { key: "events", label: "Published events", value: n(events), href: "/admin/events" },
-        { key: "rsvps", label: "Pending RSVPs", value: n(rsvps), href: "/admin/registrations" },
-        { key: "confirmed", label: "Confirmed registrations", value: n(confirmed), href: "/admin/registrations" },
-        { key: "consults", label: "Pending consultations", value: n(consults), href: "/admin/consultations" },
-        { key: "payments", label: "Payments to verify", value: 0, href: "/admin/payments" },
-        { key: "reviews", label: "Approved reviews", value: n(reviews), href: "/admin/reviews" },
-        { key: "attendance", label: "Total check-ins", value: 0, href: "/admin/attendance" },
-      ];
-      if (ctx.permissions.has("directory.manage")) {
-        metrics.splice(3, 0, { key: "startups", label: "Startup submissions to review", value: n(startups), href: "/admin/startups" });
-      }
-
-      return ok<AdminDashboardData>({
-        metrics,
-        pendingStartupCount: ctx.permissions.has("directory.manage") ? n(startups) : undefined,
-        recentClaims: [],
-        upcomingEvents: [],
-        pendingRegistrations: [],
-        recentConsultations: [],
-        reviewQueue: [],
-        recentAudit: [],
-        ratingDistribution: demoDashboard.ratingDistribution.map((r) => ({ ...r, count: 0 })),
-        registrationsByEvent: [],
-      });
-    });
-  },
-
   listMembers(): Promise<ServiceResult<AdminMemberRow[]>> {
     return guard("members.read", demoMembers, async () => {
       const admin = createAdminClient();
@@ -1055,7 +991,7 @@ export const adminServices = {
 
   listContent(): Promise<ServiceResult<ContentBlock[]>> {
     return guard("content.manage", demoContent, async () => {
-      const sb = await createClient(); const { data, error } = await sb.from("content_blocks").select("*").order("key");
+      const sb = await createClient(); const { data, error } = await sb.from("content_blocks").select("*").not("key", "like", "system.%").order("key");
       if (error) return fail("unknown", "Could not load content.");
       const now = Date.now();
       return ok((data ?? []).map(r => {

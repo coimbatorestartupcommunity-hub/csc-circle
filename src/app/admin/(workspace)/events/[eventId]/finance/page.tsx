@@ -25,8 +25,8 @@ export default async function EventFinancePage({ params }: { params: Promise<{ e
       <Link href={`/admin/events/${eventId}/registrations`} className="inline-flex items-center gap-2 text-xs font-semibold text-brand-muted hover:text-brand-ink">
         <ArrowLeft className="size-4" /> Back to registrations
       </Link>
-      <AdminPageHeader title="Event finance" description="Collections, expenses, the equal split between partners, and the report PDFs." />
-      <EventFinanceCard event={toFinancePanelEvent(finance)} canEdit />
+      <AdminPageHeader title="Event finance" description="Collections, expenses, the equal split between organizations, and the report PDFs." />
+      <EventFinanceCard event={toFinancePanelEvent(finance)} canEdit startOpen />
     </div>
   );
 }

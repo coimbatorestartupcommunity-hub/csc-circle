@@ -147,8 +147,8 @@ export function SiteFooter() {
         {/* Bottom strip */}
         <div className="mt-8 flex flex-col items-center gap-1.5 border-t border-brand-border pt-5 text-center text-[10px] leading-relaxed text-brand-muted sm:flex-row sm:justify-between sm:text-xs">
           <p>© {year} {siteConfig.legalName}. Community-led initiative.</p>
-          <p className="inline-flex items-center gap-1.5">
-            Platform by
+          <p className="inline-flex flex-wrap items-center justify-center gap-1.5">
+            Official Technology Partner:
             <a
               href={siteConfig.technologyPartner.url}
               target="_blank"
@@ -156,7 +156,7 @@ export function SiteFooter() {
               className="inline-flex items-center gap-1.5 font-medium text-brand-secondary underline-offset-4 hover:text-brand-ink hover:underline"
             >
               <Image src={brandAssets.litLogo} alt="" width={18} height={18} className="rounded-full" />
-              {siteConfig.technologyPartner.name}
+              {siteConfig.technologyPartner.name} ({siteConfig.technologyPartner.shortName})
             </a>
           </p>
         </div>

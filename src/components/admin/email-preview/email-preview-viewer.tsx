@@ -208,17 +208,17 @@ export function EmailPreviewViewer({
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2 break-words">
               <Mail className="w-5 h-5 text-emerald-600 shrink-0" />
-              <span>Master MERAKI Editor Studio</span>
+              <span>Email previews</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5 break-words">
-              100% Platform Standard · 3+4 Executive Leadership Split · Logic Intelligence Technologies Partner Badge
+              See how each email looks on desktop and mobile, and send a test copy to yourself.
             </p>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 rounded-full text-xs font-bold border border-emerald-200 dark:border-emerald-800">
               <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>MERAKI Master Standard Active</span>
+              <span>Current design</span>
             </span>
           </div>
         </div>

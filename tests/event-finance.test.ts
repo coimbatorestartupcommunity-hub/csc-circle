@@ -4,17 +4,22 @@ import {
   formatRupees,
   parseRupeesToPaise,
   splitEqually,
-  calculateMandatoryPlatformFeePaise,
+  calculatePlatformFeePaise,
 } from "../src/lib/finance/event-finance";
 
 const PARTNER_KEYS = ["csc", "rotaract_texcity", "she_builds"] as const;
 const PARTNERS = PARTNER_KEYS.map((key) => ({ key, name: key, logo: null }));
 
 describe("mandatory platform fee", () => {
-  it("calculates 4.0% per ₹799 registration exactly in paise", () => {
-    expect(calculateMandatoryPlatformFeePaise(79_900, 1)).toBe(3_196);
-    expect(calculateMandatoryPlatformFeePaise(79_900, 4)).toBe(12_784);
-    expect(calculateMandatoryPlatformFeePaise(79_900, 23)).toBe(73_508);
+  it("takes 4.0% of every payment exactly in paise", () => {
+    expect(calculatePlatformFeePaise([])).toBe(0);
+    expect(calculatePlatformFeePaise([79_900])).toBe(3_196);
+    expect(calculatePlatformFeePaise([159_800, 79_900, 79_900])).toBe(12_784);
+  });
+
+  it("follows what was paid, not the ticket price set today", () => {
+    // Two tickets sold at Rs 799 and one at Rs 999 after a price change.
+    expect(calculatePlatformFeePaise([79_900, 79_900, 99_900])).toBe(3_196 + 3_196 + 3_996);
   });
 });
 
@@ -116,7 +121,7 @@ describe("computeFinancials", () => {
       partners: PARTNERS,
       grossPaise: 1_837_700,
       refundedPaise: 0,
-      gatewayFeePaise: calculateMandatoryPlatformFeePaise(79_900, 23),
+      gatewayFeePaise: calculatePlatformFeePaise(Array(23).fill(79_900)),
       pgTaxPaise: 8_485,
       expenses: [
         { amountPaise: 500_000, paidBy: "csc", fundingSource: "event_collections" as const },

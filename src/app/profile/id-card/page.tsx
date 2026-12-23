@@ -9,6 +9,7 @@ import { memberServices } from "@/lib/services/member/services";
 import { eventPassViewModel } from "@/lib/member/event-pass-view-model";
 import { isPassEligible } from "@/types/member";
 import { formatEventDate, formatEventTime } from "@/lib/format";
+import { siteConfig } from "@/lib/content/site";
 import { membershipStatusMeta } from "@/lib/content/member-taxonomy";
 
 export const metadata = { title: "Member ID & Events Pass" };
@@ -104,6 +105,7 @@ export default async function IdCardPage() {
                 <span className="text-[11px] text-brand-muted">
                   Cryptographically verified · Non-transferable digital membership card
                 </span>
+                <span className="text-[11px] text-brand-muted">{siteConfig.technologyPartner.credit}</span>
               </div>
             </section>
           </div>

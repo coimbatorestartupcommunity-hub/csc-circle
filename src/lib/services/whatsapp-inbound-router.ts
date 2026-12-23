@@ -644,8 +644,8 @@ async function answerWithCommunityAI(phone: string, userPrompt: string): Promise
     return [
       "👥 *CSC Leadership Team*",
       "",
-      "• *Founder:* K. N. Reyash (Founder, Belvoria)",
-      "• *Co-Founder:* E. R. Sharan (Founder, CECIL Groups)",
+      "• *Founder & President:* K. N. Reyash (Founder, Belvoria)",
+      "• *Co-Founder & Vice President:* E. R. Sharan (Founder, CECIL Groups)",
       "• *CEO:* Mirra Mahendran (PSG IAS)",
       "• *CTO:* Vikash Saravanan (Founder & CEO, Logic Intelligence Technologies)",
       "• *CCO:* Swathi (Community Engagement & Member Support)",

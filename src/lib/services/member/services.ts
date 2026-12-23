@@ -311,6 +311,7 @@ export const memberServices = {
     let email: string | undefined;
     let phone: string | undefined;
     let avatarUrl: string | undefined;
+    let hasOnlineCheckIn = false;
     if (ctx.mode === "preview") token = "DEMO-PASS-NOT-VALID";
     if (ctx.mode === "live") {
       const admin = createAdminClient();
@@ -318,7 +319,7 @@ export const memberServices = {
 
       const { data: passData } = await admin
         .from("event_registrations")
-        .select("id,pass_token,payment,user_id,reference,source,source_email,paid_registration_id,source_parent_registration_id")
+        .select("id,pass_token,payment,user_id,reference,source,source_email,paid_registration_id,source_parent_registration_id,events(format)")
         .eq("id", reg.id)
         .maybeSingle();
 
@@ -337,6 +338,7 @@ export const memberServices = {
 
       reg.reference = passData.reference;
       token = passData.pass_token;
+      hasOnlineCheckIn = ["online", "hybrid"].includes(String(passData.events?.format ?? "").toLowerCase());
 
       const metadataRegistrationId = passData.source_parent_registration_id ?? reg.id;
       const [profileResult, paidResult] = await Promise.all([
@@ -377,6 +379,7 @@ export const memberServices = {
       reference: reg.reference,
       status: reg.status,
       verificationToken: token,
+      hasOnlineCheckIn,
     });
   },
 

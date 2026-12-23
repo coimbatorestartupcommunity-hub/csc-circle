@@ -6,7 +6,6 @@
 import type {
   AdminClaimRow,
   AdminConsultationRow,
-  AdminDashboardData,
   AdminEventRow,
   AdminMemberRow,
   AdminPaymentRow,
@@ -90,35 +89,3 @@ export const demoContent: ContentBlock[] = [
   { key: "home.intro", label: "Community introduction", value: "CSC Circle brings Coimbatore's founders together.", status: "published", updatedAt: d(7) },
   { key: "stats.founders", label: "Stat — founders (unpublished)", value: "0", status: "draft", updatedAt: d(7) },
 ];
-
-export const demoDashboard: AdminDashboardData = {
-  metrics: [
-    { key: "accounts", label: "Website accounts", value: 128, href: "/admin/members" },
-    { key: "active", label: "Active memberships", value: 42, href: "/admin/members" },
-    { key: "claims", label: "Pending claims", value: 2, href: "/admin/membership-claims" },
-    { key: "events", label: "Published events", value: 1, href: "/admin/events" },
-    { key: "rsvps", label: "Pending RSVPs", value: 2, href: "/admin/registrations" },
-    { key: "confirmed", label: "Confirmed registrations", value: 24, href: "/admin/registrations" },
-    { key: "consults", label: "Pending consultations", value: 1, href: "/admin/consultations" },
-    { key: "payments", label: "Payments to verify", value: 1, href: "/admin/payments" },
-    { key: "reviews", label: "Approved reviews", value: 1, href: "/admin/reviews" },
-    { key: "attendance", label: "Total check-ins", value: 36, href: "/admin/attendance" },
-  ],
-  recentClaims: demoClaims,
-  upcomingEvents: demoEvents,
-  pendingRegistrations: demoRegistrations.filter((r) => r.status.startsWith("pending")),
-  recentConsultations: demoConsultations,
-  reviewQueue: demoReviews.filter((r) => r.status === "submitted"),
-  recentAudit: demoAudit,
-  ratingDistribution: [
-    { rating: 5, count: 8 },
-    { rating: 4, count: 3 },
-    { rating: 3, count: 1 },
-    { rating: 2, count: 0 },
-    { rating: 1, count: 0 },
-  ],
-  registrationsByEvent: [
-    { event: "Founder Meetup", count: 24 },
-    { event: "Pitch Session", count: 12 },
-  ],
-};

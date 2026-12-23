@@ -7,6 +7,7 @@ import { EventEditorForm } from "@/components/admin/event-editor-form";
 import { AdminUnavailable } from "@/components/admin/admin-unavailable";
 import { requireAdminPagePermission, can } from "@/lib/admin/gate";
 import { adminServices } from "@/lib/admin/services";
+import { loadOrganizerChoices } from "@/lib/finance/event-organizers";
 
 export const metadata = { title: "Edit event" };
 
@@ -26,8 +27,12 @@ export default async function EditEventPage({
   const row = stored?.data;
   const rawSettings = (row?.settings as Record<string, unknown> | null) ?? {};
 
+  const organizers = ctx.mode === "live" && row ? await loadOrganizerChoices(eventId).catch((err) => { console.error("[admin/events]", err); return null; }) : { organizations: [], selected: [], locked: false };
+  if (!organizers) return <AdminUnavailable />;
+
   const mergedInitial = {
     ...rawSettings,
+    organizerIds: organizers.selected.length ? organizers.selected : undefined,
     title: row?.title ?? rawSettings.title ?? e?.title,
     slug: row?.slug ?? rawSettings.slug ?? e?.slug,
     category: (row?.category ?? rawSettings.category ?? e?.category) as never,
@@ -47,7 +52,7 @@ export default async function EditEventPage({
       ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(row.registration_deadline))
       : (rawSettings.registrationDeadline as string | undefined)?.slice(0, 10),
     status: (row?.status ?? rawSettings.status ?? (e?.status === "published" ? "published" : "draft")) as "draft" | "published",
-    date: row?.starts_at ? row.starts_at.slice(0, 10) : rawSettings.date,
+    date: row?.starts_at ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(row.starts_at)) : rawSettings.date,
     startTime: row?.starts_at ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(row.starts_at)) : rawSettings.startTime,
     endTime: row?.ends_at ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(row.ends_at)) : rawSettings.endTime,
     format: (row?.format ?? rawSettings.format ?? "offline") as "offline" | "online" | "hybrid",
@@ -72,6 +77,9 @@ export default async function EditEventPage({
         mode="edit"
         isDemo={ctx.mode === "preview"}
         canPublishSurfaces={can(ctx, "events.publish") && can(ctx, "content.manage")}
+        organizations={organizers.organizations}
+        organizersLocked={organizers.locked}
+        canManageOrganizations={can(ctx, "content.manage")}
         initial={parsed.success ? parsed.data : (mergedInitial as never)}
       />
     </>

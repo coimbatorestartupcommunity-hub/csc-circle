@@ -9,10 +9,11 @@ import { EXPENSE_CATEGORIES, type PartnerSettlement } from "@/lib/finance/event-
 import { ISSUER } from "@/lib/finance/issuer";
 import { minorUnitsToIndianRupeesWords } from "@/lib/finance/money-words";
 import { Canvas, clean, embedDocFont, fullDate, hex, inr, shortDate, widthOf, wrap } from "@/lib/finance/pdf-kit";
-import type { EventFinance, ExpenseRow } from "@/lib/finance/event-report";
+import type { EventFinance, ExpenseRow, PaymentRow } from "@/lib/finance/event-report";
 
 /**
- * Final financial report PDF, with or without the expense receipts attached.
+ * Final financial report PDF. The version with receipts adds Annexure A, the details of every confirmed payment, and
+ * Annexure B, the expense receipts on file.
  *
  * Both versions use the approved report design: A4, partner logos at the top left, the Technology Partner logo at the
  * top right, a centred title, two party boxes, the event band, four key figures, the income and expenditure
@@ -94,6 +95,18 @@ const SUB_LINE = 9.24;
 
 function spacedWidth(text: string, s: Style): number {
   return widthOf(text, s.font, s.size) + (s.spacing ?? 0) * [...clean(text, s.font)].length;
+}
+
+function dateAndTime(iso: string): string {
+  const time = new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
+  return `${shortDate(iso)}, ${time.toUpperCase()}`;
+}
+
+/** Bookings store Indian numbers with and without the country code; the report shows them all the same way. */
+function readablePhone(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  const local = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+  return local.length === 10 ? `+91 ${local.slice(0, 5)} ${local.slice(5)}` : raw;
 }
 
 function minus(paise: number): string {
@@ -261,6 +274,65 @@ class Report {
     }
   }
 
+  /** Annexure A: who paid, how to reach them, the order, when it was paid, and how much. */
+  payments(rows: PaymentRow[]) {
+    const cols = { who: 63.75, contact: 214, order: 372, whoRight: 206, contactRight: 364, orderRight: 478 };
+    const head: Style = { font: this.f.bold, size: 5.625, color: MUTED, spacing: 0.825 };
+    const main: Style = { font: this.f.regular, size: 7.125, color: INK };
+    const minor: Style = { font: this.f.regular, size: 6.375, color: MUTED };
+    const drawHead = () => {
+      this.c.rect(L, this.y, CW, 15, { fill: BAND });
+      this.c.rect(L, this.y + 14.25, CW, 0.75, { fill: ROW_LINE });
+      this.text("#", 47.25, this.y + 8.3, head);
+      this.text("ATTENDEE & ORGANISATION", cols.who, this.y + 8.3, head);
+      this.text("EMAIL & MOBILE", cols.contact, this.y + 8.3, head);
+      this.text("ORDER ID & PAID ON", cols.order, this.y + 8.3, head);
+      this.right("AMOUNT (INR)", 548.25, this.y + 8.3, head);
+      this.y += 15;
+    };
+    const lines = (text: string, style: Style, width: number) => wrap(text, style.font, style.size, width).map((line) => ({ line, style }));
+    drawHead();
+    rows.forEach((p, i) => {
+      const party = p.attendeeCount > 1
+        ? `${plural(p.attendeeCount, "attendee")}${p.additionalAttendees ? `, including ${p.additionalAttendees}` : ""}`
+        : "";
+      const cells = [
+        { x: cols.who, lines: [
+          ...lines(p.name, { ...main, font: this.f.bold }, cols.whoRight - cols.who),
+          ...lines(p.organization ?? "Organisation not given", minor, cols.whoRight - cols.who),
+          ...(party ? lines(party, minor, cols.whoRight - cols.who) : []),
+        ] },
+        { x: cols.contact, lines: [
+          ...lines(p.email || "Email not given", main, cols.contactRight - cols.contact),
+          ...lines(p.phone ? readablePhone(p.phone) : "Mobile not given", minor, cols.contactRight - cols.contact),
+        ] },
+        { x: cols.order, lines: [
+          ...lines(p.orderReference, main, cols.orderRight - cols.order),
+          ...lines(p.paidAt ? dateAndTime(p.paidAt) : "Time not recorded", minor, cols.orderRight - cols.order),
+        ] },
+      ];
+      const h = Math.max(...cells.map((c) => c.lines.length)) * 9.6 + 7.4;
+      if (this.y + h > BOTTOM) {
+        this.newPage();
+        this.y += 8.5;
+        drawHead();
+      }
+      const base = this.y + 10.4;
+      this.text(String(i + 1), 47.25, base, { ...main, color: MUTED });
+      for (const cell of cells) cell.lines.forEach(({ line, style }, n) => this.text(line, cell.x, base + n * 9.6, style));
+      this.right(inr(p.amountPaise), 548.25, base, { ...main, font: this.f.bold });
+      if (p.refundedPaise > 0) this.right(`Refunded ${inr(p.refundedPaise)}`, 548.25, base + 9.6, { ...minor, color: RED });
+      this.y += h;
+      this.c.rect(L, this.y - 0.75, CW, 0.75, { fill: ROW_LINE });
+    });
+    this.ensure(18);
+    this.c.rect(L, this.y, CW, 18, { fill: BAND });
+    const total: Style = { font: this.f.bold, size: 7.875, color: INK };
+    this.text(`${plural(rows.length, "payment")} · ${plural(rows.reduce((sum, p) => sum + p.attendeeCount, 0), "attendee")}`, cols.who, this.y + 11.6, total);
+    this.right(inr(rows.reduce((sum, p) => sum + p.amountPaise, 0)), 548.25, this.y + 11.6, total);
+    this.y += 18;
+  }
+
   /** Small grey line under a table. */
   smallPrint(str: string, slant = false) {
     const s: Style = { font: this.f.regular, size: slant ? 6.75 : 6.375, color: slant ? GREY : MUTED, slant };
@@ -352,11 +424,17 @@ async function loadLogo(doc: PDFDocument, name: string, logo: string | null): Pr
     if (builtin) {
       bytes = await readFile(path.join(process.cwd(), "public", "brand", "documents", `${builtin[1]}.png`));
     } else {
-      const { data, error } = await createAdminClient().storage.from("event-receipts").download(logo);
-      if (error || !data) throw new Error(error?.message ?? "empty download");
+      let source: Buffer;
+      if (/^\/brand\/[a-z0-9-]+\.png$/.test(logo)) {
+        source = await readFile(path.join(process.cwd(), "public", "brand", path.basename(logo)));
+      } else {
+        const { data, error } = await createAdminClient().storage.from("member-portraits").download(logo);
+        if (error || !data) throw new Error(error?.message ?? "empty download");
+        source = Buffer.from(await data.arrayBuffer());
+      }
       const size = 280;
       const circle = Buffer.from(`<svg width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}"/></svg>`);
-      bytes = await sharp(Buffer.from(await data.arrayBuffer()))
+      bytes = await sharp(source)
         .resize(size, size, { fit: "contain", background: "#ffffff" })
         .flatten({ background: "#ffffff" })
         .composite([{ input: circle, blend: "dest-in" }])
@@ -562,7 +640,14 @@ export async function buildFinancialReportPdf(
   r.y += consent.length * 10.3 + 11.3;
   r.signatures(partners.map((p) => p.name));
 
-  if (opts.includeReceipts) await appendAnnexure(r, expenses, paidFrom, opts.receiptSource ?? storageReceiptSource);
+  if (opts.includeReceipts) {
+    r.newPage();
+    r.heading("Annexure A · Payment Details", 60);
+    if (finance.payments.length) r.payments(finance.payments);
+    else r.smallPrint("No confirmed payments were recorded for this event.");
+    r.smallPrint("Personal data, for Coimbatore Startup Community's own records. Do not pass on email addresses or mobile numbers without the attendee's consent.");
+    await appendReceipts(r, expenses, paidFrom, opts.receiptSource ?? storageReceiptSource);
+  }
 
   r.footers();
   doc.setTitle(`${opts.includeReceipts ? "Financial Report with Receipts" : "Financial Report"}: ${event.title}`);
@@ -640,20 +725,21 @@ function reportNotes(
           ? `The net surplus is shared equally among the ${partnerCount} organisations.`
           : `The net surplus belongs to ${s.partners[0].name}.`
     } Payouts are settled manually; this report records the amounts due and does not move money.`],
-    ["Supporting documents.", withReceipts
-      ? "The receipts on file for the expenses above are attached in Annexure A, in the same order."
-      : "Receipts for the expenses above are held by Coimbatore Startup Community and are available on request."],
+    ["Supporting documents.", `${withReceipts ? "Every confirmed payment is listed in Annexure A. " : ""}${
+      withReceipts && expenses.some((e) => e.receiptPath)
+        ? "Expense receipts are attached in Annexure B; any others are held by Coimbatore Startup Community and are available on request."
+        : "Receipts for the expenses above are held by Coimbatore Startup Community and are available on request."
+    }`],
     ["Issuance.", "At the request of the event partners for a financial report of this event, the report has been prepared and issued by Logic Intelligence Technologies, Technology Partner of Coimbatore Startup Community."],
     ...(finance.sample ? [["Sample.", "Every figure and receipt in this document is made up for preview. Nothing here is real."] as [string, string]] : []),
   ];
 }
 
 // ---------------------------------------------------------------------------
-// Annexure A: receipts
+// Annexure B: expense receipts
 // ---------------------------------------------------------------------------
 
 type ReceiptItem = { expense: ExpenseRow; number: number } & (
-  | { kind: "none" }
   | { kind: "missing" }
   | { kind: "image"; image: PDFImage }
   | { kind: "pdf"; pages: PDFEmbeddedPage[] }
@@ -667,12 +753,14 @@ const storageReceiptSource: ReceiptSource = async (expense) => {
 };
 
 async function loadReceipt(r: Report, expense: ExpenseRow, number: number, source: ReceiptSource): Promise<ReceiptItem> {
-  if (!expense.receiptPath) return { kind: "none", expense, number };
   try {
     const { bytes, mime } = await source(expense);
     if (mime === "application/pdf") {
       const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
-      return { kind: "pdf", expense, number, pages: await r.doc.embedPdf(src, src.getPageIndices()) };
+      // A completely blank page has nothing to copy, and copying it would stop the whole report.
+      const filled = src.getPageIndices().filter((i) => src.getPage(i).node.Contents());
+      if (filled.length === 0) throw new Error("the receipt PDF is blank");
+      return { kind: "pdf", expense, number, pages: await r.doc.embedPdf(src, filled) };
     }
     // Phone photos carry their rotation as a tag that PDF viewers ignore, and are far larger than a page needs.
     const upright = await sharp(Buffer.from(bytes)).rotate().resize(1600, 2200, { fit: "inside", withoutEnlargement: true })
@@ -684,31 +772,13 @@ async function loadReceipt(r: Report, expense: ExpenseRow, number: number, sourc
   }
 }
 
-async function appendAnnexure(r: Report, expenses: ExpenseRow[], paidFrom: (e: ExpenseRow) => string, source: ReceiptSource) {
-  if (expenses.length === 0) return;
+/** Adds the receipts on file. Receipts are optional, so expenses without one are simply left out. */
+async function appendReceipts(r: Report, expenses: ExpenseRow[], paidFrom: (e: ExpenseRow) => string, source: ReceiptSource) {
+  const withReceipt = expenses.filter((e) => e.receiptPath);
   const items: ReceiptItem[] = [];
-  for (let i = 0; i < expenses.length; i++) items.push(await loadReceipt(r, expenses[i], i + 1, source));
-  const attached = (it: ReceiptItem) => it.kind === "image" || it.kind === "pdf";
-
-  r.newPage();
-  r.heading("Annexure A · Expense Receipts", 60);
-  r.table(
-    { titleX: 63.75, titleRight: 348, midX: 357, midRight: 474, heads: { number: true, title: "Expense", mid: "Receipt", amount: "Amount (INR)" } },
-    [
-      ...items.map((it) => ({
-        no: String(it.number),
-        title: it.expense.description,
-        sub: `${categoryLabel(it.expense.category)} · ${shortDate(it.expense.incurredOn)} · ${paidFrom(it.expense)}`,
-        mid: attached(it) ? "Attached" : "Not attached",
-        amount: inr(it.expense.amountPaise),
-      })),
-      { title: `${items.filter(attached).length} of ${plural(items.length, "receipt")} attached`, amount: inr(items.reduce((sum, it) => sum + it.expense.amountPaise, 0)), kind: "total" },
-    ],
-  );
-  if (!items.every(attached)) r.smallPrint("A receipt marked Not attached can be requested from Coimbatore Startup Community.");
+  for (let i = 0; i < withReceipt.length; i++) items.push(await loadReceipt(r, withReceipt[i], i + 1, source));
 
   for (const it of items) {
-    if (it.kind === "none") continue;
     if (it.kind === "missing") {
       receiptPage(r, it, "", items.length, paidFrom);
       r.box(43.1, r.y + 8, 509.3, 48, { fill: BOX, stroke: EDGE });
@@ -739,7 +809,7 @@ async function appendAnnexure(r: Report, expenses: ExpenseRow[], paidFrom: (e: E
 /** Starts a receipt page: a heading, then one row naming the expense, ready for the receipt below it. */
 function receiptPage(r: Report, it: ReceiptItem, suffix: string, total: number, paidFrom: (e: ExpenseRow) => string) {
   r.newPage();
-  r.heading(`Receipt ${it.number} of ${total}${suffix}`, 60);
+  r.heading(`Annexure B · Expense Receipt ${it.number} of ${total}${suffix}`, 60);
   r.table({ titleX: 47.25, titleRight: 450, heads: { title: "Expense", amount: "Amount (INR)" } }, [
     {
       title: it.expense.description,

@@ -76,7 +76,7 @@ export default async function AdminPaymentsPage() {
   const confirmed = checkoutRows.filter((r) => r.status === "verified" || r.status === "reconciled");
   const confirmedPaise = Math.round(confirmed.reduce((sum, r) => sum + r.amount * 100, 0));
   const attendeeCount = financeEvents.reduce((sum, event) => sum + event.attendeeCount, 0);
-  const mandatoryFeePaise = financeEvents.reduce((sum, event) => sum + event.summary.gatewayFeePaise, 0);
+  const platformFeePaise = financeEvents.reduce((sum, event) => sum + event.summary.gatewayFeePaise, 0);
   const awaiting = checkoutRows.filter((r) => r.status === "pending_verification").length;
   const checkoutReady = isCashfreeConfigured() && isWebhookSecretConfigured();
 
@@ -116,10 +116,10 @@ export default async function AdminPaymentsPage() {
         <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
           <div className="flex items-center gap-2 text-slate-500 text-xs font-medium">
             <ShieldCheck className="size-4 text-teal-600" />
-            <span>Mandatory 4.0% Fee</span>
+            <span>Platform Fee (4%)</span>
           </div>
-          <p className="mt-2 font-semibold text-slate-900 text-sm">{attendeeCount} attendees · {formatRupees(mandatoryFeePaise)}</p>
-          <p className="text-[11px] text-slate-400 mt-0.5">4% of the ticket price for every confirmed attendee.</p>
+          <p className="mt-2 font-semibold text-slate-900 text-sm">{attendeeCount} attendees · {formatRupees(platformFeePaise)}</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">4% of every confirmed ticket payment.</p>
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">

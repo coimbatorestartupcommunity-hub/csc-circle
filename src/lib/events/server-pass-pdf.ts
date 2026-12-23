@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import QRCode from "qrcode";
 import { PASS_QR_STYLE } from "@/lib/member/qr";
+import { siteConfig } from "@/lib/content/site";
 
 /** A pass must never carry a placeholder QR: it has to be the registration's own pass QR. */
 function requireQrPayload(payload: string | undefined): string {
@@ -406,8 +407,16 @@ export async function generateServerEventPassPdf(
   const footerW = fontRegular.widthOfTextAtSize(footerText, 8.5);
   page.drawText(footerText, {
     x: 200 - footerW / 2,
-    y: 38,
+    y: 42,
     size: 8.5,
+    font: fontRegular,
+    color: cMuted,
+  });
+  const partnerW = fontRegular.widthOfTextAtSize(siteConfig.technologyPartner.credit, 7.5);
+  page.drawText(siteConfig.technologyPartner.credit, {
+    x: 200 - partnerW / 2,
+    y: 28,
+    size: 7.5,
     font: fontRegular,
     color: cMuted,
   });

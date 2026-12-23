@@ -445,16 +445,16 @@ function buildIndividualizedLeadershipCharter(
           heading: "5. DPDP Act 2023 Statutory Technical Data Processor Mandate & Zero-Trust Cybersecurity",
           clauses: [
             `5.1 Statutory Technical Data Processor Mandate: Serving as the principal technical data processor under India's Digital Personal Data Protection Act, 2023 (DPDP Act).`,
-            `5.2 Security Architecture: Enforcing AES-256 encryption at rest, TLS 1.3 in transit, automated health probes, database Row-Level Security (RLS), and zero-trust administrative access controls.`,
+            `5.2 Security Architecture: Enforcing AES-256 encryption at rest, TLS 1.2 or higher in transit, automated health probes, database Row-Level Security (RLS), and zero-trust administrative access controls.`,
             `5.3 Incident Response & Disaster Recovery: Maintaining automated cloud backups, emergency maintenance failover, and rapid vulnerability remediation protocols.`,
           ],
         },
         {
           heading: "6. Dual Capacity Governance, Arm's-Length Commercial Contracts & Cloud Pass-Through",
           clauses: [
-            `6.1 Transparent Venture Disclosure: Official disclosure of Logic Intelligence Technologies — LIT (Founder & CEO) as an independent enterprise technology enterprise, specifically recorded as: ${externalVenture}.`,
+            `6.1 Transparent Venture Disclosure: Official disclosure of Logic Intelligence Technologies — LIT (Founder & CEO) as an independent technology enterprise, specifically recorded as: ${externalVenture}.`,
             `6.2 Dual Capacity Management: Transparent separation of CTO governance duties from LIT commercial contracts, ensuring high-value technical delivery with zero hidden overheads.`,
-            `6.3 Third-Party Pass-Through: Directly passing through third-party infrastructure expenses (WhatsApp/SMS APIs, domain renewals) at actual third-party vendor cost without markups.`,
+            `6.3 Third-Party Pass-Through: Directly passing through third-party infrastructure expenses (WhatsApp API usage, domain renewals) at actual third-party vendor cost without markups.`,
           ],
         },
         {
@@ -686,7 +686,7 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
         {
           heading: "1. Parties, Recitals & Sole Exclusive Appointment",
           clauses: [
-            `1.1 Formal Contracting Parties: This Exclusive Technology Partner Agreement ("Agreement") is formally made and entered into as of ${effective} by and between Coimbatore Startup Community ("CSC"), an unincorporated non-profit startup collective headquartered in Coimbatore, Tamil Nadu, and Logic Intelligence Technologies ("LIT"), an elite enterprise technology enterprise represented by its Founder & CEO, ${input.recipientName} (${input.recipientRole || "Founder & CEO, LIT / Chief Technology Officer, CSC"}).`,
+            `1.1 Formal Contracting Parties: This Exclusive Technology Partner Agreement ("Agreement") is formally made and entered into as of ${effective} by and between Coimbatore Startup Community ("CSC"), an unincorporated non-profit startup collective headquartered in Coimbatore, Tamil Nadu, and Logic Intelligence Technologies ("LIT"), a software and AI engineering enterprise based in Eachanari, Coimbatore, represented by its Founder & Chief Executive Officer, ${input.recipientName} (${input.recipientRole || "Founder & CEO, LIT / Chief Technology Officer, CSC"}).`,
             `1.2 Sole and Exclusive Technology Partner Appointment: CSC hereby formally designates and appoints Logic Intelligence Technologies (LIT) as the sole and exclusive Official Technology Partner of Coimbatore Startup Community across all digital properties, core domains (${domain}), web architectures, member database clusters, cryptographic Digital ID card engines, and event infrastructure.`,
             `1.3 Negative Covenant of Exclusivity: Throughout the subsistence of this Agreement, CSC explicitly covenants that it shall not appoint, engage, onboard, or designate any competing software development firm, IT consultancy, freelance platform developer, or external technology partner to develop, manage, host, replicate, or co-brand CSC Circle's digital platform, core databases, or digital event check-in systems without the express prior written consent of LIT.`,
             `1.4 Statutory Enforceability under Indian Contract Act, Section 27: The parties mutually acknowledge that this exclusivity covenant is reasonable, strictly operational in scope, and necessary to preserve architectural integrity, cybersecurity continuity, and unified platform stability under Section 27 of the Indian Contract Act, 1872.`,
@@ -698,7 +698,7 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
             `2.1 Full-Stack Platform Engineering: LIT shall design, engineer, deploy, scale, and maintain the comprehensive CSC Circle web platform, including modern Next.js App Router frontends, server-side caching, relational Supabase PostgreSQL database schemas, and fine-grained Row-Level Security (RLS) enforcement.`,
             `2.2 Cryptographic Digital ID & Mobile Wallet Infrastructure: LIT shall architect and issue official CSC Circle Digital Membership ID Cards, incorporating secure dynamic QR codes, cryptographic SHA-256 signatures, Apple Wallet (.pkpass) distribution passes, Google Wallet integration, and offline-verifiable community credentials.`,
             `2.3 Event Ticketing, Check-In Scanners & Audit Logs: LIT shall build and oversee all event registration portals, attendee verification scanners, live on-ground check-in terminals, and automated attendance logging for all official CSC community summits, mixers, and masterclasses.`,
-            `2.4 Automated Communications & Notification Pipelines: LIT shall configure, secure, and maintain omnichannel messaging pipelines, including transactional WhatsApp notifications, SMS OTP verification engines, automated welcome emails, and webhook-driven payment reconciliation.`,
+            `2.4 Automated Communications & Notification Pipelines: LIT shall configure, secure, and maintain omnichannel messaging pipelines, including transactional WhatsApp notifications, one-time sign-in codes, automated welcome emails, and webhook-driven payment reconciliation.`,
           ],
         },
         {
@@ -706,7 +706,7 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
           clauses: [
             `3.1 Service Level Commitment: ${slaNote} LIT shall employ automated health probes, error tracking, and performance monitors to deliver an enterprise-grade experience for founders and ecosystem partners.`,
             `3.2 Scheduled Maintenance & Emergency Authority: Routine scheduled maintenance shall occur during off-peak hours with advance notice to CSC leadership. In the event of an active cyber threat, DDoS attack, critical vulnerability, or cloud provider degradation, LIT reserves the unilateral right to enable emergency maintenance mode to protect data integrity and server infrastructure.`,
-            `3.3 Third-Party Cloud Sub-Processors: CSC expressly acknowledges that platform delivery relies upon trusted enterprise infrastructure providers, including Vercel, Supabase AWS, Upstash Redis, and Google Workspace. LIT shall exercise professional care in vendor selection but shall not be held liable for upstream carrier outages, global DNS disruptions, or force majeure cloud incidents.`,
+            `3.3 Third-Party Cloud Sub-Processors: CSC expressly acknowledges that platform delivery relies upon trusted enterprise infrastructure providers, including Vercel (hosting), Supabase (database and storage), Upstash (Redis), Cashfree Payments (payments), Google and Resend (sign-in and email), and the WhatsApp Business Platform (messages). LIT shall exercise professional care in vendor selection but shall not be held liable for upstream carrier outages, global DNS disruptions, or force majeure cloud incidents.`,
           ],
         },
         {
@@ -721,16 +721,19 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
           heading: "5. DPDP Act 2023 Compliance, Data Privacy & Strict Confidentiality",
           clauses: [
             `5.1 Statutory Roles under DPDP Act, 2023: For the statutory purposes of India's Digital Personal Data Protection Act, 2023 (DPDP Act), CSC operates as the Data Fiduciary and LIT operates as the designated Technical Data Processor tasked with processing member information strictly in accordance with approved community purposes.`,
-            `5.2 Security Safeguards & Non-Exploitation Guarantee: LIT shall maintain industry-standard AES-256 data encryption at rest, TLS 1.3 transit encryption, restricted role-based administrative access, and tamper-resistant audit logs. Neither party shall sell, lease, rent, broker, or monetize member personal data to unauthorized third parties or marketing syndicates.`,
+            `5.2 Security Safeguards & Non-Exploitation Guarantee: LIT shall maintain industry-standard AES-256 data encryption at rest, encrypted connections in transit (TLS 1.2 or higher), restricted role-based administrative access, and tamper-resistant audit logs. Neither party shall sell, lease, rent, broker, or monetize member personal data to unauthorized third parties or marketing syndicates.`,
             `5.3 Perpetual Non-Disclosure of Confidential Information: Both parties solemnly covenant to maintain strict confidentiality regarding proprietary source code, database credentials, cryptographic keys, executive communications, financial statements, and founder pitch decks. This obligation survives in perpetuity beyond the termination or expiration of this Agreement.`,
+            `5.4 Breach Notice: LIT shall notify CSC without undue delay, and in any case within 72 hours of becoming aware, of a personal data breach affecting the platform, and shall help CSC meet its notice duties to the Data Protection Board of India and affected members.`,
           ],
         },
         {
           heading: "6. Commercial Consideration, Cloud Infrastructure Costs & Attribution",
           clauses: [
             `6.1 Strategic Pro-Bono Foundation & Development Contribution: Core software engineering, architecture, platform management, and ongoing software enhancements are contributed by LIT as an official ecosystem technology partner without recurring software licensing fees to CSC.`,
-            `6.2 Direct Cloud Infrastructure Pass-Through: Dedicated third-party infrastructure fees, including domain registry renewals, high-volume WhatsApp/SMS API usage fees, specialized payment gateway charges, and extended cloud database tiers, shall be borne by CSC or invoiced at actual third-party vendor cost upon mutual agreement.`,
+            `6.2 Direct Cloud Infrastructure Pass-Through: Dedicated third-party infrastructure fees, including domain registry renewals, high-volume WhatsApp API usage fees and extended cloud database tiers, shall be borne by CSC or invoiced at actual third-party vendor cost upon mutual agreement.`,
             `6.3 Official Platform Attribution: CSC shall conspicuously and permanently display "Official Technology Partner: Logic Intelligence Technologies (LIT)" across all digital platform footers, member verification pages, event ticket footers, and official website credits.`,
+            `6.4 Paid-Event Fee: LIT charges a platform and payment processing fee of 4.0% of the gross ticket price on every successful paid transaction. The fee covers the payment gateway's charges and the GST on them. A financial reporting, reconciliation and data handling package is optional at INR 499.00 per event.`,
+            `6.5 Refunds & Chargebacks: The 4.0% fee on a processed transaction is not refundable. CSC is responsible for event cancellations, attendee refunds, chargebacks and payment disputes, and the refunded amount is adjusted against CSC's payout.`,
           ],
         },
         {
@@ -745,9 +748,10 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
           heading: "8. Term, Orderly Transition, Dispute Resolution & Jurisdiction",
           clauses: [
             `8.1 Term & Perpetual Auto-Renewal: This Agreement shall remain in full force and effect on a perpetual, auto-renewing basis for ${duration}, subject to annual strategic alignment reviews by both parties.`,
-            `8.2 Bilateral Termination & 90-Day Transition Window: Either party may terminate this Agreement by serving ninety (90) days' prior written notice to the other. Upon termination, LIT shall provide standard CSV/JSON database exports of CSC community member records to CSC leadership, while retaining all underlying codebase, frameworks, and intellectual property.`,
+            `8.2 Bilateral Termination & 90-Day Transition Window: Either party may terminate this Agreement by serving ninety (90) days' prior written notice to the other. Within thirty (30) days of termination, LIT shall provide CSC with an export of its member records and event registration data in standard CSV or JSON format and then delete CSC's personal data from the platform, except where the law requires it to be kept, while retaining all underlying codebase, frameworks, and intellectual property.`,
             `8.3 Dispute Resolution & Arbitration: Any dispute or claim arising out of or in connection with this Agreement shall be referred to and finally resolved by binding arbitration under the Arbitration and Conciliation Act, 1996. The seat and venue of arbitration shall be Coimbatore, Tamil Nadu, and proceedings shall be conducted in English by a sole arbitrator mutually appointed by the parties.`,
             `8.4 Governing Law: This Agreement is governed by and shall be construed in accordance with the substantive laws of India, with exclusive jurisdiction vested in the competent courts of Coimbatore, Tamil Nadu.`,
+            `8.5 Amendments: This Agreement may be changed only in writing accepted by both parties, including by electronic acceptance.`,
           ],
         },
       ];
@@ -853,13 +857,19 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
           ? "Equal 50% / 50% split"
           : fd.revenueSplit === "custom"
             ? "Custom organisation-by-organisation revenue split"
-            : "Equal 33.33% three-way split";
+            : "Equal one-third split between three organisations";
+      const organisers =
+        fd.revenueSplit === "equal_half"
+          ? `the two organising parties, Coimbatore Startup Community and ${partnerName}`
+          : fd.revenueSplit === "custom"
+            ? `the organising parties, namely Coimbatore Startup Community, ${partnerName} and any other co-organiser of this event`
+            : `the three organising parties, namely Coimbatore Startup Community, ${partnerName} and the remaining co-organiser`;
       const feeTerms =
-        "A mandatory 4.0% payment gateway and platform processing fee applies to every confirmed paid registration, plus an optional 499.00 INR financial reporting, reconciliation and data handling package.";
+        "A mandatory 4.0% payment gateway and platform processing fee applies to every confirmed paid registration, plus an optional INR 499.00 financial reporting, reconciliation and data handling package.";
       const financialTerms =
         fd.financialTerms
           ? `${fd.financialTerms} ${splitLabel}. ${feeTerms}`
-          : `Paid event revenue sharing is not a side promise. ${splitLabel}. ${feeTerms}`;
+          : `Net event revenue is shared among the organising parties as follows: ${splitLabel}. ${feeTerms}`;
 
       return [
         {
@@ -883,7 +893,7 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
           clauses: [
             `3.1 Financial & Commercial Terms: ${financialTerms}`,
             `3.2 Transparent Financial Ledger: ${fd.settlementTimeline || "Following the T+2 gateway settlement cycle, final net payout shall be completed within seven (7) business days after event completion."}`,
-            `3.3 Approved Budget & Receipts: ${fd.receiptsRequired === "yes" ? "Valid bills or receipts are mandatory for all shared and reimbursable expenses." : fd.receiptsRequired === "no" ? "Receipts are not mandatory under the agreed custom terms." : fd.receiptsNotes || "Receipts are governed by the custom receipts terms stated above."} Event expenses shall be incurred only within a budget approved in writing (an email or a message in the organisers' group is sufficient) by every organiser. An expense is reimbursable only if a receipt (PDF or clear photograph) has been shared with CSC unless the parties agreed otherwise. No party may commit another party to any expense beyond the approved budget without that party's prior written consent.`,
+            `3.3 Approved Budget & Receipts: ${fd.receiptsRequired === "yes" ? "Valid bills or receipts are mandatory for all shared and reimbursable expenses." : fd.receiptsRequired === "no" ? "Receipts are not mandatory under the agreed custom terms." : fd.receiptsNotes || "Receipts are governed by the custom receipts terms stated above."} Event expenses shall be incurred only within a budget approved in writing (an email or a message in the organisers' group is sufficient) by every organiser.${fd.receiptsRequired === "no" ? "" : " An expense is reimbursable only if a receipt (PDF or clear photograph) has been shared with CSC, unless the parties agree otherwise in writing."} No party may commit another party to any expense beyond the approved budget without that party's prior written consent.`,
             `3.4 Equal Sharing & No Side Promises: Unless the financial terms above state otherwise, net event revenue is shared equally among the organising parties. No party shall promise or pay any share, commission, discount or complimentary entitlement to a third party out of event revenue without the written consent of all organisers.`,
             `3.5 Final Financial Report & Settlement: ${fd.finalReport === "opted_out" ? "The parties opt out of the optional reporting package. No consolidated final reporting package is required; net transfer will proceed after the mandatory 4.0% processing fee." : fd.finalReportNotes || `Within seven (7) business days after the event, CSC shall email ${partnerName} a final financial report showing ticket receipts, payment-gateway charges, itemised expenses with supporting receipts, the closing balance and each organiser's share.`} ${partnerName} may raise any objection in writing within seven (7) days of receiving the report. Undisputed shares shall be settled by bank transfer or UPI; disputed items are resolved under Clause 12.`,
             `3.6 Payment Collection, Gateway Charges & Taxes: Ticket payments shall be collected only through the CSC Circle Logic Intelligence Technologies Platform Checkout, and no organiser shall accept ticket money by any other route. A mandatory 4.0% payment gateway and platform processing fee shall be deducted per confirmed paid registration. ${fd.taxPosition || "Applicable payment gateway GST is included within the 4.0% processing fee; each organisation is responsible for its own applicable taxes and statutory compliance."}`,
@@ -894,8 +904,8 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
           heading: "4. Attendee Data Governance, Privacy & Cryptographic Verification",
           clauses: [
             `4.1 Master Registry & DPDP Act Compliance: All attendee registrations, payment verifications, and cryptographic QR check-in logs processed via CSC Circle remain protected under the Digital Personal Data Protection Act, 2023 (DPDP Act).`,
-            `4.2 Attendance Data Shared Among the Organisers: Only attendance data (each attendee's name, organisation, ticket status and check-in status) and aggregate figures (attendance count, industry breakdown and founder percentage) shall be shared among the three organising parties, namely Coimbatore Startup Community, ${partnerName} and the remaining co-organiser. Attendance data shall be shared solely for conducting, reconciling and following up on this event, and shall not be shared with any other person or used for any other purpose.`,
-            `4.3 Designated Main Persons: Each organising party shall name in writing (an email is sufficient) one primary contact and one alternate as its "Main Persons". Attendance data shall be released only to the Main Persons of the three organisations, and each Main Person shall not pass it on to other members, volunteers, sponsors, vendors or any other third party.`,
+            `4.2 Attendance Data Shared Among the Organisers: Only attendance data (each attendee's name, organisation, ticket status and check-in status) and aggregate figures (attendance count, industry breakdown and founder percentage) shall be shared among ${organisers}. Attendance data shall be shared solely for conducting, reconciling and following up on this event, and shall not be shared with any other person or used for any other purpose.`,
+            `4.3 Designated Main Persons: Each organising party shall name in writing (an email is sufficient) one primary contact and one alternate as its "Main Persons". Attendance data shall be released only to the Main Persons of the organising parties, and each Main Person shall not pass it on to other members, volunteers, sponsors, vendors or any other third party.`,
             `4.4 Contact Details & Consent: Attendees' personal phone numbers and email addresses are not part of the attendance data and shall be shared only where the attendee has opted in during registration, in which case they may be used only for the purpose the attendee agreed to.`,
             `4.5 Security, Retention & Deletion: Attendance data shall be held securely and shared only by secure means. Within thirty (30) days after the final financial report, each organising party shall delete or return the attendance data it holds, except where applicable law requires a record to be kept. A party that becomes aware of loss or unauthorised disclosure of attendance data shall inform the others without delay.`,
           ],

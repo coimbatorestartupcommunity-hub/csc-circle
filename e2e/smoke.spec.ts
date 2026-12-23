@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-for (const route of ["/member/profile", "/member/startups", "/member/resume", "/admin", "/admin/startups", "/admin/invitations", "/admin/roles", "/auth/success", "/about", "/directory", "/collaborations"]) {
+for (const route of ["/member/profile", "/member/startups", "/member/resume", "/admin", "/admin/startups", "/admin/invitations", "/admin/roles", "/auth/success", "/about", "/directory"]) {
   test(`${route} requires a verified session`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(route);
@@ -11,7 +11,7 @@ for (const route of ["/member/profile", "/member/startups", "/member/resume", "/
   });
 }
 
-for (const route of ["/", "/events", "/members", "/admin/accept-invitation", "/survey/member-onboarding"]) {
+for (const route of ["/", "/events", "/collaborations", "/members", "/admin/accept-invitation", "/survey/member-onboarding"]) {
   test(`${route} is available without an authenticated session`, async ({ page }) => {
     const response = await page.goto(route);
     expect(response?.status()).toBe(200);

@@ -38,7 +38,7 @@ const nextConfig: NextConfig = {
     // Receipt, invoice and financial-report PDFs read their fonts and the logo from disk. They are built by the admin
     // routes and by the notification dispatcher (which several API routes and server actions call), so trace them for
     // every server route that can run it.
-    "/api/**": ["./public/fonts/documents/*.ttf", "./public/brand/csc-circle-seal.png", "./public/brand/documents/*.png"],
+    "/api/**": ["./public/fonts/documents/*.ttf", "./public/brand/csc-circle-seal.png", "./public/brand/documents/*.png", "./public/brand/outlier-logo.png"],
     "/admin/**": ["./public/fonts/documents/*.ttf", "./public/brand/csc-circle-seal.png", "./public/brand/documents/*.png"],
     "/auth/**": ["./public/fonts/documents/*.ttf", "./public/brand/csc-circle-seal.png", "./public/brand/documents/*.png"],
   },

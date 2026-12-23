@@ -6,7 +6,7 @@ import {
   type EntryType,
   type FinancialSummary,
   type ExpenseFundingSource,
-  calculateMandatoryPlatformFeePaise,
+  calculatePlatformFeePaise,
 } from "@/lib/finance/event-finance";
 import type { FinancePanelEvent } from "@/lib/finance/panel-types";
 import { loadFinanceSettings } from "@/lib/finance/finance-settings";
@@ -32,10 +32,27 @@ export interface ExpenseRow {
   entryType?: EntryType;
 }
 
+/** One confirmed payment, for the payment details in the report with receipts. */
+export interface PaymentRow {
+  orderReference: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  organization: string | null;
+  attendeeCount: number;
+  /** Names of the others on the same payment, as typed when booking. */
+  additionalAttendees: string | null;
+  amountPaise: number;
+  refundedPaise: number;
+  paidAt: string | null;
+}
+
 export interface EventFinance {
   event: { id: string; title: string; startsAt: string; venue: string | null };
   paymentCount: number;
   attendeeCount: number;
+  /** Attendees' personal data: used only when the report with receipts is built on the server. */
+  payments: PaymentRow[];
   expenses: ExpenseRow[];
   summary: FinancialSummary;
   /** False when a refund could not be read from the payment provider: the refund total is then a lower bound. */
@@ -59,14 +76,14 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
 
   const { data: event } = await db
     .from("events")
-    .select("id,title,starts_at,venue,price_minor,include_financial_reporting_package,financial_reporting_package_paise")
+    .select("id,title,starts_at,venue,include_financial_reporting_package,financial_reporting_package_paise")
     .eq("id", eventId)
     .maybeSingle();
   if (!event) return null;
 
   const { data: orders, error: orderError } = await db
     .from("event_payment_orders")
-    .select("order_reference,amount_paise,attendee_count,cashfree_payment_id,status,payment_gateway")
+    .select("order_reference,amount_paise,attendee_count,cashfree_payment_id,full_name,email,whatsapp,organization,additional_attendee_names,cashfree_captured_at,matched_at")
     .eq("event_id", eventId)
     .eq("payment_gateway", "cashfree")
     .in("status", ["reconciled", "verified"]);
@@ -77,12 +94,18 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
     amount_paise: number;
     attendee_count: number;
     cashfree_payment_id: string | null;
+    full_name: string | null;
+    email: string | null;
+    whatsapp: string | null;
+    organization: string | null;
+    additional_attendee_names: string | null;
+    cashfree_captured_at: string | null;
+    matched_at: string | null;
   }>;
 
   const warnings: string[] = [];
   let grossPaise = 0;
   let refundedPaise = 0;
-  let gatewayFeePaise = 0;
   let attendeeCount = 0;
   let feesComplete = true;
 
@@ -91,8 +114,10 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
     attendeeCount += Number(o.attendee_count);
   }
 
-  // Refunds come from Cashfree itself. The mandatory platform fee is calculated from confirmed
-  // registrations, never from transaction/order count.
+  const gatewayFeePaise = calculatePlatformFeePaise(settled.map((o) => Number(o.amount_paise)));
+
+  // Refunds come from Cashfree itself.
+  const refundedByOrder = new Map<string, number>();
   const withPayment = settled.filter((o) => o.cashfree_payment_id);
   for (let i = 0; i < withPayment.length; i += 5) {
     const batch = withPayment.slice(i, i + 5);
@@ -105,20 +130,27 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
     results.forEach((r, idx) => {
       if (r.status === "fulfilled") {
         refundedPaise += r.value.refunded;
+        refundedByOrder.set(batch[idx].order_reference, r.value.refunded);
       } else {
         feesComplete = false;
         warnings.push(`Could not read the refund status for ${batch[idx].order_reference}.`);
       }
     });
   }
-  const eventRow = event as unknown as { price_minor?: number };
-  const configuredTicketPaise = Number(eventRow.price_minor ?? 0);
-  const derivedTicketPaise =
-    attendeeCount > 0 ? Math.floor(grossPaise / attendeeCount) : 0;
-  const ticketPricePaise = configuredTicketPaise > 0
-    ? configuredTicketPaise
-    : derivedTicketPaise;
-  gatewayFeePaise = calculateMandatoryPlatformFeePaise(ticketPricePaise, attendeeCount);
+  const payments: PaymentRow[] = settled
+    .map((o) => ({
+      orderReference: o.order_reference,
+      name: o.full_name?.trim() || "Name not given",
+      email: o.email?.trim() ?? "",
+      phone: o.whatsapp?.trim() || null,
+      organization: o.organization?.trim() || null,
+      attendeeCount: Number(o.attendee_count),
+      additionalAttendees: (o.additional_attendee_names ?? "").split(/[\n,;]+/).map((n) => n.trim()).filter(Boolean).join(", ") || null,
+      amountPaise: Number(o.amount_paise),
+      refundedPaise: refundedByOrder.get(o.order_reference) ?? 0,
+      paidAt: o.cashfree_captured_at ?? o.matched_at,
+    }))
+    .sort((a, b) => (a.paidAt ?? "").localeCompare(b.paidAt ?? ""));
 
   // Money collected through the earlier payment provider is outside this report.
   const { count: legacyCount } = await db
@@ -153,9 +185,6 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
     entryType: ((r.entry_type as EntryType | null) ?? "expense"),
   }));
 
-  const missingReceipts = expenses.filter((e) => e.entryType !== "adjustment" && !e.receiptPath).length;
-  if (missingReceipts > 0) warnings.push(`${missingReceipts} expense(s) have no receipt attached.`);
-
   const settings = await loadFinanceSettings(eventId);
   const summary = computeFinancials({
     grossPaise,
@@ -181,6 +210,7 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
     event: { id: event.id, title: event.title, startsAt: event.starts_at, venue: event.venue ?? null },
     paymentCount: settled.length,
     attendeeCount,
+    payments,
     expenses,
     summary,
     feesComplete,
