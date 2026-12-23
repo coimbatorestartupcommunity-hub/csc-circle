@@ -3,6 +3,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cache } from "react";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import type { Database } from "@/lib/supabase/database.types";
 
 /**
@@ -12,6 +13,9 @@ import type { Database } from "@/lib/supabase/database.types";
  * Cached per request so that one render shares a single client instance.
  */
 export const createClient = cache(async function createClient() {
+  // Supabase reads the clock while loading a session. Preloading a page can read
+  // cookies but not the clock, so wait here for a real visit.
+  await connection();
   const cookieStore = await cookies();
   return createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
