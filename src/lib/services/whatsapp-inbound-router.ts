@@ -9,6 +9,7 @@ import { detectBookingIntent } from "@/lib/services/whatsapp-booking-intent";
 import { answerFeaturedEventQuestion, featuredEventHighlight, featuredEventInvite } from "@/lib/services/featured-event";
 import { partnerReply } from "@/lib/services/partner-reply";
 import { rateLimit } from "@/lib/rate-limit";
+import { isWhatsAppUserId, whatsAppAddress } from "@/lib/whatsapp/meta-webhook";
 import { askLogic, upcomingEvents } from "@/lib/services/whatsapp-ai";
 import { LOGIN_COMMAND, handleWhatsAppLoginRequest } from "@/lib/services/whatsapp-login-code";
 import { findEventPassForPhone, formatEventPassReply } from "@/lib/services/whatsapp-event-pass";
@@ -68,7 +69,9 @@ export function areAgentRepliesEnabled(): boolean {
 export async function routeInboundWhatsAppMessage(
   input: InboundRouterInput
 ): Promise<InboundRouterResult> {
-  const cleanPhone = input.phone.replace(/\D/g, "");
+  // A phone number in digits, or a WhatsApp user ID when the person hides the number.
+  const cleanPhone = whatsAppAddress(input.phone);
+  const senderLabel = isWhatsAppUserId(cleanPhone) ? "Number hidden (WhatsApp username)" : `+${cleanPhone}`;
   const trimmed = (input.text || "").trim();
   // Strip optional leading slash or hash (e.g. /menu -> menu, /events -> events, #events -> events)
   const cmdRaw = trimmed.replace(/^[/#!]\s*/, "").trim();
@@ -288,7 +291,7 @@ export async function routeInboundWhatsAppMessage(
       title: "New Community Idea Submitted",
       fields: {
         "Reference": ideaRef,
-        "Sender Mobile": `+${cleanPhone}`,
+        "Sender Mobile": senderLabel,
         "Idea / Topic": ideaContent,
         "Source": "WhatsApp",
       },
@@ -428,7 +431,7 @@ export async function routeInboundWhatsAppMessage(
         type: "support_escalated",
         title: "Member Requested Organizer Support",
         fields: {
-          "Sender Mobile": `+${cleanPhone}`,
+          "Sender Mobile": senderLabel,
           "Request": trimmed,
         },
       }).catch(() => {});
@@ -575,7 +578,7 @@ function withoutFooter(text: string): string {
 }
 
 async function sendReplySafely(phone: string, text: string): Promise<void> {
-  const cleanPhone = phone.replace(/\D/g, "");
+  const cleanPhone = whatsAppAddress(phone);
   const isMenuText = /^(👋|📋 \*CSC Circle Menu)/u.test(text);
   const formattedText = formatForWhatsApp(isMenuText ? text : withoutFooter(text));
   const res = await sendWhatsAppTextMessage({ recipientPhone: cleanPhone, text: formattedText });

@@ -2,7 +2,6 @@ import { hasCronSecret } from "@/lib/internal/cron-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatBiWeeklyCommunityPulse } from "@/lib/services/community-pulse";
 import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
-import { triggerViaSocketFlow } from "@/lib/services/viasocket";
 import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
 
 export const maxDuration = 300;
@@ -53,13 +52,6 @@ export async function GET(request: Request) {
     const nowIso = new Date().toISOString();
 
     for (const r of recipients) {
-      void triggerViaSocketFlow("phone_otp_requested", {
-        type: "community_pulse_broadcast",
-        phone: r.phone,
-        name: r.name,
-        timestamp: nowIso,
-      }).catch(() => {});
-
       await enqueueWhatsAppNotification({
         recipientPhone: r.phone,
         text: messageText,
@@ -77,7 +69,7 @@ export async function GET(request: Request) {
       fields: {
         "Recipients Queued": enqueued,
         "Schedule": "Second Sunday 10:00 AM IST",
-        "Channels": "WhatsApp Outbox + viaSocket Flow",
+        "Channels": "WhatsApp",
       },
     }).catch(() => {});
 

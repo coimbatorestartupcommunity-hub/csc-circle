@@ -1,10 +1,9 @@
 import "server-only";
 import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
-import { triggerViaSocketFlow } from "@/lib/services/viasocket";
 import { CSC_WHATSAPP_FOOTER } from "@/lib/notifications/whatsapp-outbox";
 
 /**
- * Administrator alerts. Sent to the administrators' phones on WhatsApp and to the viaSocket flow (when connected),
+ * Administrator alerts. Sent to the administrators' phones on WhatsApp,
  * which can post them to the leadership group:
  * - Member ID Card Claims
  * - Event RSVPs & Ticket Registrations
@@ -87,21 +86,7 @@ export async function dispatchTeamWhatsAppAlert(params: TeamAlertParams): Promis
       return { success: false, error: "Messaging automations paused by admin kill-switch" };
     }
 
-    // 1. Dispatch to viaSocket Flow automation pipeline
-    void triggerViaSocketFlow("team_group_alert", {
-      alertType: params.type,
-      title: params.title,
-      fields: params.fields,
-      actionUrl: params.actionUrl,
-      groupUrl: TEAM_WHATSAPP_GROUP_URL,
-      groupChatId: TEAM_WHATSAPP_GROUP_CHAT_ID,
-      formattedText,
-      timestamp: new Date().toISOString(),
-    }).catch((vsErr) => {
-      console.warn("[team-alerts] viaSocket group alert dispatch warning:", vsErr);
-    });
-
-    // 2. WhatsApp message to the administrators' own phones. Meta's Cloud API cannot post into a group invite link.
+    // WhatsApp message to the administrators' own phones. Meta's Cloud API cannot post into a group invite link.
     const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const summary = Object.entries(params.fields)
       .filter(([, value]) => value !== undefined && value !== null && value !== "")

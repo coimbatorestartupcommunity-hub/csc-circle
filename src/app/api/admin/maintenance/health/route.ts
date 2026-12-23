@@ -230,19 +230,6 @@ export async function GET() {
     checkedAt: now,
   });
 
-  // 6. viaSocket (optional)
-  const hasViaSocket = Boolean(process.env.VIASOCKET_FLOW_WEBHOOK_URL);
-  results.push({
-    id: "viasocket",
-    name: "viaSocket Automation",
-    category: "worker",
-    status: hasViaSocket ? "healthy" : "paused",
-    latencyMs: null,
-    message: hasViaSocket ? "Webhook address is set (not tested here)" : "Not connected (optional)",
-    details: {},
-    checkedAt: now,
-  });
-
   return NextResponse.json({
     metrics: results,
     overallHealth: results.every((r) => r.status === "healthy" || r.status === "paused")

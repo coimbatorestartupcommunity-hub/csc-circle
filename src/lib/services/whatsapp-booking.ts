@@ -1,4 +1,5 @@
 import "server-only";
+import { isWhatsAppUserId } from "@/lib/whatsapp/meta-webhook";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createPaymentOrder } from "@/lib/payments/orders";
 import { ensureCashfreeCheckout } from "@/lib/payments/cashfree-orders";
@@ -24,6 +25,7 @@ export async function findMemberByWhatsApp(
   admin: ReturnType<typeof createAdminClient>,
   phone: string,
 ): Promise<WhatsAppMember | null> {
+  if (isWhatsAppUserId(phone)) return null;
   const tenDigit = phone.replace(/\D/g, "").slice(-10);
   if (tenDigit.length < 10) return null;
   const pattern = `${tenDigit.split("").join("[^0-9]*")}[^0-9]*$`;
@@ -143,6 +145,13 @@ export async function handleWhatsAppBooking(
 
   if (!isCashfreeConfigured()) {
     return `Booking over WhatsApp isn't available right now. Please book here: ${eventUrl}`;
+  }
+
+  // A booking needs a phone number, and WhatsApp hides it for people who use a username.
+  if (isWhatsAppUserId(phone)) {
+    return ta
+      ? `Ungal WhatsApp number hide aagi irukku, athanala inga book panna mudiyala. Website-la book pannunga: ${eventUrl}`
+      : `WhatsApp hides your phone number, so we cannot book your seat here. Please book on the website: ${eventUrl}`;
   }
 
   const tenDigit = phone.replace(/\D/g, "").slice(-10);

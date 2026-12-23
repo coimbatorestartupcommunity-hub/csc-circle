@@ -22,13 +22,6 @@ vi.mock("@/lib/notifications/whatsapp-outbox", () => ({
   }),
 }));
 
-vi.mock("@/lib/services/viasocket", () => ({
-  triggerViaSocketFlow: vi.fn().mockResolvedValue({
-    success: true,
-    flowHitId: "flow-hit-456",
-  }),
-}));
-
 vi.mock("@/lib/services/system-settings", () => ({
   getSubsystemMaintenanceConfig: vi.fn().mockResolvedValue({
     payments: { paused: false },
@@ -126,9 +119,8 @@ describe("Core Leadership Team WhatsApp Group Automated Alerts", () => {
   });
 
   describe("Dispatching Pipeline & Dual-Routing", () => {
-    it("sends the alert to the administrator on WhatsApp and to the viaSocket flow", async () => {
+    it("sends the alert to the administrator on WhatsApp", async () => {
       const { enqueueWhatsAppNotification } = await import("@/lib/notifications/whatsapp-outbox");
-      const { triggerViaSocketFlow } = await import("@/lib/services/viasocket");
 
       const result = await dispatchTeamWhatsAppAlert({
         type: "test_broadcast",
@@ -150,16 +142,6 @@ describe("Core Leadership Team WhatsApp Group Automated Alerts", () => {
       expect(waArgs.templateName).toBe("csc_admin_alert");
       expect(waArgs.text).toContain("🚨 *CSC LEADERSHIP ALERT: TELEMETRY PING*");
       expect(waArgs.text).toContain(CSC_WHATSAPP_FOOTER);
-
-      // Verify viaSocket webhook was triggered
-      expect(triggerViaSocketFlow).toHaveBeenCalledTimes(1);
-      const vsArgs = vi.mocked(triggerViaSocketFlow).mock.calls[0];
-      expect(vsArgs[0]).toBe("team_group_alert");
-      expect(vsArgs[1]).toMatchObject({
-        alertType: "test_broadcast",
-        title: "Telemetry Ping",
-        groupChatId: "H3Nbi9oKWBcEmPQop0B5X3@g.us",
-      });
     });
 
     it("respects the messagingAutomations kill-switch when paused", async () => {

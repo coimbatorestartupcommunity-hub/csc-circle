@@ -1,4 +1,5 @@
 import "server-only";
+import { isWhatsAppUserId } from "@/lib/whatsapp/meta-webhook";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
 import { formatEventDate, formatEventTime } from "@/lib/format";
@@ -25,6 +26,7 @@ function tail10(phone: string): string {
  * (guest checkout) or on the member's profile. Returns null when nothing matches or on any lookup error.
  */
 export async function findEventPassForPhone(phone: string): Promise<WhatsAppEventPass | null> {
+  if (isWhatsAppUserId(phone)) return null;
   const last10 = tail10(phone);
   if (last10.length < 10) return null;
   try {

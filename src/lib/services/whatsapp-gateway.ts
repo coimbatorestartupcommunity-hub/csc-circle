@@ -1,5 +1,6 @@
 import "server-only";
 import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
+import { isWhatsAppUserId, whatsAppAddress } from "@/lib/whatsapp/meta-webhook";
 import { isWhatsAppPaused } from "@/lib/whatsapp/pause";
 
 /**
@@ -103,10 +104,16 @@ async function callMeta(payload: Record<string, unknown>): Promise<WhatsAppSendR
   }
 }
 
+/** Meta takes a phone number in "to" and a WhatsApp user ID in "recipient". */
+function recipientField(address: string): { to: string } | { recipient: string } {
+  const value = whatsAppAddress(address);
+  return isWhatsAppUserId(value) ? { recipient: value } : { to: value };
+}
+
 export async function sendWhatsAppTextMessage(options: { recipientPhone: string; text: string }): Promise<WhatsAppSendResult> {
   const body = options.text.length > MAX_TEXT_LENGTH ? `${options.text.slice(0, MAX_TEXT_LENGTH - 1)}…` : options.text;
   return callMeta({
-    to: options.recipientPhone.replace(/\D/g, ""),
+    ...recipientField(options.recipientPhone),
     type: "text",
     text: { preview_url: false, body },
   });
@@ -131,7 +138,7 @@ export async function sendWhatsAppTemplate(options: SendWhatsAppTemplateOptions)
     components.push({ type: "button", sub_type: "url", index: "0", parameters: [templateText(options.buttonParameter)] });
   }
   return callMeta({
-    to: options.recipientPhone.replace(/\D/g, ""),
+    ...recipientField(options.recipientPhone),
     type: "template",
     template: { name: options.templateName, language: { code: options.languageCode ?? "en" }, components },
   });

@@ -105,6 +105,11 @@ describe("Meta WhatsApp webhook", () => {
     expect(m.saved.size).toBe(2);
   });
 
+  it("answers a person whose WhatsApp username hides the phone number", async () => {
+    await send(payload({ messages: [{ id: "wamid.u1", from_user_id: "IN.13491208655302741918", type: "text", text: { body: "Hi" } }] }));
+    expect(m.route).toHaveBeenCalledWith(expect.objectContaining({ phone: "IN.13491208655302741918", text: "Hi" }));
+  });
+
   it("does not answer a number that floods the line", async () => {
     m.recentMessages = 31;
     await send(payload(text("wamid.flood")));

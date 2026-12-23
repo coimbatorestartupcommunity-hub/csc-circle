@@ -18,12 +18,6 @@ vi.mock("@/lib/notifications/whatsapp-outbox", () => ({
   enqueueWhatsAppNotification: (...args: any[]) => mockEnqueue(...args),
 }));
 
-// Mock viaSocket trigger
-const mockViaSocket = vi.fn().mockResolvedValue({ ok: true });
-vi.mock("@/lib/services/viasocket", () => ({
-  triggerViaSocketFlow: (...args: any[]) => mockViaSocket(...args),
-}));
-
 // Mock team alerts
 const mockTeamAlert = vi.fn().mockResolvedValue({ success: true });
 vi.mock("@/lib/services/team-alerts", () => ({

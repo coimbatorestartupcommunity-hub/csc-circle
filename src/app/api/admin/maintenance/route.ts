@@ -290,7 +290,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json({
         ok: true,
-        message: "Test alert dispatched to Core Leadership Team WhatsApp Group and viaSocket flow.",
+        message: "Test alert sent to the administrators on WhatsApp.",
         alertRes,
       });
     }

@@ -11,7 +11,6 @@ import { formatEventRange } from "@/lib/format";
 import { chooseNotificationRecipient } from "@/lib/notifications/recipients";
 import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
 import { buildEventReminderMessage, buildRegistrationConfirmedMessage } from "@/lib/notifications/whatsapp-event-messages";
-import { triggerViaSocketFlow } from "@/lib/services/viasocket";
 import { buildPayerAttachments } from "@/lib/finance/payer-documents";
 import type { Database } from "@/lib/supabase/database.types";
 type Job = Database["public"]["Tables"]["notifications"]["Row"];
@@ -322,18 +321,6 @@ export async function dispatchNotifications(batch = 15) {
                   ...(templateName ? { templateName, templateVariables } : {}),
                   ...(templateHeaderImageUrl ? { templateHeaderImageUrl } : {}),
                 });
-
-                // Mirror simultaneously to viaSocket Flow automation pipeline
-                triggerViaSocketFlow("email_notification_mirrored", {
-                  recipientEmail: recipient,
-                  recipientPhone,
-                  subject: message.subject,
-                  templateKey: job.template_key,
-                  reference: payload.reference,
-                  name: payload.name,
-                  eventTitle: payload.eventTitle,
-                  messageText: cleanText,
-                }).catch((vsErr) => console.warn("[dispatcher] viaSocket flow mirror warning:", vsErr));
               }
             } catch (waErr) {
               console.warn("[dispatcher] WhatsApp notification enqueue error:", waErr);

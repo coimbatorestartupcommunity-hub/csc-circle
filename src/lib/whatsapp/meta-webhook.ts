@@ -2,8 +2,23 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 /** Pure helpers for Meta's WhatsApp webhook: signature check, setup handshake and payload parsing. */
 
+/**
+ * People with a WhatsApp username can hide their phone number. Meta then sends an ID such as "IN.13491208655302741918".
+ * It works for replying, but it is not a phone number and must never be compared with one.
+ */
+export function isWhatsAppUserId(value: string): boolean {
+  return /^[A-Z]{2}\.[A-Za-z0-9.]+$/.test(value);
+}
+
+/** The address to reply to: the WhatsApp ID as it is, or the digits of the phone number. */
+export function whatsAppAddress(value: string): string {
+  const trimmed = value.trim();
+  return isWhatsAppUserId(trimmed) ? trimmed : trimmed.replace(/\D/g, "");
+}
+
 export interface InboundWhatsAppMessage {
   id: string;
+  /** Phone number in digits, or a WhatsApp user ID when the person hides the number. */
   from: string;
   text: string;
   kind: "text" | "audio" | "media";
@@ -38,6 +53,7 @@ export function metaHandshake(params: URLSearchParams, verifyToken: string | und
 type MetaMessage = {
   id?: string;
   from?: string;
+  from_user_id?: string;
   type?: string;
   text?: { body?: string };
   button?: { text?: string };
@@ -72,11 +88,16 @@ export function parseMetaWebhook(body: unknown, phoneNumberId: string | undefine
       // Another number on the same account has its own assistant.
       if (!value || (phoneNumberId && value.metadata?.phone_number_id !== phoneNumberId.trim())) continue;
       for (const m of value.messages ?? []) {
-        if (!m.id || !m.from || (m.type && SILENT_TYPES.has(m.type))) continue;
+        if (m.type && SILENT_TYPES.has(m.type)) continue;
+        const from = whatsAppAddress(m.from || m.from_user_id || "");
+        if (!m.id || !from) {
+          console.error(`[whatsapp-webhook] a message had no sender and was skipped (type: ${m.type ?? "unknown"})`);
+          continue;
+        }
         const text = m.text?.body ?? m.button?.text ?? m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title
           ?? m.image?.caption ?? m.document?.caption ?? m.video?.caption ?? "";
         const kind = m.type === "audio" ? "audio" : text.trim() ? "text" : "media";
-        messages.push({ id: m.id, from: m.from.replace(/\D/g, ""), text: text.trim(), kind });
+        messages.push({ id: m.id, from, text: text.trim(), kind });
       }
       for (const s of value.statuses ?? []) {
         const status = s.status ? STATUS_MAP[s.status] : undefined;

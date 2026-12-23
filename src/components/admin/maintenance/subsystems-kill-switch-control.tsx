@@ -86,7 +86,7 @@ const SUBSYSTEMS_META: SubsystemMeta[] = [
     key: "messagingAutomations",
     name: "Automated WhatsApp & Team Group Dispatch",
     category: "Messaging Infrastructure",
-    description: "Controls automated email-to-WhatsApp dual dispatch, viaSocket workflow triggers, and Core Leadership Team WhatsApp Group alerts.",
+    description: "Controls the WhatsApp copies of emails and the WhatsApp alerts to administrators.",
     icon: BellRing,
     defaultPauseReason: "Automated WhatsApp notifications & Team Group alerts temporarily paused during maintenance.",
   },

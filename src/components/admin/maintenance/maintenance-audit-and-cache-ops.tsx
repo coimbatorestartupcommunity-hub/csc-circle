@@ -42,7 +42,7 @@ export function MaintenanceAuditAndCacheOps({ initialLogs }: MaintenanceAuditAnd
       });
       const data = await res.json();
       if (!res.ok || data.error) throw new Error(data.error || "Failed to dispatch test alert");
-      toast.success("Broadcast dispatched to Core Leadership WhatsApp Group (7 members) & viaSocket flow!");
+      toast.success("Test alert sent to the administrators on WhatsApp.");
       void refreshLogs();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Test broadcast failed");
@@ -199,7 +199,7 @@ export function MaintenanceAuditAndCacheOps({ initialLogs }: MaintenanceAuditAnd
                 Ping Leadership WhatsApp Group (7 Members)
               </span>
               <p className="text-[11px] text-zinc-500 leading-relaxed">
-                Dispatches a live telemetry test broadcast to the 7-member leadership group and viaSocket webhook pipeline.
+                Sends a test alert to the administrators on WhatsApp.
               </p>
             </div>
             <Button

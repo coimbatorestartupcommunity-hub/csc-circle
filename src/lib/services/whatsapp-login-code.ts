@@ -1,4 +1,5 @@
 import "server-only";
+import { isWhatsAppUserId } from "@/lib/whatsapp/meta-webhook";
 import { rateLimit } from "@/lib/rate-limit";
 import { sendPhoneOtp } from "@/lib/auth/phone-auth";
 import { getWhatsAppLockConfig } from "@/lib/services/system-settings";
@@ -30,6 +31,13 @@ function reply(lines: string[]): LoginRequestOutcome {
 }
 
 export async function handleWhatsAppLoginRequest(cleanPhone: string): Promise<LoginRequestOutcome> {
+  if (isWhatsAppUserId(cleanPhone)) {
+    return reply([
+      "📱 *WhatsApp hides your phone number, so we cannot send a code here*",
+      "",
+      "Please sign in with *email* or *Google*: https://csc.logicintelligencetechnologies.in/login",
+    ]);
+  }
   const last10 = cleanPhone.slice(-10);
 
   // Codes are looked up by the last ten digits, so a foreign number with the same ending must never get one.
