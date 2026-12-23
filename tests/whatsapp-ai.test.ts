@@ -81,11 +81,6 @@ describe("made-up prices and links", () => {
     expect(hasUnsupportedClaim("Only ₹149", source)).toBe(true);
     expect(hasUnsupportedClaim("See https://csc.example/services/shop", source)).toBe(true);
   });
-  it("sends partner service questions to the partner", async () => {
-    fetchMock.mockReset();
-    expect(await askLogic("919876543210", "Can LIT build a website for my shop? price?")).toContain("hello@logicintelligencetechnologies.in");
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
   it("asks once more and then gives up", async () => {
     fetchMock.mockReset();
     fetchMock.mockResolvedValue(reply("Websites start at ₹25,000."));

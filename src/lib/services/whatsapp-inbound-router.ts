@@ -7,6 +7,7 @@ import { formatForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
 import { handleWhatsAppBooking } from "@/lib/services/whatsapp-booking";
 import { detectBookingIntent } from "@/lib/services/whatsapp-booking-intent";
 import { answerFeaturedEventQuestion, featuredEventHighlight, featuredEventInvite } from "@/lib/services/featured-event";
+import { partnerReply } from "@/lib/services/partner-reply";
 import { askLogic, upcomingEvents } from "@/lib/services/whatsapp-ai";
 import { LOGIN_COMMAND, handleWhatsAppLoginRequest } from "@/lib/services/whatsapp-login-code";
 import { findEventPassForPhone, formatEventPassReply } from "@/lib/services/whatsapp-event-pass";
@@ -602,6 +603,9 @@ async function answerWithCommunityAI(phone: string, userPrompt: string): Promise
   // Event questions are answered from confirmed facts first, so date, price and venue are never improvised.
   const eventAnswer = answerFeaturedEventQuestion(userPrompt, detectLanguage(userPrompt));
   if (eventAnswer) return withoutFooter(eventAnswer);
+
+  const aboutPartner = partnerReply(userPrompt, detectLanguage(userPrompt) === "tanglish");
+  if (aboutPartner) return aboutPartner;
 
   const logicAnswer = await askLogic(phone, userPrompt);
   if (logicAnswer) return logicAnswer;

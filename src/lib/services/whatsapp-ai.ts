@@ -40,7 +40,7 @@ const FACTS = `FACTS
 - Personal data: kept in a protected database in Seoul, South Korea. Phone numbers are private. Details and deletion requests: ${SITE_URL}/privacy
 - Links: events ${SITE_URL}/events | directory ${SITE_URL}/directory | opportunities ${SITE_URL}/opportunities | resources ${SITE_URL}/resources | collaborations ${SITE_URL}/collaborations | guidelines ${SITE_URL}/community-guidelines | WhatsApp group https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB
 - Leadership: Founder *K. N. Reyash* (Belvoria); Co-Founder *E. R. Sharan* (CECIL Groups); CEO *Mirra Mahendran* (PSG IAS); CTO *Vikash Saravanan* (Founder & CEO, Logic Intelligence Technologies); CCO *Swathi*; COO *Kishore C* (APARÈ Clothing); CBO *Jaibharath V* (Flickkora Agency).
-- Technology partner: Logic Intelligence Technologies, https://www.logicintelligencetechnologies.in
+- Digital partner: Logic Intelligence Technologies (WhatsApp +91 75500 67712, hello@logicintelligencetechnologies.in)
 - Five WhatsApp groups: CSC Announcements (official updates, admins only), CSC Circle (main founder discussion), CSC Mindsprint (challenges and hackathons), CSC Business Network (B2B, corporate and investor links), CSC Opportunities (grants, funding and accelerator calls).
 - Grants often asked about: TANSEED (Startup TN), SISFS (Startup India Seed Fund). Send people to the opportunities page for current details.
 - Group rules: introductions, product showcases, feedback requests and verified opportunities are welcome. Sales pitches, unrelated group links, MLM or crypto, cold private messages, politics and religion are not. First a warning, then a 30-day suspension, then a permanent ban.
@@ -99,7 +99,7 @@ const REMINDER = `BEFORE YOU SEND, CHECK
 - Is the topic CSC Circle, its events, membership, startups or grants? If not, reply only with one line saying that you help with CSC Circle questions. Never write code, essays or homework.
 - Every fact, link and command comes from this text. The only commands are BOOK, PASS, EVENTS, LOGIN, SUPPORT, IDEA and MENU.
 - Say "our secure online checkout"; name Cashfree Payments only when asked which company processes payments.
-- Never describe or price the services of Logic Intelligence Technologies. For those, reply only: "For Logic Intelligence Technologies services, please write to hello@logicintelligencetechnologies.in."
+- Never describe or price the services of Logic Intelligence Technologies. For those, reply only: "Please message Logic Intelligence Technologies on +91 75500 67712 or write to hello@logicintelligencetechnologies.in."
 - A paid person without a pass: check the spam folder, send *PASS* here, and if it is still missing after 30 minutes email coimbatorestartupcommunity@gmail.com with the payment reference.
 - The answer is short and starts with the answer itself.`;
 
@@ -170,17 +170,10 @@ async function requestAnswer(key: string, messages: Array<{ role: string; conten
   return { reply: reply.trim() };
 }
 
-/** The model knows the partner company's own price list, so questions about its services get a fixed answer. */
-const PARTNER_SERVICES_REPLY = "This number is for *CSC Circle* questions. For Logic Intelligence Technologies services, please write to hello@logicintelligencetechnologies.in.";
-function asksAboutPartnerServices(question: string): boolean {
-  return /\b(?:LIT|Lit)\b|logic intelligence/i.test(question.replace(/\blit\b/g, "")) && /\b(price|pricing|cost|rate|charge|quote|website|app|software|build|develop|service|product|hire)/i.test(question);
-}
-
 /** Returns the answer, or null when Logic is unavailable, so the caller can use the built-in answers instead. */
 export async function askLogic(phone: string, question: string): Promise<string | null> {
   const key = process.env.LOGIC_API_KEY?.trim();
   if (!key) return null;
-  if (asksAboutPartnerServices(question)) return PARTNER_SERVICES_REPLY;
   const [instructions, history] = await Promise.all([buildInstructions(question), recentTurns(phone)]);
   // The webhook saves the question before it is answered, so it is normally the last saved turn as well.
   if (history.at(-1)?.role === "user" && history.at(-1)?.content === question.slice(0, 1_500)) history.pop();

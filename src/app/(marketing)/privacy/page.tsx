@@ -57,7 +57,7 @@ export default function PrivacyPage() {
           <p className="text-base leading-relaxed">
             Coimbatore Startup Community (&ldquo;CSC&rdquo;), operating in technical stewardship with{" "}
             <strong>Logic Intelligence Technologies (LIT)</strong>, administers the CSC Circle platform (
-            <span className="font-mono text-xs">{siteConfig.url}</span>). We are dedicated to transparent, lawful, and
+            <span className="break-all font-mono text-xs">{siteConfig.url}</span>). We are dedicated to transparent, lawful, and
             ethical data handling in line with the{" "}
             <strong>Digital Personal Data Protection Act, 2023 (&ldquo;DPDP Act&rdquo;)</strong> of India and the Information
             Technology Act, 2000.

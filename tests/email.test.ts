@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ createTransport: vi.fn(), sendMail: vi.fn() }));
 vi.mock("nodemailer", () => ({ default: { createTransport: mocks.createTransport } }));
 import { createEmailTransport, sendCommunityEmail } from "@/lib/notifications/email";
@@ -72,4 +72,23 @@ it("rejects recipient and subject header injection before SMTP",async()=>{
 it("classifies missing email configuration as an explicit permanent failure", () => {
   expect(classifyEmailFailure(new Error("EMAIL_CONFIGURATION_INVALID"))).toEqual({ outcome: "failed_permanent", code: "EMAIL_CONFIGURATION_INVALID" });
   expect(classifyEmailFailure(new Error("EMAIL_DISABLED_OR_UNCONFIGURED"))).toEqual({ outcome: "failed_permanent", code: "EMAIL_CONFIGURATION_INVALID" });
+});
+
+describe("Resend", () => {
+  const email = { to: "member@example.test", subject: "Hello", text: "Hi", notificationId: "resend-1", attachments: [{ filename: "pass.pdf", content: Buffer.from("pdf"), contentType: "application/pdf" }] };
+  afterEach(() => vi.unstubAllGlobals());
+  it("sends through Resend when it is set up, and through Gmail when Resend refuses", async () => {
+    for (const [k, v] of Object.entries({ SMTP_HOST: "smtp.gmail.com", SMTP_USER: "sender@example.test", SMTP_PASSWORD: "synthetic-test-value", SMTP_FROM: "sender@example.test", CSC_SUPPORT_EMAIL: "support@example.test", CSC_ADMIN_NOTIFICATION_EMAILS: "admin@example.test", EMAIL_NOTIFICATIONS_ENABLED: "true" })) vi.stubEnv(k, v);
+    mocks.createTransport.mockReturnValue({ sendMail: mocks.sendMail });
+    mocks.sendMail.mockResolvedValue({ accepted: ["member@example.test"] });
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("RESEND_FROM_EMAIL", "hello@example.test");
+    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ id: "abc" }) }).mockResolvedValueOnce({ ok: false, status: 403 });
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await sendCommunityEmail(email)).messageId).toBe("abc");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).attachments[0].content).toBe(Buffer.from("pdf").toString("base64"));
+    expect(mocks.sendMail).not.toHaveBeenCalled();
+    await sendCommunityEmail(email);
+    expect(mocks.sendMail).toHaveBeenCalledTimes(1);
+  });
 });
