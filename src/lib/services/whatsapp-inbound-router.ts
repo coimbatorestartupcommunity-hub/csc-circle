@@ -8,6 +8,7 @@ import { handleWhatsAppBooking } from "@/lib/services/whatsapp-booking";
 import { detectBookingIntent } from "@/lib/services/whatsapp-booking-intent";
 import { answerFeaturedEventQuestion, featuredEventHighlight, featuredEventInvite } from "@/lib/services/featured-event";
 import { partnerReply } from "@/lib/services/partner-reply";
+import { rateLimit } from "@/lib/rate-limit";
 import { askLogic, upcomingEvents } from "@/lib/services/whatsapp-ai";
 import { LOGIN_COMMAND, handleWhatsAppLoginRequest } from "@/lib/services/whatsapp-login-code";
 import { findEventPassForPhone, formatEventPassReply } from "@/lib/services/whatsapp-event-pass";
@@ -311,7 +312,7 @@ export async function routeInboundWhatsAppMessage(
             `Your idea has been captured and routed directly to our Core Leadership Team:`,
             `_"${ideaContent}"_`,
             "",
-            "Our team reviews ideas weekly when designing upcoming meetups & masterclasses.",
+            "Our team will review it when planning the next meetups.",
             "",
             CSC_WHATSAPP_FOOTER,
           ].join("\n");
@@ -421,38 +422,37 @@ export async function routeInboundWhatsAppMessage(
 
   // 10. Organizer / Human Support
   if (/^(support|human|admin|helpdesk|contact|6)$/i.test(cmd)) {
-    await dispatchTeamWhatsAppAlert({
-      type: "support_escalated",
-      title: "Member Requested Organizer Support",
-      fields: {
-        "Sender Mobile": `+${cleanPhone}`,
-        "Request": trimmed,
-      },
-    }).catch(() => {});
+    // One alert per person every 10 minutes, so repeated taps do not flood the organisers.
+    if (rateLimit(`whatsapp:support:${cleanPhone}`, 1, 10 * 60_000).allowed) {
+      await dispatchTeamWhatsAppAlert({
+        type: "support_escalated",
+        title: "Member Requested Organizer Support",
+        fields: {
+          "Sender Mobile": `+${cleanPhone}`,
+          "Request": trimmed,
+        },
+      }).catch(() => {});
+    }
 
     const replyText =
       lang === "tanglish"
         ? [
-            "📞 *CSC Organizer Support Escalate*",
+            "📞 *CSC Support*",
             "",
-            "Neenga organizer kooda connect panna virumbura request-ah namma organizing team-ku alert pannitom.",
+            "Unga request-a namma *organising team*-ku anuppittom.",
             "",
-            "• Direct Contact: csc@logicintelligencetechnologies.in",
-            "• Phone: +1 555-823-1801",
-            "",
-            "Namma organizing team organizer ungalai seekirama reach out pannuvanga!",
+            "✍️ Unga *peyar* and *enna help venum* nu inga type pannunga.",
+            "✉️ Illa email pannunga: csc@logicintelligencetechnologies.in",
             "",
             CSC_WHATSAPP_FOOTER,
           ].join("\n")
         : [
-            "📞 *CSC Organizer Support Escalate*",
+            "📞 *CSC Support*",
             "",
-            "We've alerted our team that you would like to connect with an organizer.",
+            "We have sent your request to our *organising team*.",
             "",
-            "• Direct Contact: csc@logicintelligencetechnologies.in",
-            "• Phone: +1 555-823-1801",
-            "",
-            "An organizer will reach out to you shortly!",
+            "✍️ Please type your *name* and *what you need help with* here.",
+            "✉️ Or email us: csc@logicintelligencetechnologies.in",
             "",
             CSC_WHATSAPP_FOOTER,
           ].join("\n");

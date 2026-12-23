@@ -8,6 +8,8 @@ import { isWhatsAppPaused } from "@/lib/whatsapp/pause";
 import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 
 const UNIQUE_VIOLATION = "23505";
+const FLOOD_LIMIT = 30;
+const FLOOD_WINDOW_MS = 10 * 60_000;
 
 /**
  * Saves the message. Meta repeats a delivery when it is unsure we received it, and the unique key makes the
@@ -28,9 +30,21 @@ async function claimMessage(message: InboundWhatsAppMessage): Promise<boolean> {
   return false;
 }
 
+/** True when one number sends far more than a person would type. Those messages are saved but not answered. */
+async function isFlooding(phone: string): Promise<boolean> {
+  const { count } = await createAdminClient()
+    .from("whatsapp_message_outbox")
+    .select("id", { count: "exact", head: true })
+    .eq("recipient_phone", phone)
+    .eq("message_type", "inbound_user_message")
+    .gte("created_at", new Date(Date.now() - FLOOD_WINDOW_MS).toISOString());
+  return (count ?? 0) > FLOOD_LIMIT;
+}
+
 async function answer(message: InboundWhatsAppMessage): Promise<void> {
   if (!(await claimMessage(message))) return;
   if (await isWhatsAppPaused()) return;
+  if (await isFlooding(message.from)) return;
   const { whatsappBot } = await getSubsystemMaintenanceConfig();
   if (whatsappBot.paused) return;
   await showTyping(message.id);

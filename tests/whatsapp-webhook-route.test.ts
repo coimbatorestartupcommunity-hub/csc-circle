@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   typing: vi.fn(),
   paused: vi.fn(),
   botPaused: false,
+  recentMessages: 1,
 }));
 
 vi.mock("server-only", () => ({}));
@@ -29,6 +30,10 @@ vi.mock("@/lib/supabase/admin", () => ({
         if (m.saved.has(row.idempotency_key)) return { error: { code: "23505" } };
         m.saved.add(row.idempotency_key);
         return { error: null };
+      },
+      select: () => {
+        const chain = { eq: () => chain, gte: async () => ({ count: m.recentMessages, error: null }) };
+        return chain;
       },
       update: (values: Record<string, unknown>) => {
         const entry = { values, filters: [] as unknown[][] };
@@ -60,6 +65,7 @@ beforeEach(() => {
   m.saved.clear();
   m.updates.length = 0;
   m.botPaused = false;
+  m.recentMessages = 1;
   m.paused.mockResolvedValue(false);
   vi.stubEnv("META_APP_SECRET", SECRET);
   vi.stubEnv("WHATSAPP_PHONE_NUMBER_ID", NUMBER_ID);
@@ -97,6 +103,12 @@ describe("Meta WhatsApp webhook", () => {
     await send(payload(text("wamid.6")));
     expect(m.route).not.toHaveBeenCalled();
     expect(m.saved.size).toBe(2);
+  });
+
+  it("does not answer a number that floods the line", async () => {
+    m.recentMessages = 31;
+    await send(payload(text("wamid.flood")));
+    expect(m.route).not.toHaveBeenCalled();
   });
 
   it("marks a photo without text as media", async () => {
