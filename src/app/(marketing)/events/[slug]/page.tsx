@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       : `${siteConfig.url}${event.coverImage.replace(/\.webp$/i, ".jpg")}`
     : undefined;
   const images = ogImageUrl ? [{ url: ogImageUrl, width: 1200, height: 675, alt: event?.title ?? "Event" }] : undefined;
-  return event ? { title: `${event.title} · Events & Booking`, description, alternates: { canonical: `/events/${event.slug}` }, openGraph: { title: event.title, description, url: `${siteConfig.url}/events/${event.slug}`, type: "website", images }, twitter: { card: "summary_large_image", title: event.title, description, images: images?.map((image) => image.url) } } : { title: "Event not found" };
+  return event ? { title: `${event.title} · Events & Booking`, description, ...(event.isTestEvent ? { robots: { index: false, follow: false } } : {}), alternates: { canonical: `/events/${event.slug}` }, openGraph: { title: event.title, description, url: `${siteConfig.url}/events/${event.slug}`, type: "website", images }, twitter: { card: "summary_large_image", title: event.title, description, images: images?.map((image) => image.url) } } : { title: "Event not found" };
 }
 
 export default async function EventDetailPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -36,17 +36,17 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
       <Link href="/events" className="inline-flex min-h-10 w-fit items-center gap-2 rounded-lg text-sm font-medium text-brand-secondary hover:text-brand-ink"><ArrowLeft className="size-4" />Back to Events &amp; Booking</Link>
       {event.isTestEvent ? (
         <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
-          <FlaskConical className="size-3.5 text-amber-700" /> Authorized QA Test Event
+          <FlaskConical className="size-3.5 text-amber-700" /> Payment test
         </span>
       ) : null}
     </div>
     {event.isTestEvent ? (
       <div className="mx-auto w-full max-w-3xl rounded-2xl border border-amber-300 bg-amber-50/70 p-4 text-sm text-amber-900 shadow-2xs">
         <div className="flex items-center gap-2 font-semibold text-amber-950">
-          <FlaskConical className="size-4 text-amber-800" /> Internal QA Payment System Test · Unlisted Direct Test Mode
+          <FlaskConical className="size-4 text-amber-800" /> Payment test · Private link
         </div>
         <p className="mt-1 text-xs leading-relaxed text-amber-800">
-          This test event validates end-to-end UPI checkout, dynamic QR generation, bank reconciliation, and admission pass delivery. Test payments are set to ₹1.00.
+          This private event checks one real Cashfree payment and the entry pass that follows it. It is not a public event.
         </p>
       </div>
     ) : null}

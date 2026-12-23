@@ -19,7 +19,7 @@ vi.mock("@/lib/supabase/admin", () => ({
       // Applies the same filters the real query uses, so number-format and status rules are really exercised.
       let rows = [...(table === "events" ? state.events : table === "profiles" ? state.profiles : state.claims)];
       const chain: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "gte", "order", "limit", "ilike"]) chain[m] = () => chain;
+      for (const m of ["select", "eq", "or", "gte", "order", "limit", "ilike"]) chain[m] = () => chain;
       chain.filter = (col: string, op: string, val: string) => {
         if (op === "imatch") rows = rows.filter((r) => new RegExp(val, "i").test(String(r[col] ?? "")));
         return chain;

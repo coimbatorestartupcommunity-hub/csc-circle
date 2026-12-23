@@ -1,4 +1,5 @@
 import "server-only";
+import { LISTED_EVENTS } from "@/lib/events/listed";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { containsTamilScript, isAcceptableAgentReply } from "@/lib/services/agent-language";
 import { featuredEventPromptSection } from "@/lib/services/featured-event";
@@ -55,6 +56,7 @@ export async function upcomingEvents(): Promise<Array<{ title: string; when: str
       .from("events")
       .select("title, slug, starts_at")
       .eq("status", "published")
+      .or(LISTED_EVENTS)
       .gte("starts_at", new Date().toISOString())
       .order("starts_at", { ascending: true })
       .limit(5);

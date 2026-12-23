@@ -202,9 +202,17 @@ describe("Event pass on WhatsApp and ice breaker phrases", () => {
   });
 
   it("maps the ice breaker phrases to their commands", async () => {
-    const res = await routeInboundWhatsAppMessage({ phone: "919000000003", text: "Get my event pass" });
-    expect(res.command).not.toBe("AGENT_REPLIES_OFF");
-    const events = await routeInboundWhatsAppMessage({ phone: "919000000003", text: "Upcoming events" });
-    expect(String(events.replyText).length).toBeGreaterThan(0);
+    for (const [text, command] of [
+      ["View upcoming events", "EVENTS"],
+      ["Get my membership card", "CARD"],
+      ["Contact CSC support", "SUPPORT"],
+      ["/events", "EVENTS"],
+      ["/card", "CARD"],
+      ["/support", "SUPPORT"],
+      ["/help", "HELP"],
+    ]) {
+      expect((await routeInboundWhatsAppMessage({ phone: "919000000003", text })).command, text).toBe(command);
+    }
+    expect(["PASS", "EVENT_PASS"]).toContain((await routeInboundWhatsAppMessage({ phone: "919000000003", text: "Get my event pass" })).command);
   });
 });

@@ -7,7 +7,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: (table: string) => {
       const chain: Record<string, unknown> = {};
-      for (const k of ["select", "eq", "in", "gte", "order"]) chain[k] = () => chain;
+      for (const k of ["select", "eq", "or", "in", "gte", "order"]) chain[k] = () => chain;
       chain.limit = async () => ({ data: table === "whatsapp_message_outbox" ? [...rows.history] : [], error: null });
       return chain;
     },

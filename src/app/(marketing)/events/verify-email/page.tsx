@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import { CheckCircle2, ShieldCheck, Loader2, ArrowRight, AlertCircle, Sparkles } from "lucide-react";
 import { BrandLogo } from "@/components/layout/brand-logo";
 

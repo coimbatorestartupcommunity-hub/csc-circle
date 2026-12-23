@@ -54,6 +54,10 @@ export interface InboundRouterResult {
 }
 
 const ICE_BREAKER_COMMANDS: Record<string, string> = {
+  "view upcoming events": "events",
+  "get my membership card": "card",
+  "contact csc support": "support",
+  // Earlier wording, still shown in chats opened before the change.
   "upcoming events": "events",
   "book an event ticket": "book",
   "get my event pass": "pass",
@@ -130,57 +134,41 @@ export async function routeInboundWhatsAppMessage(
 
   // 3. Official Slash Commands & Help Menu
   if (/^(help|commands|cmd|\?)$/i.test(cmd)) {
-    const replyText =
-      lang === "tanglish"
-        ? [
-            "📋 *CSC Circle Official Commands Guide*",
-            "",
-            "Endha number, keyword, illa slash command venumnalum send pannalam:",
-            "",
-            "• *1* or */events* — Upcoming Founder Meetups & Masterclasses",
-            "• *2* or */pass* — Digital Membership Card & QR Gate Pass",
-            "• *3* or */match <domain>* — Founder & Co-Founder Matchmaking",
-            "• *4* or */idea <topic>* — Submit Meetup Topic / Speaker Idea",
-            "• *5* or */community* — Official Leadership WhatsApp Group",
-            "• *6* or */support* — Connect with Community Organizers",
-            "• *7* or */rules* — Community & WhatsApp Group Guidelines",
-            "• */menu* — Main Navigation Menu",
-            "• */pulse* — Fortnightly Ecosystem Pulse",
-            "• *LOGIN* — Website login code-ah WhatsApp-la pera",
-            "• */help* — Indha Guide-ah paaka",
-            "",
-            "💡 *Ask Me Anything:* Namma CSC community, events, membership, or leadership team pathi enna question venumnalum natural-a kekalaam!",
-            "",
-            CSC_WHATSAPP_FOOTER,
-          ].join("\n")
-        : [
-            "📋 *CSC Circle Official Commands Guide*",
-            "",
-            "You can send any number, keyword, or slash command anytime:",
-            "",
-            "• *1* or */events* — View Upcoming Founder Meetups & Masterclasses",
-            "• *2* or */pass* — Access Digital Membership Card & QR Entry Pass",
-            "• *3* or */match <domain>* — Founder & Co-Founder Matchmaking",
-            "• *4* or */idea <topic>* — Submit a Topic or Speaker Suggestion",
-            "• *5* or */community* — Join Official Leadership WhatsApp Group",
-            "• *6* or */support* — Connect with Community Organizers",
-            "• *7* or */rules* — Community & WhatsApp Group Guidelines",
-            "• */menu* — Main Navigation Menu",
-            "• */pulse* — Fortnightly Ecosystem Pulse",
-            "• *LOGIN* — Get your website login code on WhatsApp",
-            "• */help* — Show this Commands Guide",
-            "",
-            "💡 *Ask Me Anything:* You can also ask natural questions about our ecosystem, events, membership, or leadership team!",
-            "",
-            CSC_WHATSAPP_FOOTER,
-          ].join("\n");
+    const tanglish = lang === "tanglish";
+    const replyText = [
+      tanglish ? "📋 *Naan epdi help pannalam*" : "📋 *How I can help*",
+      "",
+      `📅 */events* · ${tanglish ? "Adutha events" : "Upcoming events"}`,
+      `🎟️ */book* · ${tanglish ? "Event ticket book pannunga" : "Book an event ticket"}`,
+      `✅ */pass* · ${tanglish ? "Unga event pass & QR" : "Your event pass and QR code"}`,
+      `🪪 */card* · ${tanglish ? "Unga membership card" : "Your digital membership card"}`,
+      `🔐 */login* · ${tanglish ? "Website login code" : "Your website login code"}`,
+      `📞 */support* · ${tanglish ? "Organising team kooda pesunga" : "Contact the organising team"}`,
+      "",
+      tanglish ? "Illa unga question-a type pannunga." : "Or simply type your question.",
+    ].join("\n");
 
     await sendReplySafely(cleanPhone, replyText);
     return { handled: true, replyText, command: "HELP" };
   }
 
+  // 3b. Digital membership card
+  if (/^(card|membership card|my card|id|id-card)$/i.test(cmd)) {
+    const tanglish = lang === "tanglish";
+    const replyText = [
+      tanglish ? "🪪 *Unga Digital Membership Card*" : "🪪 *Your Digital Membership Card*",
+      "",
+      tanglish ? "Login panni, unga card-a paarunga illa PDF / image-a download pannunga:" : "Sign in to view your card or download it as a PDF or an image:",
+      "👉 https://csc.logicintelligencetechnologies.in/profile/id-card",
+      "",
+      tanglish ? "Card, *approved members*-ku mattum." : "The card is available to *approved members*.",
+    ].join("\n");
+    await sendReplySafely(cleanPhone, replyText);
+    return { handled: true, replyText, command: "CARD" };
+  }
+
   // 4. Digital Gate Pass & Membership Card Lookup
-  if (/^(pass|ticket|my pass|get my pass|my event pass|id|id-card|2)$/i.test(cmd)) {
+  if (/^(pass|ticket|my pass|get my pass|my event pass|2)$/i.test(cmd)) {
     // An attendee asking for "pass" first gets their upcoming event pass (QR), found by this WhatsApp number.
     const eventPass = await findEventPassForPhone(cleanPhone);
     if (eventPass) {

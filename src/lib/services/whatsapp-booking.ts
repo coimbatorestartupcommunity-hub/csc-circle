@@ -1,4 +1,5 @@
 import "server-only";
+import { LISTED_EVENTS } from "@/lib/events/listed";
 import { isWhatsAppUserId } from "@/lib/whatsapp/meta-webhook";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createPaymentOrder } from "@/lib/payments/orders";
@@ -80,6 +81,7 @@ export async function handleWhatsAppBooking(
     .from("events")
     .select("id, title, slug, starts_at, venue, location, admission, price_minor")
     .eq("status", "published")
+    .or(LISTED_EVENTS)
     .gte("starts_at", new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString())
     .order("starts_at", { ascending: true })
     .limit(10);
