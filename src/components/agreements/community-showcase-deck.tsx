@@ -396,8 +396,8 @@ export function CommunityShowcaseDeck() {
             <div className="flex items-start gap-2.5 rounded-lg border border-brand-border/60 bg-white p-3">
               <Cpu className="size-4 shrink-0 text-brand-accent mt-0.5" />
               <div>
-                <p className="font-bold text-brand-ink text-xs">AI Assistant &amp; Founder Directory</p>
-                <p className="text-[11px] text-brand-muted">Automated verification, high-speed profile search, and 24/7 WhatsApp AI concierge.</p>
+                <p className="font-bold text-brand-ink text-xs">Founder Directory</p>
+                <p className="text-[11px] text-brand-muted">Verified founder profiles with fast search.</p>
               </div>
             </div>
             <div className="flex items-start gap-2.5 rounded-lg border border-brand-border/60 bg-white p-3">

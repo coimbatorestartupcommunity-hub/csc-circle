@@ -147,8 +147,8 @@ export default function SecurityPage() {
             </p>
 
             <div className="mt-4 rounded-2xl bg-brand-cloud p-4 text-xs font-mono space-y-1 text-brand-ink">
-              <p><strong>Primary Security Desk:</strong> hello@logicintelligencetechnologies.in</p>
-              <p><strong>CTO Direct Desk:</strong> coimbatorestartup.tech@gmail.com</p>
+              <p className="break-words"><strong>Primary Security Desk:</strong> hello@logicintelligencetechnologies.in</p>
+              <p className="break-words"><strong>CTO Direct Desk:</strong> coimbatorestartup.tech@gmail.com</p>
               <p><strong>Subject Format:</strong> [SECURITY VULNERABILITY REPORT] &lt;Brief Component Name&gt;</p>
             </div>
 
@@ -182,9 +182,9 @@ export default function SecurityPage() {
 
           <div className="border-t border-brand-border pt-4 text-xs text-brand-muted">
             For personal data rights and grievance contacts, refer to our{" "}
-            <Link href="/privacy" className="font-semibold text-brand-accent underline">Privacy Policy</Link>{" "}
+            <Link href="/privacy" className="break-words font-semibold text-brand-accent underline">Privacy Policy</Link>{" "}
             and{" "}
-            <Link href="/terms" className="font-semibold text-brand-accent underline">Terms of Use</Link>.
+            <Link href="/terms" className="break-words font-semibold text-brand-accent underline">Terms of Use</Link>.
           </div>
         </Container>
       </section>

@@ -32,7 +32,7 @@ export default async function MembersPage() {
       <div className="flex flex-wrap items-center justify-center gap-3">
         <Button
           render={<Link href="/profile/account#community-sharing" />}
-          className="min-h-11 w-full gap-2 rounded-xl px-4 text-xs font-semibold sm:w-auto sm:px-5 sm:text-sm"
+          className="h-auto min-h-11 w-full gap-2 whitespace-normal rounded-xl px-4 text-xs font-semibold sm:w-auto sm:px-5 sm:text-sm"
         >
           <Settings2 className="size-4 shrink-0" />
           <span>Manage Your Profile &amp; WhatsApp Privacy</span>

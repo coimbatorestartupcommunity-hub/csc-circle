@@ -180,7 +180,7 @@ export function WebsiteMaintenanceControl({ initialConfig }: WebsiteMaintenanceC
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
                   Global Website Maintenance Mode
                 </h3>
                 <span
@@ -199,7 +199,7 @@ export function WebsiteMaintenanceControl({ initialConfig }: WebsiteMaintenanceC
                 </span>
               </div>
               <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
-                When active, all visitors and members see the official bilingual maintenance screen with HTTP 503 headers.
+                When active, visitors and members are sent to the bilingual maintenance screen.
               </p>
             </div>
           </div>
@@ -397,7 +397,7 @@ export function WebsiteMaintenanceControl({ initialConfig }: WebsiteMaintenanceC
         <div className="p-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/40 flex items-start gap-2.5">
           <Info className="size-4 text-indigo-600 shrink-0 mt-0.5" />
           <p className="text-xs text-indigo-950 dark:text-indigo-200 leading-relaxed">
-            These 5 fields are protected by CSC Circle Governance Policy. Whenever you toggle Maintenance Mode on, this exact professional bilingual notice is rendered with HTTP 503 Service Unavailable headers.
+            These 5 fields are protected by CSC Circle Governance Policy. Whenever you toggle Maintenance Mode on, this exact professional bilingual notice is shown.
           </p>
         </div>
       </div>

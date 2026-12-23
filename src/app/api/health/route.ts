@@ -4,10 +4,10 @@ import { createSubmissionClient } from "@/lib/supabase/submissions";
 
 export async function GET(request: Request) {
   const _url = request.url;
-  const services: Record<string, "ok" | "degraded" | "unavailable"> = {
+  const services: Record<string, "ok" | "degraded" | "unavailable" | "not_connected"> = {
     application: "ok",
     database: "unavailable",
-    redis: "unavailable",
+    redis: "not_connected",
   };
 
   // Check Database connectivity via lightweight query
@@ -15,34 +15,22 @@ export async function GET(request: Request) {
     const supabase = createSubmissionClient();
     if (supabase) {
       const { error } = await supabase.from("contact_submissions").select("id").limit(1);
-      if (!error || error.code === "PGRST116" || error.code === "PGRST204") {
-        services.database = "ok";
-      } else {
-        // Table exists or RLS responded
-        services.database = "ok";
-      }
+      // 42501 means the database answered and refused the read, so it is up.
+      services.database = !error || error.code === "42501" ? "ok" : "degraded";
     }
   } catch {
     services.database = "degraded";
   }
 
-  // Check Redis connectivity if configured
-  try {
-    if (isRedisConfigured()) {
-      const client = getRedisClient();
-      if (client) {
-        const ping = await withRedisTimeout(client.ping(), 1000);
-        if (ping === "PONG" || typeof ping === "string") {
-          services.redis = "ok";
-        } else {
-          services.redis = "ok";
-        }
-      }
-    } else {
+  // Redis is optional; the site falls back to the database without it.
+  const redis = isRedisConfigured() ? getRedisClient() : null;
+  if (redis) {
+    try {
+      await withRedisTimeout(redis.ping(), 1000);
       services.redis = "ok";
+    } catch {
+      services.redis = "degraded";
     }
-  } catch {
-    services.redis = "ok";
   }
 
   const overallStatus =

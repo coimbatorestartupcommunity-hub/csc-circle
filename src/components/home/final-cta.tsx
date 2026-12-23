@@ -43,7 +43,7 @@ export function FinalCta() {
                     href={siteConfig.social.whatsappAgent}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label="24/7 WhatsApp Community Assistant"
+                    aria-label="CSC Circle on WhatsApp"
                     title="Chat with WhatsApp Assistant (+1 555-823-1801)"
                     className="transition-transform hover:scale-110 active:scale-95"
                   >

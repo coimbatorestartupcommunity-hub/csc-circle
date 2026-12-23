@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 
 export function LiveVerificationTool() {
   const [phone, setPhone] = React.useState("");
-  const [text, setText] = React.useState("CSC Circle Live Health Check: WhatsApp Agent & Outbox Dispatcher online 24/7. Connect. Build. Grow.");
+  const [text, setText] = React.useState("This is a test message from CSC Circle.");
   const [loading, setLoading] = React.useState(false);
   const [result, setResult] = React.useState<{ ok: boolean; message: string } | null>(null);
 
@@ -39,7 +40,7 @@ export function LiveVerificationTool() {
       }
 
       setResult({ ok: true, message: data.message });
-      toast.success("Live test notification enqueued! Outbox worker dispatching now.");
+      toast.success("Test message queued.");
     } catch {
       setResult({ ok: false, message: "Network error while triggering test dispatch." });
       toast.error("Network error while triggering test dispatch");
@@ -56,11 +57,11 @@ export function LiveVerificationTool() {
             Live WhatsApp Verification & Test Dispatcher
           </h3>
           <p className="text-xs text-zinc-500 mt-0.5">
-            Send an instant test message through the live transactional outbox queue and verify 24/7 delivery.
+            {WHATSAPP_SENDING_ENABLED ? "Send a test message to check delivery." : "WhatsApp is not connected yet, so test messages cannot be sent."}
           </p>
         </div>
-        <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-          Live Testing Active
+        <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+          {WHATSAPP_SENDING_ENABLED ? "On" : "Off"}
         </span>
       </div>
 
@@ -108,11 +109,11 @@ export function LiveVerificationTool() {
         <div className="flex items-center justify-between pt-2">
           <Button
             type="submit"
-            disabled={loading || !phone.trim()}
+            disabled={loading || !phone.trim() || !WHATSAPP_SENDING_ENABLED}
             className="gap-2 h-10 px-5 text-sm font-semibold"
           >
             {loading ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-            Dispatch Live Test
+            Send test message
           </Button>
 
           {result && (

@@ -1,5 +1,6 @@
 import { getAdminContext } from "@/lib/admin/gate";
 import { authResponse } from "@/lib/auth/http";
+import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
 
 export async function POST(request: Request) {
@@ -7,6 +8,10 @@ export async function POST(request: Request) {
     const ctx = await getAdminContext();
     if (ctx.mode !== "live" || !ctx.userId || !ctx.permissions.has("members.read")) {
       return authResponse({ error: "Permission denied." }, 403);
+    }
+
+    if (!WHATSAPP_SENDING_ENABLED) {
+      return authResponse({ error: "WhatsApp is not connected yet, so no test message was sent." }, 503);
     }
 
     const body = await request.json();
@@ -17,7 +22,7 @@ export async function POST(request: Request) {
       return authResponse({ error: "Please provide a valid 10-digit mobile number." }, 400);
     }
 
-    const message = text || "CSC Circle WhatsApp Live Verification: System connected and functioning 24/7. Connect. Build. Grow.";
+    const message = text || "This is a test message from CSC Circle.";
 
     const res = await enqueueWhatsAppNotification({
       recipientPhone: phone,
@@ -33,7 +38,7 @@ export async function POST(request: Request) {
     return authResponse({
       ok: true,
       outboxId: res.outboxId,
-      message: `Test notification successfully enqueued into outbox (ID: ${res.outboxId}). Dispatched to +91 ${phone.slice(-10)} via worker within 3 seconds.`,
+      message: `Test notification successfully enqueued into outbox (ID: ${res.outboxId}).`,
     });
   } catch (err) {
     return authResponse(

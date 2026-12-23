@@ -81,10 +81,10 @@ export default function ContactPage() {
     },
     {
       network: "ai_agent" as const,
-      label: "24/7 WhatsApp AI Hotline",
+      label: "CSC Circle on WhatsApp",
       value: siteConfig.social.whatsappAgentPhone,
       href: siteConfig.social.whatsappAgent,
-      note: "Enterprise AI hotline powered by Logic Intelligence Technologies (LIT) for instant answers on events, event registration and payment help, digital IDs, and ecosystem guidance. Message in English or Tanglish.",
+      note: "The official CSC Circle WhatsApp number. For anything urgent, please email us or use the inquiry form.",
     },
     {
       network: "linkedin" as const,
@@ -224,7 +224,7 @@ export default function ContactPage() {
             </div>
           </div>
 
-          {/* 24/7 WhatsApp Concierge Banner */}
+          {/* WhatsApp number */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-6 rounded-3xl border-2 border-emerald-500/20 bg-emerald-50/40 p-6 sm:p-8">
             <div className="flex items-start gap-4">
               <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-sm">
@@ -235,10 +235,10 @@ export default function ContactPage() {
                   Powered by Logic Intelligence Technologies (LIT)
                 </span>
                 <h3 className="mt-1 text-lg font-bold text-brand-ink">
-                  Instant WhatsApp Concierge: {siteConfig.social.whatsappAgentPhone}
+                  Official WhatsApp number: {siteConfig.social.whatsappAgentPhone}
                 </h3>
                 <p className="mt-1 text-xs sm:text-sm text-brand-secondary max-w-xl">
-                  Connect 24/7 for instant answers on upcoming meetups, digital membership verification, Apple/Google Wallet pass lookups, and ecosystem routing.
+                  Automatic replies are not switched on yet. For a quicker answer, email us or use the inquiry form below.
                 </p>
               </div>
             </div>
@@ -259,11 +259,11 @@ export default function ContactPage() {
           >
             <div className="flex flex-col gap-2">
               <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
-                <MessageSquare className="size-3.5 text-emerald-600" /> Instant Inquiry Desk
+                <MessageSquare className="size-3.5 text-emerald-600" /> Inquiry Desk
               </span>
               <h2 className="text-xl sm:text-2xl font-bold text-brand-ink">Send Us an Inquiry</h2>
               <p className="text-sm leading-relaxed text-brand-secondary">
-                Have a question about our community, memberships, startup partnerships, or ecosystem initiatives? Send your message below and receive an immediate acknowledgement via WhatsApp.
+                Have a question about our community, memberships, startup partnerships, or ecosystem initiatives? Send your message below and our team will get back to you.
               </p>
             </div>
             <ContactForm />
@@ -300,9 +300,9 @@ export default function ContactPage() {
                 >
                   <div className="flex items-start gap-3">
                     <CircularSocialIcon network={c.network} size={42} className="group-hover:scale-105" />
-                    <div>
+                    <div className="min-w-0">
                       <span className="block text-sm font-semibold text-brand-ink">{c.label}</span>
-                      <span className="mt-0.5 block text-xs font-medium text-brand-accent">{c.value}</span>
+                      <span className="mt-0.5 block [overflow-wrap:anywhere] text-xs font-medium text-brand-accent">{c.value}</span>
                     </div>
                   </div>
                   <p className="mt-3 text-xs leading-relaxed text-brand-secondary">{c.note}</p>

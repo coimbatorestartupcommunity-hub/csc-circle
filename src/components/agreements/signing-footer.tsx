@@ -18,11 +18,10 @@ const SOCIAL_CHANNELS: SocialChannel[] = [
     description: "Join the official CSC founder discussion network",
   },
   {
-    name: "WhatsApp AI Agent",
+    name: "CSC Circle WhatsApp",
     href: siteConfig.social.whatsappAgent,
     icon: "/images/agreements/social/whatsapp-agent.png",
-    description: "24/7 AI-powered community assistant & queries",
-    badge: "AI Powered",
+    description: "Official CSC Circle WhatsApp number",
   },
   {
     name: "LinkedIn",

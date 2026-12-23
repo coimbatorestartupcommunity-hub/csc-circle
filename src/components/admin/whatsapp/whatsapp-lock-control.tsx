@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { nowMs } from "@/lib/time";
+import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 
 export interface WhatsAppLockControlProps {
   initialConfig: {
@@ -40,13 +41,13 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
   React.useEffect(() => {
     const updateTime = () => {
       if (!config.locked) {
-        setTimeLeft("Unlocked (Active)");
+        setTimeLeft("No lock is active");
         return;
       }
       const now = Date.now();
       const diff = config.unlockEpochMs - now;
       if (diff <= 0) {
-        setTimeLeft("Unlocked (Auto-expired)");
+        setTimeLeft("No lock is active");
         return;
       }
       const hours = Math.floor(diff / (1000 * 60 * 60));
@@ -199,7 +200,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
                 isCurrentlyLocked ? "bg-amber-500 animate-pulse" : "bg-emerald-500"
               }`}
             />
-            {isCurrentlyLocked ? "LOCKED (MAINTENANCE)" : "OPERATIONAL (LIVE)"}
+            {isCurrentlyLocked ? "LOCKED (MAINTENANCE)" : WHATSAPP_SENDING_ENABLED ? "UNLOCKED" : "NOT CONNECTED"}
           </span>
         </div>
       </div>
@@ -220,7 +221,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
           />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
-              {isCurrentlyLocked ? "Active Cooldown Window" : "Gateway Ready"}
+              {isCurrentlyLocked ? "Active Cooldown Window" : WHATSAPP_SENDING_ENABLED ? "Not locked" : "No WhatsApp provider is connected, so nothing is sent"}
             </p>
             <p className="text-xs font-mono font-medium text-zinc-600 dark:text-zinc-400 break-words">
               {timeLeft}

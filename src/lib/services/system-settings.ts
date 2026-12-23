@@ -154,16 +154,28 @@ let memoryWaLock: WhatsAppLockConfig = { ...DEFAULT_WA_LOCK };
 let memoryMaintenance: WebsiteMaintenanceConfig = { ...DEFAULT_MAINTENANCE };
 let memorySubsystems: SubsystemMaintenanceConfig = { ...DEFAULT_SUBSYSTEMS };
 let memoryDowntime: ScheduledDowntimeConfig = { ...DEFAULT_DOWNTIME };
-let memoryAuditLogs: MaintenanceAuditLogEntry[] = [
-  {
-    id: "init-seed-1",
-    action: "System Initialization",
-    adminName: "Chief Technology Officer",
-    adminEmail: "vikash@logicintelligencetechnologies.in",
-    timestamp: new Date(Date.now() - 3600000).toISOString(),
-    details: "High-impact maintenance operations suite engaged with zero-ban rate-limiting protocol.",
-  },
-];
+let memoryAuditLogs: MaintenanceAuditLogEntry[] = [];
+
+/**
+ * Saves one system setting. Throws when the database refuses it, so an admin is never told a change was saved when it was not.
+ * Rows stay "draft": published rows are readable with the public key, and these can hold admin emails and IP addresses.
+ * The admin's name is kept inside the value; the updated_by column only accepts a user id.
+ */
+async function persistSystemSetting(key: string, label: string, value: unknown): Promise<void> {
+  const { error } = await createAdminClient().from("content_blocks").upsert(
+    { key, label, value: JSON.stringify(value), status: "draft", updated_at: new Date().toISOString() },
+    { onConflict: "key" }
+  );
+  if (error) {
+    console.error(`[system-settings] could not save ${key}: ${error.code} ${error.message}`);
+    throw new Error("The change could not be saved. Please try again.");
+  }
+}
+
+/** A field the caller did not send must keep its saved value instead of erasing it. */
+function withoutUndefined<T extends object>(value: T): T {
+  return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined)) as T;
+}
 
 export async function getWhatsAppLockConfig(): Promise<WhatsAppLockConfig> {
   const redis = getRedisClient();
@@ -211,25 +223,12 @@ export async function setWhatsAppLockConfig(
   const current = await getWhatsAppLockConfig();
   const updated: WhatsAppLockConfig = {
     ...current,
-    ...config,
+    ...withoutUndefined(config),
     updatedAt: new Date().toISOString(),
   };
 
+  await persistSystemSetting(CONTENT_KEY_WA_LOCK, "System: WhatsApp Gateway Lock Configuration", updated);
   memoryWaLock = updated;
-
-  // Persist in Supabase content_blocks
-  const admin = createAdminClient();
-  await admin.from("content_blocks").upsert(
-    {
-      key: CONTENT_KEY_WA_LOCK,
-      label: "System: WhatsApp Gateway Lock Configuration",
-      value: JSON.stringify(updated),
-      status: "published",
-      updated_at: new Date().toISOString(),
-      updated_by: config.updatedBy || null,
-    },
-    { onConflict: "key" }
-  );
 
   // Update Redis
   const redis = getRedisClient();
@@ -283,24 +282,12 @@ export async function setWebsiteMaintenanceConfig(
   const current = await getWebsiteMaintenanceConfig();
   const updated: WebsiteMaintenanceConfig = {
     ...current,
-    ...config,
+    ...withoutUndefined(config),
     updatedAt: new Date().toISOString(),
   };
 
+  await persistSystemSetting(CONTENT_KEY_MAINTENANCE, "System: Global Website Maintenance Configuration", updated);
   memoryMaintenance = updated;
-
-  const admin = createAdminClient();
-  await admin.from("content_blocks").upsert(
-    {
-      key: CONTENT_KEY_MAINTENANCE,
-      label: "System: Global Website Maintenance Configuration",
-      value: JSON.stringify(updated),
-      status: "published",
-      updated_at: new Date().toISOString(),
-      updated_by: config.updatedBy || null,
-    },
-    { onConflict: "key" }
-  );
 
   const redis = getRedisClient();
   if (redis) {
@@ -407,20 +394,8 @@ export async function setSubsystemMaintenanceConfig(
     },
   };
 
+  await persistSystemSetting(CONTENT_KEY_SUBSYSTEMS, "System: Subsystems Maintenance Kill-Switches", updated);
   memorySubsystems = updated;
-
-  const admin = createAdminClient();
-  await admin.from("content_blocks").upsert(
-    {
-      key: CONTENT_KEY_SUBSYSTEMS,
-      label: "System: Subsystems Maintenance Kill-Switches",
-      value: JSON.stringify(updated),
-      status: "published",
-      updated_at: now,
-      updated_by: adminUser?.name || null,
-    },
-    { onConflict: "key" }
-  );
 
   const redis = getRedisClient();
   if (redis) {
@@ -476,24 +451,12 @@ export async function setScheduledDowntimeConfig(
   const current = await getScheduledDowntimeConfig();
   const updated: ScheduledDowntimeConfig = {
     ...current,
-    ...config,
+    ...withoutUndefined(config),
     updatedAt: new Date().toISOString(),
   };
 
+  await persistSystemSetting(CONTENT_KEY_DOWNTIME, "System: Scheduled Platform Downtime Planner", updated);
   memoryDowntime = updated;
-
-  const admin = createAdminClient();
-  await admin.from("content_blocks").upsert(
-    {
-      key: CONTENT_KEY_DOWNTIME,
-      label: "System: Scheduled Platform Downtime Planner",
-      value: JSON.stringify(updated),
-      status: "published",
-      updated_at: new Date().toISOString(),
-      updated_by: config.updatedBy || null,
-    },
-    { onConflict: "key" }
-  );
 
   const redis = getRedisClient();
   if (redis) {
@@ -541,22 +504,8 @@ export async function recordMaintenanceAuditLog(
 
   // Keep last 100 entries
   const updated = [newEntry, ...current].slice(0, 100);
+  await persistSystemSetting(CONTENT_KEY_AUDIT_LOGS, "System: Platform Maintenance Audit Logs", updated);
   memoryAuditLogs = updated;
-
-  try {
-    const admin = createAdminClient();
-    await admin.from("content_blocks").upsert(
-      {
-        key: CONTENT_KEY_AUDIT_LOGS,
-        label: "System: Platform Maintenance Audit Logs",
-        value: JSON.stringify(updated),
-        status: "published",
-        updated_at: new Date().toISOString(),
-        updated_by: entry.adminName || null,
-      },
-      { onConflict: "key" }
-    );
-  } catch {}
 
   return newEntry;
 }

@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 import type { SubsystemMaintenanceConfig, SubsystemKey } from "@/lib/services/system-settings";
 
 export interface SubsystemsKillSwitchControlProps {
@@ -35,6 +36,10 @@ interface SubsystemMeta {
   icon: React.ComponentType<{ className?: string }>;
   defaultPauseReason: string;
 }
+
+/** These switches have no effect until a WhatsApp provider is connected. */
+const WHATSAPP_KEYS: SubsystemKey[] = ["whatsappBot", "whatsappOutbound", "messagingAutomations"];
+const notConnected = (key: SubsystemKey) => !WHATSAPP_SENDING_ENABLED && WHATSAPP_KEYS.includes(key);
 
 const SUBSYSTEMS_META: SubsystemMeta[] = [
   {
@@ -65,7 +70,7 @@ const SUBSYSTEMS_META: SubsystemMeta[] = [
     key: "whatsappBot",
     name: "Inbound AI WhatsApp Assistant",
     category: "Conversational AI",
-    description: "Controls the automated 24/7 WhatsApp AI agent, knowledge queries, and inbound message responses.",
+    description: "Controls the automated WhatsApp AI agent, knowledge queries, and inbound message responses.",
     icon: Bot,
     defaultPauseReason: "Inbound AI agent temporarily sleeping during live event check-in peak to prioritize pass delivery.",
   },
@@ -129,7 +134,8 @@ export function SubsystemsKillSwitchControl({ initialConfig }: SubsystemsKillSwi
     }
   }
 
-  const allActive = Object.values(config).every((s) => !s.paused);
+  const running = SUBSYSTEMS_META.filter((m) => !config[m.key].paused && !notConnected(m.key)).length;
+  const allActive = running === SUBSYSTEMS_META.length;
 
   return (
     <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-5 sm:p-7 shadow-xs space-y-6 w-full max-w-full overflow-hidden min-w-0">
@@ -162,12 +168,12 @@ export function SubsystemsKillSwitchControl({ initialConfig }: SubsystemsKillSwi
                 allActive ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
               }`}
             />
-            <span>{allActive ? "All 4 Subsystems Operational" : "Selective Maintenance Active"}</span>
+            <span>{running} of {SUBSYSTEMS_META.length} switched on</span>
           </span>
         </div>
       </div>
 
-      {/* Grid of 4 Subsystems */}
+      {/* Subsystems */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {SUBSYSTEMS_META.map((meta) => {
           const status = config[meta.key];
@@ -208,12 +214,16 @@ export function SubsystemsKillSwitchControl({ initialConfig }: SubsystemsKillSwi
 
                   <span
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
-                      isPaused
+                      notConnected(meta.key)
+                        ? "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700"
+                        : isPaused
                         ? "bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700"
                         : "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800"
                     }`}
                   >
-                    {isPaused ? (
+                    {notConnected(meta.key) ? (
+                      <span>NOT CONNECTED</span>
+                    ) : isPaused ? (
                       <>
                         <AlertTriangle className="size-3 text-amber-600 dark:text-amber-400" />
                         <span>PAUSED</span>
@@ -247,7 +257,9 @@ export function SubsystemsKillSwitchControl({ initialConfig }: SubsystemsKillSwi
               {/* Action Buttons */}
               <div className="pt-3 border-t border-zinc-200/60 dark:border-zinc-800/80 flex items-center justify-between gap-3">
                 <span className="text-[10px] text-zinc-400 truncate">
-                  Updated: {new Date(status.updatedAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })} IST
+                  {status.updatedBy
+                    ? `Changed ${new Date(status.updatedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} IST`
+                    : "Never changed"}
                 </span>
 
                 <div className="flex items-center gap-2">

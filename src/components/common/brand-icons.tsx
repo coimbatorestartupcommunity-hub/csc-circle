@@ -67,7 +67,7 @@ export function CircularSocialIcon({
     },
     ai_agent: {
       src: "/brand/social/whatsapp-agent-circle.png",
-      alt: "24/7 WhatsApp Community Assistant",
+      alt: "CSC Circle on WhatsApp",
       bgColor: "bg-emerald-600",
       fallback: <WhatsappIcon className="size-5 text-white" />,
     },

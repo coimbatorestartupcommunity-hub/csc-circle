@@ -101,35 +101,30 @@ export default async function MaintenancePage({
       sub: "Founder announcements & event alerts",
       href: "https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB",
       icon: "/brand/social/whatsapp-circle.png",
-      status: "Active",
     },
     {
-      name: "24/7 AI WhatsApp Concierge",
-      sub: "Instant answers for community & event passes",
+      name: "CSC Circle on WhatsApp",
+      sub: "+1 555-823-1801",
       href: "https://wa.me/15558231801?text=Hi",
       icon: "/brand/social/whatsapp-agent-circle.png",
-      status: "Online",
     },
     {
       name: "Official LinkedIn Network",
       sub: "Startup ecosystem spotlights & updates",
       href: "https://www.linkedin.com/in/csc-coimbatore-startup-community-b27b0b44b?utm_source=share_via&utm_content=profile&utm_medium=member_android",
       icon: "/brand/social/linkedin-circle.png",
-      status: "Connected",
     },
     {
       name: "Official Instagram Stories",
       sub: "Community reels & meetup highlights",
       href: "https://www.instagram.com/coimbatorestartupcommunity/",
       icon: "/brand/social/instagram-circle.png",
-      status: "Updated",
     },
     {
       name: "Priority Support Desk",
       sub: maintenanceData.contactEmail,
       href: `mailto:${maintenanceData.contactEmail}`,
       icon: "/brand/social/email-circle.png",
-      status: "24/7 Monitored",
     },
   ];
 
@@ -271,11 +266,11 @@ export default async function MaintenancePage({
                 </span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
                   <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  100% Operational
+                  Open
                 </span>
               </div>
               <p className="text-[10px] sm:text-[11px] text-slate-400 mt-1.5 leading-tight">
-                Our social network, WhatsApp AI assistant, and help desk remain live during this upgrade.
+                You can still reach us on these channels during this upgrade.
               </p>
             </div>
 
@@ -320,7 +315,7 @@ export default async function MaintenancePage({
                 256-Bit SSL Protection
               </span>
               <span className="font-mono text-[10px] text-emerald-400 font-semibold">
-                SLA: 99.98%
+                CSC Circle
               </span>
             </div>
           </div>

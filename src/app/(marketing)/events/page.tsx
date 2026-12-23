@@ -60,6 +60,7 @@ const entrySteps = [
 
 export default async function EventsPage() {
   const events = await getPublicEvents();
+  const hasUpcoming = events.some((event) => event.registrationState !== "completed");
 
   return (
     <>
@@ -78,7 +79,7 @@ export default async function EventsPage() {
               <p className="text-sm font-semibold uppercase tracking-[0.16em] text-brand-accent">
                 Meet, learn, and build together
               </p>
-              <h2 className="mt-1 text-2xl font-semibold text-brand-ink sm:text-3xl">Upcoming Events</h2>
+              <h2 className="mt-1 text-2xl font-semibold text-brand-ink sm:text-3xl">{hasUpcoming || events.length === 0 ? "Upcoming Events" : "Past Events"}</h2>
             </div>
             <EventsClient events={events} />
           </div>

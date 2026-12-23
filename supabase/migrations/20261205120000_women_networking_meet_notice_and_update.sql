@@ -10,7 +10,8 @@ select e.id,
   E'Join women founders, builders and ecosystem leaders for an evening of real conversations and new connections, hosted by CSC with Rotaract Club of Coimbatore Texcity and She Builds Coimbatore.\n\nSaturday, 19 December 2026 · 4:00 PM to 7:00 PM IST · Living Room, Coimbatore. Ticket ₹799, food included.',
   'Book Your Ticket',
   'published',
-  now(),
+  -- least(): rebuilding the database after the event must not break the visibility window check.
+  least(now(), e.ends_at - interval '1 day'),
   e.ends_at,
   100,
   now()

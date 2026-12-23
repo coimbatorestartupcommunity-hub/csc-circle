@@ -177,7 +177,7 @@ export function MaintenanceAuditAndCacheOps({ initialLogs }: MaintenanceAuditAnd
                 Flush Rate Limits &amp; Unblock IPs
               </span>
               <p className="text-[11px] text-zinc-500 leading-relaxed">
-                Clears active Redis sliding-window blocks, immediately resetting rate limits for admin testing or false-positive attendee blocks.
+                Clears the stored rate limit counters so people who were blocked by mistake can try again.
               </p>
             </div>
             <Button

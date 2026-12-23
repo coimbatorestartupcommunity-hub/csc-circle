@@ -22,7 +22,7 @@ import type { ServiceHealthMetric } from "@/app/api/admin/maintenance/health/rou
 
 export function InfrastructureHealthMonitor() {
   const [metrics, setMetrics] = React.useState<ServiceHealthMetric[]>([]);
-  const [overallHealth, setOverallHealth] = React.useState<"healthy" | "degraded">("healthy");
+  const [overallHealth, setOverallHealth] = React.useState<"healthy" | "degraded">("degraded");
   const [loading, setLoading] = React.useState(true);
   const [lastCheck, setLastCheck] = React.useState<string>("");
   const [autoRefresh, setAutoRefresh] = React.useState(true);
@@ -34,7 +34,7 @@ export function InfrastructureHealthMonitor() {
       if (!res.ok) throw new Error("Health check endpoint responded with error");
       const data = await res.json();
       setMetrics(data.metrics || []);
-      setOverallHealth(data.overallHealth || "healthy");
+      setOverallHealth(data.overallHealth || "degraded");
       setLastCheck(new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit" }));
       if (isManual) {
         toast.success("Infrastructure health audit completed.");
@@ -131,8 +131,8 @@ export function InfrastructureHealthMonitor() {
           <div>
             <span className="text-xs font-bold block">
               {overallHealth === "healthy"
-                ? "All Core Subsystems Operational & Protected"
-                : "Operational Warnings Detected on Monitored Services"}
+                ? "All connected services are working"
+                : metrics.length > 0 ? "One or more services need attention" : "Checking services"}
             </span>
             <span className="text-[11px] opacity-80">
               {metrics.length > 0 ? `${metrics.length} services audited` : "Auditing dependencies..."} · Last live ping at {lastCheck || "just now"} IST
@@ -141,7 +141,7 @@ export function InfrastructureHealthMonitor() {
         </div>
 
         <span className="text-[11px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white dark:bg-zinc-900 border border-current shrink-0">
-          {overallHealth === "healthy" ? "HEALTHY" : "ATTENTION"}
+          {overallHealth === "healthy" ? "HEALTHY" : metrics.length > 0 ? "ATTENTION" : "CHECKING"}
         </span>
       </div>
 
@@ -185,7 +185,7 @@ export function InfrastructureHealthMonitor() {
                     ) : isPaused ? (
                       <>
                         <Clock className="size-2.5" />
-                        <span>PROTECTED</span>
+                        <span>OFF</span>
                       </>
                     ) : (
                       <>

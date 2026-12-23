@@ -62,7 +62,6 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
             "• 🎫 Instant WhatsApp Event Passes & RSVPs",
             "• 🪪 Coimbatore Startup Community Membership ID Card",
             "• ⚡ Priority Community Networking & Founder Hub Alerts",
-            "• 🤖 24/7 Multi-Lingual WhatsApp Concierge (+1 555-823-1801)",
             "",
             `👉 *View your verified profile & ID card:*`,
             `${BASE_URL}/profile`,
@@ -117,7 +116,6 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
             checklistItems: [
               "Instant WhatsApp Event RSVPs & QR Pass delivery",
               "Coimbatore Startup Community Membership ID Card unlocked",
-              "24/7 Multi-Lingual WhatsApp Concierge access (+1 555-823-1801)",
               "Priority entry to CSC Founder Mixers & Ecosystem cohorts",
             ],
             buttonText: "View Verified Profile & ID Card",
@@ -133,7 +131,6 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
             "Unlocked Features:",
             "1. Instant WhatsApp Event Passes & RSVPs",
             "2. Coimbatore Startup Community Membership ID Card",
-            "3. 24/7 Multi-Lingual WhatsApp Concierge (+1 555-823-1801)",
             "",
             `View Profile: ${BASE_URL}/profile`,
             "",

@@ -706,7 +706,7 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
           clauses: [
             `3.1 Service Level Commitment: ${slaNote} LIT shall employ automated health probes, error tracking, and performance monitors to deliver an enterprise-grade experience for founders and ecosystem partners.`,
             `3.2 Scheduled Maintenance & Emergency Authority: Routine scheduled maintenance shall occur during off-peak hours with advance notice to CSC leadership. In the event of an active cyber threat, DDoS attack, critical vulnerability, or cloud provider degradation, LIT reserves the unilateral right to enable emergency maintenance mode to protect data integrity and server infrastructure.`,
-            `3.3 Third-Party Cloud Sub-Processors: CSC expressly acknowledges that platform delivery relies upon trusted enterprise infrastructure providers, including Vercel, Supabase AWS, Upstash Redis, and Google Workspace/MSG91. LIT shall exercise professional care in vendor selection but shall not be held liable for upstream carrier outages, global DNS disruptions, or force majeure cloud incidents.`,
+            `3.3 Third-Party Cloud Sub-Processors: CSC expressly acknowledges that platform delivery relies upon trusted enterprise infrastructure providers, including Vercel, Supabase AWS, Upstash Redis, and Google Workspace. LIT shall exercise professional care in vendor selection but shall not be held liable for upstream carrier outages, global DNS disruptions, or force majeure cloud incidents.`,
           ],
         },
         {

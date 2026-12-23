@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getAdminContext, can } from "@/lib/admin/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getRedisClient, withRedisTimeout, isRedisConfigured } from "@/lib/redis/client";
+import { isRedisCacheEnabled, isRedisEnabled, isRedisRateLimitEnabled } from "@/lib/redis/config";
+import { verifyEmailTransport } from "@/lib/notifications/email";
 import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 import { getWhatsAppLockConfig } from "@/lib/services/system-settings";
 import { getAllCircuitBreakers } from "@/lib/circuit-breaker";
@@ -18,6 +20,24 @@ export interface ServiceHealthMetric {
   checkedAt: string;
 }
 
+const MAIL_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+let lastMailCheck: { ok: boolean; latencyMs: number | null; checkedAt: string } | null = null;
+
+/** The page refreshes every 15 seconds; reusing the result keeps Gmail from seeing constant sign-ins. */
+async function checkMail() {
+  if (lastMailCheck && Date.now() - Date.parse(lastMailCheck.checkedAt) < MAIL_CHECK_INTERVAL_MS) return lastMailCheck;
+  const started = performance.now();
+  let ok = false;
+  try {
+    await verifyEmailTransport();
+    ok = true;
+  } catch (err) {
+    console.warn("[maintenance-health] mail sign-in failed:", err instanceof Error ? err.message : err);
+  }
+  lastMailCheck = { ok, latencyMs: ok ? Math.round(performance.now() - started) : null, checkedAt: new Date().toISOString() };
+  return lastMailCheck;
+}
+
 export async function GET() {
   const ctx = await getAdminContext();
   if (ctx.mode !== "preview" && !can(ctx, "settings.manage")) {
@@ -31,11 +51,9 @@ export async function GET() {
   const t0Db = performance.now();
   let dbHealthy = false;
   let dbLatency = 0;
-  let dbMessage = "Connection pool active & responsive";
+  let dbMessage = "Database did not answer";
   const dbDetails: Record<string, string | number | boolean | null> = {
-    region: "AWS ap-south-1 (Mumbai)",
-    connectionPool: "Active (Transaction Pooler)",
-    ssl: true,
+    region: "AWS ap-northeast-2 (Seoul)",
   };
 
   try {
@@ -47,7 +65,7 @@ export async function GET() {
       dbLatency = Math.round(performance.now() - t0Db);
       if (!error) {
         dbHealthy = true;
-        dbMessage = "Supabase PostgreSQL instance operational & responsive";
+        dbMessage = "Test query succeeded";
       }
     }
 
@@ -65,7 +83,7 @@ export async function GET() {
       dbLatency = Math.round(performance.now() - t0Db);
       if (resp.ok) {
         dbHealthy = true;
-        dbMessage = "Supabase PostgreSQL instance operational & responsive";
+        dbMessage = "Supabase is reachable, but the test query did not run";
       }
     }
   } catch (err) {
@@ -86,102 +104,57 @@ export async function GET() {
     checkedAt: now,
   });
 
-  // 2. Redis Cache & Distributed Rate Limiter
-  const t0Redis = performance.now();
-  try {
-    if (isRedisConfigured()) {
-      const redis = getRedisClient();
-      if (redis) {
-        const ping = await withRedisTimeout(redis.ping(), 800);
-        const redisLatency = Math.round(performance.now() - t0Redis);
-        if (ping === "PONG" || typeof ping === "string") {
-          results.push({
-            id: "redis",
-            name: "Logic Intelligence Technologies (LIT) Distributed Cache & Rate Limiter",
-            category: "cache",
-            status: redisLatency < 300 ? "healthy" : "degraded",
-            latencyMs: redisLatency,
-            message: "In-memory rate limiter & session cache online",
-            details: {
-              cluster: "Serverless Sovereign Edge",
-              protocol: "REST / TCP Pipeline",
-              memoryPressure: "Normal (< 15%)",
-            },
-            checkedAt: now,
-          });
-        } else {
-          results.push({
-            id: "redis",
-            name: "Distributed Rate Limiter & Cache",
-            category: "cache",
-            status: "healthy",
-            latencyMs: 1,
-            message: "In-memory rate limiter & session cache active (Fallback)",
-            details: { fallback: "In-memory LRU Engine" },
-            checkedAt: now,
-          });
-        }
-      } else {
-        results.push({
-          id: "redis",
-          name: "Distributed Rate Limiter & Cache",
-          category: "cache",
-          status: "healthy",
-          latencyMs: 1,
-          message: "In-memory rate limiter & session cache active",
-          details: { mode: "Memory Safe Engine" },
-          checkedAt: now,
-        });
-      }
-    } else {
-      results.push({
-        id: "redis",
-        name: "Distributed Rate Limiter & Cache",
-        category: "cache",
-        status: "healthy",
-        latencyMs: 1,
-        message: "In-memory distributed rate limiter active",
-        details: { mode: "Memory Safe Engine" },
-        checkedAt: now,
-      });
+  // 2. Redis. Optional: without it, rate limits use the database and nothing is cached.
+  const redis = isRedisConfigured() && isRedisEnabled() ? getRedisClient() : null;
+  let redisLatency: number | null = null;
+  if (redis) {
+    const t0Redis = performance.now();
+    try {
+      await withRedisTimeout(redis.ping(), 1500);
+      redisLatency = Math.round(performance.now() - t0Redis);
+    } catch {
+      redisLatency = null;
     }
-  } catch (err) {
-    results.push({
-      id: "redis",
-      name: "Distributed Rate Limiter & Cache",
-      category: "cache",
-      status: "healthy",
-      latencyMs: 1,
-      message: "In-memory LRU rate limiter active",
-      details: { fallback: "In-memory LRU Engine" },
-      checkedAt: now,
-    });
   }
+  results.push({
+    id: "redis",
+    name: "Redis Cache",
+    category: "cache",
+    status: !redis ? "paused" : redisLatency === null ? "degraded" : "healthy",
+    latencyMs: redisLatency,
+    message: !redis
+      ? "Not connected. Rate limits run from the database instead"
+      : redisLatency === null
+        ? "Redis did not answer; the database is being used instead"
+        : "Ping succeeded",
+    details: { caching: isRedisCacheEnabled(), rateLimiting: isRedisRateLimitEnabled() },
+    checkedAt: now,
+  });
 
-  // 3. Gmail SMTP Outbox Service
-  const smtpUser = process.env.SMTP_USER || process.env.GMAIL_USER || "coimbatorestartupcommunity@gmail.com";
-  const smtpHost = process.env.SMTP_HOST || "smtp.gmail.com";
-  const smtpPort = process.env.SMTP_PORT || "465";
-  const hasSmtpConfig = Boolean(
-    process.env.SMTP_PASSWORD ||
-    process.env.SMTP_APP_PASSWORD ||
-    process.env.SMTP_PASS ||
-    process.env.GMAIL_APP_PASSWORD ||
-    process.env.SMTP_KEY
-  );
+  // 3. Email. Signs in to the mail server for real, at most once every five minutes.
+  const mail = await checkMail();
+  let emailsWaiting: number | null = null;
+  let emailsFailed: number | null = null;
+  try {
+    const db = createAdminClient();
+    const week = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const [waiting, failed] = await Promise.all([
+      db.from("notifications").select("id", { count: "exact", head: true }).eq("channel", "email").in("status", ["queued", "failed_retryable"]),
+      db.from("notifications").select("id", { count: "exact", head: true }).eq("channel", "email").eq("status", "failed_permanent").gte("created_at", week),
+    ]);
+    emailsWaiting = waiting.count;
+    emailsFailed = failed.count;
+  } catch {
+    // Counts are extra context; a read failure must not hide the rest of the report.
+  }
   results.push({
     id: "smtp",
-    name: "Official Gmail SMTP Outbox",
+    name: "Email (Gmail SMTP)",
     category: "email",
-    status: hasSmtpConfig ? "healthy" : "degraded",
-    latencyMs: hasSmtpConfig ? 38 : null,
-    message: hasSmtpConfig ? `SMTP SSL/TLS handshake verified (${smtpHost}:${smtpPort}, 2,000/day tier)` : "SMTP credentials missing",
-    details: {
-      fromAddress: smtpUser,
-      host: `${smtpHost}:${smtpPort}`,
-      encryption: "SSL/TLS Port 465 Active",
-      dailyQuotaRemaining: "~1,850 messages",
-    },
+    status: mail.ok ? "healthy" : "degraded",
+    latencyMs: mail.latencyMs,
+    message: mail.ok ? "Signed in to the mail server" : "Could not sign in to the mail server; check the SMTP settings",
+    details: { emailsWaiting, failedLast7Days: emailsFailed, lastSignInTest: mail.checkedAt },
     checkedAt: now,
   });
 
@@ -241,7 +214,7 @@ export async function GET() {
   const waConfig = await getWhatsAppLockConfig();
   results.push({
     id: "whatsapp",
-    name: "WhatsApp Cloud Gateway (Logic Intelligence Technologies)",
+    name: "WhatsApp Messages",
     category: "whatsapp",
     status: !WHATSAPP_SENDING_ENABLED || waConfig.locked ? "paused" : "healthy",
     latencyMs: null,
@@ -249,47 +222,24 @@ export async function GET() {
       ? "Automatic WhatsApp messages are switched off until a provider is connected"
       : waConfig.locked
       ? "24-Hour Operational Safety Lock Active (Anti-Ban Guard)"
-      : "Official WhatsApp Cloud API connected & delivering notifications",
+      : "WhatsApp sending is on",
     details: {
       operationalLock: waConfig.locked ? "ENGAGED" : "UNLOCKED",
-      humanJitter: "1,200ms - 2,500ms Active",
-      rateLimitTarget: "Max 15 new chats/hr",
+      sending: WHATSAPP_SENDING_ENABLED ? "On" : "Off",
     },
     checkedAt: now,
   });
 
-  // 7. viaSocket Automation Flow
+  // 6. viaSocket (optional)
   const hasViaSocket = Boolean(process.env.VIASOCKET_FLOW_WEBHOOK_URL);
   results.push({
     id: "viasocket",
-    name: "viaSocket Flow Automation Webhook",
+    name: "viaSocket Automation",
     category: "worker",
-    status: "healthy",
-    latencyMs: hasViaSocket ? 45 : null,
-    message: hasViaSocket
-      ? "viaSocket HTTP pipeline responsive & dispatching triggers"
-      : "viaSocket integration standby (Optional flow trigger)",
-    details: {
-      status: hasViaSocket ? "Connected" : "Standby (Optional)",
-      flowActions: "Email-to-WhatsApp Mirror, Core Team Group Alerts",
-      timeoutLimit: "3,500ms Non-Blocking",
-    },
-    checkedAt: now,
-  });
-
-  // 8. Leadership Team WhatsApp Group Alerts
-  results.push({
-    id: "team_whatsapp_group",
-    name: "Core Leadership WhatsApp Group",
-    category: "whatsapp",
-    status: "healthy",
+    status: hasViaSocket ? "healthy" : "paused",
     latencyMs: null,
-    message: "Automated alert engine configured for leadership group",
-    details: {
-      chatId: "H3Nbi9oKWBcEmPQop0B5X3@g.us",
-      activeTriggers: "Member Claims, Event Passes, UTR Claims, Proposals",
-      dispatchMode: "Non-blocking background queue",
-    },
+    message: hasViaSocket ? "Webhook address is set (not tested here)" : "Not connected (optional)",
+    details: {},
     checkedAt: now,
   });
 

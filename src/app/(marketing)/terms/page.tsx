@@ -51,7 +51,7 @@ export default function TermsPage() {
               CSC Circle is designed for startup founders, co-founders, technical builders, investors, mentors, and ecosystem
               enablers. You agree to provide true, verifiable details during profile registration. You are solely responsible for
               maintaining the security of your authentication sessions. You must notify CSC immediately at{" "}
-              <a href="mailto:coimbatorestartupcommunity@gmail.com" className="text-brand-accent underline">
+              <a href="mailto:coimbatorestartupcommunity@gmail.com" className="break-words text-brand-accent underline">
                 coimbatorestartupcommunity@gmail.com
               </a>{" "}
               if you suspect unauthorized access.
@@ -172,15 +172,15 @@ export default function TermsPage() {
             <strong className="block text-brand-ink text-sm">Questions Regarding Legal Terms?</strong>
             <p className="mt-1 leading-relaxed">
               Reach our legal and administrative compliance desk at{" "}
-              <a href="mailto:coimbatorestartupcommunity@gmail.com" className="font-semibold text-brand-accent underline">
+              <a href="mailto:coimbatorestartupcommunity@gmail.com" className="break-words font-semibold text-brand-accent underline">
                 coimbatorestartupcommunity@gmail.com
               </a>{" "}
               or{" "}
-              <a href="mailto:coimbatorestartup.president@gmail.com" className="font-semibold text-brand-accent underline">
+              <a href="mailto:coimbatorestartup.president@gmail.com" className="break-words font-semibold text-brand-accent underline">
                 coimbatorestartup.president@gmail.com
               </a>
               . For personal data handling questions, review our{" "}
-              <Link href="/privacy" className="font-semibold text-brand-accent underline">Privacy Policy</Link>.
+              <Link href="/privacy" className="break-words font-semibold text-brand-accent underline">Privacy Policy</Link>.
             </p>
           </div>
         </Container>

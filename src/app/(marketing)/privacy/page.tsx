@@ -200,13 +200,13 @@ export default function PrivacyPage() {
               <p><strong>Jurisdiction:</strong> Coimbatore, Tamil Nadu 641001, India</p>
               <p>
                 <strong>Compliance Email:</strong>{" "}
-                <a href="mailto:coimbatorestartupcommunity@gmail.com" className="text-brand-accent underline">
+                <a href="mailto:coimbatorestartupcommunity@gmail.com" className="break-words text-brand-accent underline">
                   coimbatorestartupcommunity@gmail.com
                 </a>
               </p>
               <p>
                 <strong>Technical Partner Desk:</strong>{" "}
-                <a href="mailto:hello@logicintelligencetechnologies.in" className="text-brand-accent underline">
+                <a href="mailto:hello@logicintelligencetechnologies.in" className="break-words text-brand-accent underline">
                   hello@logicintelligencetechnologies.in
                 </a>
               </p>
@@ -218,7 +218,7 @@ export default function PrivacyPage() {
 
           <div className="border-t border-brand-border pt-4 text-xs text-brand-muted">
             For technical infrastructure security and cryptographic protection details, visit our{" "}
-            <Link href="/security" className="font-semibold text-brand-accent underline">Security Practices</Link> page.
+            <Link href="/security" className="break-words font-semibold text-brand-accent underline">Security Practices</Link> page.
           </div>
         </Container>
       </section>

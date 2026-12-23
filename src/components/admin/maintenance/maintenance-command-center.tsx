@@ -133,7 +133,7 @@ export function MaintenanceCommandCenter({
                   aria-hidden="true"
                 />
 
-                <span className="text-xs sm:text-sm font-semibold tracking-tight truncate">
+                <span className="text-xs sm:text-sm font-semibold tracking-tight text-center leading-tight">
                   {tab.label}
                 </span>
 

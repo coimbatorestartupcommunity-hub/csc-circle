@@ -150,7 +150,7 @@ export function PhoneVerificationModal({
         </div>
 
         <p className="text-xs text-slate-600 leading-relaxed mb-4">
-          Please verify your mobile number to activate <strong>instant event entry passes</strong>, <strong>Digital ID Card generation</strong>, and <strong>24/7 WhatsApp concierge assistance</strong>.
+          Please verify your mobile number to activate <strong>instant event entry passes</strong> and <strong>Digital ID Card generation</strong>.
         </p>
 
         {error && (

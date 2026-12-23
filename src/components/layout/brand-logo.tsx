@@ -57,7 +57,7 @@ export function BrandLogo({
     <Link
       href={href}
       aria-label={`${siteConfig.name} — home`}
-      className="inline-flex rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="inline-flex shrink-0 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       {content}
     </Link>

@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+// The featured event ended on 19 Dec 2026; these tests describe the days before it.
+vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-10T06:00:00Z") });
 
 vi.mock("server-only", () => ({}));
 

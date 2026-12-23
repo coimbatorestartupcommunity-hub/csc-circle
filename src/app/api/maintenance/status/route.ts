@@ -29,8 +29,9 @@ export async function GET() {
     return NextResponse.json(
       {
         maintenance: isMaintenance,
-        config: isMaintenance ? config : null,
-        subsystems,
+        config: isMaintenance ? { ...config, updatedBy: undefined } : null,
+        // Public endpoint: leave out which admin made the change.
+        subsystems: Object.fromEntries(Object.entries(subsystems).map(([key, value]) => [key, { ...value, updatedBy: undefined }])),
         upcomingDowntime: isNoticeWindow
           ? {
               startEpochMs: scheduled.startEpochMs,

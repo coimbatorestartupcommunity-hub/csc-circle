@@ -21,7 +21,7 @@ import { siteConfig } from "@/lib/content/site";
 export const metadata: Metadata = {
   title: "Help & FAQ — Coimbatore Startup Community",
   description:
-    "Comprehensive answers covering official WhatsApp circles, 24/7 hotline powered by Logic Intelligence Technologies (LIT), digital membership IDs, Apple/Google Wallet cards, event check-in, legal agreements, and platform security.",
+    "Comprehensive answers covering official WhatsApp circles, digital membership IDs, Apple/Google Wallet cards, event check-in, legal agreements, and platform security.",
   alternates: { canonical: "/help" },
 };
 
@@ -38,17 +38,15 @@ interface FAQCategory {
 
 const faq: FAQCategory[] = [
   {
-    category: "WhatsApp AI Concierge (LIT) & 5 Community Circles",
-    description: "24/7 AI hotline (+1 555-823-1801), enterprise cloud routing powered by Logic Intelligence Technologies (LIT), and the 5 official community circles.",
+    category: "WhatsApp & 5 Community Circles",
+    description: "The official CSC Circle number (+1 555-823-1801) and the 5 official community circles.",
     items: [
       {
-        q: "What is the official 24/7 WhatsApp Hotline (+1 555-823-1801)?",
+        q: "What is the official CSC Circle WhatsApp number?",
         a: (
           <>
-            CSC Circle operates an enterprise AI hotline on{" "}
-            <strong>+1 555-823-1801</strong> powered by Logic Intelligence Technologies (LIT) cloud infrastructure. It provides instant 24/7 support
-            for verifying digital membership status, retrieving active event pass QR codes, finding virtual Google Meet
-            links, and answering questions in both English and Tamil. You can message anytime at{" "}
+            The official number is <strong>+1 555-823-1801</strong>. Automatic replies are not switched on yet, so for a
+            quicker answer please email us or use the contact form. WhatsApp link:{" "}
             <a
               href={siteConfig.social.whatsappAgent}
               target="_blank"
@@ -299,7 +297,7 @@ export default function HelpPage() {
       <PageHero
         eyebrow="Knowledge Base & FAQ"
         title="Help & FAQ"
-        description="Comprehensive answers covering official WhatsApp circles, 24/7 hotline powered by Logic Intelligence Technologies (LIT), digital membership IDs, Apple/Google Wallet cards, event check-in, legal agreements, and platform security."
+        description="Comprehensive answers covering official WhatsApp circles, digital membership IDs, Apple/Google Wallet cards, event check-in, legal agreements, and platform security."
       />
       <section className="py-14 sm:py-16">
         <Container className="mx-auto flex max-w-4xl flex-col gap-12">
@@ -311,10 +309,10 @@ export default function HelpPage() {
               </span>
               <div>
                 <h3 className="text-sm sm:text-base font-bold text-brand-ink">
-                  Need Immediate Help? Message Our 24/7 Hotline
+                  Official CSC Circle WhatsApp Number
                 </h3>
                 <p className="text-xs text-brand-secondary">
-                  Instant automated support on WhatsApp at {siteConfig.social.whatsappAgentPhone} powered by Logic Intelligence Technologies (LIT).
+                  {siteConfig.social.whatsappAgentPhone}. For a quicker answer, email us or use the contact form.
                 </p>
               </div>
             </div>

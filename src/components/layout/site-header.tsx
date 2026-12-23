@@ -11,9 +11,13 @@ import { AccountAvatar } from "@/components/layout/account-avatar";
 import { MemberNotificationMenu } from "@/components/member/member-notification-menu";
 import { primaryNav, routes } from "@/lib/content/site";
 
+const subscribeNever = () => () => {};
+
 /** Sticky, responsive site header with primary nav + Join / Login CTAs. */
 export function SiteHeader() {
   const pathname = usePathname();
+  // The prerendered home page does not know its own path, so the active link is marked only once the browser takes over.
+  const hydrated = React.useSyncExternalStore(subscribeNever, () => true, () => false);
   const authenticationFlow = ["/login", "/signup", "/forgot-password", "/reset-password", "/auth"]
     .some((path) => pathname === path || pathname.startsWith(`${path}/`));
   const [scrolled, setScrolled] = React.useState(false);
@@ -59,17 +63,18 @@ export function SiteHeader() {
       )}
     >
       <div className="mx-auto flex h-16 w-full items-center justify-between gap-2 px-3 sm:gap-3 sm:px-5 lg:h-18 lg:px-7 2xl:px-9">
-        <BrandLogo className="shrink-0" />
+        <BrandLogo className="shrink-0" taglineClassName="max-[359px]:hidden" />
 
         <nav
           className="hidden min-w-0 flex-1 items-center justify-center gap-0 2xl:flex"
           aria-label="Primary"
         >
           {primaryNav.map((item) => {
-            const active =
+            const active = hydrated && (
               item.href === "/"
                 ? pathname === "/"
-                : pathname.startsWith(item.href);
+                : pathname.startsWith(item.href)
+            );
             return (
               <Link
                 key={item.href}

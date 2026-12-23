@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import { getAdminContext, can } from "@/lib/admin/gate";
 import { getAuthUser } from "@/lib/supabase/server";
 import { clientIp } from "@/lib/rate-limit";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 import {
   getWhatsAppLockConfig,
   setWhatsAppLockConfig,
@@ -153,6 +155,10 @@ export async function POST(request: Request) {
     // Action 4: Scheduled Downtime Planner (Feature 3)
     if (action === "update_scheduled_downtime") {
       const { scheduled, startEpochMs, endEpochMs, showNotice24h, title, tamilTitle, message, tamilMessage } = body;
+      const validTime = (value: unknown) => typeof value === "number" && !Number.isNaN(new Date(value).getTime());
+      if (scheduled && (!validTime(startEpochMs) || !validTime(endEpochMs) || endEpochMs <= startEpochMs)) {
+        return NextResponse.json({ error: "Choose a start time and a later end time." }, { status: 400 });
+      }
       const updated = await setScheduledDowntimeConfig({
         scheduled: Boolean(scheduled),
         startEpochMs: typeof startEpochMs === "number" ? startEpochMs : null,
@@ -206,18 +212,25 @@ export async function POST(request: Request) {
 
     // Action 6: Flush Rate Limits (Feature 4)
     if (action === "flush_rate_limits") {
+      const { count, error } = await createAdminClient()
+        .from("distributed_rate_limits" as never)
+        .delete({ count: "exact" })
+        .neq("key", "");
+      if (error) throw new Error("Rate limits could not be cleared. Please try again.");
+      const cleared = count ?? 0;
+
       await recordMaintenanceAuditLog({
         action: "Flush Rate Limits",
-        subsystem: "Redis Rate Limiter",
+        subsystem: "Rate Limiter",
         adminName,
         adminEmail,
         ip,
-        details: "Flushed active IP rate limits and temporary safety blocks.",
+        details: `Cleared ${cleared} rate limit counter(s).`,
       });
 
       return NextResponse.json({
         ok: true,
-        message: "Active IP rate limits and temporary connection limits have been flushed.",
+        message: `Cleared ${cleared} rate limit counter(s).`,
       });
     }
 
@@ -250,6 +263,9 @@ export async function POST(request: Request) {
 
     // Action 8: Live Test Broadcast to Leadership Team WhatsApp Group
     if (action === "test_team_alert") {
+      if (!WHATSAPP_SENDING_ENABLED) {
+        return NextResponse.json({ error: "WhatsApp sending is switched off, so no test message was sent." }, { status: 503 });
+      }
       const { dispatchTeamWhatsAppAlert } = await import("@/lib/services/team-alerts");
       const alertRes = await dispatchTeamWhatsAppAlert({
         type: "test_broadcast",
@@ -258,7 +274,6 @@ export async function POST(request: Request) {
           "Dispatched By": adminName,
           "Admin Email": adminEmail,
           "Client IP": ip,
-          "Subsystems Status": "All Core Services Healthy & Monitoring Active",
           "Timestamp": new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
         },
         actionUrl: "https://csc.logicintelligencetechnologies.in/admin/maintenance",

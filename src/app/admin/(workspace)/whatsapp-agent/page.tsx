@@ -5,12 +5,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { LiveVerificationTool } from "@/components/admin/whatsapp/live-verification-tool";
 import { WhatsAppLockControl } from "@/components/admin/whatsapp/whatsapp-lock-control";
 import { WhatsAppOutboxActivities } from "@/components/admin/whatsapp-outbox-activities";
+import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 import { getWhatsAppLockConfig } from "@/lib/services/system-settings";
 import {
   Activity,
   Radio,
-  Server,
-  Database,
   Bot,
   BookOpen,
   ArrowRight,
@@ -21,7 +20,7 @@ import {
   Send,
 } from "lucide-react";
 
-export const metadata = { title: "WhatsApp Agent & 24/7 Live Operations" };
+export const metadata = { title: "WhatsApp Agent" };
 
 export default async function WhatsAppAgentDashboardPage() {
   const ctx = await requireAdminPagePermission("members.read");
@@ -65,69 +64,22 @@ export default async function WhatsAppAgentDashboardPage() {
   return (
     <div className="space-y-8 pb-12">
       <AdminPageHeader
-        title="WhatsApp Agent & 24/7 Live Operations"
-        description="Comprehensive real-time command center: Container session, 24/7 worker daemon, transactional outbox queue, inbound webhook intelligence, and live test dispatch."
+        title="WhatsApp Agent"
+        description="Message history, support requests and the knowledge base for the WhatsApp agent."
         isDemo={ctx.mode === "preview"}
       />
 
-      {/* 24/7 Infrastructure Status Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 shadow-sm flex items-center gap-3">
-          <div className="size-10 rounded-lg bg-emerald-50 dark:bg-emerald-950 flex items-center justify-center shrink-0">
-            <Radio className="size-5 text-emerald-600 dark:text-emerald-400" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
-              <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">WhatsApp Session</p>
-            </div>
-            <p className="text-[11px] font-mono text-zinc-500 truncate max-w-[170px] mt-0.5">
-              +1 555-823-1801
-            </p>
-            <span className="text-[10px] text-emerald-700 font-medium">Session: Connected</span>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 shadow-sm flex items-center gap-3">
-          <div className="size-10 rounded-lg bg-blue-50 dark:bg-blue-950 flex items-center justify-center shrink-0">
-            <Server className="size-5 text-blue-600 dark:text-blue-400" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="size-2 rounded-full bg-emerald-500" />
-              <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Logic Intelligence Technologies (LIT) Gateway</p>
-            </div>
-            <p className="text-[11px] font-mono text-zinc-500 mt-0.5">Cloud API (REST)</p>
-            <span className="text-[10px] text-zinc-500">24/7 High-Availability</span>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 shadow-sm flex items-center gap-3">
-          <div className="size-10 rounded-lg bg-purple-50 dark:bg-purple-950 flex items-center justify-center shrink-0">
-            <Database className="size-5 text-purple-600 dark:text-purple-400" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="size-2 rounded-full bg-emerald-500" />
-              <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Redis & BullMQ</p>
-            </div>
-            <p className="text-[11px] font-mono text-zinc-500 mt-0.5">Port 6379 (Active)</p>
-            <span className="text-[10px] text-zinc-500">Poll Interval: 3000ms</span>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 shadow-sm flex items-center gap-3">
-          <div className="size-10 rounded-lg bg-amber-50 dark:bg-amber-950 flex items-center justify-center shrink-0">
-            <Activity className="size-5 text-amber-600 dark:text-amber-400" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="size-2 rounded-full bg-emerald-500" />
-              <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Inbound Webhook</p>
-            </div>
-            <p className="text-[11px] font-mono text-zinc-500 mt-0.5">Port 3030 (Active)</p>
-            <span className="text-[10px] text-zinc-500">Live AI Routing</span>
-          </div>
+      <div className="flex items-start gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+        <Radio className={`mt-0.5 size-5 shrink-0 ${WHATSAPP_SENDING_ENABLED ? "text-emerald-600" : "text-zinc-400"}`} aria-hidden="true" />
+        <div>
+          <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            WhatsApp messages: {WHATSAPP_SENDING_ENABLED ? "On" : "Off"} · +1 555-823-1801
+          </p>
+          <p className="mt-0.5 text-xs text-zinc-500">
+            {WHATSAPP_SENDING_ENABLED
+              ? "Automatic messages and replies are being sent."
+              : "No provider is connected yet, so automatic messages and the AI agent do not send anything."}
+          </p>
         </div>
       </div>
 
@@ -198,7 +150,7 @@ export default async function WhatsAppAgentDashboardPage() {
             <div className="space-y-3">
               {supportTickets.length === 0 ? (
                 <p className="text-xs text-zinc-400 py-6 text-center">
-                  No active support tickets. AI agent resolving all queries autonomously.
+                  No open support requests.
                 </p>
               ) : (
                 supportTickets.map((t) => (

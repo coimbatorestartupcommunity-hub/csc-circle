@@ -150,7 +150,7 @@ export function renderCircularSocialIcons(base: string, support: string): string
       refIcon: `${base}/email-assets/reference/social-whatsapp.png`,
     },
     {
-      label: "24/7 AI WhatsApp Assistant",
+      label: "CSC Circle WhatsApp",
       href: "https://wa.me/15558231801?text=Hi",
       icon: `${base}/brand/social/whatsapp-agent-circle.png`,
       refIcon: `${base}/email-assets/reference/social-whatsapp.png`,

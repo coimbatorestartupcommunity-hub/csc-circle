@@ -193,20 +193,17 @@ export default async function MemberDashboard() {
         isEmailVerified={isEmailVerified}
       />
 
-      {/* 24/7 WhatsApp AI Assistant (Powered by Logic Intelligence Technologies) */}
+      {/* Official WhatsApp number */}
       <section className="mt-8 rounded-3xl bg-gradient-to-r from-emerald-50 via-teal-50/60 to-white p-5 sm:p-7 ring-1 ring-emerald-200/80 shadow-xs">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
           <div className="flex items-start gap-4">
             <CircularSocialIcon network="ai_agent" size={52} className="shadow-xs shrink-0" />
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-bold text-slate-900">24/7 WhatsApp Community AI Concierge</h3>
-                <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                  Online · Powered by Logic Intelligence Technologies (LIT)
-                </span>
+                <h3 className="text-base font-bold text-slate-900">CSC Circle on WhatsApp</h3>
               </div>
               <p className="mt-1 text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
-                Need immediate answers about your digital pass QR, membership status, or Google Meet links? Chat anytime with our AI Concierge on WhatsApp at <strong className="text-slate-900">{siteConfig.social.whatsappAgentPhone}</strong>.
+                Our official number is <strong className="text-slate-900">{siteConfig.social.whatsappAgentPhone}</strong>. Your passes, membership status and meeting links are all available in this profile.
               </p>
             </div>
           </div>
