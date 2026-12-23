@@ -14,7 +14,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { askLogic } from "@/lib/services/whatsapp-ai";
+import { askLogic, hasUnsupportedClaim } from "@/lib/services/whatsapp-ai";
 import { formatForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
 
 const fetchMock = vi.fn();
@@ -68,5 +68,28 @@ describe("assistant answers from the Logic API", () => {
     expect(out).toContain("• *Date*: Sunday");
     expect(out).toContain("Register: https://example.com/e");
     expect(out).not.toMatch(/\*\*|##|\]\(/);
+  });
+});
+
+describe("made-up prices and links", () => {
+  const source = "Fee ₹1,499. Links: https://csc.example/events | https://csc.example/privacy";
+  it("accepts what is in the instructions", () => {
+    expect(hasUnsupportedClaim("The fee is *₹1499*: https://csc.example/events.", source)).toBe(false);
+  });
+  it("rejects prices and links that are not", () => {
+    expect(hasUnsupportedClaim("From ₹25,000", source)).toBe(true);
+    expect(hasUnsupportedClaim("Only ₹149", source)).toBe(true);
+    expect(hasUnsupportedClaim("See https://csc.example/services/shop", source)).toBe(true);
+  });
+  it("sends partner service questions to the partner", async () => {
+    fetchMock.mockReset();
+    expect(await askLogic("919876543210", "Can LIT build a website for my shop? price?")).toContain("hello@logicintelligencetechnologies.in");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it("asks once more and then gives up", async () => {
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(reply("Websites start at ₹25,000."));
+    expect(await askLogic("919876543210", "website price?")).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

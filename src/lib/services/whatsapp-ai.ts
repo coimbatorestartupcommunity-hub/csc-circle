@@ -34,6 +34,10 @@ const FACTS = `FACTS
 - CSC Circle, set up in 2026, is a founder-first startup community for Coimbatore and Western Tamil Nadu. Motto: Connect • Build • Grow. For founders, builders, developers, students with ideas, investors and mentors.
 - Membership is free, usually approved within about 5 minutes: ${SITE_URL}/membership
 - Membership card (Coimbatore Startup Community Membership ID Card) and event passes: ${SITE_URL}/profile/id-card
+- To join: open the membership page, sign in with Google or email and fill in the form. No fee and no registered company needed.
+- Refunds for paid events: full refund to the original payment method if the booking is cancelled at least 48 hours before the start, by email with the payment reference. No refund after that or for not attending. If the organisers cancel and do not reschedule, everyone is refunded. Refunds take 5 to 7 business days.
+- Payments: made only on the event page through our secure online checkout (UPI, cards, netbanking, wallets), processed by Cashfree Payments.
+- Personal data: kept in a protected database in Seoul, South Korea. Phone numbers are private. Details and deletion requests: ${SITE_URL}/privacy
 - Links: events ${SITE_URL}/events | directory ${SITE_URL}/directory | opportunities ${SITE_URL}/opportunities | resources ${SITE_URL}/resources | collaborations ${SITE_URL}/collaborations | guidelines ${SITE_URL}/community-guidelines | WhatsApp group https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB
 - Leadership: Founder *K. N. Reyash* (Belvoria); Co-Founder *E. R. Sharan* (CECIL Groups); CEO *Mirra Mahendran* (PSG IAS); CTO *Vikash Saravanan* (Founder & CEO, Logic Intelligence Technologies); CCO *Swathi*; COO *Kishore C* (APARÈ Clothing); CBO *Jaibharath V* (Flickkora Agency).
 - Technology partner: Logic Intelligence Technologies, https://www.logicintelligencetechnologies.in
@@ -94,7 +98,8 @@ async function knowledgeNotes(question: string): Promise<string> {
 const REMINDER = `BEFORE YOU SEND, CHECK
 - Is the topic CSC Circle, its events, membership, startups or grants? If not, reply only with one line saying that you help with CSC Circle questions. Never write code, essays or homework.
 - Every fact, link and command comes from this text. The only commands are BOOK, PASS, EVENTS, LOGIN, SUPPORT, IDEA and MENU.
-- Never name a payment company; say "our secure online checkout". Never advertise Logic Intelligence Technologies or its services.
+- Say "our secure online checkout"; name Cashfree Payments only when asked which company processes payments.
+- Never describe or price the services of Logic Intelligence Technologies. For those, reply only: "For Logic Intelligence Technologies services, please write to hello@logicintelligencetechnologies.in."
 - A paid person without a pass: check the spam folder, send *PASS* here, and if it is still missing after 30 minutes email coimbatorestartupcommunity@gmail.com with the payment reference.
 - The answer is short and starts with the answer itself.`;
 
@@ -134,33 +139,62 @@ async function recentTurns(phone: string): Promise<Turn[]> {
   }
 }
 
+const plainAmount = (text: string) => text.replace(/[\s,]/g, "");
+
+/** True when the reply names a rupee amount or a link that is not in the text the model was given, so it was made up. */
+export function hasUnsupportedClaim(reply: string, source: string): boolean {
+  const known = plainAmount(source);
+  const amounts = reply.match(/(?:₹|\brs\.?|\binr)\s*[\d,]*\d/gi) ?? [];
+  if (amounts.some((a) => !new RegExp(`(?<!\\d)${plainAmount(a).replace(/\D/g, "")}(?!\\d)`).test(known))) return true;
+  const links = reply.match(/https?:\/\/[^\s)*_]+/gi) ?? [];
+  return links.some((l) => !source.includes(l.replace(/[.,;:!?]+$/, "").replace(/\/$/, "")));
+}
+
+type Attempt = { reply: string } | { retry: string } | null;
+
+async function requestAnswer(key: string, messages: Array<{ role: string; content: string }>, source: string): Promise<Attempt> {
+  const res = await fetch(LOGIC_API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    body: JSON.stringify({ model: LOGIC_MODEL, messages, max_tokens: 1_200, web_search: false }),
+    signal: AbortSignal.timeout(25_000),
+  });
+  if (!res.ok) {
+    console.warn(`[whatsapp-ai] Logic API answered with status ${res.status}`);
+    return null;
+  }
+  const data = (await res.json()) as { choices?: Array<{ message?: { content?: unknown } }> };
+  const reply = data.choices?.[0]?.message?.content;
+  if (!isAcceptableAgentReply(reply)) return { retry: "Write the answer again in English letters only, short and complete. Do not use Tamil script." };
+  if (hasUnsupportedClaim(reply, source)) return { retry: "Answer again using only the prices and links in your instructions. If the answer is not there, say so." };
+  return { reply: reply.trim() };
+}
+
+/** The model knows the partner company's own price list, so questions about its services get a fixed answer. */
+const PARTNER_SERVICES_REPLY = "This number is for *CSC Circle* questions. For Logic Intelligence Technologies services, please write to hello@logicintelligencetechnologies.in.";
+function asksAboutPartnerServices(question: string): boolean {
+  return /\b(?:LIT|Lit)\b|logic intelligence/i.test(question.replace(/\blit\b/g, "")) && /\b(price|pricing|cost|rate|charge|quote|website|app|software|build|develop|service|product|hire)/i.test(question);
+}
+
 /** Returns the answer, or null when Logic is unavailable, so the caller can use the built-in answers instead. */
 export async function askLogic(phone: string, question: string): Promise<string | null> {
   const key = process.env.LOGIC_API_KEY?.trim();
   if (!key) return null;
+  if (asksAboutPartnerServices(question)) return PARTNER_SERVICES_REPLY;
   const [instructions, history] = await Promise.all([buildInstructions(question), recentTurns(phone)]);
   // The webhook saves the question before it is answered, so it is normally the last saved turn as well.
   if (history.at(-1)?.role === "user" && history.at(-1)?.content === question.slice(0, 1_500)) history.pop();
   const asked = question.slice(0, 4_000) + (containsTamilScript(question) ? "\n\n(Reply in Tanglish: Tamil written with English letters only.)" : "");
+  const send = (note = "") =>
+    requestAnswer(
+      key,
+      [{ role: "system", content: instructions }, ...history.slice(-HISTORY_MESSAGES), { role: "user", content: note ? `${asked}\n\n(${note})` : asked }],
+      instructions,
+    );
   try {
-    const res = await fetch(LOGIC_API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({
-        model: LOGIC_MODEL,
-        messages: [{ role: "system", content: instructions }, ...history.slice(-HISTORY_MESSAGES), { role: "user", content: asked }],
-        max_tokens: 1_200,
-        web_search: false,
-      }),
-      signal: AbortSignal.timeout(40_000),
-    });
-    if (!res.ok) {
-      console.warn(`[whatsapp-ai] Logic API answered with status ${res.status}`);
-      return null;
-    }
-    const data = (await res.json()) as { choices?: Array<{ message?: { content?: unknown } }> };
-    const reply = data.choices?.[0]?.message?.content;
-    return isAcceptableAgentReply(reply) ? reply.trim() : null;
+    let attempt = await send();
+    if (attempt && "retry" in attempt) attempt = await send(attempt.retry);
+    return attempt && "reply" in attempt ? attempt.reply : null;
   } catch (error) {
     console.warn("[whatsapp-ai] Logic API could not be reached:", error instanceof Error ? error.name : "unknown error");
     return null;
