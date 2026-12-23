@@ -17,12 +17,12 @@ export type EventMessageInput = {
   isMember?: boolean;
 };
 
-/** p***@example.com: enough for the person to recognise their address, not enough to expose it. */
+/** p•••@example.com: enough for the person to recognise their address, not enough to expose it. */
 export function maskEmail(email: string | undefined): string {
   const value = (email || "").trim();
   const at = value.indexOf("@");
   if (at < 1) return "";
-  return `${value[0]}***${value.slice(at)}`;
+  return `${value[0]}•••${value.slice(at)}`;
 }
 
 function attendeeName(name: string | undefined): string {
@@ -56,6 +56,34 @@ export function buildRegistrationConfirmedMessage(i: EventMessageInput): string 
     "",
     CSC_WHATSAPP_FOOTER,
   ].filter((line, idx, all) => !(line === "" && all[idx - 1] === "")).join("\n").replace(/\n{3,}/g, "\n\n");
+}
+
+/** Sent after the event to people who checked in. */
+export function buildEventReviewMessage(i: Pick<EventMessageInput, "name" | "eventTitle">): string {
+  return [
+    "⭐ *How was the event?*",
+    "",
+    `Hello *${attendeeName(i.name)}*, thank you for attending *${i.eventTitle || "our event"}*.`,
+    "",
+    "Please share your *rating* and *feedback*. It helps us plan better events:",
+    `${SITE}/profile/reviews`,
+    "",
+    CSC_WHATSAPP_FOOTER,
+  ].join("\n");
+}
+
+/** Sent to attendees when the collaboration page about their event is published. */
+export function buildCollaborationPublishedMessage(i: { name?: string; title: string; slug: string }): string {
+  return [
+    "🤝 *Your event story is live*",
+    "",
+    `Hello *${attendeeName(i.name)}*, the page about *${i.title}* is now on the CSC Circle website.`,
+    "",
+    "See the *highlights*, *photos* and *partners* of the event you attended:",
+    `${SITE}/collaborations/${i.slug}`,
+    "",
+    CSC_WHATSAPP_FOOTER,
+  ].join("\n");
 }
 
 /** Sent ahead of the event. */

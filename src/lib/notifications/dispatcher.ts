@@ -10,9 +10,12 @@ import { buildEventPassQrPayload, PASS_QR_STYLE } from "@/lib/member/qr";
 import { formatEventRange } from "@/lib/format";
 import { chooseNotificationRecipient } from "@/lib/notifications/recipients";
 import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
-import { buildEventReminderMessage, buildRegistrationConfirmedMessage } from "@/lib/notifications/whatsapp-event-messages";
+import { buildEventReminderMessage, buildEventReviewMessage, buildRegistrationConfirmedMessage } from "@/lib/notifications/whatsapp-event-messages";
 import { buildPayerAttachments } from "@/lib/finance/payer-documents";
 import type { Database } from "@/lib/supabase/database.types";
+
+/** Emails that are also sent on WhatsApp. Login codes and collaboration pages have their own senders. */
+const WHATSAPP_TEMPLATES = new Set(["MembershipApproved", "EventConfirmed", "EventReminder", "EventReviewRequest"]);
 type Job = Database["public"]["Tables"]["notifications"]["Row"];
 type Service = NonNullable<ReturnType<typeof createSubmissionClient>>;
 async function isCurrent(sb: Service, job: Job) {
@@ -234,7 +237,7 @@ export async function dispatchNotifications(batch = 15) {
 
           // Universal WhatsApp Notification Dispatch:
           // Automatically dispatch a matching WhatsApp message to the member if phone is known.
-          // "Registration received" goes by email only: on WhatsApp people get just the confirmation with their pass.
+          // Only the important ones go to WhatsApp (see WHATSAPP_TEMPLATES). Everything else is sent by email only.
           let recipientPhone =
             (typeof payload.phone === "string" && payload.phone) ||
             (typeof payload.whatsapp === "string" && payload.whatsapp) ||
@@ -260,14 +263,13 @@ export async function dispatchNotifications(batch = 15) {
             }
           }
 
-          if (recipientPhone && recipientPhone.replace(/\D/g, "").length >= 10 && job.audience !== "admin" && job.template_key !== "EventRSVPReceived") {
+          if (recipientPhone && recipientPhone.replace(/\D/g, "").length >= 10 && job.audience !== "admin" && WHATSAPP_TEMPLATES.has(job.template_key)) {
             try {
               const { getSubsystemMaintenanceConfig } = await import("@/lib/services/system-settings");
               const subsystems = await getSubsystemMaintenanceConfig();
               if (subsystems.messagingAutomations?.paused) {
                 console.log("[dispatcher] WhatsApp mirror skipped: messagingAutomations subsystem is paused.");
               } else {
-                const cleanText = message.text.replace(/\r?\n\s*\r?\n/g, "\n\n").trim().slice(0, 900);
                 let whatsappMsg: string;
                 // Business-initiated messages to people who have not messaged us in the last 24 hours need an
                 // approved Meta template. The sender uses the template once Meta has approved it
@@ -311,7 +313,11 @@ export async function dispatchNotifications(batch = 15) {
                     ? [attendee, eventInput.eventTitle || "the event", eventInput.dateRange || "See your confirmation email", eventInput.venue || "See your confirmation email", eventInput.reference || "-"]
                     : [attendee, eventInput.eventTitle || "your event", eventInput.dateRange || "soon", eventInput.venue || "the venue"];
                 } else {
-                  whatsappMsg = `📢 *${message.subject}*\n\n${cleanText}\n\n🔗 *Your account:* https://csc.logicintelligencetechnologies.in/profile`;
+                  // EventReviewRequest: the rating request after the event.
+                  const eventTitle = String(payload.eventTitle || "our event");
+                  whatsappMsg = buildEventReviewMessage({ name: recipientName, eventTitle });
+                  templateName = "csc_event_review";
+                  templateVariables = [recipientName || "there", eventTitle];
                 }
 
                 await enqueueWhatsAppNotification({

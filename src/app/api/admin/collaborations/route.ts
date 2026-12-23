@@ -1,9 +1,10 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { can, getAdminContext } from "@/lib/admin/gate";
 import { createClient } from "@/lib/supabase/server";
 import { collaborationSaveSchema } from "@/lib/validations/collaboration";
 import { invalidatePublicContent } from "@/lib/redis/cache";
+import { notifyAttendeesOfCollaboration } from "@/lib/notifications/collaboration-published";
 
 export async function POST(request: Request) {
   if (request.headers.get("origin") !== new URL(request.url).origin) {
@@ -22,6 +23,9 @@ export async function POST(request: Request) {
 
   const value = parsed.data;
   const supabase = await createClient();
+  const { data: previous } = value.id
+    ? await supabase.from("collaborations").select("publication_status").eq("id", value.id).maybeSingle()
+    : { data: null };
   const { data: id, error } = await supabase.rpc("csc_save_collaboration", {
     payload: {
       id: value.id ?? null,
@@ -52,6 +56,16 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: forbidden ? "You are not authorized to manage collaborations." : "The collaboration could not be saved. Check for a duplicate slug or invalid partner/event selection." },
       { status: forbidden ? 403 : 422 },
+    );
+  }
+
+  // Attendees are told only when the page goes online, not on later edits.
+  if (value.publicationStatus === "published" && previous?.publication_status !== "published" && value.eventId) {
+    const eventId = value.eventId;
+    after(() =>
+      notifyAttendeesOfCollaboration({ id: String(id), slug: value.slug, title: value.title, eventId }).catch((err) =>
+        console.error("[collaborations] attendees could not be told:", err instanceof Error ? err.message : "unknown error"),
+      ),
     );
   }
 

@@ -35,6 +35,8 @@ export function formatForWhatsApp(text: string): string {
   if (!text) return "";
   // Special hyphens and spaces look normal but break links, email addresses and phone numbers.
   let out = text.replace(/[\u2010\u2011]/g, "-").replace(/[\u00A0\u202F]/g, " ").replace(/[ \t]+$/gm, "");
+  // Ruler lines and long dashes look like code on a phone: drop the lines, and turn " — " into a comma.
+  out = out.replace(/^[ \t]*[─━═—–_=-]{3,}[ \t]*(\r?\n|$)/gm, "").replace(/[ \t]*—[ \t]*/g, ", ");
   // Convert markdown bullet points (* or + at start of line) to •
   out = out.replace(/^([ \t]*)[\*\+-][ \t]+/gm, "$1• ");
   // [text](https://link) -> text: https://link (WhatsApp shows markdown links as raw symbols)

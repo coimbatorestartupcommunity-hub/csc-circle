@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { formatBiWeeklyCommunityPulse, CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
+import { formatBiWeeklyCommunityPulse, CSC_WHATSAPP_FOOTER, CSC_WHATSAPP_FOOTER_PARTNER } from "@/lib/services/community-pulse";
 import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
 import { sendWhatsAppTextMessage } from "@/lib/services/whatsapp-gateway";
 import { formatForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
@@ -180,7 +180,7 @@ export async function routeInboundWhatsAppMessage(
     const replyText =
       lang === "tanglish"
         ? [
-            "🎟️ *CSC Circle — Digital ID & Event Passes*",
+            "🎟️ *CSC Circle: Digital ID & Event Passes*",
             "",
             "Unga verified membership card & dynamic QR entry pass-ah inga access pannunga:",
             `👉 ${passLink}`,
@@ -191,7 +191,7 @@ export async function routeInboundWhatsAppMessage(
             CSC_WHATSAPP_FOOTER,
           ].join("\n")
         : [
-            "🎟️ *CSC Circle — Digital ID & Event Passes*",
+            "🎟️ *CSC Circle: Digital ID & Event Passes*",
             "",
             `Access your verified membership card and live event check-in passes here:`,
             `👉 ${passLink}`,
@@ -458,8 +458,7 @@ export async function routeInboundWhatsAppMessage(
     const replyText =
       lang === "tanglish"
         ? [
-            "📜 *CSC Circle — Official Community & WhatsApp Group Guidelines*",
-            "✨ *Connect • Build • Grow — High Signal, Zero Noise*",
+            "📜 *CSC Circle: Official Community & WhatsApp Group Guidelines*",
             "",
             "Kovai founders, builders & investors-ku oru high-trust ecosystem maintain panna, members indha rules strictly follow pannanum:",
             "",
@@ -485,8 +484,7 @@ export async function routeInboundWhatsAppMessage(
             CSC_WHATSAPP_FOOTER,
           ].join("\n")
         : [
-            "📜 *CSC Circle — Official Community & WhatsApp Group Guidelines*",
-            "✨ *Connect • Build • Grow — High Signal, Zero Noise*",
+            "📜 *CSC Circle: Official Community & WhatsApp Group Guidelines*",
             "",
             "To preserve an authentic, trusted, high-value ecosystem for Coimbatore founders, builders, and investors, all members adhere to our official code of conduct:",
             "",
@@ -556,7 +554,7 @@ function buildMenuText(lang: SupportedLanguage, greet: boolean): string {
     `*BOOK* · 🎟️ ${tanglish ? "Event ticket book pannunga" : "Book an event ticket"}`,
     `*LOGIN* · 🔐 ${tanglish ? "Website login code" : "Get your website sign-in code"}`,
     "",
-    CSC_WHATSAPP_FOOTER,
+    CSC_WHATSAPP_FOOTER_PARTNER,
   ].join("\n");
 }
 
@@ -658,7 +656,7 @@ async function answerWithCommunityAI(phone: string, userPrompt: string): Promise
 
     if (lang === "tanglish") {
       return [
-        "📜 *CSC Circle — Official WhatsApp Group Guidelines*",
+        "📜 *CSC Circle: Official WhatsApp Group Guidelines*",
         "✨ *High Signal • Zero Noise*",
         "",
         "✅ *Allowed & Encouraged:*",
@@ -679,7 +677,7 @@ async function answerWithCommunityAI(phone: string, userPrompt: string): Promise
     }
 
     return [
-      "📜 *CSC Circle — Official WhatsApp Group Guidelines*",
+      "📜 *CSC Circle: Official WhatsApp Group Guidelines*",
       "✨ *High Signal • Zero Noise*",
       "",
       "✅ *Allowed & Encouraged:*",
@@ -740,11 +738,11 @@ async function answerWithCommunityAI(phone: string, userPrompt: string): Promise
     return [
       "📢 *CSC 5 Official WhatsApp Ecosystem Groups*",
       "",
-      "1️⃣ *CSC Announcements* — Official broadcast channel, zero-noise, admin-only. Major summits, partnerships (Startup TN/Startup India), and policy alerts.",
-      "2️⃣ *CSC Circle* — Main community hub for peer founder discussions, product showcases, UI/UX critiques, and collaboration.",
-      "3️⃣ *CSC Mindsprint* — Daily engineering sprints (Monday Logic), product teardowns, Build-in-Public sprints, and hackathons.",
-      "4️⃣ *CSC Business Network* — B2B procurement, corporate pilots, connecting legacy industrial manufacturing with startups & angel syndicates.",
-      "5️⃣ *CSC Opportunities* — Non-dilutive capital radar: TANSEED (up to ₹15L), SISFS (up to ₹50L), BIRAC, and top accelerator cohorts.",
+      "1️⃣ *CSC Announcements*: Official broadcast channel, zero-noise, admin-only. Major summits, partnerships (Startup TN/Startup India), and policy alerts.",
+      "2️⃣ *CSC Circle*: Main community hub for peer founder discussions, product showcases, UI/UX critiques, and collaboration.",
+      "3️⃣ *CSC Mindsprint*: Daily engineering sprints (Monday Logic), product teardowns, Build-in-Public sprints, and hackathons.",
+      "4️⃣ *CSC Business Network*: B2B procurement, corporate pilots, connecting legacy industrial manufacturing with startups & angel syndicates.",
+      "5️⃣ *CSC Opportunities*: Non-dilutive capital radar: TANSEED (up to ₹15L), SISFS (up to ₹50L), BIRAC, and top accelerator cohorts.",
       "",
       "👉 *Join Official Leadership & Community Hub:* https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB",
     ].join("\n");

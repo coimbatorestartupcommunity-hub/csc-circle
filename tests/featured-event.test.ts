@@ -56,7 +56,7 @@ describe("featured event knowledge", () => {
     const en = answerFeaturedEventQuestion("What is the Rotaract women's event price?", "en", before)!;
     expect(en).toContain("₹799");
     expect(en).toMatch(/not been announced/);
-    expect(en).toContain("Powered by Logic Intelligence Technologies");
+    expect(en).toContain("*Coimbatore Startup Community*");
     expect(answerFeaturedEventQuestion("how do I get a membership card", "en", before)).toBeNull();
   });
 });

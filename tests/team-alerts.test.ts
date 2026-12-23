@@ -11,11 +11,7 @@ import { CSC_WHATSAPP_FOOTER } from "../src/lib/notifications/whatsapp-outbox";
 vi.mock("server-only", () => ({}));
 
 vi.mock("@/lib/notifications/whatsapp-outbox", () => ({
-  CSC_WHATSAPP_FOOTER: [
-    "*Connect • Build • Grow*",
-    "Coimbatore Startup Community",
-    "_Powered by Logic Intelligence Technologies_",
-  ].join("\n"),
+  CSC_WHATSAPP_FOOTER: "*Coimbatore Startup Community*",
   enqueueWhatsAppNotification: vi.fn().mockResolvedValue({
     success: true,
     outboxId: "outbox-test-123",
@@ -65,14 +61,13 @@ describe("Core Leadership Team WhatsApp Group Automated Alerts", () => {
         actionUrl: "https://csc.logicintelligencetechnologies.in/admin/members",
       });
 
-      expect(formatted).toContain("🚨 *CSC LEADERSHIP ALERT: NEW MEMBER ID CARD APPLICATION*");
-      expect(formatted).toContain("✦ *Applicant:* Sundar Pichai");
-      expect(formatted).toContain("✦ *Email:* sundar@alphabet.com");
-      expect(formatted).toContain("✦ *Startup:* Alphabet Inc");
+      expect(formatted).toContain("🔔 *CSC Admin Alert: New Member ID Card Application*");
+      expect(formatted).toContain("• *Applicant:* Sundar Pichai");
+      expect(formatted).toContain("• *Email:* sundar@alphabet.com");
+      expect(formatted).toContain("• *Startup:* Alphabet Inc");
       expect(formatted).toContain("🔗 *Review in Admin:* https://csc.logicintelligencetechnologies.in/admin/members");
       expect(formatted).toContain(CSC_WHATSAPP_FOOTER);
-      expect(formatted).toContain("*Connect • Build • Grow*");
-      expect(formatted).toContain("_Powered by Logic Intelligence Technologies_");
+      expect(formatted).toContain("*Coimbatore Startup Community*");
     });
 
     it("formats event RSVP alerts with pass reference and ticket counts", () => {
@@ -89,11 +84,11 @@ describe("Core Leadership Team WhatsApp Group Automated Alerts", () => {
         actionUrl: "https://csc.logicintelligencetechnologies.in/admin/events",
       });
 
-      expect(formatted).toContain("🚨 *CSC LEADERSHIP ALERT: NEW EVENT PASS BOOKED*");
-      expect(formatted).toContain("✦ *Event:* CSC Connect Edition 3");
-      expect(formatted).toContain("✦ *Attendee:* Ananya Sharma");
-      expect(formatted).toContain("✦ *Tickets:* 2");
-      expect(formatted).toContain("✦ *Pass Ref:* CSC-EVT-7890ABCDEF12");
+      expect(formatted).toContain("🔔 *CSC Admin Alert: New Event Pass Booked*");
+      expect(formatted).toContain("• *Event:* CSC Connect Edition 3");
+      expect(formatted).toContain("• *Attendee:* Ananya Sharma");
+      expect(formatted).toContain("• *Tickets:* 2");
+      expect(formatted).toContain("• *Pass Ref:* CSC-EVT-7890ABCDEF12");
       expect(formatted).toContain(CSC_WHATSAPP_FOOTER);
     });
 
@@ -110,10 +105,10 @@ describe("Core Leadership Team WhatsApp Group Automated Alerts", () => {
         actionUrl: "https://csc.logicintelligencetechnologies.in/admin/payments",
       });
 
-      expect(formatted).toContain("🚨 *CSC LEADERSHIP ALERT: BANK UTR CLAIM SUBMITTED*");
-      expect(formatted).toContain("✦ *Order Ref:* ORD-2026-9901");
-      expect(formatted).toContain("✦ *Claimed UTR:* 432109876543");
-      expect(formatted).toContain("✦ *Status:* Processing Bank Ledger Match");
+      expect(formatted).toContain("🔔 *CSC Admin Alert: Bank UTR Claim Submitted*");
+      expect(formatted).toContain("• *Order Ref:* ORD-2026-9901");
+      expect(formatted).toContain("• *Claimed UTR:* 432109876543");
+      expect(formatted).toContain("• *Status:* Processing Bank Ledger Match");
       expect(formatted).toContain(CSC_WHATSAPP_FOOTER);
     });
   });
@@ -140,7 +135,7 @@ describe("Core Leadership Team WhatsApp Group Automated Alerts", () => {
       const waArgs = vi.mocked(enqueueWhatsAppNotification).mock.calls[0][0];
       expect(waArgs.recipientPhone).toBe("919342877474");
       expect(waArgs.templateName).toBe("csc_admin_alert");
-      expect(waArgs.text).toContain("🚨 *CSC LEADERSHIP ALERT: TELEMETRY PING*");
+      expect(waArgs.text).toContain("🔔 *CSC Admin Alert: Telemetry Ping*");
       expect(waArgs.text).toContain(CSC_WHATSAPP_FOOTER);
     });
 

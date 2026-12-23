@@ -109,11 +109,11 @@ export async function handleWhatsAppBooking(
   if (args.length === 0) {
     const invite = featuredEventInvite(opts.lang ?? "en");
     return (
-      `🎟️ *CSC Circle — Event Booking*\n\n` +
+      `🎟️ *CSC Circle: Event Booking*\n\n` +
       (invite.length ? `${invite.join("\n")}\n` : "") +
       `Upcoming events:\n\n` +
       events.map((e, i) => `${i + 1}. *${e.title}*\n   📅 ${fmtDate(e.starts_at)} IST\n   💰 ${price(e)}`).join("\n\n") +
-      `\n\n${ta ? "Continue panna *BOOK <number>* nu reply pannunga" : "Reply *BOOK <number>* to continue"} — ${ta ? "udhaaranam" : "for example"}, *BOOK 1*.\n\n${CSC_WHATSAPP_FOOTER}`
+      `\n\n${ta ? "Continue panna *BOOK <number>* nu reply pannunga" : "Reply *BOOK <number>* to continue"}: ${ta ? "udhaaranam" : "for example"}, *BOOK 1*.\n\n${CSC_WHATSAPP_FOOTER}`
     );
   }
 
@@ -132,13 +132,13 @@ export async function handleWhatsAppBooking(
       `📅 ${fmtDate(event.starts_at)} IST\n📍 ${event.venue || event.location || "Coimbatore"}\n💰 *${price(event)}* ${ta ? "oru nabarukku" : "per person"}\n\n` +
       (ta
         ? `*Ungal seat-a reserve panna*\n` +
-          `• *CSC member* — *BOOK ${index} CONFIRM* nu reply pannunga. Ungal membership details-a use panni, secure payment link-a udane anuppuvom.\n` +
-          `• *Member illana* — ungal peyar + email-oda reply pannunga:\n  *BOOK ${index} CONFIRM Priya Sharma, priya@example.com*\n\n` +
+          `• *CSC member*: *BOOK ${index} CONFIRM* nu reply pannunga. Ungal membership details-a use panni, secure payment link-a udane anuppuvom.\n` +
+          `• *Member illana*: ungal peyar + email-oda reply pannunga:\n  *BOOK ${index} CONFIRM Priya Sharma, priya@example.com*\n\n` +
           `Payment link 24 mani neram valid. Payment mudinjadum, ungal entry pass & receipt andha email address-ku anuppapadum.\n\n` +
           `CONFIRM nu reply pannuvadhan moolam, event registration & payment terms-a accept panreenga: ${SITE}/terms\n\n`
         : `*To reserve your seat*\n` +
-          `• *CSC member* — reply *BOOK ${index} CONFIRM*. We will use your membership details and send your secure payment link right away.\n` +
-          `• *Not a member yet* — reply with your name and email:\n  *BOOK ${index} CONFIRM Priya Sharma, priya@example.com*\n\n` +
+          `• *CSC member*: reply *BOOK ${index} CONFIRM*. We will use your membership details and send your secure payment link right away.\n` +
+          `• *Not a member yet*: reply with your name and email:\n  *BOOK ${index} CONFIRM Priya Sharma, priya@example.com*\n\n` +
           `Your payment link stays valid for 24 hours. Once payment is complete, your entry pass and receipt are delivered to your registered email address.\n\n` +
           `By replying CONFIRM, you accept the event registration and payment terms: ${SITE}/terms\n\n`) +
       `${CSC_WHATSAPP_FOOTER}`
@@ -164,7 +164,7 @@ export async function handleWhatsAppBooking(
       ? `Ungal WhatsApp number-a CSC membership-oda match panna mudiyala, athanala sila details venum.\n\n` +
         `Ungal peyar + email-oda reply pannunga:\n*BOOK ${index} CONFIRM Priya Sharma, priya@example.com*\n\n` +
         `Entry pass & receipt andha email-ku anuppuvom. Website-la book panna: ${eventUrl}\n\n` +
-        `CSC member-a irundha, */support* nu reply pannunga — ungal number-a membership-oda link panni tharuvom.\n\n${CSC_WHATSAPP_FOOTER}`
+        `CSC member-a irundha, */support* nu reply pannunga, ungal number-a membership-oda link panni tharuvom.\n\n${CSC_WHATSAPP_FOOTER}`
       : `We couldn't match this WhatsApp number to a CSC membership, so we need a few details to reserve your seat.\n\n` +
         `Please reply with your name and email:\n*BOOK ${index} CONFIRM Priya Sharma, priya@example.com*\n\n` +
         `Your entry pass and receipt will be sent to that email address. Prefer the website? Book here: ${eventUrl}\n\n` +
@@ -195,7 +195,7 @@ export async function handleWhatsAppBooking(
     await ensureCashfreeCheckout(admin, created.order);
     const payUrl = `${SITE}/pay/${created.order.order_reference}`;
     return (
-      `✅ *${ta ? "Ungal booking ready" : "Your booking is ready"} — ${event.title}*\n\n` +
+      `✅ *${ta ? "Ungal booking ready" : "Your booking is ready"}: ${event.title}*\n\n` +
       `💰 ${ta ? "Thogai" : "Amount"}: *${formatINR(Number(created.order.amount_paise))}*\n` +
       `💳 ${ta ? "Secure-a pay panna (UPI / card / netbanking)" : "Pay securely (UPI / card / netbanking)"}:\n${payUrl}\n\n` +
       `🧾 Reference: ${created.order.order_reference}\n⏳ ${ta ? "Link 24 mani neram valid." : "This link is valid for 24 hours."}\n\n` +

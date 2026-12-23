@@ -91,17 +91,17 @@ export function featuredEventInvite(lang: AgentLanguage = "en", now: Date = new 
   const e = FEATURED_EVENT;
   if (lang === "tanglish") {
     return [
-      `⭐ *Special Invite — ${e.title}*`,
+      `⭐ *Special Invite: ${e.title}*`,
       `📅 ${e.dateLabel} · ${e.timeLabel}`,
       `📍 ${e.venue}  |  🎟️ ${e.feeLabel}`,
       "",
       "Neenga varreengala? Kovai-oda inspiring women founders-a meet panni, puthu connections & collaborations uruvaakka namma kooda serunga.",
-      "Ungal seat-a reserve panna *BOOK* nu reply pannunga — oru nimishathula mudinjidum. Full schedule paaka *AGENDA* nu reply pannunga.",
+      "Ungal seat-a reserve panna *BOOK* nu reply pannunga: oru nimishathula mudinjidum. Full schedule paaka *AGENDA* nu reply pannunga.",
       "",
     ];
   }
   return [
-    `⭐ *You're Invited — ${e.title}*`,
+    `⭐ *You're Invited: ${e.title}*`,
     `📅 ${e.dateLabel} · ${e.timeLabel}`,
     `📍 ${e.venue}  |  🎟️ ${e.feeLabel}`,
     "",
@@ -142,8 +142,8 @@ export function featuredEventAgendaMessage(lang: AgentLanguage = "en"): string {
   const rows = FEATURED_EVENT_AGENDA.map(([time, what]) => `🕓 *${time}*\n      ${what}`);
   const intro =
     lang === "tanglish"
-      ? [`📋 *${e.title} — Agenda*`, `📅 ${e.dateLabel} · 📍 ${e.venue}`, ""]
-      : [`📋 *${e.title} — Agenda*`, `📅 ${e.dateLabel} · 📍 ${e.venue}`, ""];
+      ? [`📋 *${e.title}: Agenda*`, `📅 ${e.dateLabel} · 📍 ${e.venue}`, ""]
+      : [`📋 *${e.title}: Agenda*`, `📅 ${e.dateLabel} · 📍 ${e.venue}`, ""];
   const outro =
     lang === "tanglish"
       ? ["", `Register panna: ${e.url}`, "Seat reserve panna *BOOK* nu reply pannunga."]

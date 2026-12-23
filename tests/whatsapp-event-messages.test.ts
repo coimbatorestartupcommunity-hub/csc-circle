@@ -19,9 +19,9 @@ describe("WhatsApp event messages", () => {
     expect(text).toContain("19 Dec 2026");
     expect(text).toContain("Living Room, Coimbatore");
     expect(text).toContain("CSC-ABC123");
-    expect(text).toContain("p***@example.com");
+    expect(text).toContain("p•••@example.com");
     expect(text).not.toContain("priya@example.com");
-    expect(text).toContain("Powered by Logic Intelligence Technologies");
+    expect(text).toContain("*Coimbatore Startup Community*");
     expect(text).not.toMatch(/[஀-௿]/);
   });
 
@@ -47,7 +47,7 @@ describe("WhatsApp event messages", () => {
   });
 
   it("masks emails safely", () => {
-    expect(maskEmail("priya@example.com")).toBe("p***@example.com");
+    expect(maskEmail("priya@example.com")).toBe("p•••@example.com");
     expect(maskEmail("")).toBe("");
     expect(maskEmail("not-an-email")).toBe("");
     expect(maskEmail(undefined)).toBe("");

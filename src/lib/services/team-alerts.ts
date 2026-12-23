@@ -47,12 +47,12 @@ export interface TeamAlertParams {
 
 export function formatTeamAlertMessage(params: TeamAlertParams): string {
   const lines: string[] = [];
-  lines.push(`🚨 *CSC LEADERSHIP ALERT: ${params.title.toUpperCase()}*`);
+  lines.push(`🔔 *CSC Admin Alert: ${params.title}*`);
   lines.push("");
 
   for (const [key, val] of Object.entries(params.fields)) {
     if (val !== undefined && val !== null && val !== "") {
-      lines.push(`✦ *${key}:* ${val}`);
+      lines.push(`• *${key}:* ${val}`);
     }
   }
 

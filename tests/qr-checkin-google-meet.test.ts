@@ -201,9 +201,9 @@ describe("Individual Digital Event Pass, QR Upload & Google Meet Check-In System
 
   describe("3. Attendee Identity Protection & OTP Masking (Section 11)", () => {
     it("correctly masks attendee email addresses for privacy", () => {
-      expect(maskEmail("vikash@example.com")).toBe("vi****@example.com");
+      expect(maskEmail("vikash@example.com")).toBe("vi*•••@example.com");
       expect(maskEmail("s@test.com")).toBe("s*@test.com");
-      expect(maskEmail("john.doe@company.org")).toBe("jo******@company.org");
+      expect(maskEmail("john.doe@company.org")).toBe("jo***•••@company.org");
     });
 
     it("generates a 6-digit cryptographic OTP", () => {
