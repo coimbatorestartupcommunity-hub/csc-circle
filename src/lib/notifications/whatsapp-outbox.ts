@@ -1,22 +1,12 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendWhatsAppTemplate, sendWhatsAppTextMessage, type WhatsAppSendResult } from "@/lib/services/whatsapp-gateway";
+import { isTemplateApproved, sendWhatsAppTemplate, sendWhatsAppTextMessage, type WhatsAppSendResult } from "@/lib/services/whatsapp-gateway";
 import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 
 export const SYSTEM_NOTIFICATION_CONTACT_ID = "00000000-0000-0000-0000-000000000000";
 
 // Single source of truth lives in community-pulse.ts (no server-only import there).
 export { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
-
-/** Templates that need Meta approval before use. See isUsableTemplate() below. */
-export const SUBMITTED_TEMPLATES = new Set([
-  "csc_agreement_invite",
-  "csc_event_ticket_confirmed",
-  "csc_event_reminder",
-  "csc_event_pass_qr",
-  "csc_login_otp",
-  "csc_admin_alert",
-]);
 
 export interface WhatsAppNotificationPayload {
   recipientPhone: string;
@@ -155,39 +145,16 @@ export async function enqueueWhatsAppNotification(
     try {
       let sendRes: WhatsAppSendResult;
 
-      // Note: Meta rejects OTP/passkey templates under UTILITY with INCORRECT_CATEGORY,
-      // and phone_verification_success is pending review.
-      // Sending unapproved/pending templates can report success while Meta drops them.
-      // Therefore, unapproved/pending templates MUST be bypassed in favor of direct text messaging.
-      const UNAPPROVED_TEMPLATES = new Set([
-        "csc_otp_verification",
-        "csc_login_passkey",
-        "phone_verification_success",
-      ]);
-
       const candidateTemplate =
         payload.templateName ||
         (payload.messageType === "phone_verification_success"
           ? "phone_verification_success"
           : undefined);
 
-      // Templates submitted to Meta for review. Meta can silently drop a template that is
-      // still pending, so these are used ONLY once their name is listed in the
-      // WHATSAPP_APPROVED_TEMPLATES env var (comma separated). Until then we send plain text,
-      // which is delivered inside WhatsApp's 24 hour customer-service window.
-      const approvedEnv = new Set(
-        (process.env.WHATSAPP_APPROVED_TEMPLATES || "")
-          .split(",")
-          .map((n) => n.trim())
-          .filter(Boolean),
-      );
-      const isUsableTemplate = (name: string) =>
-        !UNAPPROVED_TEMPLATES.has(name) && (!SUBMITTED_TEMPLATES.has(name) || approvedEnv.has(name));
-
+      // Meta can silently drop a template that is still in review, so only approved ones are used. Plain text is the
+      // fallback, and it reaches people who wrote to us in the last 24 hours.
       const targetTemplate =
-        candidateTemplate && isUsableTemplate(candidateTemplate)
-          ? candidateTemplate
-          : undefined;
+        candidateTemplate && (await isTemplateApproved(candidateTemplate)) ? candidateTemplate : undefined;
 
       if (targetTemplate) {
         const bodyParams =

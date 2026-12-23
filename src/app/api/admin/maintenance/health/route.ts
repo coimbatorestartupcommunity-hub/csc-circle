@@ -3,7 +3,7 @@ import { getAdminContext, can } from "@/lib/admin/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getRedisClient, withRedisTimeout, isRedisConfigured } from "@/lib/redis/client";
 import { isRedisCacheEnabled, isRedisEnabled, isRedisRateLimitEnabled } from "@/lib/redis/config";
-import { verifyEmailTransport } from "@/lib/notifications/email";
+import { resendConfiguration, verifyEmailTransport } from "@/lib/notifications/email";
 import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 import { getWhatsAppLockConfig } from "@/lib/services/system-settings";
 import { getAllCircuitBreakers } from "@/lib/circuit-breaker";
@@ -149,11 +149,11 @@ export async function GET() {
   }
   results.push({
     id: "smtp",
-    name: "Email (Gmail SMTP)",
+    name: resendConfiguration() ? "Email (Resend, with Gmail as backup)" : "Email (Gmail SMTP)",
     category: "email",
     status: mail.ok ? "healthy" : "degraded",
     latencyMs: mail.latencyMs,
-    message: mail.ok ? "Signed in to the mail server" : "Could not sign in to the mail server; check the SMTP settings",
+    message: mail.ok ? (resendConfiguration() ? "Resend is set up; signed in to the backup Gmail server" : "Signed in to the mail server") : "Could not sign in to the mail server; check the SMTP settings",
     details: { emailsWaiting, failedLast7Days: emailsFailed, lastSignInTest: mail.checkedAt },
     checkedAt: now,
   });

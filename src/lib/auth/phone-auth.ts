@@ -123,8 +123,7 @@ export async function sendPhoneOtp({
         recipientPhone: e164,
         text,
         messageType: "phone_login_otp",
-        // Authentication template (Meta requires this category for one-time codes). Used once it is approved and listed
-        // in WHATSAPP_APPROVED_TEMPLATES; until then the code goes as plain text.
+        // Authentication template (Meta requires this category for one-time codes). Plain text is the fallback.
         templateName: "csc_login_otp",
         templateVariables: [code],
         templateButtonParameter: code,

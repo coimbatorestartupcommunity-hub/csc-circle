@@ -61,6 +61,8 @@ async function sendWithResend(config: { key: string; from: string }, sender: { n
       subject: input.subject,
       text: input.text,
       html: input.html,
+      // Comes back in Resend's delivery reports; see src/app/api/webhooks/resend.
+      tags: [{ name: "notification_id", value: input.notificationId }],
       attachments: input.attachments?.map((a) => ({ filename: a.filename, content: a.content.toString("base64"), content_type: a.contentType, ...(a.cid ? { content_id: a.cid } : {}) })),
     }),
     signal: AbortSignal.timeout(10_000),

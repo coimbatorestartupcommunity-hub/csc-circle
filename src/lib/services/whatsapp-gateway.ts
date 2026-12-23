@@ -41,6 +41,35 @@ export function isWhatsAppConfigured(): boolean {
   return Boolean(process.env.WHATSAPP_ACCESS_TOKEN?.trim() && process.env.WHATSAPP_PHONE_NUMBER_ID?.trim());
 }
 
+const TEMPLATE_LIST_TTL_MS = 10 * 60_000;
+let approvedTemplates: { names: Set<string>; readAt: number } | null = null;
+
+/**
+ * True when Meta has approved the template. The list is read from Meta and kept for 10 minutes, so a template is used
+ * soon after approval without a redeploy. WHATSAPP_APPROVED_TEMPLATES (comma separated) is used when Meta cannot be asked.
+ */
+export async function isTemplateApproved(name: string): Promise<boolean> {
+  const fromEnv = () => (process.env.WHATSAPP_APPROVED_TEMPLATES ?? "").split(",").map((n) => n.trim()).includes(name);
+  const account = process.env.WHATSAPP_BUSINESS_ACCOUNT_ID?.trim();
+  const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+  if (!account || !token) return fromEnv();
+  if (!approvedTemplates || Date.now() - approvedTemplates.readAt > TEMPLATE_LIST_TTL_MS) {
+    try {
+      const res = await fetch(`${GRAPH_URL}/${account}/message_templates?status=APPROVED&fields=name&limit=100`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(5_000),
+      });
+      const body = (await res.json()) as { data?: { name: string }[] };
+      if (!res.ok || !Array.isArray(body.data)) throw new Error(`Meta answered with status ${res.status}`);
+      approvedTemplates = { names: new Set(body.data.map((t) => t.name)), readAt: Date.now() };
+    } catch (error) {
+      console.warn("[whatsapp] The template list could not be read:", error instanceof Error ? error.message : "unknown");
+      return approvedTemplates ? approvedTemplates.names.has(name) : fromEnv();
+    }
+  }
+  return approvedTemplates.names.has(name);
+}
+
 async function callMeta(payload: Record<string, unknown>): Promise<WhatsAppSendResult> {
   if (!WHATSAPP_SENDING_ENABLED || !isWhatsAppConfigured()) {
     return { success: false, code: NO_PROVIDER_CODE, message: "WhatsApp is not connected." };
