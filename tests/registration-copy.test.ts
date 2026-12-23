@@ -19,7 +19,7 @@ describe("registration copy", () => {
   it("describes the platform checkout, fee, pass, receipt and WhatsApp for the paid event", () => {
     const t = text(registrationCopy({ event: { ...base, format: "offline" }, platformCheckout: true }));
     expect(t).toContain("₹799 per attendee");
-    expect(t).toContain("CSC Circle Logic Intelligence Technologies Platform Checkout");
+    expect(t).toContain("our secure checkout");
     expect(t).toMatch(/QR entry pass is emailed/);
     expect(t).toMatch(/WhatsApp/);
     expect(t).toMatch(/receipt/);

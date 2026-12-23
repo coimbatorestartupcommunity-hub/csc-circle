@@ -29,32 +29,32 @@ export default function SecurityPage() {
     {
       icon: Lock,
       title: "PostgreSQL Row-Level Security (RLS)",
-      body: "Database policies enforced natively in PostgreSQL. Authenticated users and public queries are mathematically quarantined from accessing private records of other community members.",
+      body: "Database policies enforced natively in PostgreSQL. They stop signed-in users and visitors from reading the private records of other community members.",
     },
     {
       icon: Fingerprint,
       title: "Cryptographic Pass Verification",
-      body: "Digital IDs and event passes carry opaque SHA-256 HMAC digital signatures. QR codes never expose plain email addresses or database primary keys to public scanners.",
+      body: "Each digital ID and event pass carries a random code that is checked on our server. QR codes never contain your email address, phone number or name.",
     },
     {
       icon: Layers,
       title: "Edge Shielding & Hardened CSP",
-      body: "Protected behind Logic Intelligence Technologies (LIT) Anycast edge proxy with automated TLS 1.3 encryption, DDoS mitigation, and a strict Content Security Policy restricting cross-site script execution.",
+      body: "The website is served over an encrypted connection from Vercel's network, which includes DDoS mitigation. A Content Security Policy limits which scripts can run.",
     },
     {
       icon: Server,
-      title: "Distributed Anti-Abuse Rate Limiting",
-      body: "Sub-millisecond sliding-window rate limiters backed by Logic Intelligence Technologies high-speed distributed cache and atomic Postgres RPCs protect all mutation, check-in, search, and OTP endpoints against automated brute-force attacks.",
+      title: "Limits on Repeated Requests",
+      body: "Sign-in codes, event check-in, payments and forms accept only a limited number of attempts, which protects them against automated guessing.",
     },
     {
       icon: KeyRound,
-      title: "Zero Raw Password Custody",
-      body: "Authentication delegates directly to Google OAuth SSO and tokenized passwordless email sessions. CSC never stores, hashes, or has access to raw user passwords.",
+      title: "Safe Sign-In",
+      body: "You can sign in with Google, a password or a one-time code. Passwords are handled by Supabase Auth and stored only as secure hashes, so nobody at CSC can read them.",
     },
     {
       icon: Cpu,
-      title: "Circuit Breakers & API Isolation",
-      body: "External services (WhatsApp Cloud API by Meta, payment reconciliation, transactional mailers) are isolated behind bounded timeouts and automatic circuit breakers to prevent cascading outages.",
+      title: "Protected Connections",
+      body: "Messages from the payment and WhatsApp services are accepted only when their digital signature is valid. Time limits stop a slow service from blocking the website.",
     },
   ];
 
@@ -64,9 +64,9 @@ export default function SecurityPage() {
       <section className="py-14 sm:py-16">
         <Container className="mx-auto flex max-w-4xl flex-col gap-12 text-brand-secondary">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border pb-4">
-            <span className="text-sm font-medium text-brand-muted">Effective Date: November 28, 2026</span>
+            <span className="text-sm font-medium text-brand-muted">Last updated: 24 December 2026</span>
             <span className="rounded-full bg-brand-cloud px-3 py-1 text-xs font-semibold text-brand-accent">
-              Audited Defense-in-Depth
+              Defense in Depth
             </span>
           </div>
 
@@ -114,7 +114,7 @@ export default function SecurityPage() {
                 <FileCheck2 className="size-4 text-brand-accent mb-2" />
                 <strong className="block text-brand-ink text-sm">OAuth Authentication</strong>
                 <p className="mt-1 text-brand-secondary">
-                  Always use verified Google OAuth or secure email magic links to sign in. Never share your authenticated session.
+                  Use Google sign-in, a strong password or a one-time code. Never share your authenticated session.
                 </p>
               </div>
               <div className="rounded-2xl bg-brand-white p-4 shadow-2xs">
@@ -142,7 +142,7 @@ export default function SecurityPage() {
             </div>
             <p className="mt-2 text-xs leading-relaxed">
               We welcome collaboration with independent security researchers, ethical hackers, and community builders.
-              If you identify a security vulnerability across our web platform, APIs, or mobile wallet integrations, please
+              If you identify a security vulnerability across our web platform, or APIs, please
               report it responsibly under our Safe Harbor terms.
             </p>
 

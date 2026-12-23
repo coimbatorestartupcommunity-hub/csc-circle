@@ -17,7 +17,7 @@ export default function TermsPage() {
       <section className="py-14 sm:py-16">
         <Container className="mx-auto flex max-w-4xl flex-col gap-8 text-brand-secondary">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border pb-4">
-            <span className="text-sm font-medium text-brand-muted">Effective Date: November 28, 2026</span>
+            <span className="text-sm font-medium text-brand-muted">Last updated: 24 December 2026</span>
             <span className="rounded-full bg-brand-cloud px-3 py-1 text-xs font-semibold text-brand-accent">
               Binding Electronic Agreement
             </span>
@@ -63,8 +63,7 @@ export default function TermsPage() {
             <h2 className="text-xl font-bold tracking-tight text-brand-ink">3. Digital Membership Cards</h2>
             <ul className="list-disc space-y-1.5 pl-5 text-xs leading-relaxed">
               <li>
-                <strong>Automated 5-Minute Verification:</strong> Membership claims undergo automated cryptographic checks and
-                issue an official digital membership ID within 5 minutes. Active members are indexed in the public Coimbatore
+                <strong>Automated 5-Minute Verification:</strong> Membership claims are checked automatically, and an official digital membership ID is normally issued within about 5 minutes. Active members are indexed in the public Coimbatore
                 Startup Directory with customizable privacy settings.
               </li>
               <li>
@@ -148,7 +147,7 @@ export default function TermsPage() {
           <div className="flex flex-col gap-2">
             <h2 className="text-xl font-bold tracking-tight text-brand-ink">7. Disclaimers &amp; Limitation of Liability</h2>
             <p className="text-xs leading-relaxed">
-              CSC Circle is a non-transactional ecosystem platform designed to accelerate founder collaboration and peer networking.
+              CSC Circle is a community platform for founder collaboration and peer networking.
               CSC does not guarantee angel investment, grant awards, customer revenue, or commercial outcomes. To the fullest extent
               permitted by applicable Indian law, CSC and Logic Intelligence Technologies disclaim all liability for indirect,
               incidental, or consequential damages resulting from third-party interactions or platform downtime.

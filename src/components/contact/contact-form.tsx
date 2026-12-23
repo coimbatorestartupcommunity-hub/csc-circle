@@ -192,7 +192,7 @@ export function ContactForm() {
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
         <div className="flex items-center gap-1.5 text-[11px] text-brand-muted">
           <ShieldCheck className="size-3.5 text-emerald-600" />
-          End-to-end TLS secured & automated outbox dispatch
+          Sent over an encrypted connection
         </div>
 
         <button

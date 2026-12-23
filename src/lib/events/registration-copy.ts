@@ -62,7 +62,7 @@ export function registrationCopy({ event, platformCheckout }: RegistrationCopyIn
       platformCheckout
         ? {
             label: "Secure payment",
-            text: "Pay online through the CSC Circle Logic Intelligence Technologies Platform Checkout using UPI, cards, netbanking or wallets. Your registration is confirmed automatically once the payment is verified.",
+            text: "Pay online through our secure checkout using UPI, cards, netbanking or wallets. Your registration is confirmed automatically once the payment is verified.",
           }
         : {
             label: "Secure payment",

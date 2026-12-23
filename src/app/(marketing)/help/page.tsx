@@ -80,7 +80,7 @@ const faq: FAQCategory[] = [
                 <strong>4. CSC Business Network:</strong> B2B enterprise matchmaking, connecting traditional Coimbatore manufacturing (foundries, pumps, textiles) with tech startups and angel syndicates.
               </li>
               <li>
-                <strong>5. CSC Opportunities:</strong> Capital radar delivering verified alerts on non-dilutive grants (TANSEED ₹15L, SISFS ₹50L, BIRAC) and top accelerator cohorts.
+                <strong>5. CSC Opportunities:</strong> Capital radar delivering verified alerts on non-dilutive grants (TANSEED up to ₹15 lakh, SISFS up to ₹50 lakh, BIRAC) and top accelerator cohorts.
               </li>
             </ul>
             <p className="mt-1">
@@ -95,7 +95,7 @@ const faq: FAQCategory[] = [
       },
       {
         q: "Is my WhatsApp phone number kept private?",
-        a: "Yes. In compliance with the DPDP Act 2023, your telephone number is strictly private by default. It is never displayed on the public member directory unless you explicitly toggle phone visibility in your profile privacy settings. Inbound hotline messages are encrypted and processed solely for requested services.",
+        a: "Yes. In compliance with the DPDP Act 2023, your telephone number is strictly private by default. It is never displayed on the public member directory unless you explicitly toggle phone visibility in your profile privacy settings. Messages you send us are used only to answer you and provide the service you asked for.",
       },
     ],
   },
@@ -105,7 +105,7 @@ const faq: FAQCategory[] = [
     items: [
       {
         q: "How does the automated 5-minute membership issuance pipeline work?",
-        a: "Membership ID claims are processed via an automated cryptographic pipeline. When you sign in with Google or email and submit your profile details, our system validates the record, assigns your unique sequential Founding Member serial number, signs the record with an SHA-256 seal, and mints your active Digital ID automatically within 5 minutes.",
+        a: "Sign in with Google or email and submit your profile details. Our system checks them, gives you a member number and activates your digital ID, usually within about 5 minutes.",
       },
       {
         q: "Can I use my CSC Membership Card without an internet connection?",
@@ -121,7 +121,7 @@ const faq: FAQCategory[] = [
       },
       {
         q: "How do ecosystem partners and venues verify my CSC Digital ID?",
-        a: "Each digital card displays a secure cryptographic QR code. Scanning the QR code resolves to our public verification endpoint (/verify/member/[id]), confirming active membership status, name, and validity without exposing private personal credentials.",
+        a: "Each digital card has its own QR code. A CSC organizer scans it with the check-in tool, which confirms whether the membership is active. The QR code itself contains no personal details.",
       },
       {
         q: "Can I transfer my Digital ID to a team member or co-founder?",
@@ -150,7 +150,7 @@ const faq: FAQCategory[] = [
     items: [
       {
         q: "How do I pay for a paid event, and what happens next?",
-        a: "Open the event page, fill in your details and pay securely through the CSC Circle Logic Intelligence Technologies Platform Checkout using UPI, a card, netbanking or a wallet. As soon as the payment is verified your registration is confirmed, and you receive your QR entry pass and receipt by email and a confirmation on your WhatsApp number. You can also book by messaging the CSC WhatsApp assistant and following the payment link it sends.",
+        a: "Open the event page, fill in your details and pay securely through our online checkout using UPI, a card, netbanking or a wallet. As soon as the payment is verified your registration is confirmed, and you receive your QR entry pass and receipt by email and a confirmation on your WhatsApp number. You can also book by messaging the CSC WhatsApp assistant and following the payment link it sends.",
       },
       {
         q: "I paid but I have not received my pass. What should I do?",

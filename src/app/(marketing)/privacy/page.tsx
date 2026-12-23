@@ -10,6 +10,37 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
 };
 
+const serviceProviders = [
+  {
+    name: "Supabase — Database, Sign-In and File Storage",
+    role: "Stores accounts, registrations, payment records and uploaded files. Our database is located in Seoul, South Korea.",
+  },
+  {
+    name: "Vercel — Website Hosting",
+    role: "Runs the website and its server functions, and records technical logs. Our functions run in Seoul, South Korea.",
+  },
+  {
+    name: "Upstash — Temporary Cache",
+    role: "Holds short-lived data in Tokyo, Japan, to speed up pages and limit repeated requests.",
+  },
+  {
+    name: "Cashfree Payments — Online Payments",
+    role: "Processes payments for paid events. It receives your name, email address, phone number and the amount.",
+  },
+  {
+    name: "Google — Sign-In and Email",
+    role: "Provides Google sign-in and delivers our emails, such as sign-in codes, passes and receipts.",
+  },
+  {
+    name: "Meta Platforms — WhatsApp Business Platform",
+    role: "Carries the messages sent to and from our official number (+1 555-823-1801), including sign-in codes, booking confirmations and passes.",
+  },
+  {
+    name: "Logic Intelligence Technologies (LIT) — Platform and AI Assistant",
+    role: "Builds and maintains the platform, issues receipts, and operates Logic Super Intelligence, which writes the assistant's WhatsApp replies.",
+  },
+];
+
 export default function PrivacyPage() {
   return (
     <>
@@ -17,9 +48,9 @@ export default function PrivacyPage() {
       <section className="py-14 sm:py-16">
         <Container className="mx-auto flex max-w-4xl flex-col gap-8 text-brand-secondary">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border pb-4">
-            <span className="text-sm font-medium text-brand-muted">Effective Date: November 28, 2026</span>
+            <span className="text-sm font-medium text-brand-muted">Last updated: 24 December 2026</span>
             <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
-              DPDP Act 2023 Compliant
+              DPDP Act 2023
             </span>
           </div>
 
@@ -27,7 +58,7 @@ export default function PrivacyPage() {
             Coimbatore Startup Community (&ldquo;CSC&rdquo;), operating in technical stewardship with{" "}
             <strong>Logic Intelligence Technologies (LIT)</strong>, administers the CSC Circle platform (
             <span className="font-mono text-xs">{siteConfig.url}</span>). We are dedicated to transparent, lawful, and
-            ethical data handling in strict compliance with the{" "}
+            ethical data handling in line with the{" "}
             <strong>Digital Personal Data Protection Act, 2023 (&ldquo;DPDP Act&rdquo;)</strong> of India and the Information
             Technology Act, 2000.
           </p>
@@ -110,12 +141,12 @@ export default function PrivacyPage() {
                   <tr>
                     <td className="p-4 font-bold text-brand-ink">Payments &amp; Receipts</td>
                     <td className="p-4">Order reference, event registration fee, payment reference and method type, payment confirmation status, and receipt records.</td>
-                    <td className="p-4">Confirming paid event registrations, issuing receipts, reconciling event revenue and maintaining mandatory accounting records under Indian law. Payments are collected through the CSC Circle Platform Checkout, operated by our payment technology partner Logic Intelligence Technologies on PCI-DSS compliant payment infrastructure. CSC Circle never sees or stores card numbers, UPI PINs or OTPs.</td>
+                    <td className="p-4">Confirming paid event registrations, issuing receipts, reconciling event revenue and maintaining mandatory accounting records under Indian law. Payments are collected through our online checkout. The payment itself is processed by Cashfree Payments. CSC Circle never sees or stores card numbers, UPI PINs or OTPs.</td>
                   </tr>
                   <tr>
                     <td className="p-4 font-bold text-brand-ink">Technical &amp; Telemetry</td>
-                    <td className="p-4">Client IP address (anonymized for rate-limiting), browser user-agent, session cookies.</td>
-                    <td className="p-4">DDoS mitigation, brute-force defense, anti-scraping enforcement, and audit logs.</td>
+                    <td className="p-4">Client IP address, browser user-agent and session cookies.</td>
+                    <td className="p-4">Protection against attacks and abuse, limits on repeated requests, keeping you signed in, and audit logs.</td>
                   </tr>
                 </tbody>
               </table>
@@ -125,32 +156,17 @@ export default function PrivacyPage() {
           {/* Section: Sub-Processors */}
           <div className="flex flex-col gap-3">
             <h2 className="text-xl font-bold tracking-tight text-brand-ink">Authorized Service Providers (Sub-Processors)</h2>
-            <p className="text-xs">We partner with audited infrastructure providers to ensure high security and reliability:</p>
+            <p className="text-xs">
+              These companies process personal data for us, only to provide the services described on this page. Some of them
+              store or process data outside India:
+            </p>
             <div className="grid gap-3 sm:grid-cols-2 text-xs">
-              <div className="rounded-2xl border border-brand-border bg-brand-white p-4 shadow-xs">
-                <strong className="block text-brand-ink text-sm">Logic Intelligence Technologies (LIT) — Sovereign Data Storage</strong>
-                <p className="mt-1 text-brand-secondary">
-                  Hosted PostgreSQL database with Row-Level Security (RLS), encrypted object storage, and secure authentication architecture.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-brand-border bg-brand-white p-4 shadow-xs">
-                <strong className="block text-brand-ink text-sm">Meta Platforms — WhatsApp Business Platform</strong>
-                <p className="mt-1 text-brand-secondary">
-                  Carries the WhatsApp messages sent to and from our official number (+1 555-823-1801), including sign-in codes, booking confirmations and passes. The AI replies are generated by Logic Super Intelligence, operated by Logic Intelligence Technologies.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-brand-border bg-brand-white p-4 shadow-xs">
-                <strong className="block text-brand-ink text-sm">Logic Intelligence Technologies (LIT) — Edge Network &amp; Cloud Runtime</strong>
-                <p className="mt-1 text-brand-secondary">
-                  Global Anycast edge network hosting, automated TLS 1.3 encryption, and serverless compute runtime.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-brand-border bg-brand-white p-4 shadow-xs">
-                <strong className="block text-brand-ink text-sm">Logic Intelligence Technologies (LIT) — Distributed Cache &amp; Anti-Abuse Shield</strong>
-                <p className="mt-1 text-brand-secondary">
-                  Sub-millisecond distributed cache for sliding-window rate limiting, anti-scraping shields, and edge defense.
-                </p>
-              </div>
+              {serviceProviders.map((provider) => (
+                <div key={provider.name} className="rounded-2xl border border-brand-border bg-brand-white p-4 shadow-xs">
+                  <strong className="block text-brand-ink text-sm">{provider.name}</strong>
+                  <p className="mt-1 text-brand-secondary">{provider.role}</p>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -192,7 +208,7 @@ export default function PrivacyPage() {
           <div className="rounded-3xl border-2 border-brand-accent/30 bg-brand-white p-6 sm:p-8 shadow-sm">
             <h2 className="text-lg font-bold text-brand-ink">Designated Data Grievance Officer</h2>
             <p className="mt-1 text-xs">
-              In accordance with Section 12 of the DPDP Act 2023 and the Information Technology Act 2000, our Grievance Officer is:
+              In accordance with Section 13 of the DPDP Act 2023 and the Information Technology Act 2000, our Grievance Officer is:
             </p>
             <div className="mt-4 space-y-1.5 text-xs font-medium text-brand-ink">
               <p><strong>Designation:</strong> Data Grievance &amp; Regulatory Compliance Officer</p>

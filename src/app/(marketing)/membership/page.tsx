@@ -50,8 +50,8 @@ const steps = [
   },
   {
     icon: Clock,
-    title: "3. 5-Minute Cryptographic Minting",
-    body: "Our automated pipeline generates your sequential Founding Member number and cryptographically seals your identity with an SHA-256 integrity token in under 5 minutes.",
+    title: "3. Automatic Approval",
+    body: "Our system checks your details and gives you a member number, usually within about 5 minutes.",
   },
   {
     icon: BadgeCheck,
@@ -66,7 +66,7 @@ const steps = [
   {
     icon: Compass,
     title: "6. Join the 5 WhatsApp Circles",
-    body: "Receive automatic access to our 5 curated WhatsApp circles: Announcements, Circle, Mind Sprint, Business Network, and Opportunities.",
+    body: "Use the join links on the Contact page for our 5 WhatsApp circles: Announcements, Circle, Mind Sprint, Business Network and Opportunities.",
   },
 ];
 
@@ -93,7 +93,7 @@ const benefits = [
   },
   {
     title: "Non-Dilutive Grant Radar (TANSEED / SISFS)",
-    body: "Receive priority guidance and eligibility screenings for Tamil Nadu Startup Seed Grant (TANSEED ₹15L) and Startup India SISFS (₹50L).",
+    body: "Get guidance on the Tamil Nadu Startup Seed Grant (TANSEED, up to ₹15 lakh) and the Startup India Seed Fund (SISFS, up to ₹50 lakh).",
   },
 ];
 
@@ -112,7 +112,7 @@ export default function MembershipPage() {
       <PageHero
         eyebrow="Membership Architecture"
         title="CSC Membership Guide"
-        description="How membership works at Coimbatore Startup Community — from creating your account to receiving your 5-minute cryptographic digital ID card."
+        description="How membership works at Coimbatore Startup Community — from creating your account to receiving your digital ID card."
       />
       <section className="py-14 sm:py-16">
         <Container className="mx-auto flex max-w-4xl flex-col gap-14">
@@ -253,7 +253,7 @@ export default function MembershipPage() {
               Ready to Claim Your Digital Membership Pass?
             </h2>
             <p className="max-w-md text-xs sm:text-sm text-brand-secondary">
-              Create your account in seconds. Your digital membership card is cryptographically issued within 5 minutes.
+              Create your account in seconds. Your digital membership card is usually ready within about 5 minutes.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 mt-2">
               <CtaLink href={routes.join} size="md">

@@ -148,7 +148,7 @@ export default async function MemberSettingsPage() {
           {ctx.mode === "live" ? <ChangePasswordForm /> : null}
         </div>
 
-        {/* Module 4: Sovereign Data Protection (DPDP Act 2023) */}
+        {/* Module 4: Data Protection (DPDP Act 2023) */}
         <div className="min-w-0">
           <DpdpCompliancePanel
             email={profile.email}

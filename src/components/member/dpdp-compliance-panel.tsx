@@ -28,7 +28,7 @@ export function DpdpCompliancePanel({ email, fullName, memberNumber }: DpdpPanel
           email: email || "unknown",
           membershipId: memberNumber || "Pending",
           verifiedPurpose: "Digital pass verification, event attendance, founder directory",
-          subProcessors: ["Logic Intelligence Technologies Sovereign Cloud", "Logic Intelligence Technologies Cloud Communications", "Google Workspace"],
+          subProcessors: ["Supabase", "Vercel", "Upstash", "Cashfree Payments", "Google", "Meta Platforms (WhatsApp)", "Logic Intelligence Technologies"],
         },
       };
 
@@ -58,7 +58,7 @@ export function DpdpCompliancePanel({ email, fullName, memberNumber }: DpdpPanel
           </span>
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-800">
-              India DPDP Act 2023 Compliant
+              India DPDP Act 2023
             </span>
             <h3 className="mt-1 text-base font-bold text-brand-ink">
               Data Privacy &amp; Consent Management Center
