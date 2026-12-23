@@ -266,10 +266,10 @@ export function ScheduledDowntimePlanner({ initialConfig }: ScheduledDowntimePla
 
           <div className="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 text-[11px] text-zinc-500 space-y-1">
             <span className="font-bold text-zinc-700 dark:text-zinc-300 block">
-              Governance Automation:
+              What this does:
             </span>
             <p>
-              When the start time arrives, visitors attempting to initiate transactions will see the scheduled upgrade notice. Zero data loss is guaranteed.
+              Shows this notice for up to 24 hours before the start time. It does not close the website; to do that, turn on Maintenance Mode in the Global Screen tab.
             </p>
           </div>
         </div>

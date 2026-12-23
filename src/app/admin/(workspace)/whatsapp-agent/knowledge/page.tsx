@@ -182,7 +182,7 @@ export default async function WhatsAppAgentKnowledgePage() {
 
           <div className="space-y-3">
             {tickets.length === 0 ? (
-              <p className="text-xs text-zinc-400 py-4 text-center">No open tickets. AI handling inquiries autonomously.</p>
+              <p className="text-xs text-zinc-400 py-4 text-center">No open tickets.</p>
             ) : (
               tickets.map((t) => (
                 <div

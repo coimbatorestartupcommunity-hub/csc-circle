@@ -1,3 +1,4 @@
+import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 import Link from "next/link";
 import { connection } from "next/server";
 import {
@@ -280,15 +281,15 @@ export default async function AdminOverview() {
                   <CheckCircle2 className="size-5" />
                 </span>
                 <div>
-                  <h3 className="text-sm font-bold text-emerald-950">All Moderation Queues Clear · Zero Backlog</h3>
+                  <h3 className="text-sm font-bold text-emerald-950">All review queues are clear</h3>
                   <p className="text-xs text-emerald-800">
-                    The automated 5-minute cryptographic verification pipeline is active and minting digital ID passes in real time.
+                    Nothing is waiting for review right now.
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2 self-start sm:self-auto">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
-                  <PhoneCall className="size-3 text-emerald-700" /> WhatsApp Hotline: {siteConfig.social.whatsappAgentPhone}
+                  <PhoneCall className="size-3 text-emerald-700" /> WhatsApp: {siteConfig.social.whatsappAgentPhone}
                 </span>
               </div>
             </div>
@@ -338,7 +339,7 @@ export default async function AdminOverview() {
               <div className="mt-2">
                 <span className="block text-xs font-bold text-brand-ink">Community Subscribers</span>
                 <span className="text-[11px] text-emerald-600 font-semibold">
-                  Survey Audience · 100% Verified
+                  Survey Audience
                 </span>
               </div>
             </Link>
@@ -374,9 +375,9 @@ export default async function AdminOverview() {
                 <CalendarDays className="size-4 text-brand-muted group-hover:text-brand-accent transition-colors" />
               </div>
               <div className="mt-2">
-                <span className="block text-xs font-bold text-brand-ink">Active Public Events</span>
+                <span className="block text-xs font-bold text-brand-ink">Published Events</span>
                 <span className="text-[11px] text-brand-accent font-semibold">
-                  Live on Public Portal
+                  Shown on the website
                 </span>
               </div>
             </Link>
@@ -593,7 +594,7 @@ export default async function AdminOverview() {
                 Platform Telemetry
               </span>
               <h3 className="text-lg font-bold text-brand-ink mt-0.5">
-                Infrastructure Health Gauges
+                Platform Status
               </h3>
 
               <div className="mt-4 space-y-3 text-xs">
@@ -614,11 +615,11 @@ export default async function AdminOverview() {
                   <div className="flex items-center gap-2.5">
                     <PhoneCall className="size-4 text-emerald-600 ml-1" />
                     <div>
-                      <span className="block font-bold text-brand-ink">WhatsApp AI Concierge</span>
-                      <span className="text-[11px] text-brand-secondary">{siteConfig.social.whatsappAgentPhone} (LIT)</span>
+                      <span className="block font-bold text-brand-ink">WhatsApp Messages</span>
+                      <span className="text-[11px] text-brand-secondary">{siteConfig.social.whatsappAgentPhone}</span>
                     </div>
                   </div>
-                  <span className="font-semibold text-emerald-600">Online</span>
+                  <span className={WHATSAPP_SENDING_ENABLED ? "font-semibold text-emerald-600" : "font-semibold text-brand-muted"}>{WHATSAPP_SENDING_ENABLED ? "On" : "Not connected"}</span>
                 </div>
 
                 <div className="flex items-center justify-between rounded-2xl border border-brand-border/60 bg-brand-cloud/30 p-3">
@@ -640,7 +641,7 @@ export default async function AdminOverview() {
                       <span className="text-[11px] text-brand-secondary">Section 10A IT Act 2000</span>
                     </div>
                   </div>
-                  <span className="font-semibold text-brand-ink">8 Executed</span>
+                  <span className="font-semibold text-brand-ink">{signedAgreements} Signed</span>
                 </div>
               </div>
             </div>
