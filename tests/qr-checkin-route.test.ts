@@ -7,6 +7,11 @@ const mockRegistrations = new Map<string, any>();
 const mockAttendance = new Map<string, any>();
 const mockJoinSessions = new Map<string, any>();
 
+vi.mock("@/lib/rate-limit", async (orig) => ({
+  ...(await orig<typeof import("@/lib/rate-limit")>()),
+  distributedRateLimit: async () => ({ allowed: true, retryAfter: 0 }),
+}));
+
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: (table: string) => ({

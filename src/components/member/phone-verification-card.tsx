@@ -141,21 +141,15 @@ export function PhoneVerificationCard({
         )}
       </div>
 
-      {/* 24-Hour Maintenance Lock Announcement */}
+      {/* Shown only while WhatsApp is paused */}
       {WHATSAPP_MAINTENANCE_LOCK.isLocked() && (
         <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50/80 p-4 text-amber-900">
           <div className="flex items-start gap-3">
             <Clock className="size-5 shrink-0 text-amber-600 mt-0.5" />
             <div className="space-y-1 text-xs leading-relaxed">
-              <p className="font-semibold text-amber-950">
-                WhatsApp Services Maintenance / பராமரிப்பில் உள்ளது (24 Hours Cooldown)
-              </p>
-              <p className="text-amber-800">
-                WhatsApp AI agent, inbound assistance and mobile OTP verification are temporarily locked for a 24-hour maintenance window.
-              </p>
-              <p className="text-amber-800 font-medium">
-                எங்களின் WhatsApp AI சேவைகள் மற்றும் OTP சரிபார்ப்பு 24 மணி நேரத்திற்குப் பின் தானாகவே மீண்டும் தொடங்கும்.
-              </p>
+              <p className="font-semibold text-amber-950">{WHATSAPP_MAINTENANCE_LOCK.getNotice().title}</p>
+              <p className="text-amber-800">{WHATSAPP_MAINTENANCE_LOCK.getNotice().message}</p>
+              <p className="text-amber-800 font-medium">{WHATSAPP_MAINTENANCE_LOCK.getNotice().tamilMessage}</p>
             </div>
           </div>
         </div>

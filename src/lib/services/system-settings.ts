@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getRedisClient, withRedisTimeout } from "@/lib/redis/client";
+import { WHATSAPP_MAINTENANCE_LOCK } from "@/lib/whatsapp/maintenance-config";
 
 export interface WhatsAppLockConfig {
   locked: boolean;
@@ -77,13 +78,12 @@ const CONTENT_KEY_SUBSYSTEMS = "system.subsystems_maintenance";
 const CONTENT_KEY_DOWNTIME = "system.scheduled_downtime";
 const CONTENT_KEY_AUDIT_LOGS = "system.maintenance_audit_logs";
 
-// Default WhatsApp Lock settings: 24h maintenance cooldown
+// Default WhatsApp lock: paused until the date in WHATSAPP_MAINTENANCE_LOCK
 const DEFAULT_WA_LOCK: WhatsAppLockConfig = {
   locked: true,
-  // Nov 25, 2026, 04:55 AM IST
-  unlockEpochMs: 1795562700000,
-  reason: "Scheduled 24-hour maintenance & rate limit cooldown",
-  tamilReason: "WhatsApp சேவைகள் பராமரிப்பில் உள்ளன (24 மணி நேரம்)",
+  unlockEpochMs: WHATSAPP_MAINTENANCE_LOCK.FIXED_UNLOCK_EPOCH_MS,
+  reason: "WhatsApp services are paused for scheduled maintenance.",
+  tamilReason: "WhatsApp சேவைகள் பராமரிப்பில் உள்ளன",
   updatedAt: new Date().toISOString(),
 };
 
@@ -241,7 +241,14 @@ export async function setWhatsAppLockConfig(
   return updated;
 }
 
+/** The saved maintenance setting. Once its end time has passed it counts as off everywhere, without anyone switching it off. */
 export async function getWebsiteMaintenanceConfig(): Promise<WebsiteMaintenanceConfig> {
+  const saved = await readWebsiteMaintenanceConfig();
+  const ended = saved.unlockEpochMs !== null && saved.unlockEpochMs !== undefined && Date.now() >= saved.unlockEpochMs;
+  return ended ? { ...saved, enabled: false } : saved;
+}
+
+async function readWebsiteMaintenanceConfig(): Promise<WebsiteMaintenanceConfig> {
   const redis = getRedisClient();
   if (redis) {
     try {

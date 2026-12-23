@@ -1,6 +1,25 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { safeNext } from "@/lib/auth/redirects";
+import { getMaintenanceState, isOpenDuringMaintenance } from "@/lib/maintenance/gate";
+
+const SEARCH_CRAWLER = /Googlebot|bingbot|Applebot/i;
+
+/** What a visitor gets while the website is closed for maintenance. */
+function maintenanceResponse(request: NextRequest, endsAt: number | null): NextResponse {
+  const headers = {
+    "Cache-Control": "private, no-store",
+    "Retry-After": String(endsAt ? Math.max(60, Math.ceil((endsAt - Date.now()) / 1000)) : 3600),
+  };
+  if (request.nextUrl.pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "The website is under scheduled maintenance. Please try again later.", maintenance: true }, { status: 503, headers });
+  }
+  // Search engines keep a page listed when it answers 503, but may drop one that redirects to a hidden page.
+  if (SEARCH_CRAWLER.test(request.headers.get("user-agent") || "")) {
+    return new NextResponse("Scheduled maintenance", { status: 503, headers });
+  }
+  return NextResponse.redirect(new URL("/maintenance", request.url), { status: 307, headers });
+}
 
 /**
  * Proxy (Next 16's renamed middleware). Refreshes the Supabase auth session
@@ -12,6 +31,12 @@ import { safeNext } from "@/lib/auth/redirects";
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const pathname = request.nextUrl.pathname;
+  const isApi = pathname.startsWith("/api/");
+
+  const maintenance = isOpenDuringMaintenance(pathname) ? null : await getMaintenanceState();
+  const closed = maintenance?.active === true;
+  // API routes check access themselves; the proxy only closes them during maintenance.
+  if (isApi && !closed) return response;
   const userAgent = request.headers.get("user-agent") || "";
   const isSocialCrawler = /facebookexternalhit|WhatsApp|Twitterbot|LinkedInBot|TelegramBot|Slackbot|Discordbot|Googlebot|bingbot|Applebot/i.test(userAgent);
 
@@ -44,6 +69,7 @@ export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) {
+    if (closed) return maintenanceResponse(request, maintenance.endsAt);
     if (isAuthPublic || pathname.startsWith("/api/")) return response;
     return new NextResponse("Authentication is not configured. Please contact CSC support.", {
       status: 503,
@@ -59,6 +85,8 @@ export async function proxy(request: NextRequest) {
     /^sb-.+-auth-token(?:\.\d+)?$/.test(name),
   );
   if (!hasSessionCookie) {
+    // An administrator who opens /admin while signed out goes to the sign-in page as usual.
+    if (closed && !(pathname === "/admin" || pathname.startsWith("/admin/"))) return maintenanceResponse(request, maintenance.endsAt);
     response.headers.set("Cache-Control", "private, no-store");
     if (!isAuthPublic && !pathname.startsWith("/api/")) {
       const login = new URL("/login", request.url);
@@ -98,6 +126,18 @@ export async function proxy(request: NextRequest) {
     const authenticated = Boolean(verified.data?.claims?.sub);
     const authenticationServiceUnavailable = verificationError &&
       (!verificationError.status || verificationError.status >= 500 || verificationError.status === 429);
+    if (closed) {
+      const userId = verified.data?.claims?.sub;
+      // Row level security lets people read only their own admin role.
+      const { data: roles } = userId
+        ? await supabase.from("admin_roles").select("role").eq("user_id", userId).limit(1)
+        : { data: null };
+      if (!roles?.length) {
+        const blocked = maintenanceResponse(request, maintenance.endsAt);
+        response.cookies.getAll().forEach((cookie) => blocked.cookies.set(cookie));
+        return blocked;
+      }
+    }
     if (authenticationServiceUnavailable && !isAuthPublic) {
       return new NextResponse("Authentication is temporarily unavailable. Please retry.", {
         status: 503,
@@ -121,6 +161,7 @@ export async function proxy(request: NextRequest) {
       return redirect;
     }
   } catch {
+    if (closed) return maintenanceResponse(request, maintenance.endsAt);
     if (!isAuthPublic && !pathname.startsWith("/api/")) {
       return new NextResponse("Authentication is temporarily unavailable. Please retry.", {
         status: 503,
@@ -134,7 +175,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Exclude framework internals, static assets and APIs (which return their own
-  // 401/403 responses rather than a browser login redirect).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\..*|api/).*)"],
+  // Exclude framework internals and static assets. APIs are included only so that maintenance mode can close them;
+  // they return their own 401/403 responses rather than a browser login redirect.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)"],
 };

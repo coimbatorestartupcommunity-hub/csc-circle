@@ -1,0 +1,72 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const rows = vi.hoisted(() => ({ history: [] as unknown[] }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({
+    from: (table: string) => {
+      const chain: Record<string, unknown> = {};
+      for (const k of ["select", "eq", "in", "gte", "order"]) chain[k] = () => chain;
+      chain.limit = async () => ({ data: table === "whatsapp_message_outbox" ? [...rows.history] : [], error: null });
+      return chain;
+    },
+  }),
+}));
+
+import { askLogic } from "@/lib/services/whatsapp-ai";
+import { formatForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
+
+const fetchMock = vi.fn();
+const reply = (content: string, ok = true) => ({ ok, status: ok ? 200 : 503, json: async () => ({ choices: [{ message: { content } }] }) });
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubEnv("LOGIC_API_KEY", "test-key");
+  rows.history = [];
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  fetchMock.mockReset();
+});
+
+describe("assistant answers from the Logic API", () => {
+  it("sends only fields the API accepts, with the earlier chat and the question once", async () => {
+    rows.history = [
+      { message_type: "inbound_user_message", message_payload: { text: "and the CEO?" } },
+      { message_type: "inbound_ai_reply", message_payload: { text: "The CTO is *Vikash Saravanan*." } },
+      { message_type: "inbound_user_message", message_payload: { text: "Who is the CTO?" } },
+    ];
+    fetchMock.mockResolvedValue(reply("The CEO is **Mirra Mahendran**."));
+    expect(await askLogic("919876543210", "and the CEO?")).toContain("Mirra");
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(Object.keys(body).sort()).toEqual(["max_tokens", "messages", "model", "web_search"]);
+    expect(body.messages.map((x: { role: string }) => x.role)).toEqual(["system", "user", "assistant", "user"]);
+    expect(body.messages[0].content.length).toBeLessThanOrEqual(8000);
+    expect(body.messages[0].content).toContain("Mirra Mahendran");
+  });
+
+  it("returns null without a key, on an error, or for a Tamil script answer, so the fixed answers are used", async () => {
+    fetchMock.mockResolvedValue(reply("", false));
+    expect(await askLogic("919876543210", "hi")).toBeNull();
+    fetchMock.mockResolvedValue(reply("வணக்கம்"));
+    expect(await askLogic("919876543210", "hi")).toBeNull();
+    fetchMock.mockClear();
+    vi.stubEnv("LOGIC_API_KEY", "");
+    expect(await askLogic("919876543210", "hi")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps the space between bold words and repairs special hyphens in links", () => {
+    expect(formatForWhatsApp("**Membership** is **free**: https://example.com/id\u2011card")).toBe("*Membership* is *free*: https://example.com/id-card");
+  });
+
+  it("turns markdown into WhatsApp formatting", () => {
+    const out = formatForWhatsApp("## **Events**\n- **Date**: Sunday\n- [Register](https://example.com/e)");
+    expect(out).toContain("*Events*");
+    expect(out).toContain("• *Date*: Sunday");
+    expect(out).toContain("Register: https://example.com/e");
+    expect(out).not.toMatch(/\*\*|##|\]\(/);
+  });
+});

@@ -75,8 +75,8 @@ export async function POST(request: Request) {
         adminEmail,
         ip,
         details: locked
-          ? `Lock engaged with 24h safety limit. Reason: ${reason || "Anti-Ban Protection"}`
-          : "Emergency override engaged: WhatsApp Gateway unlocked for outbound messages.",
+          ? `WhatsApp paused until ${new Date(updated.unlockEpochMs).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST. Reason: ${reason || "Maintenance"}`
+          : "WhatsApp turned on again.",
       });
 
       // Notify Leadership Team WhatsApp Group
@@ -85,10 +85,10 @@ export async function POST(request: Request) {
         type: "system_maintenance",
         title: locked ? "WhatsApp Service Locked (Maintenance)" : "WhatsApp Service Unlocked",
         fields: {
-          "Status": locked ? "LOCKED (Anti-Ban Guard Active)" : "UNLOCKED (Live Delivery Resumed)",
-          "Reason": reason || (locked ? "Anti-Ban Safety Cooldown" : "Manual Admin Override"),
+          "Status": locked ? "Paused" : "On",
+          "Reason": reason || (locked ? "Maintenance" : "Turned on by an administrator"),
           "Updated By": adminName,
-          "Target Auto-Resume": new Date(updated.unlockEpochMs).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" }),
+          "Target Auto-Resume": new Date(updated.unlockEpochMs).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
         },
         actionUrl: "https://csc.logicintelligencetechnologies.in/admin/maintenance",
       }).catch((err) => console.warn("[maintenance-alert] team alert error:", err));

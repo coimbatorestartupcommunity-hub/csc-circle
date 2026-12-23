@@ -84,7 +84,7 @@ export default function ContactPage() {
       label: "CSC Circle on WhatsApp",
       value: siteConfig.social.whatsappAgentPhone,
       href: siteConfig.social.whatsappAgent,
-      note: "The official CSC Circle WhatsApp number. For anything urgent, please email us or use the inquiry form.",
+      note: "The official CSC Circle WhatsApp number. Our automated assistant answers here from 29 December 2026. For anything urgent, please email us.",
     },
     {
       network: "linkedin" as const,

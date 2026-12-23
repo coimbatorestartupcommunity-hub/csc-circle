@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { enqueueWhatsAppNotification, formatForWhatsApp, normalizePhoneForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
+import { enqueueWhatsAppNotification, normalizePhoneForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
 import { sendCommunityEmail } from "@/lib/notifications/email";
 import { renderMerakiEditorialEmail } from "@/lib/notifications/template-meraki";
 import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
@@ -53,22 +53,12 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
       (async () => {
         try {
           const waText = [
-            "✅ *Mobile Number Verified Successfully!*",
+            "✅ *Mobile number verified*",
             "",
-            `Vanakkam *${displayName}*! Your mobile number *+${e164}* has been verified on *Coimbatore Startup Community (CSC)*.`,
+            `Hello *${displayName}*, your number *+${e164}* is now linked to your CSC Circle account.`,
             "",
-            "🎉 *Unga mobile number verify aayiruchu!*",
-            "Now your founder profile is fully unlocked with:",
-            "• 🎫 Instant WhatsApp Event Passes & RSVPs",
-            "• 🪪 Coimbatore Startup Community Membership ID Card",
-            "• ⚡ Priority Community Networking & Founder Hub Alerts",
-            "",
-            `👉 *View your verified profile & ID card:*`,
+            "🔗 *Your profile and membership card:*",
             `${BASE_URL}/profile`,
-            "",
-            "🚀 *Connect • Build • Grow*",
-            "🌐 *Coimbatore Startup Community (CSC Circle)*",
-            "🤍 ⚙️ *Powered by Logic Intelligence Technologies*",
           ].join("\n");
 
           const finalKey = input.force
@@ -109,7 +99,7 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
             headline: "Mobile Number Verified",
             headlineItalic: "Successfully",
             greeting: `Vanakkam ${displayName},`,
-            body: `<p>Unga mobile number <strong>+${e164}</strong> has been successfully verified on <strong>Coimbatore Startup Community (CSC)</strong>.</p><p>Your account is now authenticated with 30-second rapid OTP login, instant WhatsApp event tickets & RSVPs, and Coimbatore Startup Community Membership ID Card access.</p>`,
+            body: `<p>Your mobile number <strong>+${e164}</strong> has been successfully verified on <strong>Coimbatore Startup Community (CSC)</strong>.</p><p>Your account is now authenticated with 30-second rapid OTP login, instant WhatsApp event tickets & RSVPs, and Coimbatore Startup Community Membership ID Card access.</p>`,
             polaroidCaption: "CSC Verified Member Network",
             thumbtackNote: "Verified members receive real-time WhatsApp ticket delivery and priority entry at all CSC roundtables.",
             gridNote: "Your verified mobile number is securely encrypted and linked exclusively to your founder profile.",
@@ -126,7 +116,6 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
             `Hello ${displayName},`,
             "",
             `Your mobile number +${e164} has been verified successfully on Coimbatore Startup Community (CSC).`,
-            "Unga mobile number verify aayiruchu!",
             "",
             "Unlocked Features:",
             "1. Instant WhatsApp Event Passes & RSVPs",
@@ -166,7 +155,7 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
             type: "account",
             recipient_user_id: userId,
             title: "Mobile Number Verified",
-            message: "Unga mobile number verify aayiruchu. Your phone number is now linked for instant WhatsApp event passes, Digital ID card access, and priority notifications.",
+            message: "Your phone number is now linked for instant WhatsApp event passes, Digital ID card access, and priority notifications.",
             action_url: "/profile",
             status: "available",
             delivered_at: new Date().toISOString(),
@@ -208,8 +197,6 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
 
   // Await all notification channels in parallel
   await Promise.allSettled(jobs);
-
-  return results;
 
   return results;
 }

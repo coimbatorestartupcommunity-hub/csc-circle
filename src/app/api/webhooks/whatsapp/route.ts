@@ -1,265 +1,91 @@
-import { NextResponse } from "next/server";
-import { triggerViaSocketFlow } from "@/lib/services/viasocket";
+import { after, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { routeInboundWhatsAppMessage } from "@/lib/services/whatsapp-inbound-router";
-import {
-  routeOutboundWhatsAppWebhook,
-  isOutboundWebhookPayload,
-  CSC_BUSINESS_NUMBERS,
-} from "@/lib/services/whatsapp-outbound-router";
+import { showTyping } from "@/lib/services/whatsapp-gateway";
+import { getSubsystemMaintenanceConfig } from "@/lib/services/system-settings";
+import { isValidMetaSignature, metaHandshake, parseMetaWebhook, type InboundWhatsAppMessage, type WhatsAppStatusUpdate } from "@/lib/whatsapp/meta-webhook";
+import { isWhatsAppPaused } from "@/lib/whatsapp/pause";
+import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 
-// In-memory sliding cache for deduplication (TTL 60s)
-const processedMessageCache = new Map<string, number>();
+const UNIQUE_VIOLATION = "23505";
 
-function isDuplicate(key: string): boolean {
-  const now = Date.now();
-  // Evict items older than 60 seconds
-  for (const [k, timestamp] of processedMessageCache.entries()) {
-    if (now - timestamp > 60_000) {
-      processedMessageCache.delete(k);
-    }
-  }
-  if (processedMessageCache.has(key)) {
-    return true;
-  }
-  processedMessageCache.set(key, now);
+/**
+ * Saves the message. Meta repeats a delivery when it is unsure we received it, and the unique key makes the
+ * second copy fail here, on every server instance, so nobody gets the same answer twice.
+ */
+async function claimMessage(message: InboundWhatsAppMessage): Promise<boolean> {
+  const { error } = await createAdminClient().from("whatsapp_message_outbox").insert({
+    contact_id: "00000000-0000-0000-0000-000000000000",
+    recipient_phone: message.from,
+    recipient_chat_id: `${message.from}@c.us`,
+    message_type: "inbound_user_message",
+    message_payload: { text: message.text, kind: message.kind, messageId: message.id, receivedAt: new Date().toISOString() },
+    status: "delivered",
+    idempotency_key: `inbound-${message.id}`,
+  });
+  if (!error) return true;
+  if (error.code !== UNIQUE_VIOLATION) console.error(`[whatsapp-webhook] could not save a message: ${error.code}`);
   return false;
 }
 
-/**
- * High-Reliability Inbound & Outbound Webhook for WhatsApp Business API
- *
- * Handles:
- * 1. Inbound messages received from users (e.g. WhatsApp replies/queries)
- * 2. Outbound lifecycle callbacks (via whatsapp-outbound-router, strictly terminating loop)
- * 3. Automatic forwarding to viaSocket Flow for no-code automations
- */
-export async function POST(request: Request) {
-  try {
-    const body = await request.json().catch(() => ({}));
-    const eventName = (
-      body.eventName ||
-      body.event ||
-      body.type ||
-      body.direction ||
-      ""
-    ).toString();
-
-    console.log(
-      `[whatsapp-webhook] Callback received: event="${eventName}", summary=${JSON.stringify(body).slice(0, 200)}`
-    );
-
-    // Resilient extraction across Meta Cloud API, and generic schemas
-    const customerNumber = (
-      body.customerNumber ||
-      body.mobile ||
-      body.from ||
-      body.sender ||
-      body.wa_id ||
-      body.phone ||
-      body.data?.customerNumber ||
-      body.data?.from ||
-      body.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.from ||
-      body.entry?.[0]?.changes?.[0]?.value?.contacts?.[0]?.wa_id ||
-      ""
-    ).toString();
-
-    const text = (
-      body.content ||
-      body.text ||
-      body.body ||
-      body.message ||
-      body.msg ||
-      body.caption ||
-      body.button_reply?.title ||
-      body.list_reply?.title ||
-      body.interactive?.button_reply?.title ||
-      body.interactive?.list_reply?.title ||
-      body.data?.content ||
-      body.data?.text ||
-      body.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.text?.body ||
-      body.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.interactive?.button_reply?.title ||
-      body.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.interactive?.list_reply?.title ||
-      ""
-    ).toString();
-
-    const messageId = (
-      body.uuid ||
-      body.messageId ||
-      body.requestId ||
-      body.crqid ||
-      body.data?.uuid ||
-      body.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.id ||
-      ""
-    ).toString();
-
-    const integratedNumber = (
-      body.integratedNumber ||
-      body.to ||
-      body.data?.integratedNumber ||
-      ""
-    ).toString();
-
-    const cleanSender = customerNumber.replace(/\D/g, "");
-
-    // =========================================================================
-    // GUARD 1: Dedicated Outbound Lifecycle Router
-    // Catches WhatsApp "On Outbound Request Received", delivery reports, blue ticks,
-    // and notifications from our own dispatches. NEVER triggers a reply.
-    // =========================================================================
-    if (isOutboundWebhookPayload(body)) {
-      console.log(
-        `[whatsapp-webhook] Routing to Outbound Router: event="${eventName}", recipient="${cleanSender}"`
-      );
-      const outboundResult = await routeOutboundWhatsAppWebhook({
-        eventName,
-        messageId,
-        customerNumber,
-        integratedNumber,
-        status: body.status || eventName,
-        reason: body.reason || body.description || body.error,
-        timestamp: body.timestamp || new Date().toISOString(),
-        rawPayload: body,
-      });
-
-      return NextResponse.json({
-        status: "success",
-        channel: "outbound",
-        result: outboundResult,
-      });
-    }
-
-    // =========================================================================
-    // GUARD 2: Self-Message Rejection
-    // If the sender is our own CSC Business Number (+1 555-823-1801), ignore.
-    // =========================================================================
-    if (CSC_BUSINESS_NUMBERS.has(cleanSender)) {
-      console.log(
-        `[whatsapp-webhook] Dropping self-dispatched message from ${cleanSender}`
-      );
-      return NextResponse.json({
-        status: "success",
-        type: "self_message_ignored",
-      });
-    }
-
-    // =========================================================================
-    // GUARD 3: Deduplication
-    // Drops identical webhook deliveries within a 60-second sliding window.
-    // =========================================================================
-    const dedupKey = messageId
-      ? `id:${messageId}`
-      : `msg:${cleanSender}:${text.trim().toLowerCase()}`;
-
-    if (isDuplicate(dedupKey)) {
-      console.log(`[whatsapp-webhook] Duplicate webhook ignored: ${dedupKey}`);
-      return NextResponse.json({
-        status: "success",
-        type: "duplicate_ignored",
-      });
-    }
-
-    // =========================================================================
-    // GUARD 4: Require valid inbound sender and text
-    // =========================================================================
-    if (!cleanSender || !text.trim()) {
-      return NextResponse.json({
-        status: "success",
-        type: "empty_payload_ignored",
-      });
-    }
-
-    // =========================================================================
-    // INBOUND USER MESSAGE DISPATCH (1 Inbound -> Process -> 1 Response Flow)
-    // =========================================================================
-    console.log(
-      `[whatsapp-webhook] Processing verified inbound user message from ${cleanSender}: "${text.slice(0, 60)}..."`
-    );
-
-    // 1. Forward to viaSocket Flow for visual automations
-    triggerViaSocketFlow("whatsapp_inbound_message", {
-      customerNumber: cleanSender,
-      integratedNumber,
-      text,
-      messageId,
-      receivedAt: new Date().toISOString(),
-    }).catch((err) =>
-      console.warn("[whatsapp-webhook] viaSocket trigger error:", err)
-    );
-
-    // 2. Forward to background AI worker endpoint if active
-    try {
-      fetch("http://127.0.0.1:3030/webhook/whatsapp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          from: `${cleanSender}@c.us`,
-          body: text,
-          id: messageId,
-        }),
-      }).catch(() => {});
-    } catch {
-      // Non-blocking forward
-    }
-
-    // 3. Log inbound interaction into database
-    try {
-      const admin = createAdminClient();
-      await admin.from("whatsapp_message_outbox").insert({
-        contact_id: "00000000-0000-0000-0000-000000000000",
-        recipient_phone: cleanSender,
-        recipient_chat_id: `${cleanSender}@c.us`,
-        message_type: "inbound_user_message",
-        message_payload: {
-          text,
-          messageId,
-          integratedNumber,
-          receivedAt: new Date().toISOString(),
-        },
-        status: "delivered",
-        idempotency_key: `inbound-${messageId || Date.now()}`,
-      });
-    } catch (dbErr) {
-      console.warn("[whatsapp-webhook] Database record note:", dbErr);
-    }
-
-    // 4. Dispatch to WhatsApp Inbound Router
-    const isAudio =
-      body.type === "ptt" ||
-      body.type === "audio" ||
-      body.mimetype?.includes("audio");
-
-    try {
-      await routeInboundWhatsAppMessage({
-        phone: cleanSender,
-        text,
-        messageId,
-        isAudio,
-      });
-    } catch (routeErr) {
-      console.error("[whatsapp-webhook] Inbound router dispatch error:", routeErr);
-    }
-
-    return NextResponse.json({
-      status: "success",
-      type: "inbound_processed",
-      recipient: cleanSender,
-    });
-  } catch (err) {
-    const error = err instanceof Error ? err.message : "Invalid payload";
-    console.error("[whatsapp-webhook] Error:", error);
-    return NextResponse.json({ status: "error", error }, { status: 400 });
-  }
+async function answer(message: InboundWhatsAppMessage): Promise<void> {
+  if (!(await claimMessage(message))) return;
+  if (await isWhatsAppPaused()) return;
+  const { whatsappBot } = await getSubsystemMaintenanceConfig();
+  if (whatsappBot.paused) return;
+  await showTyping(message.id);
+  await routeInboundWhatsAppMessage({
+    phone: message.from,
+    text: message.text,
+    messageId: message.id,
+    isAudio: message.kind === "audio",
+    isMedia: message.kind === "media",
+  });
 }
 
-export async function GET() {
-  return NextResponse.json({
-    status: "active",
-    gateway: "WhatsApp Inbound & Outbound Webhook Listener",
-    service: "Coimbatore Startup Community",
-    endpoints: {
-      inbound: "POST /api/webhooks/whatsapp (Receives verified customer messages)",
-      outbound: "POST /api/webhooks/whatsapp (Absorbs delivery reports and dispatches safely)",
-    },
+async function saveStatus(update: WhatsAppStatusUpdate): Promise<void> {
+  const now = new Date().toISOString();
+  let query = createAdminClient()
+    .from("whatsapp_message_outbox")
+    .update({
+      status: update.status,
+      updated_at: now,
+      ...(update.status === "failed" ? { failed_at: now, last_error_message: update.error ?? "Delivery failed", last_error_code: update.errorCode ?? null } : {}),
+    })
+    .eq("openwa_message_id", update.id);
+  // "Sent" can arrive after "delivered"; it must not move the message backwards.
+  if (update.status === "accepted_by_gateway") query = query.eq("status", "pending");
+  const { error } = await query;
+  if (error) console.error(`[whatsapp-webhook] could not save a delivery update: ${error.code}`);
+}
+
+/** Receives messages and delivery updates from Meta's WhatsApp Cloud API. */
+export async function POST(request: Request) {
+  const rawBody = await request.text();
+  if (!isValidMetaSignature(rawBody, request.headers.get("x-hub-signature-256"), process.env.META_APP_SECRET)) {
+    return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(rawBody);
+  } catch {
+    return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+  }
+  const { messages, statuses } = parseMetaWebhook(body, process.env.WHATSAPP_PHONE_NUMBER_ID);
+
+  // Meta expects a quick reply, so the work continues after the response is sent.
+  after(async () => {
+    const work = [...statuses.map(saveStatus), ...(WHATSAPP_SENDING_ENABLED ? messages.map(answer) : [])];
+    for (const result of await Promise.allSettled(work)) {
+      if (result.status === "rejected") console.error("[whatsapp-webhook] processing failed:", result.reason instanceof Error ? result.reason.message : "unknown error");
+    }
   });
+  return NextResponse.json({ status: "ok" });
+}
+
+/** Meta calls this once when the webhook address is saved. */
+export async function GET(request: Request) {
+  const challenge = metaHandshake(new URL(request.url).searchParams, process.env.WHATSAPP_VERIFY_TOKEN);
+  if (!challenge) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  return new Response(challenge, { headers: { "Content-Type": "text/plain" } });
 }

@@ -321,6 +321,18 @@ export async function verifyPhoneOtpCode(phone: string, inputCode: string): Prom
   if (matches) {
     memoryOtpStore.delete(e164);
     memoryOtpStore.delete(raw10);
+    // The code is saved in more than one place. Close the saved copy too, so a used code can never work twice.
+    try {
+      await createAdminClient()
+        .from("whatsapp_message_outbox")
+        .update({ status: "cancelled", last_error_message: "Code used" })
+        .eq("recipient_phone", e164)
+        .eq("message_type", "phone_login_otp")
+        .is("openwa_message_id", null)
+        .neq("status", "cancelled");
+    } catch (closeErr) {
+      console.warn("[phone-auth] used code could not be closed:", closeErr instanceof Error ? closeErr.message : "unknown error");
+    }
     if (isRedisEnabled()) {
       try {
         const client = getRedisClient();

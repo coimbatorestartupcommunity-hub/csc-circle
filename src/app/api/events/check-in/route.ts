@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CSC_OFFICIAL_MEET_URL } from "@/lib/events/google-meet";
 import { createJoinSession } from "@/lib/events/check-in";
+import { clientIp, distributedRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
@@ -59,6 +60,11 @@ export async function POST(req: NextRequest) {
     }
 
     const admin = createAdminClient();
+    // Generous enough for a venue where everyone shares one internet connection, but stops automated guessing.
+    const limit = await distributedRateLimit(admin, "event-self-check-in", clientIp(req), 120, 60_000);
+    if (!limit.allowed) {
+      return NextResponse.json({ ok: false, error: "Too many attempts. Please wait a minute and try again." }, { status: 429 });
+    }
 
     // 1. Look up attendee registration by pass_token, reference, email, or id
     const selectQuery = `

@@ -1,13 +1,11 @@
 import "server-only";
-import { enqueueWhatsAppNotification, formatForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
+import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
 import { triggerViaSocketFlow } from "@/lib/services/viasocket";
 import { CSC_WHATSAPP_FOOTER } from "@/lib/notifications/whatsapp-outbox";
-import { sendWhatsAppTextMessage } from "@/lib/services/whatsapp-gateway";
 
 /**
- * Core Leadership Team WhatsApp Group Alerts Dispatcher
- * Group: https://chat.whatsapp.com/H3Nbi9oKWBcEmPQop0B5X3?s=cl&p=i&iam=2
- * Automatically broadcasts real-time alerts to the 7-member leadership group:
+ * Administrator alerts. Sent to the administrators' phones on WhatsApp and to the viaSocket flow (when connected),
+ * which can post them to the leadership group:
  * - Member ID Card Claims
  * - Event RSVPs & Ticket Registrations
  * - Payment UTR Claims & Reconciliation
@@ -21,6 +19,9 @@ export const TEAM_WHATSAPP_GROUP_URL =
 
 export const TEAM_WHATSAPP_GROUP_CHAT_ID =
   process.env.CSC_TEAM_WHATSAPP_GROUP_CHAT_ID || "H3Nbi9oKWBcEmPQop0B5X3@g.us";
+
+/** Administrators who receive alerts on WhatsApp (Vikash Saravanan, CTO). */
+const ADMIN_ALERT_PHONES = ["919342877474"];
 
 export type TeamAlertType =
   | "member_id_claimed"
@@ -68,7 +69,7 @@ export function formatTeamAlertMessage(params: TeamAlertParams): string {
 }
 
 /**
- * Dispatches a high-priority alert to the 7-member leadership WhatsApp group.
+ * Sends an alert to the administrators.
  * Non-blocking: will never crash caller or user requests.
  */
 export async function dispatchTeamWhatsAppAlert(params: TeamAlertParams): Promise<{
@@ -100,30 +101,25 @@ export async function dispatchTeamWhatsAppAlert(params: TeamAlertParams): Promis
       console.warn("[team-alerts] viaSocket group alert dispatch warning:", vsErr);
     });
 
-    // 2. Enqueue directly to WhatsApp message outbox for delivery to the group
-    const outboxRes = await enqueueWhatsAppNotification({
-      recipientPhone: "15558231801",
-      recipientChatId: TEAM_WHATSAPP_GROUP_CHAT_ID,
-      text: formattedText,
-      messageType: `team_alert_${params.type}`,
-      idempotencyKey: `team-alert-${params.type}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    });
-
-    // 3. Direct WhatsApp dispatch to Core Leadership Phone (+91 93428 77474 - Vikash, CTO & LIT)
-    const adminPhones = ["919342877474"];
-    for (const phone of adminPhones) {
-      try {
-        await sendWhatsAppTextMessage({
+    // 2. WhatsApp message to the administrators' own phones. Meta's Cloud API cannot post into a group invite link.
+    const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const summary = Object.entries(params.fields)
+      .filter(([, value]) => value !== undefined && value !== null && value !== "")
+      .map(([key, value]) => `${key}: ${value}`)
+      .join(" | ");
+    const results = await Promise.all(
+      ADMIN_ALERT_PHONES.map((phone) =>
+        enqueueWhatsAppNotification({
           recipientPhone: phone,
           text: formattedText,
-        });
-      } catch (directErr) {
-        console.warn("[team-alerts] Direct admin phone alert note:", directErr);
-      }
-    }
-
-    console.log(`[team-alerts] Dispatched ${params.type} to Team WhatsApp Group & Leadership Phone`);
-    return { success: true, messageId: outboxRes.outboxId };
+          messageType: `team_alert_${params.type}`,
+          idempotencyKey: `team-alert-${params.type}-${phone}-${stamp}`,
+          templateName: "csc_admin_alert",
+          templateVariables: [params.title, summary.slice(0, 700)],
+        }),
+      ),
+    );
+    return { success: true, messageId: results[0]?.outboxId };
   } catch (err) {
     const error = err instanceof Error ? err.message : "Unknown error";
     console.error("[team-alerts] Failed to dispatch team alert:", error);

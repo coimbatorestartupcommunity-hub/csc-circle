@@ -40,7 +40,7 @@ export function LiveVerificationTool() {
       }
 
       setResult({ ok: true, message: data.message });
-      toast.success("Test message queued.");
+      toast.success("Test message sent.");
     } catch {
       setResult({ ok: false, message: "Network error while triggering test dispatch." });
       toast.error("Network error while triggering test dispatch");
@@ -54,10 +54,10 @@ export function LiveVerificationTool() {
       <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3 mb-4">
         <div>
           <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-            Live WhatsApp Verification & Test Dispatcher
+            Send a Test Message
           </h3>
           <p className="text-xs text-zinc-500 mt-0.5">
-            {WHATSAPP_SENDING_ENABLED ? "Send a test message to check delivery." : "WhatsApp is not connected yet, so test messages cannot be sent."}
+            {WHATSAPP_SENDING_ENABLED ? "The person must have messaged us in the last 24 hours. WhatsApp does not deliver plain text to anyone else." : "WhatsApp is not connected yet, so test messages cannot be sent."}
           </p>
         </div>
         <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
@@ -69,7 +69,7 @@ export function LiveVerificationTool() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="test-phone" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-              Target Phone Number
+              Mobile number
             </Label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-500">
@@ -85,13 +85,13 @@ export function LiveVerificationTool() {
               />
             </div>
             <p className="text-[11px] text-zinc-400">
-              Enter any 10-digit number to receive a live WhatsApp message.
+              A 10-digit Indian mobile number.
             </p>
           </div>
 
           <div className="space-y-1.5 md:col-span-2">
             <Label htmlFor="test-text" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-              Message Payload
+              Message
             </Label>
             <Input
               id="test-text"
@@ -100,9 +100,6 @@ export function LiveVerificationTool() {
               onChange={(e) => setText(e.target.value)}
               className="h-10 text-sm"
             />
-            <p className="text-[11px] text-zinc-400">
-              Standard transactional footer is automatically appended by outbox dispatcher.
-            </p>
           </div>
         </div>
 

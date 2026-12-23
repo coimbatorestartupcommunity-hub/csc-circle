@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { distributedRateLimit } from "@/lib/rate-limit";
 import { getWebsiteMaintenanceConfig } from "@/lib/services/system-settings";
 import {
   verifyPhoneOtpCode,
@@ -18,6 +19,15 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Please provide a valid 6-digit verification code." },
         { status: 422 }
+      );
+    }
+
+    // Six digits can be guessed by trying many codes, so each number gets a few tries per code lifetime.
+    const attempts = await distributedRateLimit(createAdminClient(), "phone-otp-verify", phone.replace(/\D/g, "").slice(-10), 6, 600_000);
+    if (!attempts.allowed) {
+      return NextResponse.json(
+        { error: "Too many attempts. Please wait 10 minutes and request a new code." },
+        { status: 429, headers: { "Retry-After": String(attempts.retryAfter) } }
       );
     }
 

@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendWhatsAppTemplate, sendWhatsAppTextMessage } from "@/lib/services/whatsapp-gateway";
+import { sendWhatsAppTemplate, sendWhatsAppTextMessage, type WhatsAppSendResult } from "@/lib/services/whatsapp-gateway";
 import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 
 export const SYSTEM_NOTIFICATION_CONTACT_ID = "00000000-0000-0000-0000-000000000000";
@@ -15,6 +15,7 @@ export const SUBMITTED_TEMPLATES = new Set([
   "csc_event_reminder",
   "csc_event_pass_qr",
   "csc_login_otp",
+  "csc_admin_alert",
 ]);
 
 export interface WhatsAppNotificationPayload {
@@ -42,9 +43,16 @@ export interface WhatsAppNotificationPayload {
  */
 export function formatForWhatsApp(text: string): string {
   if (!text) return "";
-  let out = text;
+  // Special hyphens and spaces look normal but break links, email addresses and phone numbers.
+  let out = text.replace(/[\u2010\u2011]/g, "-").replace(/[\u00A0\u202F]/g, " ").replace(/[ \t]+$/gm, "");
   // Convert markdown bullet points (* or + at start of line) to •
-  out = out.replace(/^([ \t]*)[\*\+]\s+/gm, "$1• ");
+  out = out.replace(/^([ \t]*)[\*\+-][ \t]+/gm, "$1• ");
+  // [text](https://link) -> text: https://link (WhatsApp shows markdown links as raw symbols)
+  out = out.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label: string, url: string) => (label.trim() === url ? url : `${label}: ${url}`));
+  // Headings that already contain bold: ## **Title** -> ## Title
+  out = out.replace(/^(#{1,6}\s+)(.*)$/gm, (_, hashes: string, title: string) => hashes + title.replace(/\*/g, "").trim());
+  // ~~struck~~ -> ~struck~
+  out = out.replace(/~~([^~\r\n]+)~~/g, "~$1~");
   // Four or more asterisks ****text**** -> *text*
   out = out.replace(/\*{4,}([^\*\r\n]+?)\*{4,}/g, "*$1*");
   // Triple asterisks (bold italic) ***text*** -> _*text*_
@@ -55,10 +63,9 @@ export function formatForWhatsApp(text: string): string {
   out = out.replace(/^#{1,6}\s+(.*)$/gm, "*$1*");
   // Clean up any remaining multiple asterisks (** or *** -> *)
   out = out.replace(/\*{2,}/g, "*");
-  // Clean spaces right inside bold asterisks e.g. * Vikash * -> *Vikash*, * Vikash* -> *Vikash*, *Vikash * -> *Vikash*
-  // Match ONLY horizontal whitespace [ \t], never newlines (\r or \n) to prevent collapsing lines
-  out = out.replace(/\*[ \t]+([^\*\r\n]+?)\*/g, "*$1*");
-  out = out.replace(/\*([^\*\r\n]+?)[ \t]+\*/g, "*$1*");
+  // Clean spaces inside a bold pair: * Vikash * -> *Vikash*. Pairs are matched in order, so the space between
+  // two bold words is kept.
+  out = out.replace(/\*([^\*\r\n]+)\*/g, (whole, inner: string) => (inner.trim() ? `*${inner.trim()}*` : whole));
   return out;
 }
 
@@ -77,8 +84,28 @@ export function normalizePhoneForWhatsApp(input: string): { e164: string; chatId
 }
 
 /**
+ * WhatsApp delivers ordinary text only to people who wrote to us in the last 24 hours. Everyone else needs an approved
+ * template. Meta accepts the text anyway and rejects it later, so we check first and record the real reason.
+ */
+async function hasOpenChat(phone: string): Promise<boolean> {
+  try {
+    const { data, error } = await createAdminClient()
+      .from("whatsapp_message_outbox")
+      .select("id")
+      .eq("recipient_phone", phone)
+      .eq("message_type", "inbound_user_message")
+      .gte("created_at", new Date(Date.now() - 24 * 3_600_000).toISOString())
+      .limit(1);
+    return error || !Array.isArray(data) ? true : data.length > 0;
+  } catch {
+    // Unknown: let Meta decide.
+    return true;
+  }
+}
+
+/**
  * Enqueues an outgoing notification directly to the Supabase transactional outbox.
- * The background worker claims and dispatches it via WhatsApp Cloud Gateway within seconds.
+ * It is sent straight away through Meta's Cloud API, and the row keeps the real outcome.
  */
 export async function enqueueWhatsAppNotification(
   payload: WhatsAppNotificationPayload
@@ -126,7 +153,7 @@ export async function enqueueWhatsAppNotification(
     // Direct dispatch through the WhatsApp gateway for instant delivery
     let delivered = false;
     try {
-      let sendRes;
+      let sendRes: WhatsAppSendResult;
 
       // Note: Meta rejects OTP/passkey templates under UTILITY with INCORRECT_CATEGORY,
       // and phone_verification_success is pending review.
@@ -184,18 +211,24 @@ export async function enqueueWhatsAppNotification(
           ...(payload.templateButtonParameter ? { buttonParameter: payload.templateButtonParameter } : {}),
         });
 
-        // If template dispatch fails (e.g. pending approval), seamlessly fall back to text message
-        if (!sendRes.success) {
+        // If the template is refused, plain text still reaches people with an open chat.
+        if (!sendRes.success && sendRes.code !== "PAUSED" && (await hasOpenChat(e164))) {
           sendRes = await sendWhatsAppTextMessage({
             recipientPhone: e164,
             text: formattedText,
           });
         }
-      } else {
+      } else if (await hasOpenChat(e164)) {
         sendRes = await sendWhatsAppTextMessage({
           recipientPhone: e164,
           text: formattedText,
         });
+      } else {
+        sendRes = {
+          success: false,
+          code: "NO_OPEN_CHAT",
+          message: "Not sent: this person has not messaged us in the last 24 hours and no approved template covers this message.",
+        };
       }
 
       delivered = Boolean(sendRes.success);
@@ -203,15 +236,18 @@ export async function enqueueWhatsAppNotification(
         await admin
           .from("whatsapp_message_outbox")
           .update({
-            status: "delivered",
+            // Meta's delivery update turns this into delivered or failed.
+            status: "accepted_by_gateway",
             sent_at: new Date().toISOString(),
-            openwa_message_id: targetTemplate ? `template:${targetTemplate}` : "text_sent",
+            openwa_message_id: sendRes.messageId ?? null,
           })
           .eq("id", data.id);
       } else {
         await admin
           .from("whatsapp_message_outbox")
           .update({
+            // A paused or not allowed message is closed, so an old message is never sent by surprise later.
+            status: sendRes.code === "PAUSED" || sendRes.code === "NO_OPEN_CHAT" ? "cancelled" : "failed",
             last_error_message: sendRes.message || "Gateway dispatch failed",
             last_error_code: String(sendRes.code || "DISPATCH_FAILED"),
           })

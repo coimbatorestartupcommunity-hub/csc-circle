@@ -18,10 +18,16 @@ import { LinkEmailModal } from "@/components/auth/link-email-modal";
 import { authRequest } from "@/lib/auth/request";
 import { loginSchema, type LoginValues } from "@/lib/validations/auth";
 import { safeNext } from "@/lib/auth/redirects";
+import { siteConfig } from "@/lib/content/site";
+import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
+import { WHATSAPP_MAINTENANCE_LOCK } from "@/lib/whatsapp/maintenance-config";
 import {
   VerificationSuccessView,
   AnimatedOtpInput,
 } from "@/components/common/verification-success-animation";
+
+/** Opens WhatsApp with LOGIN ready to send. Our reply to a person who writes first always arrives. */
+const WHATSAPP_LOGIN_LINK = `${siteConfig.social.whatsappAgent.split("?")[0]}?text=LOGIN`;
 
 export function LoginForm() {
   const [authMode, setAuthMode] = React.useState<"email" | "phone">("email");
@@ -49,6 +55,18 @@ export function LoginForm() {
   const [otpSent, setOtpSent] = React.useState(false);
   const [sendingOtp, setSendingOtp] = React.useState(false);
   const [verifyingOtp, setVerifyingOtp] = React.useState(false);
+  // WhatsApp codes are offered once WhatsApp is connected and its pause has ended. Decided after the page loads,
+  // because the time on the server and in the browser can differ.
+  const [whatsappReady, setWhatsappReady] = React.useState(false);
+  const [channel, setChannel] = React.useState<"whatsapp" | "email">("email");
+  React.useEffect(() => {
+    if (!WHATSAPP_SENDING_ENABLED || WHATSAPP_MAINTENANCE_LOCK.isLocked()) return;
+    const timer = setTimeout(() => {
+      setWhatsappReady(true);
+      setChannel("whatsapp");
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
   const [countdown, setCountdown] = React.useState(0);
   const [showEmailModal, setShowEmailModal] = React.useState(false);
 
@@ -94,7 +112,7 @@ export function LoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           phone: cleanPhone,
-          channel: "email",
+          channel,
         }),
       });
 
@@ -106,7 +124,11 @@ export function LoginForm() {
 
       setOtpSent(true);
       setCountdown(30); // 30-second resend cooldown requested by user
-      toast.success("If this number is linked to an account, the code is on its way to that account's email. Check spam too.");
+      toast.success(
+        channel === "whatsapp"
+          ? "Your code is on its way to WhatsApp."
+          : "If this number is linked to an account, the code is on its way to that account's email. Check spam too.",
+      );
     } catch {
       setFormError("Network error while dispatching code. Please try again.");
     } finally {
@@ -244,10 +266,30 @@ export function LoginForm() {
                   />
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  We will send a 6-digit code to the email address linked to this number. No linked email? Sign in with
-                  email or Google instead.
+                  {channel === "whatsapp"
+                    ? "We will send a 6-digit code to this number on WhatsApp."
+                    : "We will send a 6-digit code to the email address linked to this number. No linked email? Sign in with email or Google instead."}
                 </p>
               </div>
+
+              {whatsappReady ? (
+                <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
+                  <legend className="sr-only">Where should we send the code?</legend>
+                  <span className="font-semibold text-slate-800">Send the code by:</span>
+                  {(["whatsapp", "email"] as const).map((option) => (
+                    <label key={option} className="flex cursor-pointer items-center gap-1.5 font-medium">
+                      <input
+                        type="radio"
+                        name="otp-channel"
+                        checked={channel === option}
+                        onChange={() => setChannel(option)}
+                        className="accent-emerald-600"
+                      />
+                      {option === "whatsapp" ? "WhatsApp" : "Email"}
+                    </label>
+                  ))}
+                </fieldset>
+              ) : null}
 
               <Button
                 type="submit"
@@ -286,7 +328,7 @@ export function LoginForm() {
                   />
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-slate-500">
-                  <span>Check the email linked to +91 {phone.replace(/\D/g, "").slice(-10)}</span>
+                  <span>{channel === "whatsapp" ? "Check WhatsApp on" : "Check the email linked to"} +91 {phone.replace(/\D/g, "").slice(-10)}</span>
                   {countdown > 0 ? (
                     <span className="font-medium text-slate-400">Resend in {countdown}s</span>
                   ) : (
@@ -299,6 +341,15 @@ export function LoginForm() {
                     </button>
                   )}
                 </div>
+                {channel === "whatsapp" ? (
+                  <p className="text-[11px] leading-relaxed text-slate-500">
+                    Code not arriving?{" "}
+                    <a href={WHATSAPP_LOGIN_LINK} target="_blank" rel="noopener noreferrer" className="font-semibold text-slate-900 underline underline-offset-2">
+                      Send LOGIN to our WhatsApp number
+                    </a>{" "}
+                    and we will reply with your code.
+                  </p>
+                ) : null}
               </div>
 
               <Button

@@ -126,7 +126,7 @@ describe("Core Leadership Team WhatsApp Group Automated Alerts", () => {
   });
 
   describe("Dispatching Pipeline & Dual-Routing", () => {
-    it("dispatches simultaneously to both WhatsApp group outbox and viaSocket webhook", async () => {
+    it("sends the alert to the administrator on WhatsApp and to the viaSocket flow", async () => {
       const { enqueueWhatsAppNotification } = await import("@/lib/notifications/whatsapp-outbox");
       const { triggerViaSocketFlow } = await import("@/lib/services/viasocket");
 
@@ -143,10 +143,11 @@ describe("Core Leadership Team WhatsApp Group Automated Alerts", () => {
       expect(result.success).toBe(true);
       expect(result.messageId).toBe("outbox-test-123");
 
-      // Verify WhatsApp outbox queue targeted the leadership group
+      // WhatsApp cannot post into a group invite link, so the administrator is messaged directly
       expect(enqueueWhatsAppNotification).toHaveBeenCalledTimes(1);
       const waArgs = vi.mocked(enqueueWhatsAppNotification).mock.calls[0][0];
-      expect(waArgs.recipientChatId).toBe("H3Nbi9oKWBcEmPQop0B5X3@g.us");
+      expect(waArgs.recipientPhone).toBe("919342877474");
+      expect(waArgs.templateName).toBe("csc_admin_alert");
       expect(waArgs.text).toContain("🚨 *CSC LEADERSHIP ALERT: TELEMETRY PING*");
       expect(waArgs.text).toContain(CSC_WHATSAPP_FOOTER);
 

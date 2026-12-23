@@ -34,7 +34,7 @@ export default async function WhatsAppAgentDashboardPage() {
     ticketsRes,
     whatsappLockConfig,
   ] = await Promise.all([
-    admin.from("whatsapp_message_outbox").select("status"),
+    admin.from("whatsapp_message_outbox").select("status, message_type, openwa_message_id"),
     admin
       .from("whatsapp_message_outbox")
       .select("id, recipient_phone, message_type, status, openwa_message_id, created_at, sent_at, last_error_message")
@@ -52,12 +52,15 @@ export default async function WhatsAppAgentDashboardPage() {
     getWhatsAppLockConfig(),
   ]);
 
-  const allOutbox = outboxRes.data || [];
-  const sentCount = allOutbox.filter((m) => m.status === "sent").length;
-  const pendingCount = allOutbox.filter((m) => m.status === "pending" || m.status === "processing").length;
+  // Messages we received and saved sign-in codes share this table but are not sent messages.
+  const isSentMessage = (m: { message_type: string | null; openwa_message_id: string | null }) =>
+    m.message_type !== "inbound_user_message" && m.message_type !== "auth_security_code" && !(m.message_type === "phone_login_otp" && !m.openwa_message_id);
+  const allOutbox = (outboxRes.data || []).filter(isSentMessage);
+  const sentCount = allOutbox.filter((m) => m.status === "accepted_by_gateway" || m.status === "delivered").length;
+  const pendingCount = allOutbox.filter((m) => ["pending", "queued", "processing"].includes(m.status)).length;
   const failedCount = allOutbox.filter((m) => m.status === "failed").length;
 
-  const recentOutbox = recentOutboxRes.data || [];
+  const recentOutbox = (recentOutboxRes.data || []).filter(isSentMessage);
   const knowledgeCount = knowledgeCountRes.count ?? 0;
   const supportTickets = ticketsRes.data || [];
 
@@ -77,8 +80,10 @@ export default async function WhatsAppAgentDashboardPage() {
           </p>
           <p className="mt-0.5 text-xs text-zinc-500">
             {WHATSAPP_SENDING_ENABLED
-              ? "Automatic messages and replies are being sent."
-              : "No provider is connected yet, so automatic messages and the AI agent do not send anything."}
+              ? whatsappLockConfig.locked
+                ? "Connected, and paused until the time shown below."
+                : "Automatic messages and replies are being sent."
+              : "WhatsApp is not connected yet, so automatic messages and the assistant do not send anything."}
           </p>
         </div>
       </div>
@@ -93,15 +98,15 @@ export default async function WhatsAppAgentDashboardPage() {
           <p className="mt-2 text-3xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
             {sentCount}
           </p>
-          <span className="text-xs text-zinc-500 mt-1 block">Transactional outbox delivered</span>
+          <span className="text-xs text-zinc-500 mt-1 block">{failedCount} failed</span>
         </div>
 
         <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-sm">
-          <p className="text-xs font-medium text-zinc-500 uppercase tracking-wider">Pending Outbox</p>
+          <p className="text-xs font-medium text-zinc-500 uppercase tracking-wider">Waiting</p>
           <p className="mt-2 text-3xl font-bold tracking-tight text-amber-600 dark:text-amber-400">
             {pendingCount}
           </p>
-          <span className="text-xs text-zinc-500 mt-1 block">In queue for dispatch</span>
+          <span className="text-xs text-zinc-500 mt-1 block">Not sent yet</span>
         </div>
 
         <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-sm">
@@ -167,7 +172,7 @@ export default async function WhatsAppAgentDashboardPage() {
                       </span>
                     </div>
                     <p className="text-xs text-zinc-600 dark:text-zinc-400 truncate">{t.subject}</p>
-                    <p className="text-[10px] text-zinc-400 mt-1">From: +91 {t.sender_phone.slice(-10)}</p>
+                    <p className="text-[10px] text-zinc-400 mt-1">From: +{t.sender_phone.replace(/\D/g, "")}</p>
                   </div>
                 ))
               )}
@@ -180,17 +185,17 @@ export default async function WhatsAppAgentDashboardPage() {
                 <BookOpen className="size-4" />
               </div>
               <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                Authoritative Knowledge Store
+                Knowledge Base
               </h4>
             </div>
             <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed mb-4">
-              All community facts, leadership roles, one-liner tagline, and platform links are indexed here for real-time AI and fallback lookups.
+              Published documents here are given to the assistant as extra facts when it answers.
             </p>
             <Link
               href="/admin/whatsapp-agent/knowledge"
               className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:text-zinc-900 text-xs font-semibold transition"
             >
-              <span>Open Knowledge Base Console</span>
+              <span>Open the knowledge base</span>
               <ArrowRight className="size-3.5" />
             </Link>
           </div>

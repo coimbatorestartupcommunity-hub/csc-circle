@@ -72,11 +72,11 @@ export function WhatsAppOutboxActivities({ initialOutbox }: WhatsAppOutboxActivi
       setItems((prev) =>
         prev.map((msg) =>
           msg.id === messageId
-            ? { ...msg, status: "delivered", sent_at: new Date().toISOString() }
+            ? { ...msg, status: "accepted_by_gateway", sent_at: new Date().toISOString() }
             : msg
         )
       );
-      toast.success("Message re-dispatched and status marked as Verified!");
+      toast.success(data.message || "Message sent again.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Retry failed");
     } finally {
@@ -98,13 +98,9 @@ export function WhatsAppOutboxActivities({ initialOutbox }: WhatsAppOutboxActivi
         throw new Error(data.error || "Failed to retry all messages");
       }
 
-      const nowIso = new Date().toISOString();
-      setItems((prev) =>
-        prev.map((msg) =>
-          msg.status === "failed" ? { ...msg, status: "delivered", sent_at: nowIso } : msg
-        )
-      );
-      toast.success(data.message || `Successfully re-sent ${failedCount} failed messages!`);
+      toast.success(data.message || "Finished.");
+      // Reload so every row shows its real result.
+      window.setTimeout(() => window.location.reload(), 1500);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Retry all failed");
     } finally {
@@ -122,11 +118,11 @@ export function WhatsAppOutboxActivities({ initialOutbox }: WhatsAppOutboxActivi
               Recent WhatsApp Outbound Activity
             </h3>
             <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-              Live Feed
+              Latest
             </span>
           </div>
           <p className="text-xs text-zinc-500 mt-0.5">
-            Real-time transactional and member authentication messages.
+            Messages sent to members, newest first. Sent: WhatsApp accepted it. Delivered: it reached the phone.
           </p>
         </div>
 
@@ -194,7 +190,7 @@ export function WhatsAppOutboxActivities({ initialOutbox }: WhatsAppOutboxActivi
                 : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/60 dark:hover:bg-zinc-800"
             }`}
           >
-            Verified ({sentCount})
+            Sent ({sentCount})
           </button>
         </div>
 
@@ -238,7 +234,7 @@ export function WhatsAppOutboxActivities({ initialOutbox }: WhatsAppOutboxActivi
                 return (
                   <tr key={msg.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-800/40">
                     <td className="px-5 py-3.5 font-mono font-medium text-zinc-900 dark:text-zinc-100">
-                      +91 {msg.recipient_phone.replace(/\D/g, "").slice(-10)}
+                      +{msg.recipient_phone.replace(/\D/g, "")}
                     </td>
                     <td className="px-5 py-3.5 capitalize font-medium text-zinc-700 dark:text-zinc-300">
                       {msg.message_type?.replace(/_/g, " ") || "Notification"}
@@ -256,7 +252,7 @@ export function WhatsAppOutboxActivities({ initialOutbox }: WhatsAppOutboxActivi
                         {isSent ? (
                           <>
                             <CheckCircle2 className="size-3 text-emerald-600" />
-                            <span>Verified</span>
+                            <span>{msg.status === "delivered" ? "Delivered" : "Sent"}</span>
                           </>
                         ) : isProcessing ? (
                           <>
@@ -266,7 +262,7 @@ export function WhatsAppOutboxActivities({ initialOutbox }: WhatsAppOutboxActivi
                         ) : (
                           <>
                             <AlertTriangle className="size-3 text-red-600" />
-                            <span>Failed</span>
+                            <span>{msg.status === "cancelled" ? "Not sent" : "Failed"}</span>
                           </>
                         )}
                       </span>

@@ -31,14 +31,14 @@ export async function POST(request: Request) {
       name: ctx.displayName || "Admin",
     });
 
-    if (!res.success) {
-      return authResponse({ error: res.error || "Failed to enqueue test message." }, 500);
+    if (!res.success || res.delivered === false) {
+      return authResponse({ error: res.error || "The message was not sent. The reason is shown in the list below." }, 502);
     }
 
     return authResponse({
       ok: true,
       outboxId: res.outboxId,
-      message: `Test notification successfully enqueued into outbox (ID: ${res.outboxId}).`,
+      message: "WhatsApp accepted the message. The list below shows when it is delivered.",
     });
   } catch (err) {
     return authResponse(

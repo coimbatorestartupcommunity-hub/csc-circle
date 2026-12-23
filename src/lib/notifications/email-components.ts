@@ -139,7 +139,7 @@ export function renderTechnicalPartnerBadge(base: string): string {
 
 /**
  * Renders the circular image social badge bar identical to the website footer:
- * WhatsApp, 24/7 AI Agent, LinkedIn, Instagram, and Email.
+ * WhatsApp, the CSC Circle number, LinkedIn, Instagram, and Email.
  */
 export function renderCircularSocialIcons(base: string, support: string): string {
   const circles = [

@@ -22,12 +22,12 @@ export async function POST(request: Request) {
       const waConfig = await getWhatsAppLockConfig();
       const isLocked = waConfig.locked && Date.now() < waConfig.unlockEpochMs;
 
-      if (isLocked || WHATSAPP_MAINTENANCE_LOCK.isLocked()) {
+      if (isLocked) {
         return NextResponse.json(
           {
             error: waConfig.reason || "WhatsApp OTP verification is temporarily paused for scheduled maintenance.",
             locked: true,
-            maintenanceNotice: WHATSAPP_MAINTENANCE_LOCK.getNotice(waConfig.reason, waConfig.tamilReason),
+            maintenanceNotice: WHATSAPP_MAINTENANCE_LOCK.getNotice(waConfig.reason, waConfig.tamilReason, waConfig.unlockEpochMs),
           },
           { status: 503 }
         );

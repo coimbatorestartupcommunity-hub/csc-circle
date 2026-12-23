@@ -277,21 +277,12 @@ export async function dispatchNotifications(batch = 15) {
                 let templateHeaderImageUrl: string | undefined;
                 if (job.template_key === "MembershipApproved") {
                   whatsappMsg = [
-                    "🎉 *Coimbatore Startup Community Membership ID Card Activated!*",
+                    "🎉 *Your CSC Circle membership is active*",
                     "",
-                    `Vanakkam *${recipientName || "Founder"}*! Your Coimbatore Startup Community Membership ID Card is now active.`,
+                    `Hello *${recipientName || "Founder"}*, your *Coimbatore Startup Community Membership ID Card* is ready.`,
                     "",
-                    "Your digital membership card is unlocked with:",
-                    "• 🪪 Official CSC Digital ID Card with QR Door Pass",
-                    "• 🎫 Instant RSVP access for all offline founder meetups",
-                    "• ⚡ Priority endorsement for TANSEED & SISFS grants",
-                    "",
-                    "👉 *View & Download your Digital ID Card:*",
-                    "https://csc.logicintelligencetechnologies.in/profile",
-                    "",
-                    "🚀 *Connect • Build • Grow*",
-                    "🌐 *Coimbatore Startup Community (CSC Circle)*",
-                    "🤍 ⚙️ *Powered by Logic Intelligence Technologies*",
+                    "🪪 *View or download your card:*",
+                    "https://csc.logicintelligencetechnologies.in/profile/id-card",
                   ].join("\n");
                 } else if (job.template_key === "EventConfirmed" || job.template_key === "EventReminder") {
                   // Dedicated, professional WhatsApp copy for registration confirmation and reminders.
@@ -318,7 +309,7 @@ export async function dispatchNotifications(batch = 15) {
                     ? [first, eventInput.eventTitle || "the event", eventInput.dateRange || "See your confirmation email", eventInput.venue || "See your confirmation email", eventInput.reference || "-"]
                     : [first, eventInput.eventTitle || "your event", eventInput.dateRange || "soon", eventInput.venue || "the venue"];
                 } else {
-                  whatsappMsg = `📢 *CSC Circle Notification: ${message.subject}*\n\n${cleanText}\n\n🌐 View in your account: https://csc.logicintelligencetechnologies.in/profile`;
+                  whatsappMsg = `📢 *${message.subject}*\n\n${cleanText}\n\n🔗 *Your account:* https://csc.logicintelligencetechnologies.in/profile`;
                 }
 
                 await enqueueWhatsAppNotification({

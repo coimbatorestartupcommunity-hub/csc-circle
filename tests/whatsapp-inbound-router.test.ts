@@ -11,7 +11,7 @@ vi.mock("../src/lib/services/whatsapp-login-code", async (orig) => ({
 }));
 
 /** These need a real answer from the AI endpoint, so they only run when its token is set. */
-const liveAiIt = it.skipIf(!process.env.MODAL_PROXY_TOKEN);
+const liveAiIt = it.skipIf(!process.env.LOGIC_API_KEY);
 
 const sendMock = vi.mocked(sendWhatsAppTextMessage);
 
@@ -174,12 +174,18 @@ describe("Welcome for a first message", () => {
     sendMock.mockClear();
   });
 
-  it("welcomes a brand new number even when the first message is not a greeting", async () => {
+  it("answers the question directly, with no separate welcome message first", async () => {
     vi.mocked(createAdminClient).mockReturnValue(clientWithPriorReplies([]));
     await routeInboundWhatsAppMessage({ phone: "919000000001", text: "agenda" });
     const texts = sendMock.mock.calls.map((c) => String(c[0].text));
-    expect(texts[0]).toMatch(/Welcome to Coimbatore Startup Community/);
-    expect(texts.length).toBeGreaterThan(1);
+    expect(texts).toHaveLength(1);
+    expect(texts[0]).not.toMatch(/Welcome to Coimbatore Startup Community/);
+  });
+
+  it("greets and shows the menu in one message", async () => {
+    await routeInboundWhatsAppMessage({ phone: "919000000001", text: "Hi" });
+    expect(sendMock).toHaveBeenCalledTimes(1);
+    expect(String(sendMock.mock.calls[0][0].text)).toMatch(/Welcome to Coimbatore Startup Community[\s\S]*Upcoming events/);
   });
 
   liveAiIt("does not repeat the welcome for a number we have already replied to", async () => {

@@ -219,12 +219,12 @@ export async function GET() {
     status: !WHATSAPP_SENDING_ENABLED || waConfig.locked ? "paused" : "healthy",
     latencyMs: null,
     message: !WHATSAPP_SENDING_ENABLED
-      ? "Automatic WhatsApp messages are switched off until a provider is connected"
+      ? "WhatsApp is not connected yet, so nothing is sent"
       : waConfig.locked
-      ? "24-Hour Operational Safety Lock Active (Anti-Ban Guard)"
+      ? `Paused until ${new Date(waConfig.unlockEpochMs).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST`
       : "WhatsApp sending is on",
     details: {
-      operationalLock: waConfig.locked ? "ENGAGED" : "UNLOCKED",
+      operationalLock: waConfig.locked ? "Paused" : "None",
       sending: WHATSAPP_SENDING_ENABLED ? "On" : "Off",
     },
     checkedAt: now,

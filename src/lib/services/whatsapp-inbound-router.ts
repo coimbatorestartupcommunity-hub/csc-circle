@@ -6,8 +6,8 @@ import { sendWhatsAppTextMessage } from "@/lib/services/whatsapp-gateway";
 import { formatForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
 import { handleWhatsAppBooking } from "@/lib/services/whatsapp-booking";
 import { detectBookingIntent } from "@/lib/services/whatsapp-booking-intent";
-import { answerFeaturedEventQuestion, featuredEventHighlight, featuredEventInvite, featuredEventPromptSection } from "@/lib/services/featured-event";
-import { isAcceptableAgentReply, containsTamilScript } from "@/lib/services/agent-language";
+import { answerFeaturedEventQuestion, featuredEventHighlight, featuredEventInvite } from "@/lib/services/featured-event";
+import { askLogic, upcomingEvents } from "@/lib/services/whatsapp-ai";
 import { LOGIN_COMMAND, handleWhatsAppLoginRequest } from "@/lib/services/whatsapp-login-code";
 import { findEventPassForPhone, formatEventPassReply } from "@/lib/services/whatsapp-event-pass";
 
@@ -40,6 +40,8 @@ export interface InboundRouterInput {
   text: string;
   messageId?: string;
   isAudio?: boolean;
+  /** A photo, file, sticker or location without any text. */
+  isMedia?: boolean;
 }
 
 export interface InboundRouterResult {
@@ -95,6 +97,13 @@ export async function routeInboundWhatsAppMessage(
     return { handled: true, replyText, command: "VOICE_NOTE" };
   }
 
+  if (input.isMedia || !trimmed) {
+    const replyText =
+      "📎 I can read *text messages* only. Please type your question, or send *SUPPORT* to reach an organiser.";
+    await sendReplySafely(cleanPhone, replyText);
+    return { handled: true, replyText, command: "MEDIA" };
+  }
+
   // 1b. Login code requested from WhatsApp ("LOGIN"). Messaging us first opens the 24 hour window, so the code is always delivered.
   if (LOGIN_COMMAND.test(cmd)) {
     const outcome = await handleWhatsAppLoginRequest(cleanPhone);
@@ -108,101 +117,10 @@ export async function routeInboundWhatsAppMessage(
     cmd.split(/\s+/).length <= 3;
   const isMenu = /^(menu|start|options|select)$/i.test(cmd) || lower === "0";
 
-  // 2a. Whatever the first message is (not only "Hi"), a new contact is welcomed first, then their message is answered.
-  if (!isGreeting && !isMenu && (await isFirstContact(cleanPhone))) {
-    await sendReplySafely(cleanPhone, buildWelcomeText(lang));
-    await new Promise((r) => setTimeout(r, 600));
-  }
-
   if (isGreeting || isMenu) {
-    // If it's a greeting ("hi", "hello", "hey", etc.), send the warm Welcome Message FIRST
-    if (isGreeting) {
-      const welcomeText = buildWelcomeText(lang);
-
-      await sendReplySafely(cleanPhone, welcomeText);
-      // Wait 600ms so WhatsApp strictly delivers Message 1 (Welcome) before Message 2 (Menu)
-      await new Promise((r) => setTimeout(r, 600));
-    }
-
-    const navigationMenuText =
-      lang === "tanglish"
-        ? [
-            "🌟 *COIMBATORE STARTUP COMMUNITY*",
-            "🚀 *CSC Circle — Official Quick Navigation*",
-            "",
-            "Vanakkam! Instant updates & options therinjuka keela irukkura number illa command-ah reply pannunga:",
-            "",
-            ...featuredEventInvite("tanglish"),
-            "1️⃣ *Upcoming Events* (Reply: *1* or */events*)",
-            "   Next offline founder meetups & masterclasses details.",
-            "",
-            "🎟️ *Book & Pay for an Event* (Reply: *BOOK*)",
-            "   Get a secure payment link right here on WhatsApp.",
-            "",
-            "2️⃣ *Digital ID & Event Passes* (Reply: *2* or */pass*)",
-            "   Unga verified membership card & QR door entry pass.",
-            "",
-            "3️⃣ *Founder Matchmaking* (Reply: *3* or */match <domain>*)",
-            "   Kovai founders & co-founders kooda connect panna (/match AI, /match SaaS).",
-            "",
-            "4️⃣ *Suggest Meetup Topic* (Reply: *4* or */idea <idea>*)",
-            "   Next meetup-ku topic suggest panna (Core leadership group-ku direct-a pogum).",
-            "",
-            "5️⃣ *Join Community Group* (Reply: *5* or */community*)",
-            "   Verified leadership WhatsApp network-la join panna.",
-            "",
-            "6️⃣ *Talk to Human Support* (Reply: *6* or */support*)",
-            "   Organizers kooda direct-a connect panna.",
-            "",
-            "7️⃣ *Community & Group Guidelines* (Reply: *7* or */rules*)",
-            "   Official WhatsApp group rules & moderation policy.",
-            "",
-            "ℹ️ *Slash Commands Guide:* Type */help* anytime.",
-            "",
-            CSC_WHATSAPP_FOOTER,
-          ].join("\n")
-        : [
-            "🌟 *COIMBATORE STARTUP COMMUNITY*",
-            "🚀 *CSC Circle — Official Quick Navigation*",
-            "",
-            "Welcome! Reply with a number or slash command below for instant assistance:",
-            "",
-            ...featuredEventInvite("en"),
-            "1️⃣ *Upcoming Events* (Reply: *1* or */events*)",
-            "   Explore upcoming offline founder meetups & masterclasses.",
-            "",
-            "🎟️ *Book & Pay for an Event* (Reply: *BOOK*)",
-            "   Get a secure payment link right here on WhatsApp.",
-            "",
-            "2️⃣ *Digital ID & Event Passes* (Reply: *2* or */pass*)",
-            "   Retrieve your official membership card & QR door entry pass.",
-            "",
-            "3️⃣ *Founder Matchmaking* (Reply: *3* or */match <domain>*)",
-            "   Connect with local founders & co-founders (e.g. */match AI*, */match SaaS*).",
-            "",
-            "4️⃣ *Suggest Meetup Topic* (Reply: *4* or */idea <your idea>*)",
-            "   Submit ideas directly to our 7-member Core Leadership Team.",
-            "",
-            "5️⃣ *Join Community Group* (Reply: *5* or */community*)",
-            "   Join the verified leadership WhatsApp network.",
-            "",
-            "6️⃣ *Talk to Human Support* (Reply: *6* or */support*)",
-            "   Escalate directly to our organizing team.",
-            "",
-            "7️⃣ *Community & Group Guidelines* (Reply: *7* or */rules*)",
-            "   Review official WhatsApp group rules & code of conduct.",
-            "",
-            "ℹ️ *Slash Commands Guide:* Type */help* anytime.",
-            "",
-            CSC_WHATSAPP_FOOTER,
-          ].join("\n");
-
-    await sendReplySafely(cleanPhone, navigationMenuText);
-    return {
-      handled: true,
-      replyText: navigationMenuText,
-      command: isGreeting ? "WELCOME_GREETING_AND_MENU" : "MENU",
-    };
+    const replyText = buildMenuText(lang, isGreeting);
+    await sendReplySafely(cleanPhone, replyText);
+    return { handled: true, replyText, command: isGreeting ? "WELCOME_GREETING_AND_MENU" : "MENU" };
   }
 
   // 3. Official Slash Commands & Help Menu
@@ -298,30 +216,20 @@ export async function routeInboundWhatsAppMessage(
   // 5. Upcoming Events
   if (/^(events|event|1)$/i.test(cmd)) {
     const eventsLink = "https://csc.logicintelligencetechnologies.in/events";
-    const replyText =
-      lang === "tanglish"
-        ? [
-            "📅 *Upcoming CSC Community Events*",
-            "",
-            ...featuredEventHighlight("tanglish"),
-            "Kovai-la nadaka irukura founder mixers, pitch battles & masterclass details inga paarkalam:",
-            `👉 ${eventsLink}`,
-            "",
-            "• Active members-ku instant 1-click RSVP & digital gate pass kedaikum.",
-            "",
-            CSC_WHATSAPP_FOOTER,
-          ].join("\n")
-        : [
-            "📅 *Upcoming CSC Community Events*",
-            "",
-            ...featuredEventHighlight(),
-            "Explore upcoming founder mixers, pitch days, and masterclasses in Coimbatore:",
-            `👉 ${eventsLink}`,
-            "",
-            "• Active members receive instant 1-click RSVP and digital gate passes.",
-            "",
-            CSC_WHATSAPP_FOOTER,
-          ].join("\n");
+    const tanglish = lang === "tanglish";
+    const featured = featuredEventHighlight(tanglish ? "tanglish" : "en");
+    const events = await upcomingEvents();
+    const list = (events ?? []).flatMap((e) => [`⭐ *${e.title}*`, `📅 ${e.when}`, `🔗 ${e.url}`, ""]);
+    const replyText = [
+      "📅 *Upcoming CSC Community Events*",
+      "",
+      ...(list.length ? list : featured),
+      ...(events && !events.length && !featured.length
+        ? [tanglish ? "Ippo pudhu event edhuvum announce pannala. Announce aanadhum inga paarkalam:" : "No new event has been announced yet. New events appear here first:"]
+        : [tanglish ? "Ella events-um inga paarkalam:" : "See all events:"]),
+      `👉 ${eventsLink}`,
+      ...(list.length || featured.length ? ["", tanglish ? "Ticket book panna *BOOK* nu reply pannunga." : "Reply *BOOK* to book a ticket."] : []),
+    ].join("\n");
 
     await sendReplySafely(cleanPhone, replyText);
     return { handled: true, replyText, command: "EVENTS" };
@@ -380,7 +288,7 @@ export async function routeInboundWhatsAppMessage(
         "Reference": ideaRef,
         "Sender Mobile": `+${cleanPhone}`,
         "Idea / Topic": ideaContent,
-        "Source": "WhatsApp 24/7 Agent",
+        "Source": "WhatsApp",
       },
     }).catch(() => {});
 
@@ -626,283 +534,79 @@ export async function routeInboundWhatsAppMessage(
     return { handled: true, replyText, command: "BOOK" };
   }
 
-  // 12. Deep Community AI Knowledge Hub (Groq AI + Modal + xAI Grok / Musk API)
-  const aiReply = await answerWithCommunityAI(trimmed);
-  const formattedAiReply = formatForWhatsApp(aiReply);
-  const finalReply = formatForWhatsApp(`${formattedAiReply}\n\n${CSC_WHATSAPP_FOOTER}`);
+  // 12. Everything else is a question: Logic Super Intelligence answers it, with built-in answers as the backup.
+  const finalReply = formatForWhatsApp(await answerWithCommunityAI(cleanPhone, trimmed));
   await sendReplySafely(cleanPhone, finalReply);
   return { handled: true, replyText: finalReply, command: "AI_REPLY" };
 }
 
-function buildWelcomeText(lang: "tanglish" | "en"): string {
-  return (
-    lang === "tanglish"
+/** One message with a short greeting (when the person said hello) and what they can send. */
+function buildMenuText(lang: SupportedLanguage, greet: boolean): string {
+  const tanglish = lang === "tanglish";
+  return [
+    ...(greet
       ? [
-          "👋 *Coimbatore Startup Community-ku Anbana Varaverpu!*",
-          "",
-          "Vanakkam! Kovaiyin leading founder & builder network-aana *CSC Circle*-ku ungalai anbodu varaverkirom 🚀",
-          "",
-          "Co-founders-ah meet panna, upcoming offline meetups therinjukka, digital membership pass eduka, illa namma core leadership team kooda ideas share panna — ungalukku help panna naanga 24/7 ready!",
-          "",
-          CSC_WHATSAPP_FOOTER,
-        ].join("\n")
-      : [
-          "👋 *Welcome to Coimbatore Startup Community!*",
-          "",
-          "Hi there! Welcome to *CSC Circle*, Coimbatore's premier founder & builder network 🚀",
-          "",
-          "We are thrilled to have you here. Whether you're connecting with local co-founders, discovering upcoming meetups, retrieving your digital membership pass, or sharing ideas with our core leadership team — we're here to assist you 24/7.",
-          "",
-          CSC_WHATSAPP_FOOTER,
-        ].join("\n")
-  );
+          tanglish
+            ? "👋 *Vanakkam! Coimbatore Startup Community-ku varaverkirom.*"
+            : "👋 *Welcome to Coimbatore Startup Community!*",
+          tanglish ? "Unga question-a type pannunga, illa keela irundhu select pannunga:" : "Type your question, or choose from the list:",
+        ]
+      : [tanglish ? "📋 *CSC Circle Menu*" : "📋 *CSC Circle Menu*", tanglish ? "Number illa word-a reply pannunga:" : "Reply with a number or a word:"]),
+    "",
+    ...featuredEventInvite(tanglish ? "tanglish" : "en"),
+    `*1* · 📅 ${tanglish ? "Adutha events" : "Upcoming events"}`,
+    `*2* · 🪪 ${tanglish ? "Membership card & event pass" : "Membership card and event pass"}`,
+    `*3* · 🤝 ${tanglish ? "Co-founder thedunga" : "Find a co-founder"}`,
+    `*4* · 💡 ${tanglish ? "Meetup topic suggest pannunga" : "Suggest a meetup topic"}`,
+    `*5* · 👥 ${tanglish ? "WhatsApp group-la join pannunga" : "Join the WhatsApp group"}`,
+    `*6* · 📞 ${tanglish ? "Organiser kooda pesunga" : "Talk to an organiser"}`,
+    `*7* · 📜 ${tanglish ? "Group rules" : "Community guidelines"}`,
+    `*BOOK* · 🎟️ ${tanglish ? "Event ticket book pannunga" : "Book an event ticket"}`,
+    `*LOGIN* · 🔐 ${tanglish ? "Website login code" : "Get your website sign-in code"}`,
+    "",
+    CSC_WHATSAPP_FOOTER,
+  ].join("\n");
 }
 
-/** True when this number has never received an agent reply from us, so the very first message gets a welcome. */
-async function isFirstContact(phone: string): Promise<boolean> {
-  try {
-    const admin = createAdminClient();
-    const { data, error } = await admin
-      .from("whatsapp_message_outbox")
-      .select("id")
-      .eq("recipient_phone", phone)
-      .eq("message_type", "inbound_ai_reply")
-      .limit(1);
-    if (error || !Array.isArray(data)) return false;
-    return data.length === 0;
-  } catch {
-    return false;
-  }
+/** The signature belongs under the menu and official notices. Under every answer it would only be noise. */
+function withoutFooter(text: string): string {
+  return text.endsWith(CSC_WHATSAPP_FOOTER) ? text.slice(0, -CSC_WHATSAPP_FOOTER.length).trimEnd() : text;
 }
 
 async function sendReplySafely(phone: string, text: string): Promise<void> {
   const cleanPhone = phone.replace(/\D/g, "");
-  const formattedText = formatForWhatsApp(text);
+  const isMenuText = /^(👋|📋 \*CSC Circle Menu)/u.test(text);
+  const formattedText = formatForWhatsApp(isMenuText ? text : withoutFooter(text));
+  const res = await sendWhatsAppTextMessage({ recipientPhone: cleanPhone, text: formattedText });
+  if (!res.success) console.error(`[whatsapp-agent] a reply was not sent: ${res.code ?? "unknown"}`);
   try {
-    const res = await sendWhatsAppTextMessage({
-      recipientPhone: cleanPhone,
-      text: formattedText,
+    await createAdminClient().from("whatsapp_message_outbox").insert({
+      contact_id: "00000000-0000-0000-0000-000000000000",
+      recipient_phone: cleanPhone,
+      recipient_chat_id: `${cleanPhone}@c.us`,
+      message_type: "inbound_ai_reply",
+      message_payload: { text: formattedText },
+      // "Accepted" means Meta took the message. Its delivery update then changes this to delivered or failed.
+      status: res.success ? "accepted_by_gateway" : "failed",
+      openwa_message_id: res.messageId ?? null,
+      sent_at: res.success ? new Date().toISOString() : null,
+      last_error_message: res.success ? null : (res.message ?? "Not sent"),
+      idempotency_key: `reply-${cleanPhone}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     });
-    try {
-      const admin = createAdminClient();
-      await admin.from("whatsapp_message_outbox").insert({
-        contact_id: "00000000-0000-0000-0000-000000000000",
-        recipient_phone: cleanPhone,
-        recipient_chat_id: `${cleanPhone}@c.us`,
-        message_type: "inbound_ai_reply",
-        message_payload: {
-          text: formattedText,
-          sentAt: new Date().toISOString(),
-          gatewaySuccess: res.success,
-          message: res.message,
-        },
-        status: res.success ? "delivered" : "failed",
-        last_error_message: res.success ? null : (res.message || "Dispatch error"),
-        idempotency_key: `reply-${cleanPhone}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      });
-    } catch {}
-  } catch (err) {
-    console.error("[sendReplySafely] Failed to send via the WhatsApp gateway:", err);
+  } catch (error) {
+    console.error("[whatsapp-agent] a reply could not be logged:", error instanceof Error ? error.message : "unknown error");
   }
 }
 
-const CSC_KNOWLEDGE_BASE_SYSTEM_PROMPT = `You are the official 24/7 AI WhatsApp assistant for Coimbatore Startup Community (CSC Circle), powered by Logic Intelligence Technologies (LIT).
-
-### Community Overview & Ethos:
-- Coimbatore Startup Community (CSC Circle), established 2026, is Coimbatore and Western Tamil Nadu's premier founder-centric startup ecosystem.
-- Tagline & Motto: Connect. Build. Grow.
-- Official Website: https://csc.logicintelligencetechnologies.in
-- Audience: Founders, Co-founders, Builders, Developers, Idea-stage Innovators, Investors, Angel Syndicates, and Mentors across Coimbatore and Western Tamil Nadu.
-
-### 5 Official WhatsApp Ecosystem Groups (Bios & Scopes):
-1. Group 1: CSC Announcements (Official Broadcast Channel)
-   - Scope: Verified ecosystem updates, zero noise, high-signal, admin-only. Flagship summits, Startup TN / Startup India partnerships, regulatory alerts, pass rollouts.
-2. Group 2: CSC Circle (Main Community Hub)
-   - Scope: Peer networking, collaborative founder discussions, product showcases, UI/UX audits, problem-solving, founder matchmaking.
-3. Group 3: CSC Mindsprint (Innovation, Challenges & Growth)
-   - Scope: Daily algorithmic sprints (Monday Logic), product teardowns (Tuesday), Build-in-Public LinkedIn sprints (Wednesday), tech stack challenges (Thursday), weekend hackathons & student builder fellowships.
-4. Group 4: CSC Business Network (Enterprise, Capital & Alliances)
-   - Scope: Commercial B2B matchmaking, corporate pilots, connecting legacy industrial manufacturers (pumps, foundries, textiles, automotive components) with modern tech startups, angel syndicates.
-5. Group 5: CSC Opportunities (Grants, Funding & Ecosystem Calls)
-   - Scope: Capital intelligence, non-dilutive seed grants: TANSEED (Startup TN up to ₹15 Lakhs equity-free), SISFS (Startup India Seed Fund Scheme up to ₹50 Lakhs), BIRAC, NIDHI-PRAYAS, tier-1 accelerator cohorts (Forge, PSG-STEP, T-Hub, YC).
-
-### Core Leadership Team (7 Members):
-- K. N. Reyash: Founder, Coimbatore Startup Community (Founder, Belvoria) — Overall community leadership, long-term vision, ecosystem approvals.
-- E. R. Sharan: Co-Founder, Coimbatore Startup Community (Founder, CECIL Groups of Companies & Industries) — Organizational strategy, corporate and industrial alliances.
-- Mirra Mahendran: Chief Executive Officer (CEO), Coimbatore Startup Community (PSG Institute of Advanced Studies) — Day-to-day operations and structured execution.
-- Vikash Saravanan: Chief Technology Officer (CTO), Coimbatore Startup Community (Founder & CEO, Logic Intelligence Technologies - LIT) — Technology strategy, digital platform architecture, member verification, Digital ID card approvals.
-- Swathi: Chief Community Officer (CCO), Coimbatore Startup Community — Member coordination, community engagement, and healthcare support.
-- Kishore C: Chief Operating Officer (COO), Coimbatore Startup Community (Founder, APARÈ Clothing) — Logistics, venue coordination, and event execution.
-- Jaibharath V: Chief Brand Officer (CBO), Coimbatore Startup Community (Founder, Flickkora Agency) — Brand strategy, visual storytelling, and creative media.
-- Technical Architecture & Infrastructure Partner: Logic Intelligence Technologies (LIT) (https://www.logicintelligencetechnologies.in)
-
-### Community Code of Conduct & WhatsApp Group Guidelines:
-- Allowed & Encouraged: Introductions (name, startup, problem being solved), genuine startup showcases, requesting peer feedback/critique, verified funding news, sharing ecosystem events and grants (TANSEED, SISFS).
-- Strictly Prohibited: Direct sales pitches, marketing flyers, commercial discounts, unrelated group links (WhatsApp/Telegram), MLM or crypto speculation, unsolicited cold private DMs to members without prior public group consent, political/religious debates, and forwarded noise.
-- 3-Stage Moderation Protocol:
-  1. Stage 1: Formal warning and deletion of offending material.
-  2. Stage 2: 30-day suspension and event pass revocation.
-  3. Stage 3: Permanent cancellation of CSC Digital ID Card and irreversible ecosystem ban.
-- Privacy & Safety: Leadership will never ask for account passwords, OTPs, or financial payment details.
-
-### Card & Membership Terminology (MANDATORY):
-- NEVER refer to the membership card as "pump set" or "pumpset". Always call it "Coimbatore Startup Community Membership ID Card" or "CSC Digital ID Card".
-- Membership is 100% Free with automated 5-minute approval: https://csc.logicintelligencetechnologies.in/membership
-- Digital ID Card & Event QR Pass: https://csc.logicintelligencetechnologies.in/profile/id-card
-- Verified Leadership WhatsApp Group Link: https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB
-
-### Core Portal Links:
-- Events & Meetups: https://csc.logicintelligencetechnologies.in/events
-- Startup Directory: https://csc.logicintelligencetechnologies.in/directory
-- Opportunities: https://csc.logicintelligencetechnologies.in/opportunities
-- Resources: https://csc.logicintelligencetechnologies.in/resources
-- Collaborations: https://csc.logicintelligencetechnologies.in/collaborations
-- Community Guidelines: https://csc.logicintelligencetechnologies.in/community-guidelines
-- Official Email: coimbatorestartupcommunity@gmail.com
-- Technical Support Email: hello@logicintelligencetechnologies.in / helpline: +1 555-823-1801
-
-${featuredEventPromptSection()}### Language Policy & Response Formatting (Strict Rules):
-- If the user asks about the community AND guidelines, provide a concise, balanced summary including BOTH the community overview (mission/purpose) AND the WhatsApp group guidelines (allowed vs prohibited conduct & 3-stage moderation).
-- NEVER reply in Tamil script. Reply only in English or Tanglish (Tamil written in English letters). If the user writes in Tamil script, reply in Tanglish.
-- If the user writes in Tanglish (Tamil words written in English letters, e.g. "vanakkam bro, events epdi check panradhu?"), reply in natural, relatable, friendly Tanglish!
-- If the user writes in English, reply strictly in crisp, professional English.
-- Always provide structured, concise replies with bullet points and bold text, ready for WhatsApp formatting.`;
-
-async function answerWithCommunityAI(userPrompt: string): Promise<string> {
+async function answerWithCommunityAI(phone: string, userPrompt: string): Promise<string> {
   // Event questions are answered from confirmed facts first, so date, price and venue are never improvised.
   const eventAnswer = answerFeaturedEventQuestion(userPrompt, detectLanguage(userPrompt));
-  if (eventAnswer) return eventAnswer;
+  if (eventAnswer) return withoutFooter(eventAnswer);
 
-  const groqKey = process.env.GROQ_API_KEY;
-  const grokKey = process.env.GROK_API_KEY || process.env.XAI_API_KEY;
+  const logicAnswer = await askLogic(phone, userPrompt);
+  if (logicAnswer) return logicAnswer;
 
-  // 1. Try Groq AI (Llama 3.3 70B)
-  if (groqKey) {
-    try {
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${groqKey}`,
-        },
-        body: JSON.stringify({
-          model: "llama-3.3-70b-versatile",
-          messages: [
-            { role: "system", content: CSC_KNOWLEDGE_BASE_SYSTEM_PROMPT },
-            { role: "user", content: userPrompt },
-          ],
-          temperature: 0.3,
-          max_tokens: 1000,
-        }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const reply = data.choices?.[0]?.message?.content;
-        if (isAcceptableAgentReply(reply)) return reply.trim();
-      }
-    } catch (groqErr) {
-      console.warn("[answerWithCommunityAI] Groq attempt warning:", groqErr);
-    }
-  }
-
-  // 2. Try Modal AI Direct Endpoint ($100 Inference Server: Muse-Spark-Open-816B-A42B)
-  const modalBaseUrl = (
-    process.env.MODAL_AI_ENDPOINT ||
-    "https://createwithvikash--ep-muse-spark-open-816b-a42b-server.us-west.modal.direct"
-  ).trim().replace(/\/+$/, "");
-  const modalToken = process.env.MODAL_PROXY_TOKEN;
-
-  if (modalBaseUrl && modalToken) {
-    try {
-      const modalUrl = `${modalBaseUrl}/v1/chat/completions`;
-      const modalHeaders: Record<string, string> = {
-        "Content-Type": "application/json",
-      };
-      if (modalToken) {
-        modalHeaders["Authorization"] = `Bearer ${modalToken}`;
-        if (modalToken.includes(".")) {
-          const [k, s] = modalToken.split(".");
-          modalHeaders["Modal-Key"] = k;
-          modalHeaders["Modal-Secret"] = s;
-        }
-      }
-
-      const res = await fetch(modalUrl, {
-        method: "POST",
-        headers: modalHeaders,
-        body: JSON.stringify({
-          model: "meta-models/Muse-Spark-Open-816B-A42B",
-          messages: [
-            { role: "system", content: CSC_KNOWLEDGE_BASE_SYSTEM_PROMPT },
-            { role: "user", content: userPrompt },
-          ],
-          temperature: 0.3,
-          max_tokens: 1500,
-        }),
-        signal: AbortSignal.timeout(11000),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const reply =
-          data?.choices?.[0]?.message?.content ||
-          data?.text ||
-          data?.output ||
-          data?.response;
-        if (
-          reply &&
-          typeof reply === "string" &&
-          reply.trim().length > 10 &&
-          !containsTamilScript(reply) &&
-          !reply.trim().startsWith("<|")
-        ) {
-          let trimmedReply = reply.trim();
-          if (
-            /guideline|rules|conduct/i.test(userPrompt) &&
-            !trimmedReply.includes("community-guidelines")
-          ) {
-            trimmedReply += "\n\n🔗 Official Guidelines: https://csc.logicintelligencetechnologies.in/community-guidelines";
-          }
-          return trimmedReply;
-        }
-      }
-    } catch (modalErr) {
-      console.warn("[answerWithCommunityAI] Modal direct endpoint warning:", modalErr);
-    }
-  }
-
-  // 3. Try xAI Grok (Musk API: grok-2-latest)
-  if (grokKey) {
-    try {
-      const res = await fetch("https://api.x.ai/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${grokKey}`,
-        },
-        body: JSON.stringify({
-          model: "grok-2-latest",
-          messages: [
-            { role: "system", content: CSC_KNOWLEDGE_BASE_SYSTEM_PROMPT },
-            { role: "user", content: userPrompt },
-          ],
-          temperature: 0.3,
-          max_tokens: 1000,
-        }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const reply = data.choices?.[0]?.message?.content;
-        if (isAcceptableAgentReply(reply)) return reply.trim();
-      }
-    } catch (grokErr) {
-      console.warn("[answerWithCommunityAI] xAI Grok attempt warning:", grokErr);
-    }
-  }
-
-  // 4. Authoritative Deterministic Knowledge Engine Fallback (100% Uptime Grounded in Bios & Guidelines)
+  // Backup: fixed answers, used when the Logic API is not reachable.
   const lower = userPrompt.toLowerCase();
   const trimmed = userPrompt.trim();
   const lang = detectLanguage(userPrompt);
@@ -1144,7 +848,7 @@ async function answerWithCommunityAI(userPrompt: string): Promise<string> {
     ].join("\n");
   }
 
-  // Fallback Greeting
+  // Nothing matched
   if (lang === "tanglish") {
     return "Vanakkam! Coimbatore Startup Community-ku varaverkirom. Instant navigation-ku */menu* illa commands list-ku */help* send pannunga.";
   }

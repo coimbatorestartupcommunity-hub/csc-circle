@@ -2,7 +2,6 @@ import "server-only";
 import { rateLimit } from "@/lib/rate-limit";
 import { sendPhoneOtp } from "@/lib/auth/phone-auth";
 import { getWhatsAppLockConfig } from "@/lib/services/system-settings";
-import { WHATSAPP_MAINTENANCE_LOCK } from "@/lib/whatsapp/maintenance-config";
 import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
 
 /**
@@ -33,9 +32,18 @@ function reply(lines: string[]): LoginRequestOutcome {
 export async function handleWhatsAppLoginRequest(cleanPhone: string): Promise<LoginRequestOutcome> {
   const last10 = cleanPhone.slice(-10);
 
+  // Codes are looked up by the last ten digits, so a foreign number with the same ending must never get one.
+  if (!/^91\d{10}$/.test(cleanPhone)) {
+    return reply([
+      "📱 *Login codes work with Indian (+91) numbers only*",
+      "",
+      "Please sign in with *email* or *Google*: https://csc.logicintelligencetechnologies.in/login",
+    ]);
+  }
+
   // Respect the same maintenance pause the website OTP form obeys.
   const lock = await getWhatsAppLockConfig();
-  if ((lock.locked && Date.now() < lock.unlockEpochMs) || WHATSAPP_MAINTENANCE_LOCK.isLocked()) {
+  if (lock.locked && Date.now() < lock.unlockEpochMs) {
     return reply([
       "🛠️ *Login codes are paused for a short maintenance*",
       "",

@@ -1,23 +1,27 @@
 /**
- * WhatsApp Gateway, AI Assistant & Phone Verification Maintenance Lock Configuration.
- * Defaults to the 24-hour maintenance window; supports dynamic API/DB override.
+ * Default pause for WhatsApp messages, the assistant and mobile number codes: until 29 December 2026, 12:00 AM IST.
+ * On the server the lock saved by an admin decides (see src/lib/whatsapp/pause.ts); this is the fallback and what
+ * browser components use to avoid offering codes too early.
  */
+const FIXED_UNLOCK_EPOCH_MS = 1798482600000;
+
 export const WHATSAPP_MAINTENANCE_LOCK = {
-  // Hardcoded baseline fallback: Nov 25, 2026, 04:55 AM IST
-  FIXED_UNLOCK_EPOCH_MS: 1795562700000,
-  
+  FIXED_UNLOCK_EPOCH_MS,
+
   isLocked(overrideEpoch?: number | null): boolean {
-    const epoch = overrideEpoch ?? this.FIXED_UNLOCK_EPOCH_MS;
-    return Date.now() < epoch;
+    return Date.now() < (overrideEpoch ?? this.FIXED_UNLOCK_EPOCH_MS);
   },
 
-  getNotice(overrideReason?: string, overrideTamil?: string) {
+  getNotice(overrideReason?: string, overrideTamil?: string, unlockEpochMs: number = FIXED_UNLOCK_EPOCH_MS) {
+    const when = new Date(unlockEpochMs).toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit",
+    });
     return {
       title: "WhatsApp Services Under Scheduled Maintenance",
-      tamilTitle: overrideTamil || "WhatsApp சேவைகள் பராமரிப்பில் உள்ளன (24 மணி நேரம்)",
-      message: overrideReason || "Our WhatsApp AI Agent, inbound assistance, and mobile OTP verification are paused for a 24-hour maintenance window. They will automatically resume in 24 hours.",
-      tamilMessage: "எங்களின் WhatsApp AI உதவியாளர், பதில்கள் மற்றும் தொலைபேசி எண் சரிபார்ப்பு சேவை 24 மணி நேரத்திற்கு தற்காலிகமாக நிறுத்தி வைக்கப்பட்டுள்ளது. 24 மணி நேரத்திற்குப் பின் தானாகவே மீண்டும் செயல்படும்.",
-      unlocksAt: "24 Hours from now",
+      tamilTitle: overrideTamil || "WhatsApp சேவைகள் பராமரிப்பில் உள்ளன",
+      message: overrideReason || `Our WhatsApp assistant and mobile number codes are paused. They start again on ${when} IST.`,
+      tamilMessage: "எங்கள் WhatsApp உதவியாளர் மற்றும் மொபைல் எண் சரிபார்ப்பு தற்காலிகமாக நிறுத்தப்பட்டுள்ளது. குறிப்பிட்ட நேரத்தில் தானாகவே மீண்டும் தொடங்கும்.",
+      unlocksAt: `${when} IST`,
     };
-  }
+  },
 };

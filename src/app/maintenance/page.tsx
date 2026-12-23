@@ -13,7 +13,8 @@ import {
   Sparkles,
   CheckCircle2,
 } from "lucide-react";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { getWebsiteMaintenanceConfig } from "@/lib/services/system-settings";
+import { MaintenanceAutoReturn } from "@/components/layout/maintenance-auto-return";
 
 export const metadata: Metadata = {
   title: "Scheduled Platform Upgrade — Coimbatore Startup Community (CSC Circle)",
@@ -69,29 +70,17 @@ export default async function MaintenancePage({
   await connection();
   const resolvedParams = searchParams ? await searchParams : {};
   const isAccessDenied = resolvedParams?.error === "admin_only";
-  let maintenanceData = { ...DEFAULT_NOTICE };
-
-  try {
-    const admin = createAdminClient();
-    const { data } = await admin
-      .from("content_blocks")
-      .select("value")
-      .eq("key", "system.website_maintenance")
-      .maybeSingle();
-
-    if (data?.value) {
-      const parsed = JSON.parse(data.value);
-      maintenanceData = { ...maintenanceData, ...parsed };
-    }
-  } catch {}
+  const saved = await getWebsiteMaintenanceConfig().catch(() => null);
+  const maintenanceData = { ...DEFAULT_NOTICE, ...saved };
 
   const formattedUnlock = maintenanceData.unlockEpochMs
-    ? new Date(maintenanceData.unlockEpochMs).toLocaleTimeString("en-IN", {
+    ? new Date(maintenanceData.unlockEpochMs).toLocaleString("en-IN", {
         timeZone: "Asia/Kolkata",
         hour: "2-digit",
         minute: "2-digit",
         day: "numeric",
-        month: "short",
+        month: "long",
+        year: "numeric",
       }) + " IST"
     : null;
 
@@ -130,6 +119,7 @@ export default async function MaintenancePage({
 
   return (
     <main className="min-h-screen w-full max-w-full overflow-x-hidden lg:h-screen lg:max-h-screen lg:overflow-hidden bg-[#0A0D14] text-white flex flex-col justify-between p-4 sm:p-6 lg:p-8 relative font-sans selection:bg-indigo-500 selection:text-white">
+      {saved?.enabled ? <MaintenanceAutoReturn unlockEpochMs={saved.unlockEpochMs ?? null} /> : null}
       {/* Background Ambient Glows (Contained to eliminate mobile horizontal scroll error) */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 sm:left-1/3 w-[340px] sm:w-[700px] h-[350px] bg-gradient-to-b from-indigo-600/20 via-emerald-600/10 to-transparent blur-3xl" />
@@ -155,7 +145,7 @@ export default async function MaintenancePage({
             </span>
             <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-semibold flex items-center gap-1">
               <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              CSC Circle · System Maintenance Gateway
+              CSC Circle · Scheduled maintenance
             </span>
           </div>
         </div>
@@ -163,7 +153,7 @@ export default async function MaintenancePage({
         <div className="flex items-center gap-2">
           <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold tracking-wide">
             <span className="size-2 rounded-full bg-amber-400 animate-ping" />
-            HTTP 503 · Scheduled Upgrade Window
+            Scheduled maintenance
           </span>
         </div>
       </header>
@@ -216,7 +206,7 @@ export default async function MaintenancePage({
               <div className="mt-3 flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-indigo-950/60 border border-indigo-500/30 text-xs font-semibold text-indigo-200">
                 <Clock className="size-4 text-indigo-400 shrink-0" />
                 <span>
-                  Target Return Time: <strong className="text-white">{formattedUnlock}</strong>
+                  We are back on: <strong className="text-white">{formattedUnlock}</strong>
                 </span>
               </div>
             )}

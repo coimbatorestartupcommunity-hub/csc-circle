@@ -41,19 +41,19 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
   React.useEffect(() => {
     const updateTime = () => {
       if (!config.locked) {
-        setTimeLeft("No lock is active");
+        setTimeLeft("No pause is active");
         return;
       }
       const now = Date.now();
       const diff = config.unlockEpochMs - now;
       if (diff <= 0) {
-        setTimeLeft("No lock is active");
+        setTimeLeft("No pause is active");
         return;
       }
       const hours = Math.floor(diff / (1000 * 60 * 60));
       const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
       const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-      setTimeLeft(`${hours}h ${minutes}m ${seconds}s remaining`);
+      setTimeLeft(`${hours}h ${minutes}m ${seconds}s`);
     };
 
     updateTime();
@@ -74,7 +74,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
           action: "update_whatsapp_lock",
           locked: true,
           unlockEpochMs: targetEpoch,
-          reason: `Scheduled ${durationHours}-hour maintenance & rate limit cooldown window`,
+          reason: `WhatsApp is paused for ${durationHours} hour(s) of maintenance.`,
           tamilReason: `WhatsApp சேவைகள் ${durationHours} மணி நேரம் பராமரிப்பில் உள்ளன`,
         }),
       });
@@ -85,7 +85,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
       }
 
       setConfig(data.whatsappLock);
-      toast.success(`WhatsApp gateway locked for ${durationHours} hours.`);
+      toast.success(`WhatsApp is paused for ${durationHours} hour(s).`);
       router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Error updating lock");
@@ -116,7 +116,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
           action: "update_whatsapp_lock",
           locked: true,
           unlockEpochMs: selectedEpoch,
-          reason: "Custom scheduled maintenance window",
+          reason: `WhatsApp is paused until ${new Date(selectedEpoch).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long", timeStyle: "short" })} IST.`,
           tamilReason: "WhatsApp சேவைகள் பராமரிப்பில் உள்ளன",
         }),
       });
@@ -127,7 +127,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
       }
 
       setConfig(data.whatsappLock);
-      toast.success("WhatsApp custom lock successfully applied.");
+      toast.success("WhatsApp is paused until the time you chose.");
       router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Error applying custom lock");
@@ -155,7 +155,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
       }
 
       setConfig(data.whatsappLock);
-      toast.success("WhatsApp services unlocked! Outbox and inbound active.");
+      toast.success("WhatsApp is on again.");
       router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Error unlocking WhatsApp");
@@ -179,10 +179,10 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
           </div>
           <div className="min-w-0 flex-1">
             <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100 break-words">
-              WhatsApp Gateway Operational Lock
+              Pause WhatsApp
             </h3>
             <p className="text-xs text-zinc-500 break-words mt-0.5">
-              Pause all inbound responses, automated OTPs, and outbound queue dispatches.
+              Stops the assistant, sign-in codes and automatic messages until the time you choose. They start again by themselves.
             </p>
           </div>
         </div>
@@ -200,7 +200,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
                 isCurrentlyLocked ? "bg-amber-500 animate-pulse" : "bg-emerald-500"
               }`}
             />
-            {isCurrentlyLocked ? "LOCKED (MAINTENANCE)" : WHATSAPP_SENDING_ENABLED ? "UNLOCKED" : "NOT CONNECTED"}
+            {isCurrentlyLocked ? "PAUSED" : WHATSAPP_SENDING_ENABLED ? "ON" : "NOT CONNECTED"}
           </span>
         </div>
       </div>
@@ -221,7 +221,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
           />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
-              {isCurrentlyLocked ? "Active Cooldown Window" : WHATSAPP_SENDING_ENABLED ? "Not locked" : "No WhatsApp provider is connected, so nothing is sent"}
+              {isCurrentlyLocked ? "Paused. Starts again in" : WHATSAPP_SENDING_ENABLED ? "Not paused" : "WhatsApp is not connected, so nothing is sent"}
             </p>
             <p className="text-xs font-mono font-medium text-zinc-600 dark:text-zinc-400 break-words">
               {timeLeft}
@@ -239,7 +239,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
             className="w-full sm:w-auto text-xs font-semibold gap-1.5 shrink-0"
           >
             {loading ? <Loader2 className="size-3.5 animate-spin" /> : <Unlock className="size-3.5" />}
-            Unlock WhatsApp Now
+            Turn WhatsApp on now
           </Button>
         )}
       </div>
@@ -247,7 +247,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
       {/* Quick Actions Grid */}
       <div className="space-y-3 w-full min-w-0">
         <Label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 uppercase tracking-wider block">
-          One-Click Lock Presets
+          Pause for
         </Label>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full">
           <Button
@@ -257,7 +257,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
             onClick={() => handleLock(1)}
             className="w-full h-auto py-2.5 px-2 text-center text-[11px] sm:text-xs font-semibold hover:border-amber-500 hover:text-amber-600 whitespace-normal leading-tight"
           >
-            Lock 1 Hour
+            1 hour
           </Button>
           <Button
             type="button"
@@ -266,7 +266,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
             onClick={() => handleLock(6)}
             className="w-full h-auto py-2.5 px-2 text-center text-[11px] sm:text-xs font-semibold hover:border-amber-500 hover:text-amber-600 whitespace-normal leading-tight"
           >
-            Lock 6 Hours
+            6 hours
           </Button>
           <Button
             type="button"
@@ -275,7 +275,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
             onClick={() => handleLock(12)}
             className="w-full h-auto py-2.5 px-2 text-center text-[11px] sm:text-xs font-semibold hover:border-amber-500 hover:text-amber-600 whitespace-normal leading-tight"
           >
-            Lock 12 Hours
+            12 hours
           </Button>
           <Button
             type="button"
@@ -283,7 +283,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
             onClick={() => handleLock(24)}
             className="w-full h-auto py-2.5 px-2 text-center text-[11px] sm:text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-xs whitespace-normal leading-tight"
           >
-            Lock 24 Hours
+            24 hours
           </Button>
         </div>
       </div>
@@ -291,7 +291,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
       {/* Custom Date & Time Picker */}
       <form onSubmit={handleCustomLock} className="space-y-3 pt-3 border-t border-zinc-100 dark:border-zinc-800 w-full min-w-0">
         <Label htmlFor="custom-lock-time" className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 uppercase tracking-wider block">
-          Or Lock Until Exact Date &amp; Time
+          Or pause until a date and time
         </Label>
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full">
           <Input
@@ -309,7 +309,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
             className="h-10 text-xs font-semibold gap-1.5 w-full sm:w-auto shrink-0"
           >
             {loading ? <Loader2 className="size-3.5 animate-spin" /> : <Calendar className="size-3.5" />}
-            Set Custom Lock Time
+            Pause until this time
           </Button>
         </div>
       </form>

@@ -48,7 +48,7 @@ export function LinkedinIcon({ className = "size-5" }: { className?: string }) {
   );
 }
 
-/** Circular image badges for WhatsApp, Instagram, LinkedIn, and the 24/7 AI WhatsApp Agent */
+/** Circular image badges for WhatsApp, Instagram, LinkedIn, and the CSC Circle number */
 export function CircularSocialIcon({
   network,
   size = 44,

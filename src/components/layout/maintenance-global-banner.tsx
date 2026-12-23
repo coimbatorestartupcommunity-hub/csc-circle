@@ -43,7 +43,7 @@ export function MaintenanceGlobalBanner() {
           });
 
           // If visitor is on public/member routes (and not admin or login), redirect to /maintenance
-          if (!isAdminPage && pathname !== "/login" && pathname !== "/maintenance") {
+          if (!isAdminPage && pathname !== "/login" && !pathname.startsWith("/auth/") && pathname !== "/forgot-password" && pathname !== "/reset-password" && pathname !== "/maintenance") {
             // Check if user is an admin bypassing
             const authCheck = await fetch("/api/member/header").catch(() => null);
             const authData = await authCheck?.json().catch(() => null);
