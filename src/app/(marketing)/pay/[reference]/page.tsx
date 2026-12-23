@@ -1,3 +1,4 @@
+import { greetingName } from "@/lib/greeting-name";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -208,7 +209,7 @@ export default async function PayPage({
   const totalPaise = Number(order.amount_paise);
   const attendees = Math.max(1, Number(order.attendee_count) || 1);
   const perAttendeePaise = Math.round(totalPaise / attendees);
-  const firstName = order.full_name.trim().split(/\s+/)[0] || "there";
+  const firstName = greetingName(order.full_name);
   const place = [event.venue, event.location].filter(Boolean).join(", ");
   const money = (paise: number) => `\u20B9${(paise / 100).toLocaleString("en-IN")}`;
 

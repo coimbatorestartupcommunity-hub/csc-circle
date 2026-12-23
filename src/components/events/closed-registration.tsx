@@ -1,5 +1,6 @@
 "use client";
 
+import { greetingName } from "@/lib/greeting-name";
 import * as React from "react";
 import { CheckCircle2, Loader2, Lock } from "lucide-react";
 import { toast } from "sonner";
@@ -64,7 +65,7 @@ export function ClosedRegistration({ event }: { event: EventRecord }) {
     return (
       <div className="border-t border-brand-border pt-6">
         <div className="mb-4 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900 ring-1 ring-emerald-200">
-          <p className="font-semibold">Your seat from the waitlist is ready, {invite.fullName.split(/\s+/)[0]}.</p>
+          <p className="font-semibold">Your seat from the waitlist is ready, {greetingName(invite.fullName)}.</p>
           <p className="mt-1 text-emerald-800">
             Complete your registration and payment below to confirm it. Please sign in with <strong>{invite.email}</strong>. This link works until{" "}
             {new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(new Date(invite.expiresAt))} IST.

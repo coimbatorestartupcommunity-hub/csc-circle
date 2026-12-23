@@ -1,3 +1,4 @@
+import { greetingName } from "@/lib/greeting-name";
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { createSubmissionClient } from "@/lib/supabase/submissions";
@@ -232,6 +233,14 @@ export async function dispatchNotifications(batch = 15) {
           if (recorded.error) throw new Error("ACCEPTANCE_RECORD_FAILED");
           accepted++;
 
+          // A registration that is already confirmed gets the confirmation message with its pass, so a separate
+          // "registration received" message on WhatsApp would only repeat it.
+          let confirmationFollows = false;
+          if (job.template_key === "EventRSVPReceived" && job.related_record_type === "event_registrations" && job.related_record_id) {
+            const { data: current } = await sb.from("event_registrations").select("status").eq("id", job.related_record_id).maybeSingle();
+            confirmationFollows = current?.status === "confirmed";
+          }
+
           // Universal WhatsApp Notification Dispatch:
           // Automatically dispatch a matching WhatsApp message to the member if phone is known
           let recipientPhone =
@@ -259,7 +268,7 @@ export async function dispatchNotifications(batch = 15) {
             }
           }
 
-          if (recipientPhone && recipientPhone.replace(/\D/g, "").length >= 10 && job.audience !== "admin") {
+          if (recipientPhone && recipientPhone.replace(/\D/g, "").length >= 10 && job.audience !== "admin" && !confirmationFollows) {
             try {
               const { getSubsystemMaintenanceConfig } = await import("@/lib/services/system-settings");
               const subsystems = await getSubsystemMaintenanceConfig();
@@ -299,7 +308,7 @@ export async function dispatchNotifications(batch = 15) {
                   whatsappMsg = job.template_key === "EventConfirmed"
                     ? buildRegistrationConfirmedMessage(eventInput)
                     : buildEventReminderMessage(eventInput);
-                  const first = (eventInput.name || "").trim().split(/\s+/)[0] || "there";
+                  const first = greetingName(eventInput.name);
                   templateName = job.template_key === "EventConfirmed" ? "csc_event_ticket_confirmed" : "csc_event_reminder";
                   // The confirmation carries the pass QR itself: same token, same style as the email and the website.
                   if (job.template_key === "EventConfirmed" && whatsappPassToken) {

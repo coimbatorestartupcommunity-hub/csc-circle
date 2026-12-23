@@ -2,6 +2,7 @@
  * Professional WhatsApp messages that mirror the event emails (registration confirmed, reminder).
  * Pure functions, English only, so they are easy to test. The footer is the shared CSC footer.
  */
+import { greetingName } from "@/lib/greeting-name";
 import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
 
 const CONTACT_EMAIL = "coimbatorestartupcommunity@gmail.com";
@@ -26,7 +27,7 @@ export function maskEmail(email: string | undefined): string {
 }
 
 function firstName(name: string | undefined): string {
-  return (name || "").trim().split(/\s+/)[0] || "there";
+  return greetingName(name);
 }
 
 function detailLines(i: EventMessageInput): string[] {
