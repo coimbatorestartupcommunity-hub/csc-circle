@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { apiFetch } from "@/lib/client/request";
 
 export function StartupRevisionActions({ revisionId }: { revisionId: string }) {
   const router = useRouter();
@@ -17,7 +18,7 @@ export function StartupRevisionActions({ revisionId }: { revisionId: string }) {
     }
     setBusy(true);
     try {
-      const response = await fetch("/api/admin/startup-revisions", {
+      const response = await apiFetch("/api/admin/startup-revisions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ revisionId, decision, reason: reason.trim() }),

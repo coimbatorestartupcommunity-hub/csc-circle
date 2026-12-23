@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PaidEventRegistration } from "@/components/events/paid-event-registration";
 import type { EventRecord } from "@/types";
+import { apiFetch } from "@/lib/client/request";
 
 export type WaitlistInvite = { token: string; fullName: string; email: string; whatsapp: string; organization: string; expiresAt: string };
 
@@ -34,7 +35,7 @@ export function ClosedRegistration({ event }: { event: EventRecord }) {
       setChecking(false);
       return;
     }
-    fetch(`/api/events/waitlist-invite?token=${encodeURIComponent(token)}&event=${encodeURIComponent(event.id)}`, { cache: "no-store" })
+    apiFetch(`/api/events/waitlist-invite?token=${encodeURIComponent(token)}&event=${encodeURIComponent(event.id)}`, { cache: "no-store" })
       .then(async (response) => {
         const body = await response.json().catch(() => ({}));
         if (!active) return;
@@ -107,7 +108,7 @@ function WaitlistForm({ event }: { event: EventRecord }) {
     e.preventDefault();
     setSaving(true);
     try {
-      const response = await fetch(`/api/events/${encodeURIComponent(event.id)}/waitlist`, {
+      const response = await apiFetch(`/api/events/${encodeURIComponent(event.id)}/waitlist`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form, organization: form.organization || undefined, notes: form.notes || undefined }),

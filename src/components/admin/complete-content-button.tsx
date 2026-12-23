@@ -6,6 +6,7 @@ import { CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
+import { apiFetch } from "@/lib/client/request";
 
 export function CompleteContentButton({
   kind,
@@ -41,7 +42,7 @@ export function CompleteContentButton({
   async function complete() {
     setBusy(true);
     try {
-      const response = await fetch("/api/admin/complete-content", {
+      const response = await apiFetch("/api/admin/complete-content", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ kind, id }),

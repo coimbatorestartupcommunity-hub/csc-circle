@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Ban, Check, Copy, Download, Mail, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch, errorText } from "@/lib/client/request";
 
 export function AdminAgreementActions({
   id,
@@ -24,7 +25,7 @@ export function AdminAgreementActions({
   async function runAction(action: "resend" | "void" | "send") {
     setBusy(true);
     try {
-      const res = await fetch(`/api/admin/agreements/${id}`, {
+      const res = await apiFetch(`/api/admin/agreements/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action }),
@@ -42,6 +43,8 @@ export function AdminAgreementActions({
             : "Agreement voided.",
       );
       router.refresh();
+    } catch (error) {
+      toast.error(errorText(error, "This action failed. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -116,7 +119,7 @@ export function AdminAgreementActions({
           if (!window.confirm("Are you sure you want to permanently delete this agreement? This action cannot be undone.")) return;
           setBusy(true);
           try {
-            const res = await fetch(`/api/admin/agreements/${id}`, { method: "DELETE" });
+            const res = await apiFetch(`/api/admin/agreements/${id}`, { method: "DELETE" });
             if (!res.ok) {
               const data = await res.json();
               toast.error(data.error ?? "Delete failed");
@@ -124,6 +127,8 @@ export function AdminAgreementActions({
             }
             toast.success("Agreement permanently deleted.");
             router.push("/admin/agreements");
+          } catch (error) {
+            toast.error(errorText(error, "The agreement could not be deleted. Please try again."));
           } finally {
             setBusy(false);
           }

@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { RESOURCE_TYPES, RESOURCE_CATEGORIES, type ResourceRecord, type ResourceTopic } from "@/types/cms";
 import { createClient } from "@/lib/supabase/client";
+import { apiFetch } from "@/lib/client/request";
+import { fitForUpload } from "@/lib/client/upload";
 
 const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90);
 
@@ -55,7 +57,7 @@ export function ResourceEditor({ initial }: { initial?: ResourceRecord }) {
     try {
       if (kind === "document") {
         if (file.type !== "application/pdf" || file.size < 8 || file.size > 8 * 1024 * 1024) throw new Error("Choose a PDF document under 8 MB.");
-        const ticketResponse = await fetch("/api/admin/cms/upload-ticket", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, contentType: file.type, size: file.size, filename: file.name }) });
+        const ticketResponse = await apiFetch("/api/admin/cms/upload-ticket", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, contentType: file.type, size: file.size, filename: file.name }) });
         const ticket = await ticketResponse.json();
         if (!ticketResponse.ok) throw new Error(ticket.error ?? "Secure upload could not be prepared.");
         const { error } = await createClient().storage.from("member-portraits").uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: "application/pdf", upsert: false, cacheControl: "0" });
@@ -63,8 +65,8 @@ export function ResourceEditor({ initial }: { initial?: ResourceRecord }) {
         set("documentPath", ticket.path); set("documentFilename", ticket.filename); set("documentMime", ticket.mime); set("documentSize", ticket.size);
         return;
       }
-      const body = new FormData(); body.append("file", file); body.append("kind", kind);
-      const res = await fetch("/api/admin/cms/upload", { method: "POST", body });
+      const body = new FormData(); body.append("file", await fitForUpload(file)); body.append("kind", kind);
+      const res = await apiFetch("/api/admin/cms/upload", { method: "POST", body });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Upload failed.");
       if (kind === "cover") set("coverImagePath", data.path);
@@ -81,7 +83,7 @@ export function ResourceEditor({ initial }: { initial?: ResourceRecord }) {
         tags: v.tags.split(",").map((t) => t.trim()).filter(Boolean),
         topics: v.topics.filter((t) => t.title.trim() || t.body.trim()),
       };
-      const res = await fetch("/api/admin/resources", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+      const res = await apiFetch("/api/admin/resources", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Could not save.");
       if (!v.id) { set("id", data.id); }
@@ -98,7 +100,7 @@ export function ResourceEditor({ initial }: { initial?: ResourceRecord }) {
     if (!id) return;
     setBusy(true); setNotice(null);
     try {
-      const res = await fetch(`/api/admin/resources/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) });
+      const res = await apiFetch(`/api/admin/resources/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Action failed.");
       setStatus(action === "publish" ? "published" : action === "unpublish" ? "draft" : "archived");

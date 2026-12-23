@@ -3,6 +3,7 @@
 import * as React from "react";
 import { CheckCircle2, Loader2, PlayCircle, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/client/request";
 
 interface SelfTestResult {
   ok: boolean;
@@ -34,7 +35,7 @@ export function CheckoutSelfTestButton() {
     setRunning(true);
     setFailure(null);
     try {
-      const res = await fetch("/api/admin/payments/selftest", { method: "POST" });
+      const res = await apiFetch("/api/admin/payments/selftest", { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "The self-test could not run.");
       setResult(data as SelfTestResult);

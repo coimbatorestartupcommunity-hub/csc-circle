@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { CircularSocialIcon } from "@/components/common/brand-icons";
 import { AnimatedOtpInput } from "@/components/common/verification-success-animation";
+import { apiFetch } from "@/lib/client/request";
 
 interface ContactBindingCardProps {
   initialPhone?: string | null;
@@ -80,7 +81,7 @@ export function ContactBindingCard({
 
     setSendingOtp(true);
     try {
-      const res = await fetch("/api/member/phone/send-otp", {
+      const res = await apiFetch("/api/member/phone/send-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: cleanPhone }),
@@ -112,7 +113,7 @@ export function ContactBindingCard({
 
     setVerifyingOtp(true);
     try {
-      const res = await fetch("/api/member/phone/verify-otp", {
+      const res = await apiFetch("/api/member/phone/verify-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -154,7 +155,7 @@ export function ContactBindingCard({
 
     setSavingEmail(true);
     try {
-      const res = await fetch("/api/auth/phone/link-email", {
+      const res = await apiFetch("/api/auth/phone/link-email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: clean, password: newPassword || undefined }),

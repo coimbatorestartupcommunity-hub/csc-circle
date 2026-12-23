@@ -64,7 +64,7 @@ export function minorUnitsToIndianRupeesWords(paise: number): string {
 
   let output = `Rupees ${segments.join(' ').trim() || 'Zero'}`;
   if (decimalPart > 0) {
-    output += ` and Paise ${twoDigits(decimalPart)}`;
+    output += ` and ${twoDigits(decimalPart)} Paise`;
   }
   return `${output} Only`;
 }

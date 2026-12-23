@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import type { ContentBlock } from "@/types/admin";
+import { apiFetch } from "@/lib/client/request";
 
 const contentOptions = [
   { key: "homepage.announcement", label: "Homepage announcement" },
@@ -42,7 +43,7 @@ export function ContentEditor({ isDemo, initialContent = [] }: { isDemo: boolean
 
     setSaving(true); setSavingAction(action); setError(false); setMessage(actionMessage(action));
     try {
-      const response = await fetch("/api/admin/content", {
+      const response = await apiFetch("/api/admin/content", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action,

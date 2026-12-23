@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { OPPORTUNITY_CATEGORIES, type OpportunityRecord } from "@/types/cms";
+import { apiFetch } from "@/lib/client/request";
+import { fitForUpload } from "@/lib/client/upload";
 
 const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90);
 
@@ -50,8 +52,8 @@ export function OpportunityEditor({ initial }: { initial?: OpportunityRecord }) 
     if (!file) return;
     setUploading(kind); setNotice(null);
     try {
-      const body = new FormData(); body.append("file", file); body.append("kind", kind);
-      const res = await fetch("/api/admin/cms/upload", { method: "POST", body });
+      const body = new FormData(); body.append("file", await fitForUpload(file)); body.append("kind", kind);
+      const res = await apiFetch("/api/admin/cms/upload", { method: "POST", body });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Upload failed.");
       if (kind === "banner") set("bannerPath", data.path); else set("orgLogoPath", data.path);
@@ -62,7 +64,7 @@ export function OpportunityEditor({ initial }: { initial?: OpportunityRecord }) 
   async function save(): Promise<string | null> {
     setBusy(true); setNotice(null);
     try {
-      const res = await fetch("/api/admin/opportunities", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(v) });
+      const res = await apiFetch("/api/admin/opportunities", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(v) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Could not save.");
       if (!v.id) set("id", data.id);
@@ -79,7 +81,7 @@ export function OpportunityEditor({ initial }: { initial?: OpportunityRecord }) 
     if (!id) return;
     setBusy(true); setNotice(null);
     try {
-      const res = await fetch(`/api/admin/opportunities/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) });
+      const res = await apiFetch(`/api/admin/opportunities/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Action failed.");
       setStatus(action === "publish" ? "published" : action === "unpublish" ? "draft" : "archived");

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/client/request";
 
 export interface InboundProposal {
   id: string;
@@ -87,7 +88,7 @@ export function InboundProposalsManager({
   async function handleAction(id: string, action: "approve" | "reject" | "delete") {
     setProcessingId(`${id}:${action}`);
     try {
-      const res = await fetch("/api/admin/proposals", {
+      const res = await apiFetch("/api/admin/proposals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ kind, id, action }),

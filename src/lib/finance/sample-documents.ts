@@ -1,7 +1,7 @@
 import "server-only";
 import sharp from "sharp";
 import { buildFinancialReportPdf, buildInvoicePdf, buildReceiptPdf, type EventFinance, type ExpenseRow } from "@/lib/finance/event-report";
-import { computeFinancials } from "@/lib/finance/event-finance";
+import { computeFinancials, CSC_PARTNER, type Partner } from "@/lib/finance/event-finance";
 
 /**
  * Sample payment documents for the admin "preview" buttons.
@@ -47,18 +47,29 @@ export async function buildSampleInvoice(): Promise<Uint8Array> {
   return buildInvoicePdf(sampleBilling());
 }
 
+const SAMPLE_PARTNERS: Partner[] = [
+  CSC_PARTNER,
+  { key: "rotaract_texcity", name: "Rotaract Club of Coimbatore Texcity", logo: "builtin:rotaract-texcity" },
+  { key: "she_builds", name: "She Builds Coimbatore", logo: "builtin:she-builds-coimbatore" },
+];
+
 function sampleFinance(): EventFinance {
+  const base = { receiptMime: null, receiptPath: null, notes: null };
   const expenses: ExpenseRow[] = [
-    { id: "s1", description: "Venue booking, Living Room", category: "venue", amountPaise: 2_000_000, paidBy: "csc", incurredOn: "2026-12-10", receiptPath: "sample-1", receiptMime: "image/png", notes: null },
-    { id: "s2", description: "Lunch and refreshments for attendees", category: "food", amountPaise: 3_000_000, paidBy: "she_builds", incurredOn: "2026-12-19", receiptPath: "sample-2", receiptMime: "application/pdf", notes: null },
-    { id: "s3", description: "Printed banners and name badges", category: "printing", amountPaise: 450_000, paidBy: "rotaract_texcity", incurredOn: "2026-12-15", receiptPath: "sample-3", receiptMime: "image/png", notes: null },
-    { id: "s4", description: "Welcome kit for speakers", category: "speaker", amountPaise: 250_000, paidBy: "csc", incurredOn: "2026-12-17", receiptPath: null, receiptMime: null, notes: null },
+    { ...base, id: "s1", description: "Venue booking", category: "venue", amountPaise: 2_000_000, paidBy: "csc", fundingSource: "event_collections", incurredOn: "2026-12-10", receiptPath: "sample-1", receiptMime: "image/png" },
+    { ...base, id: "s2", description: "Lunch and refreshments", category: "food", amountPaise: 3_000_000, paidBy: "csc", fundingSource: "event_collections", incurredOn: "2026-12-19", receiptPath: "sample-2", receiptMime: "application/pdf" },
+    { ...base, id: "s3", description: "Welcome hampers", category: "hampers", amountPaise: 450_000, paidBy: "she_builds", fundingSource: "out_of_pocket_advance", incurredOn: "2026-12-15", receiptPath: "sample-3", receiptMime: "image/png" },
+    { ...base, id: "s4", description: "Printed banners and badges", category: "printing", amountPaise: 250_000, paidBy: "csc", fundingSource: "event_collections", incurredOn: "2026-12-17" },
+    { ...base, id: "s5", description: "She Builds Coimbatore team food adjustment", category: "food", amountPaise: 120_000, paidBy: "she_builds", entryType: "adjustment", incurredOn: "2026-12-19", notes: "4 team members × ₹300.00" },
   ];
   const summary = computeFinancials({
     grossPaise: 7_990_000,
     refundedPaise: 0,
-    gatewayFeePaise: 188_600,
-    expenses: expenses.map((e) => ({ amountPaise: e.amountPaise, paidBy: e.paidBy })),
+    gatewayFeePaise: 319_600,
+    pgTaxPaise: 36_900,
+    partners: SAMPLE_PARTNERS,
+    reimbursedPartners: ["she_builds"],
+    expenses,
   });
   return {
     event: { id: "sample0000", title: EVENT_TITLE, startsAt: EVENT_STARTS, venue: VENUE },
@@ -67,7 +78,8 @@ function sampleFinance(): EventFinance {
     expenses,
     summary,
     feesComplete: true,
-    warnings: ["Sample document: every figure and receipt here is made up for preview. Nothing is real."],
+    warnings: [],
+    sample: true,
   };
 }
 

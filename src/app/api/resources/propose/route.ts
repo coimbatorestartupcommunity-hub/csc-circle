@@ -16,7 +16,7 @@ const resourceProposalSchema = z.object({
   startup: z.string().max(180).optional(),
   email: z.string().email("Enter a valid email address."),
   phone: z.string().min(8, "Enter a valid phone number.").max(25),
-  website_trap_field: z.string().max(0, "Bot submission detected").optional().or(z.literal("")),
+  website_trap_field: z.string().max(0, "We could not accept this submission. Please reload the page and try again.").optional().or(z.literal("")),
 });
 
 export async function POST(request: Request) {
@@ -51,11 +51,6 @@ export async function POST(request: Request) {
   }
 
   const data = parsed.data;
-
-  // Invisible Honeypot check
-  if (data.website_trap_field && data.website_trap_field.trim().length > 0) {
-    return NextResponse.json({ ok: true, referenceCode: "RES-HUMAN-VERIFIED" });
-  }
 
   const now = new Date();
   const refCode = `RES-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;

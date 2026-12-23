@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { PasswordField } from "@/components/auth/password-field";
 import { authRequest } from "@/lib/auth/request";
 import { resetPasswordSchema, type ResetPasswordValues } from "@/lib/validations/auth";
+import { apiFetch } from "@/lib/client/request";
 
 export function ResetPasswordForm() {
   const router = useRouter();
@@ -25,7 +26,7 @@ export function ResetPasswordForm() {
 
   // A valid recovery session must already exist (set by /auth/callback).
   React.useEffect(() => {
-    fetch("/api/auth/recovery-status", { cache: "no-store" }).then(r => r.json()).then(data => {
+    apiFetch("/api/auth/recovery-status", { cache: "no-store" }).then(r => r.json()).then(data => {
       setState(data.ok ? "ready" : "invalid");
     }).catch(() => setState("invalid"));
   }, []);

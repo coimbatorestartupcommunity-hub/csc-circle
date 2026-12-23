@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import { CheckCircle2, ShieldCheck, Loader2, ArrowRight, AlertCircle, Sparkles } from "lucide-react";
 import { BrandLogo } from "@/components/layout/brand-logo";
+import { apiFetch } from "@/lib/client/request";
 
 function VerifyGuestEmailContent() {
   const router = useRouter();
@@ -31,7 +32,7 @@ function VerifyGuestEmailContent() {
 
     async function performVerification() {
       try {
-        const response = await fetch("/api/payments/guest-email/verify-token", {
+        const response = await apiFetch("/api/payments/guest-email/verify-token", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ verificationId: id, token }),

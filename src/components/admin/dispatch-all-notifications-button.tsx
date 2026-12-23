@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Send, Loader2, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { apiFetch } from "@/lib/client/request";
 
 export function DispatchAllNotificationsButton({ disabled }: { disabled?: boolean }) {
   const router = useRouter();
@@ -15,7 +16,7 @@ export function DispatchAllNotificationsButton({ disabled }: { disabled?: boolea
     setLoading(true);
 
     try {
-      const res = await fetch("/api/admin/notifications", {
+      const res = await apiFetch("/api/admin/notifications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "dispatch_all" }),

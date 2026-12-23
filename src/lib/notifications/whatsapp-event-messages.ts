@@ -86,6 +86,37 @@ export function buildCollaborationPublishedMessage(i: { name?: string; title: st
   ].join("\n");
 }
 
+/** Sent when the date, time or venue of an event changes. Same words as the approved template csc_event_update. */
+export function buildEventUpdatedMessage(i: EventMessageInput): string {
+  return [
+    "📢 *Event details changed*",
+    "",
+    `Hello *${attendeeName(i.name)}*, the details of *${i.eventTitle || "your event"}* have changed. Please note the new details.`,
+    "",
+    `📅 *Date and time:* ${i.dateRange || "See the event page"}`,
+    `📍 *Venue:* ${i.venue || "See the event page"}`,
+    "",
+    "Your registration and entry pass remain valid.",
+    "",
+    CSC_WHATSAPP_FOOTER,
+  ].join("\n");
+}
+
+/** Sent when the organisers cancel an event. Same words as the approved template csc_event_cancelled. */
+export function buildEventCancelledMessage(i: EventMessageInput): string {
+  return [
+    "❌ *Event cancelled*",
+    "",
+    `Hello *${attendeeName(i.name)}*, we are sorry to tell you that *${i.eventTitle || "your event"}*, planned for ${i.dateRange || "the published date"}, has been *cancelled*.`,
+    "",
+    "If you paid for this event, your payment will be refunded to the original payment method.",
+    "",
+    "For any questions, please reply to this message.",
+    "",
+    CSC_WHATSAPP_FOOTER,
+  ].join("\n");
+}
+
 /** Sent ahead of the event. */
 export function buildEventReminderMessage(i: EventMessageInput): string {
   return [

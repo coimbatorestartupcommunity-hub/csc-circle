@@ -5,6 +5,7 @@ import { Handshake, Send, CheckCircle2, Loader2, Sparkles, Building2, Globe, Mai
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { apiFetch } from "@/lib/client/request";
 
 const categories = [
   "Technology Business Incubator / Accelerator",
@@ -43,7 +44,7 @@ export function CollaborationProposalForm() {
     setError(null);
 
     try {
-      const res = await fetch("/api/collaborations/propose", {
+      const res = await apiFetch("/api/collaborations/propose", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -65,9 +66,11 @@ export function CollaborationProposalForm() {
         throw new Error(data.error || "Failed to submit collaboration proposal. Please try again.");
       }
 
-      setSubmittedRef(data.referenceCode || "COL-CONFIRMED");
+      // Success is shown only for a proposal the server saved and gave a reference to.
+      if (!data.ok || !data.referenceCode) throw new Error("Your collaboration proposal was not saved. Please try again.");
+      setSubmittedRef(data.referenceCode);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Submission failed.");
+      setError(err instanceof Error ? err.message : "Your collaboration proposal was not saved. Please try again.");
     } finally {
       setBusy(false);
     }

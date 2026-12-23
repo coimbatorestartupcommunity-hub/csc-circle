@@ -5,6 +5,7 @@ import { CalendarRange, Send, CheckCircle2, Loader2, Sparkles, MapPin, Video, Us
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { apiFetch } from "@/lib/client/request";
 
 const eventCategories = [
   "Founder Masterclass & Deep Dive",
@@ -51,7 +52,7 @@ export function EventProposalForm() {
     setError(null);
 
     try {
-      const res = await fetch("/api/events/propose", {
+      const res = await apiFetch("/api/events/propose", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -75,9 +76,11 @@ export function EventProposalForm() {
         throw new Error(data.error || "Failed to submit event proposal. Please try again.");
       }
 
-      setSubmittedRef(data.referenceCode || "EVT-CONFIRMED");
+      // Success is shown only for a proposal the server saved and gave a reference to.
+      if (!data.ok || !data.referenceCode) throw new Error("Your event proposal was not saved. Please try again.");
+      setSubmittedRef(data.referenceCode);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Submission failed.");
+      setError(err instanceof Error ? err.message : "Your event proposal was not saved. Please try again.");
     } finally {
       setBusy(false);
     }

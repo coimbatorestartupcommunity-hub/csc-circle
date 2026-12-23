@@ -27,6 +27,7 @@ import { FieldError } from "@/components/ui/field";
 import { memberRequest } from "@/lib/services/member/request";
 import { reviewSchema } from "@/lib/validations/forms";
 import { notifySubmissionSuccess } from "@/lib/ui/submission-feedback";
+import { apiFetch } from "@/lib/client/request";
 
 export interface ReviewDialogProps {
   type?: "general" | "event" | "collaboration";
@@ -108,7 +109,7 @@ export function ReviewDialog({
     const qs = queryParams.toString();
     const endpoint = `/api/member/review${qs ? `?${qs}` : ""}`;
 
-    fetch(endpoint, { cache: "no-store" })
+    apiFetch(endpoint, { cache: "no-store" })
       .then(async (res) => {
         if (!active) return;
         if (res.status === 401) {

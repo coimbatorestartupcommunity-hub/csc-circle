@@ -46,13 +46,14 @@ export async function liveContentBlock(): Promise<string> {
     const db = client();
     const now = new Date().toISOString();
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-    const [past, updates, notices, collaborations, resources, opportunities] = await Promise.all([
+    const [past, updates, notices, collaborations, resources, opportunities, cancelled] = await Promise.all([
       rows(db.from("events").select("title, slug, starts_at").eq("status", "published").or(LISTED_EVENTS).lt("starts_at", now).order("starts_at", { ascending: false }).limit(3)),
       rows(db.from("community_updates").select("title, slug, category, published_at").eq("publication_status", "published").order("published_at", { ascending: false }).limit(3)),
       rows(db.from("event_notices").select("title, visible_from, visible_until, completed_at").eq("status", "published").is("deleted_at", null).is("completed_at", null).order("display_priority", { ascending: false }).limit(5)),
       rows(db.from("collaborations").select("title, slug, status").eq("publication_status", "published").order("published_at", { ascending: false }).limit(4)),
       rows(db.from("resources").select("title, slug, summary").eq("publication_status", "published").order("published_at", { ascending: false }).limit(4)),
       rows(db.from("opportunities").select("title, slug, organization, deadline").eq("publication_status", "published").is("completed_at", null).order("published_at", { ascending: false }).limit(10)),
+      rows(db.from("events").select("title, starts_at").not("cancelled_at", "is", null).gte("starts_at", now).order("starts_at").limit(3)),
     ]);
     const visible = notices?.filter((n) => (!n.visible_from || String(n.visible_from) <= now) && (!n.visible_until || Date.parse(String(n.visible_until)) >= Date.now()));
     const open = opportunities?.filter((o) => !o.deadline || String(o.deadline) >= today).slice(0, 4);
@@ -60,6 +61,7 @@ export async function liveContentBlock(): Promise<string> {
     return [
       "ON THE WEBSITE NOW (live, newer than the notes)",
       list("- Past events, all over", past?.map((e) => `${short(e.title as string)} (${date(e.starts_at as string)})`), "none"),
+      cancelled?.length ? list("- Cancelled events, payments are refunded to the original payment method", cancelled.map((e) => `${short(e.title as string)} (was ${date(e.starts_at as string)})`), "") : "",
       list("- Updates and highlights", updates?.map((u) => `${short(u.title as string)} [${u.category}] ${SITE_URL}/updates/${u.slug}`), "none"),
       list("- Notices", visible?.map((n) => short(n.title as string)), "none at the moment"),
       list("- Collaborations", collaborations?.map((c) => `${short(c.title as string)} (${c.status})`), "none yet"),

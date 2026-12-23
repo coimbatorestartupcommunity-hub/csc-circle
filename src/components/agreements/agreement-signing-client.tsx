@@ -23,6 +23,8 @@ import { brandAssets } from "@/lib/content/site";
 import type { AgreementSection } from "@/lib/agreements/templates";
 import { FormattedLegalSection } from "@/components/agreements/formatted-legal-section";
 import { CommunityShowcaseDeck } from "@/components/agreements/community-showcase-deck";
+import { apiFetch, errorText } from "@/lib/client/request";
+import { fitForUpload } from "@/lib/client/upload";
 
 export interface PublicAgreementView {
   id: string;
@@ -84,8 +86,8 @@ export function AgreementSigningClient({
     try {
       const form = new FormData();
       form.append("token", token);
-      form.append("logo", file);
-      const res = await fetch("/api/agreements/partner-logo", { method: "POST", body: form });
+      form.append("logo", await fitForUpload(file));
+      const res = await apiFetch("/api/agreements/partner-logo", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) {
         toast.error(data.error ?? "Logo upload failed.");
@@ -95,7 +97,9 @@ export function AgreementSigningClient({
       if (data.previewUrl) {
         setPartnerLogoUrl(data.previewUrl);
       }
-      toast.success("Circular organization logo uploaded successfully!");
+      toast.success("Your organization logo was uploaded.");
+    } catch (error) {
+      toast.error(errorText(error, "Logo upload failed. Please try again."));
     } finally {
       setUploadingLogo(false);
     }
@@ -104,16 +108,18 @@ export function AgreementSigningClient({
   async function handleLogoRemove() {
     setUploadingLogo(true);
     try {
-      const res = await fetch("/api/agreements/partner-logo", {
+      const res = await apiFetch("/api/agreements/partner-logo", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token }),
       });
-      if (res.ok) {
-        setHasPartnerLogo(false);
-        setPartnerLogoUrl(null);
-        toast.success("Partner logo removed.");
-      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "The logo could not be removed. Please try again.");
+      setHasPartnerLogo(false);
+      setPartnerLogoUrl(null);
+      toast.success("Partner logo removed.");
+    } catch (error) {
+      toast.error(errorText(error, "The logo could not be removed. Please try again."));
     } finally {
       setUploadingLogo(false);
     }
@@ -130,7 +136,7 @@ export function AgreementSigningClient({
     }
     setSubmitting(true);
     try {
-      const res = await fetch("/api/agreements/sign", {
+      const res = await apiFetch("/api/agreements/sign", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -148,6 +154,8 @@ export function AgreementSigningClient({
       }
       toast.success("Agreement digitally signed! A PDF copy has been sent to your email.");
       router.refresh();
+    } catch (error) {
+      toast.error(errorText(error, "Could not sign the agreement. Please try again."));
     } finally {
       setSubmitting(false);
     }

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/client/request";
 
 type PreviewRow = { rowNumber: number; fullName: string; email: string; amountPaid: number | null; attendeeCount: number; status: "new" | "update" | "invalid"; errors: string[] };
 
@@ -18,7 +19,7 @@ export function GoogleFormImport({ eventId }: { eventId: string }) {
   async function send(action: "preview" | "commit" | "approve_all") {
     setBusy(true); setMessage("");
     try {
-      const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, csv }) });
+      const response = await apiFetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, csv }) });
       const result = await response.json();
       if (!response.ok || !result.ok) { setMessage(result.error ?? "The request could not be completed."); return; }
       if (action === "preview") setRows(result.rows as PreviewRow[]);

@@ -25,6 +25,7 @@ import type { EventRecord } from "@/types";
 import type { WaitlistInvite } from "@/components/events/closed-registration";
 import { checkInNotice, isOnlineEvent, registrationCopy } from "@/lib/events/registration-copy";
 import { z } from "zod";
+import { apiFetch } from "@/lib/client/request";
 
 type Values = z.input<typeof paidRegistrationSchema>;
 const selectClass =
@@ -191,7 +192,7 @@ export function PaidRegistrationForm({ event, isAuthenticated = false, waitlistI
   }, [event.id, values.fullName, values.whatsapp, values.organization, values.role, values.referralSource]);
 
   const requestGuestEmailVerification = async (email: string) => {
-    const response = await fetch("/api/payments/guest-email/request", {
+    const response = await apiFetch("/api/payments/guest-email/request", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, eventId: event.id, eventSlug: event.slug }),
@@ -213,7 +214,7 @@ export function PaidRegistrationForm({ event, isAuthenticated = false, waitlistI
     }
     setVerifyingEmail(true);
     try {
-      const response = await fetch("/api/payments/guest-email/verify", {
+      const response = await apiFetch("/api/payments/guest-email/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ verificationId: guestVerificationId, email, code: guestVerificationCode }),
@@ -340,7 +341,7 @@ export function PaidRegistrationForm({ event, isAuthenticated = false, waitlistI
     if (isFree) {
       setSaving(true);
       try {
-        const res = await fetch("/api/events/register-free", {
+        const res = await apiFetch("/api/events/register-free", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -391,7 +392,7 @@ export function PaidRegistrationForm({ event, isAuthenticated = false, waitlistI
     setSaving(true);
     let navigating = false;
     try {
-      const res = await fetch("/api/payments/create-order", {
+      const res = await apiFetch("/api/payments/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -13,6 +13,8 @@ import { CompleteContentButton } from "@/components/admin/complete-content-butto
 import { DeleteContentButton } from "@/components/admin/delete-content-button";
 import { collaborationSaveSchema, type CollaborationSaveValues } from "@/lib/validations/collaboration";
 import type { z } from "zod";
+import { apiFetch } from "@/lib/client/request";
+import { fitForUpload } from "@/lib/client/upload";
 
 type Values = z.input<typeof collaborationSaveSchema>;
 type OrganizationOption = { id: string; name: string; slug: string; logoPath?: string | null; organizationType?: string; description?: string | null; websiteUrl?: string | null };
@@ -86,8 +88,8 @@ export function CollaborationEditor({
     setImageMessage("");
     try {
       const body = new FormData();
-      body.append("file", file);
-      const response = await fetch("/api/admin/collaborations/featured-image", { method: "POST", body });
+      body.append("file", await fitForUpload(file));
+      const response = await apiFetch("/api/admin/collaborations/featured-image", { method: "POST", body });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error ?? "Could not upload the image.");
       form.setValue("featuredImagePath", result.path, { shouldValidate: true });
@@ -105,8 +107,8 @@ export function CollaborationEditor({
     setUploadingLogo(true);
     setLogoMessage("");
     try {
-      const body = new FormData(); body.append("file", file);
-      const response = await fetch("/api/admin/collaboration-organizations/logo", { method: "POST", body });
+      const body = new FormData(); body.append("file", await fitForUpload(file));
+      const response = await apiFetch("/api/admin/collaboration-organizations/logo", { method: "POST", body });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error ?? "Could not upload the partner logo.");
       setNewOrganization((current) => ({ ...current, logoPath: result.path }));
@@ -121,11 +123,11 @@ export function CollaborationEditor({
     const path = newOrganization.logoPath;
     if (!path) { setLogoPreview(""); return; }
     if (path.startsWith("collaboration-logos/") && !editingOrganizationId) {
-      const response = await fetch("/api/admin/collaboration-organizations/logo", {
+      const response = await apiFetch("/api/admin/collaboration-organizations/logo", {
         method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ path }),
-      });
-      if (!response.ok) {
-        const result = await response.json().catch(() => ({}));
+      }).catch(() => null);
+      if (!response?.ok) {
+        const result = await response?.json().catch(() => ({})) ?? {};
         setLogoMessage(result.error ?? "The uploaded logo could not be removed.");
         return;
       }
@@ -159,7 +161,7 @@ export function CollaborationEditor({
     setAddingOrganization(true);
     const previous = editingOrganizationId ? organizationOptions.find((item) => item.id === editingOrganizationId)?.logoPath : null;
     try {
-      const response = await fetch("/api/admin/collaboration-organizations", {
+      const response = await apiFetch("/api/admin/collaboration-organizations", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...newOrganization, ...(editingOrganizationId ? { id: editingOrganizationId } : {}) }),
       });
@@ -174,7 +176,7 @@ export function CollaborationEditor({
         : [...current, option].sort((a, b) => a.name.localeCompare(b.name)));
       if (!editingOrganizationId) form.setValue("partnerIds", [...(form.getValues("partnerIds") ?? []), option.id], { shouldValidate: true });
       if (previous && previous !== option.logoPath && previous.startsWith("collaboration-logos/")) {
-        await fetch("/api/admin/collaboration-organizations/logo", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: previous }) });
+        await apiFetch("/api/admin/collaboration-organizations/logo", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: previous }) }).catch(() => undefined);
       }
       resetOrganizationEditor();
       notifySubmissionSuccess({ title: editingOrganizationId ? "Partner organization updated" : "Partner organization added", message: "The organization details were saved." });
@@ -187,8 +189,8 @@ export function CollaborationEditor({
     if (!file || mode !== "live") return;
     setUploadingGalleryImage(true); setGalleryMessage("");
     try {
-      const body = new FormData(); body.append("file", file);
-      const response = await fetch("/api/admin/collaborations/featured-image", { method: "POST", body });
+      const body = new FormData(); body.append("file", await fitForUpload(file));
+      const response = await apiFetch("/api/admin/collaborations/featured-image", { method: "POST", body });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error ?? "Could not upload gallery image.");
       const media = form.getValues("media") ?? [];
@@ -226,7 +228,7 @@ export function CollaborationEditor({
     setSaving(true);
     try {
       const checked = collaborationSaveSchema.parse(values) as CollaborationSaveValues;
-      const response = await fetch("/api/admin/collaborations", {
+      const response = await apiFetch("/api/admin/collaborations", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(checked),
@@ -237,7 +239,7 @@ export function CollaborationEditor({
       const priorPaths = [initial?.featuredImagePath ?? "", ...(initial?.media ?? []).map((item) => item.media_path)];
       for (const path of priorPaths) {
         if (path.startsWith("collaboration-featured/") && !retainedPaths.has(path)) {
-          await fetch("/api/admin/collaborations/featured-image", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ path }) });
+          await apiFetch("/api/admin/collaborations/featured-image", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ path }) }).catch(() => undefined);
         }
       }
       notifySubmissionSuccess({ title: checked.publicationStatus === "published" ? "Collaboration published" : "Collaboration saved", message: checked.publicationStatus === "published" ? "The collaboration is now live on the CSC website." : "The collaboration draft was saved." });

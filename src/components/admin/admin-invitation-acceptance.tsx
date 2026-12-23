@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, ShieldCheck } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { BrandLogo } from "@/components/layout/brand-logo";
+import { apiFetch } from "@/lib/client/request";
 
 type Invitation = { role: string; roleLabel: string; expiresAt: string; invitationId?: string; acceptanceMethod?: "email" | "in_app" };
 
@@ -33,14 +34,14 @@ export function AdminInvitationAcceptance() {
     const load = async () => {
       try {
         if (token) {
-          const response = await fetch("/api/admin/invitations/exchange", {
+          const response = await apiFetch("/api/admin/invitations/exchange", {
             method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token }), cache: "no-store",
           });
           const payload = await response.json();
           if (!response.ok) throw new Error(payload.error ?? "Invitation could not be verified.");
         }
         const lookup = id && /^[0-9a-f-]{36}$/i.test(id) ? `?invitationId=${encodeURIComponent(id)}` : "";
-        const response = await fetch(`/api/admin/invitations/accept${lookup}`, { cache: "no-store" });
+        const response = await apiFetch(`/api/admin/invitations/accept${lookup}`, { cache: "no-store" });
         const payload = await response.json();
         if (active && id && /^[0-9a-f-]{36}$/i.test(id)) setInvitationId(id);
         if (!response.ok || !payload.invitation) throw new Error("This invitation is unavailable, expired, revoked, or has already been used.");
@@ -59,7 +60,7 @@ export function AdminInvitationAcceptance() {
   async function accept() {
     setAccepting(true); setError(null);
     try {
-      const response = await fetch("/api/admin/invitations/accept", {
+      const response = await apiFetch("/api/admin/invitations/accept", {
         method: "POST", cache: "no-store",
         ...(invitationId ? { headers: { "content-type": "application/json" }, body: JSON.stringify({ invitationId }) } : {}),
       });

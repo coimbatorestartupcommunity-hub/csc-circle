@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import type { MaintenanceAuditLogEntry } from "@/lib/services/system-settings";
+import { apiFetch, errorText } from "@/lib/client/request";
 
 export interface MaintenanceAuditAndCacheOpsProps {
   initialLogs: MaintenanceAuditLogEntry[];
@@ -35,7 +36,7 @@ export function MaintenanceAuditAndCacheOps({ initialLogs }: MaintenanceAuditAnd
   async function handleTestTeamAlert() {
     setPingingTeam(true);
     try {
-      const res = await fetch("/api/admin/maintenance", {
+      const res = await apiFetch("/api/admin/maintenance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "test_team_alert" }),
@@ -54,7 +55,7 @@ export function MaintenanceAuditAndCacheOps({ initialLogs }: MaintenanceAuditAnd
   async function handlePurgeCache() {
     setPurgingCache(true);
     try {
-      const res = await fetch("/api/admin/maintenance", {
+      const res = await apiFetch("/api/admin/maintenance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "purge_cache" }),
@@ -73,7 +74,7 @@ export function MaintenanceAuditAndCacheOps({ initialLogs }: MaintenanceAuditAnd
   async function handleFlushRateLimits() {
     setFlushingLimits(true);
     try {
-      const res = await fetch("/api/admin/maintenance", {
+      const res = await apiFetch("/api/admin/maintenance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "flush_rate_limits" }),
@@ -92,14 +93,13 @@ export function MaintenanceAuditAndCacheOps({ initialLogs }: MaintenanceAuditAnd
   async function refreshLogs() {
     setRefreshing(true);
     try {
-      const res = await fetch("/api/admin/maintenance");
-      if (!res.ok) return;
+      const res = await apiFetch("/api/admin/maintenance");
       const data = await res.json();
-      if (Array.isArray(data.auditLogs)) {
-        setLogs(data.auditLogs);
-      }
-    } catch {}
-    finally {
+      if (!res.ok || !Array.isArray(data.auditLogs)) throw new Error(data.error ?? "The audit log could not be refreshed.");
+      setLogs(data.auditLogs);
+    } catch (error) {
+      toast.error(errorText(error, "The audit log could not be refreshed."));
+    } finally {
       setRefreshing(false);
     }
   }
@@ -107,12 +107,13 @@ export function MaintenanceAuditAndCacheOps({ initialLogs }: MaintenanceAuditAnd
   async function handleExportCsv() {
     setExportingCsv(true);
     try {
+      // A file, not JSON, so this one uses fetch directly.
       const res = await fetch("/api/admin/maintenance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "export_audit_csv" }),
-      });
-      if (!res.ok) throw new Error("Could not generate CSV");
+      }).catch(() => null);
+      if (!res?.ok || !res.headers.get("content-type")?.includes("csv")) throw new Error("The audit log could not be exported. Please try again.");
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");

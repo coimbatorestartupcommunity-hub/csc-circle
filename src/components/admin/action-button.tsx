@@ -8,6 +8,7 @@ import { Check, CircleAlert, LoaderCircle } from "lucide-react";
 import { cn } from "cn";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { apiFetch } from "@/lib/client/request";
 
 /**
  * Admin action control. Every decision is reviewed in a centered modal and
@@ -92,7 +93,7 @@ export function ActionButton({
     if (!operation) { setOpen(false); toast.info(message ?? "This operation is unavailable. No changes were saved."); return; }
     setSaving(true);
     try {
-      const res = await fetch("/api/admin/actions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...operation, reason }) });
+      const res = await apiFetch("/api/admin/actions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...operation, reason }) });
       const data = await res.json();
       if (!res.ok || !data.ok) { const error = data.error ?? "Action was not saved."; setFailureMessage(error); setResult("error"); toast.error(error); return; }
       setResult("success");

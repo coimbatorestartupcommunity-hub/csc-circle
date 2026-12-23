@@ -1,24 +1,53 @@
 import { NextResponse } from "next/server";
-import { getAdminContext, can } from "@/lib/admin/gate";
-import { authResponse, isSafeOrigin } from "@/lib/auth/http";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { authResponse } from "@/lib/auth/http";
+import { clearReimbursed, financeAccess } from "@/lib/finance/finance-api";
+import { isClosedLedgerError, LEDGER_CLOSED, type LooseClient } from "@/lib/finance/finance-settings";
+import { attachReceipt, readReceipt, removeReceiptFile } from "@/lib/finance/receipts";
 
-export async function DELETE(request: Request, { params }: { params: Promise<{ eventId: string; expenseId: string }> }) {
-  const ctx = await getAdminContext();
-  if (ctx.mode !== "live" || !can(ctx, "payments.verify")) return authResponse({ error: "Unauthorized" }, 403);
-  if (!isSafeOrigin(request)) return authResponse({ error: "Request origin could not be verified." }, 403);
+type Params = { params: Promise<{ eventId: string; expenseId: string }> };
 
+async function findExpense(db: LooseClient, eventId: string, expenseId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(expenseId)) return { response: authResponse({ error: "Expense not found." }, 404) };
+  const { data, error } = await db
+    .from("event_expenses").select("id,receipt_path,paid_by,funding_source,entry_type").eq("id", expenseId).eq("event_id", eventId).maybeSingle();
+  if (error) return { response: authResponse({ error: "Could not read the expense. Please try again." }, 503) };
+  if (!data) return { response: authResponse({ error: "Expense not found." }, 404) };
+  return { response: null, expense: data };
+}
+
+/** Attaches a receipt to an expense that is already recorded, replacing any earlier one. */
+export async function POST(request: Request, { params }: Params) {
   const { eventId, expenseId } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(eventId) || !/^[0-9a-f-]{36}$/i.test(expenseId)) return authResponse({ error: "Not found" }, 404);
+  const access = await financeAccess(request, eventId);
+  if (access.response) return access.response;
+  const found = await findExpense(access.db, eventId, expenseId);
+  if (found.response) return found.response;
 
-  const admin = createAdminClient();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const db = admin as unknown as { from: (t: string) => any };
-  const { data: expense } = await db.from("event_expenses").select("id,receipt_path").eq("id", expenseId).eq("event_id", eventId).maybeSingle();
-  if (!expense) return authResponse({ error: "Expense not found." }, 404);
+  const form = await request.formData().catch(() => null);
+  const file = await readReceipt(form?.get("receipt") ?? null);
+  if (file.error !== null) return authResponse({ error: file.error }, 422);
+  if (!file.receipt) return authResponse({ error: "Choose a receipt to attach." }, 422);
+  if (!(await attachReceipt(access.db, eventId, expenseId, file.receipt))) {
+    return authResponse({ error: "The receipt could not be stored. Please try again." }, 503);
+  }
+  await removeReceiptFile(found.expense.receipt_path);
+  return NextResponse.json({ ok: true });
+}
 
-  const { error } = await db.from("event_expenses").delete().eq("id", expenseId).eq("event_id", eventId);
-  if (error) return authResponse({ error: "Could not delete the expense." }, 503);
-  if (expense.receipt_path) await admin.storage.from("event-receipts").remove([expense.receipt_path]).catch(() => undefined);
+export async function DELETE(request: Request, { params }: Params) {
+  const { eventId, expenseId } = await params;
+  const access = await financeAccess(request, eventId);
+  if (access.response) return access.response;
+  const found = await findExpense(access.db, eventId, expenseId);
+  if (found.response) return found.response;
+  const { expense } = found;
+
+  const { error } = await access.db.from("event_expenses").delete().eq("id", expenseId).eq("event_id", eventId);
+  if (isClosedLedgerError(error)) return authResponse({ error: LEDGER_CLOSED }, 409);
+  if (error) return authResponse({ error: "Could not delete the expense. Please try again." }, 503);
+  await removeReceiptFile(expense.receipt_path);
+  if (expense.entry_type === "adjustment" || expense.funding_source !== "event_collections") {
+    await clearReimbursed(access.db, eventId, access.settings, expense.paid_by);
+  }
   return NextResponse.json({ ok: true });
 }

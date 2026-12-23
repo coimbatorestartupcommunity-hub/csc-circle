@@ -8,6 +8,7 @@ import { getPaidRegistrationPresentation, type PaidRegistrationDisplayState } fr
 import type { EventRecord } from "@/types";
 import type { WaitlistInvite } from "@/components/events/closed-registration";
 import { checkInNotice } from "@/lib/events/registration-copy";
+import { apiFetch } from "@/lib/client/request";
 
 type StatusResult = { ok: true; authenticated: boolean; registered: boolean; state?: PaidRegistrationDisplayState; passHref?: string };
 
@@ -31,7 +32,7 @@ export function PaidEventRegistration({ event, waitlistInvite }: { event: EventR
 
   React.useEffect(() => {
     let active = true;
-    fetch(`/api/events/${encodeURIComponent(event.id)}/registration-status`, { cache: "no-store" })
+    apiFetch(`/api/events/${encodeURIComponent(event.id)}/registration-status`, { cache: "no-store" })
       .then(async (response) => {
         const body = await response.json() as StatusResult;
         if (!response.ok || !body.ok) throw new Error("status unavailable");

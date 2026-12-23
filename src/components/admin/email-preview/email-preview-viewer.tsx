@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { apiFetch } from "@/lib/client/request";
 
 export function EmailPreviewViewer({
   baseUrl,
@@ -177,7 +178,7 @@ export function EmailPreviewViewer({
     setSending(true);
     setSendResult(null);
     try {
-      const res = await fetch("/api/admin/email-preview/test-send", {
+      const res = await apiFetch("/api/admin/email-preview/test-send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

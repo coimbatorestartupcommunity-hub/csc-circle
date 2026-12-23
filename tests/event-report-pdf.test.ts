@@ -74,7 +74,8 @@ describe("receipt and report PDFs", () => {
       { id: "1", description: "Venue booking, Living Room", category: "venue", amountPaise: 2_000_000, paidBy: "csc" as const, incurredOn: "2026-12-10", receiptPath: null, receiptMime: null, notes: null },
       { id: "2", description: "Lunch for attendees", category: "food", amountPaise: 3_000_000, paidBy: "she_builds" as const, incurredOn: "2026-12-19", receiptPath: "x/y.pdf", receiptMime: "application/pdf", notes: null },
     ];
-    const summary = computeFinancials({ grossPaise: 7_990_000, refundedPaise: 0, gatewayFeePaise: 188_600, expenses: expenses.map((e) => ({ amountPaise: e.amountPaise, paidBy: e.paidBy })) });
+    const partners = ["csc", "she_builds"].map((key) => ({ key, name: key === "csc" ? "Coimbatore Startup Community" : "She Builds Coimbatore", logo: key === "csc" ? "builtin:csc" : null }));
+    const summary = computeFinancials({ partners, grossPaise: 7_990_000, refundedPaise: 0, gatewayFeePaise: 188_600, expenses: expenses.map((e) => ({ amountPaise: e.amountPaise, paidBy: e.paidBy })) });
     const finance: EventFinance = {
       event: { id: "e1", title: "Women Entrepreneurs Networking Meet", startsAt: "2026-12-19T10:30:00Z", venue: "Living Room, Coimbatore" },
       paymentCount: 100, attendeeCount: 100, expenses, summary, feesComplete: true,
@@ -92,6 +93,6 @@ describe("receipt and report PDFs", () => {
     const plainPages = (await PDFDocument.load(plain)).getPageCount();
     expect((await PDFDocument.load(withReceipts)).getPageCount()).toBe(plainPages + 2);
     expect((await PDFDocument.load(withReceipts)).getTitle()).toMatch(/^Financial Report with Receipts/);
-    expect((await PDFDocument.load(plain)).getTitle()).toMatch(/^Financial Report FIN-/);
+    expect((await PDFDocument.load(plain)).getTitle()).toMatch(/^Financial Report: Women/);
   });
 });

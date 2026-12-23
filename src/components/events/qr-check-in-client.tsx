@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
+import { apiFetch } from "@/lib/client/request";
 
 type Step = "upload" | "decoding" | "verifying" | "otp" | "success" | "error" | "early" | "concluded" | "in_person_only";
 
@@ -158,7 +159,7 @@ export function QrCheckInClient({
     setErrorMessage("");
 
     try {
-      const res = await fetch("/api/events/check-in", {
+      const res = await apiFetch("/api/events/check-in", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token }),
@@ -237,7 +238,7 @@ export function QrCheckInClient({
 
     const run = async () => {
       try {
-        const res = await fetch("/api/events/check-in", {
+        const res = await apiFetch("/api/events/check-in", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token: initialToken }),
@@ -471,7 +472,7 @@ export function QrCheckInClient({
     setErrorMessage("");
 
     try {
-      const res = await fetch("/api/events/check-in/verify-otp", {
+      const res = await apiFetch("/api/events/check-in/verify-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

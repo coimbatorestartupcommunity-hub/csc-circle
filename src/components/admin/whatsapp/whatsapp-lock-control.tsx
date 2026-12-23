@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { nowMs } from "@/lib/time";
 import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
+import { apiFetch } from "@/lib/client/request";
 
 export interface WhatsAppLockControlProps {
   initialConfig: {
@@ -67,7 +68,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
     setLoading(true);
     const targetEpoch = Date.now() + durationHours * 60 * 60 * 1000;
     try {
-      const res = await fetch("/api/admin/maintenance", {
+      const res = await apiFetch("/api/admin/maintenance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -109,7 +110,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
 
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/maintenance", {
+      const res = await apiFetch("/api/admin/maintenance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -139,7 +140,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
   async function handleUnlock() {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/maintenance", {
+      const res = await apiFetch("/api/admin/maintenance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

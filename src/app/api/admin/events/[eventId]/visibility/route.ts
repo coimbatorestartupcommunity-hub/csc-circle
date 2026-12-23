@@ -31,10 +31,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
   const admin = createAdminClient() as unknown as SupabaseClient;
   const { data: event, error: lookupError } = await admin
     .from("events")
-    .select("id,slug,title,status")
+    .select("id,slug,title,status,cancelled_at")
     .eq("id", id.data)
     .maybeSingle();
   if (lookupError || !event) return authResponse({ error: "Event not found." }, 404);
+
+  if (event.cancelled_at) return authResponse({ error: "This event is cancelled, so it cannot be shown again." }, 409);
 
   const from = body.data.visible ? "archived" : "published";
   const to = body.data.visible ? "published" : "archived";

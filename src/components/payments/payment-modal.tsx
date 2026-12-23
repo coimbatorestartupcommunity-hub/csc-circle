@@ -30,6 +30,7 @@ import {
   ANDROID_UPI_PACKAGES,
 } from "@/lib/payments/upi";
 import { UpiQr } from "./upi-qr";
+import { apiFetch } from "@/lib/client/request";
 
 export type ModalPaymentState =
   | "creating"
@@ -193,7 +194,7 @@ export function PaymentModal({
     if (verifyTimerStartedAt) return;
     setStartingVerification(true);
     try {
-      const res = await fetch(`/api/payments/orders/${order.id}/start-verification`, {
+      const res = await apiFetch(`/api/payments/orders/${order.id}/start-verification`, {
         method: "POST",
         cache: "no-store",
       });
@@ -307,7 +308,7 @@ export function PaymentModal({
     const pollStatus = async () => {
       if (cancelled) return;
       try {
-        const res = await fetch(`/api/payments/orders/${order.id}/status`, { cache: "no-store" });
+        const res = await apiFetch(`/api/payments/orders/${order.id}/status`, { cache: "no-store" });
 
         if (res.status === 429) {
           const retryHeader = res.headers.get("Retry-After");
@@ -485,7 +486,7 @@ export function PaymentModal({
 
     setSubmittingUtr(true);
     try {
-      const res = await fetch(`/api/payments/orders/${order.id}/claim-utr`, {
+      const res = await apiFetch(`/api/payments/orders/${order.id}/claim-utr`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ utr: userUtr.trim() }),

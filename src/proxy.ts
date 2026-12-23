@@ -46,6 +46,8 @@ export async function proxy(request: NextRequest) {
     "/maintenance",
     "/updates",
     "/events",
+    // Published collaborations are public, like events. WhatsApp and email link here for people without an account.
+    "/collaborations",
     // Payment review pages opened from a WhatsApp or email link; the unguessable order reference is the access key.
     "/pay",
     "/members",

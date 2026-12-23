@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { MessageSquare, Send, CheckCircle2, ShieldCheck, Loader2 } from "lucide-react";
 import { contactFormSchema, type ContactFormInput } from "@/lib/validations/contact.schema";
 import { uniqueKey } from "@/lib/time";
+import { apiFetch } from "@/lib/client/request";
 
 export function ContactForm() {
   const [submissionSuccess, setSubmissionSuccess] = React.useState<{
@@ -34,7 +35,7 @@ export function ContactForm() {
     try {
       const idempotencyKey = uniqueKey("web-contact");
 
-      const res = await fetch("/api/contact", {
+      const res = await apiFetch("/api/contact", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

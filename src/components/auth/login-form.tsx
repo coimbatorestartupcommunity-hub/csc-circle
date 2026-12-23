@@ -25,6 +25,7 @@ import {
   VerificationSuccessView,
   AnimatedOtpInput,
 } from "@/components/common/verification-success-animation";
+import { apiFetch } from "@/lib/client/request";
 
 /** Opens WhatsApp with LOGIN ready to send. Our reply to a person who writes first always arrives. */
 const WHATSAPP_LOGIN_LINK = `${siteConfig.social.whatsappAgent.split("?")[0]}?text=LOGIN`;
@@ -107,7 +108,7 @@ export function LoginForm() {
 
     setSendingOtp(true);
     try {
-      const res = await fetch("/api/auth/phone/send-otp", {
+      const res = await apiFetch("/api/auth/phone/send-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -147,7 +148,7 @@ export function LoginForm() {
 
     setVerifyingOtp(true);
     try {
-      const res = await fetch("/api/auth/phone/verify-otp", {
+      const res = await apiFetch("/api/auth/phone/verify-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: phone.replace(/\D/g, ""), code: cleanCode }),

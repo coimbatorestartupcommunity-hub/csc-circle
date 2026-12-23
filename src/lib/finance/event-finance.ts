@@ -1,48 +1,76 @@
 /**
- * Event finance: equal three-way revenue split and settlement maths.
+ * Event finance: equal revenue split between the event's partners, and settlement maths.
  *
  * Everything is integer paise. No floating point touches money.
  *
- * Model (matches the partner agreement):
- *   collected      = captured ticket payments - refunds
- *   net            = collected - gateway fees (fee + tax on fee) - approved expenses
- *   share (each)   = net / 3, leftover paise handed out one each in a fixed order
- *   payout (each)  = share + expenses that organisation advanced from its own pocket
+ * Model (matches the signed-off financial report):
+ *   collected       = captured ticket payments - refunds
+ *   net expenses    = expenses - adjustments (amounts charged back to a partner)
+ *   net             = collected - platform fee - gateway taxes - reporting package - net expenses
+ *   share (each)    = net / number of partners, leftover paise handed out one each in a fixed order
+ *   reimbursement   = expenses that partner advanced from its own pocket - adjustments charged to it
+ *   payout (each)   = share + reimbursement, unless the reimbursement has been paid already
  *
- * Cash check (the invariant tested in tests/event-finance.test.ts):
- *   sum(payouts) + expenses paid by "other" = collected - gateway fees
+ * Cash check (tested in tests/event-finance.test.ts): once the direct expenses, reimbursements and shares are
+ * paid, nothing is left over.
  */
-export const PARTNER_KEYS = ["csc", "rotaract_texcity", "she_builds"] as const;
-export type PartnerKey = (typeof PARTNER_KEYS)[number];
-export type PaidBy = PartnerKey | "other";
-export type ExpenseFundingSource = "event_collections" | "out_of_pocket_advance";
+export interface Partner {
+  key: string;
+  name: string;
+  /** "builtin:<file>" for a logo shipped with the site, or a path in the private receipts bucket. */
+  logo: string | null;
+}
 
-export const PARTNER_NAMES: Record<PartnerKey, string> = {
-  csc: "Coimbatore Startup Community",
-  rotaract_texcity: "Rotaract Club of Coimbatore Texcity",
-  she_builds: "She Builds Coimbatore",
-};
+export const CSC_PARTNER: Partner = { key: "csc", name: "Coimbatore Startup Community", logo: "builtin:csc" };
+/** Used for an event whose partners have not been set: CSC on its own. */
+export const DEFAULT_PARTNERS: readonly Partner[] = [CSC_PARTNER];
+export const MAX_PARTNERS = 6;
+
+export const EXPENSE_CATEGORIES = {
+  venue: "Venue",
+  food: "Food",
+  hampers: "Hampers",
+  decor: "Decor",
+  printing: "Printing",
+  marketing: "Marketing",
+  equipment: "Equipment",
+  speaker: "Speaker",
+  transport: "Transport",
+  other: "Other",
+} as const;
+export type ExpenseCategory = keyof typeof EXPENSE_CATEGORIES;
+
+export type ExpenseFundingSource = "event_collections" | "out_of_pocket_advance";
+export type EntryType = "expense" | "adjustment";
 
 export interface ExpenseInput {
   amountPaise: number;
-  paidBy: PaidBy;
+  /** A partner key, or "other" for someone outside the partners. */
+  paidBy: string;
   fundingSource?: ExpenseFundingSource;
+  entryType?: EntryType;
 }
 
 export interface FinancialInputs {
   grossPaise: number;
   refundedPaise: number;
   gatewayFeePaise: number;
+  pgTaxPaise?: number;
   packagePaise?: number;
-  mandatoryFeeRateBasisPoints?: number;
+  partners?: readonly Partner[];
+  /** Keys of partners whose reimbursement has already been paid. */
+  reimbursedPartners?: readonly string[];
   expenses: ExpenseInput[];
 }
 
-export interface PartnerSettlement {
-  key: PartnerKey;
-  name: string;
+export interface PartnerSettlement extends Partner {
   sharePaise: number;
   advancedPaise: number;
+  adjustmentPaise: number;
+  /** Advanced less adjustments. Negative means the partner owes the event. */
+  reimbursementPaise: number;
+  reimbursed: boolean;
+  /** What is still to be paid to this partner. */
   payoutPaise: number;
 }
 
@@ -51,13 +79,18 @@ export interface FinancialSummary {
   refundedPaise: number;
   collectedPaise: number;
   gatewayFeePaise: number;
-  expensesPaise: number;
-  expensesPaidByOtherPaise: number;
-  netPaise: number;
+  pgTaxPaise: number;
   packagePaise: number;
+  /** Every expense before adjustments. */
+  expensesPaise: number;
+  adjustmentsPaise: number;
+  netExpensesPaise: number;
+  /** Fees, taxes, package and net expenses together. */
+  deductionsPaise: number;
+  expensesPaidByOtherPaise: number;
   directDisbursementPaise: number;
   reimbursableAdvancePaise: number;
-  finalNetPaise: number;
+  netPaise: number;
   surplusPaise: number;
   interimDeficit: boolean;
   partners: PartnerSettlement[];
@@ -112,63 +145,86 @@ export function calculateMandatoryPlatformFeePaise(
 }
 
 export function computeFinancials(input: FinancialInputs): FinancialSummary {
+  const pgTaxPaise = input.pgTaxPaise ?? 0;
+  const packagePaise = input.packagePaise ?? 0;
+  const partnerList = input.partners?.length ? input.partners : DEFAULT_PARTNERS;
   assertPaise("gross", input.grossPaise);
   assertPaise("refunded", input.refundedPaise);
   assertPaise("gateway fee", input.gatewayFeePaise);
-  if (input.refundedPaise > input.grossPaise) throw new Error("refunds cannot exceed gross receipts");
-  const packagePaise = input.packagePaise ?? 0;
+  assertPaise("gateway taxes", pgTaxPaise);
   assertPaise("financial reporting package", packagePaise);
+  if (input.refundedPaise > input.grossPaise) throw new Error("refunds cannot exceed gross receipts");
   if (packagePaise !== 0 && packagePaise !== 49_900) {
     throw new Error("financial reporting package must be 0 or 49900 paise");
   }
   input.expenses.forEach((e, i) => assertPaise(`expense #${i + 1}`, e.amountPaise));
 
-  const collectedPaise = input.grossPaise - input.refundedPaise;
-  const expensesPaise = input.expenses.reduce((sum, e) => sum + e.amountPaise, 0);
-  const advanced: Record<PaidBy, number> = { csc: 0, rotaract_texcity: 0, she_builds: 0, other: 0 };
+  const advanced = new Map<string, number>();
+  const adjusted = new Map<string, number>();
+  const keys = new Set(partnerList.map((p) => p.key));
+  let expensesPaise = 0;
+  let adjustmentsPaise = 0;
   let directDisbursementPaise = 0;
   let reimbursableAdvancePaise = 0;
+  let expensesPaidByOtherPaise = 0;
   for (const e of input.expenses) {
-    const source = e.fundingSource ?? "out_of_pocket_advance";
-    if (source === "event_collections") {
-      directDisbursementPaise += e.amountPaise;
-    } else {
-      reimbursableAdvancePaise += e.amountPaise;
-      advanced[e.paidBy] += e.amountPaise;
+    if (e.entryType === "adjustment") {
+      // Charging an adjustment to nobody would make money disappear, so it is refused.
+      if (!keys.has(e.paidBy)) throw new Error("an adjustment must be charged to one of the event partners");
+      adjustmentsPaise += e.amountPaise;
+      adjusted.set(e.paidBy, (adjusted.get(e.paidBy) ?? 0) + e.amountPaise);
+      continue;
     }
+    expensesPaise += e.amountPaise;
+    if (e.fundingSource === "event_collections") {
+      directDisbursementPaise += e.amountPaise;
+      continue;
+    }
+    reimbursableAdvancePaise += e.amountPaise;
+    if (keys.has(e.paidBy)) advanced.set(e.paidBy, (advanced.get(e.paidBy) ?? 0) + e.amountPaise);
+    else expensesPaidByOtherPaise += e.amountPaise;
   }
 
-  const finalNetPaise =
-    collectedPaise -
-    input.gatewayFeePaise -
-    packagePaise -
-    directDisbursementPaise -
-    reimbursableAdvancePaise;
-  const interimDeficit = finalNetPaise < 0;
-  const surplusPaise = interimDeficit ? 0 : finalNetPaise;
-  const shares = splitEqually(surplusPaise, PARTNER_KEYS);
+  const collectedPaise = input.grossPaise - input.refundedPaise;
+  const netExpensesPaise = expensesPaise - adjustmentsPaise;
+  const deductionsPaise = input.gatewayFeePaise + pgTaxPaise + packagePaise + netExpensesPaise;
+  const netPaise = collectedPaise - deductionsPaise;
+  const interimDeficit = netPaise < 0;
+  const surplusPaise = Math.max(0, netPaise);
+  const shares = splitEqually(surplusPaise, partnerList.map((p) => p.key));
 
-  const partners: PartnerSettlement[] = PARTNER_KEYS.map((key) => ({
-    key,
-    name: PARTNER_NAMES[key],
-    sharePaise: shares[key],
-    advancedPaise: advanced[key],
-    payoutPaise: interimDeficit ? advanced[key] : shares[key] + advanced[key],
-  }));
+  const partners: PartnerSettlement[] = partnerList.map((p) => {
+    const advancedPaise = advanced.get(p.key) ?? 0;
+    const adjustmentPaise = adjusted.get(p.key) ?? 0;
+    const reimbursementPaise = advancedPaise - adjustmentPaise;
+    const reimbursed = reimbursementPaise !== 0 && Boolean(input.reimbursedPartners?.includes(p.key));
+    return {
+      ...p,
+      sharePaise: shares[p.key],
+      advancedPaise,
+      adjustmentPaise,
+      reimbursementPaise,
+      reimbursed,
+      payoutPaise: shares[p.key] + (reimbursed ? 0 : reimbursementPaise),
+    };
+  });
 
-  const payouts = partners.reduce((sum, p) => sum + p.payoutPaise, 0);
+  const settledPaise = partners.reduce((sum, p) => sum + p.sharePaise + p.reimbursementPaise, 0);
   return {
     grossPaise: input.grossPaise,
     refundedPaise: input.refundedPaise,
     collectedPaise,
     gatewayFeePaise: input.gatewayFeePaise,
-    expensesPaise,
-    expensesPaidByOtherPaise: advanced.other,
-    netPaise: finalNetPaise,
+    pgTaxPaise,
     packagePaise,
+    expensesPaise,
+    adjustmentsPaise,
+    netExpensesPaise,
+    deductionsPaise,
+    expensesPaidByOtherPaise,
     directDisbursementPaise,
     reimbursableAdvancePaise,
-    finalNetPaise,
+    netPaise,
     surplusPaise,
     interimDeficit,
     partners,
@@ -176,10 +232,11 @@ export function computeFinancials(input: FinancialInputs): FinancialSummary {
       ? 0
       : collectedPaise -
         input.gatewayFeePaise -
+        pgTaxPaise -
         packagePaise -
         directDisbursementPaise -
-        payouts -
-        advanced.other,
+        expensesPaidByOtherPaise -
+        settledPaise,
   };
 }
 

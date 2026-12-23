@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import type { ScheduledDowntimeConfig } from "@/lib/services/system-settings";
 import { nowMs } from "@/lib/time";
+import { apiFetch } from "@/lib/client/request";
 
 export interface ScheduledDowntimePlannerProps {
   initialConfig: ScheduledDowntimeConfig;
@@ -60,7 +61,7 @@ export function ScheduledDowntimePlanner({ initialConfig }: ScheduledDowntimePla
 
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/maintenance", {
+      const res = await apiFetch("/api/admin/maintenance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

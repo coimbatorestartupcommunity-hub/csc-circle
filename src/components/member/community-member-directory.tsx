@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { designationLabels } from "@/lib/content/member-taxonomy";
 import type { MemberDesignation } from "@/types/member";
+import { apiFetch, errorText } from "@/lib/client/request";
+import { toast } from "sonner";
 
 type CommunityMember = {
   member_id: string;
@@ -108,7 +110,7 @@ export function CommunityMemberDirectory({
       setBusy(true);
       setError("");
       try {
-        const response = await fetch(`/api/members?q=${encodeURIComponent(query)}&offset=0`, {
+        const response = await apiFetch(`/api/members?q=${encodeURIComponent(query)}&offset=0`, {
           signal: controller.signal,
         });
         const payload = await response.json();
@@ -137,17 +139,21 @@ export function CommunityMemberDirectory({
     if (loadingMore || busy || !hasMore) return;
     setLoadingMore(true);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/members?q=${encodeURIComponent(query)}&offset=${members.length}`,
       );
       const payload = await response.json();
-      if (!response.ok) return;
+      if (!response.ok) throw new Error(payload.error ?? "More members could not be loaded.");
       const next = (payload.members ?? []) as CommunityMember[];
       setMembers((prev) => {
         const seen = new Set(prev.map((item) => item.member_id));
         return [...prev, ...next.filter((item) => !seen.has(item.member_id))];
       });
       setHasMore(Boolean(payload.hasMore ?? next.length >= 50));
+    } catch (cause) {
+      // Stop the automatic loading here, so a lost connection is not retried without end.
+      setHasMore(false);
+      toast.error(errorText(cause, "More members could not be loaded. Please refresh the page."));
     } finally {
       setLoadingMore(false);
     }

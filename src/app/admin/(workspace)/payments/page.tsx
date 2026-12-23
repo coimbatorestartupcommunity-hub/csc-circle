@@ -2,11 +2,12 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { requireAdminPagePermission, can } from "@/lib/admin/gate";
 import { adminServices } from "@/lib/admin/services";
 import { AdminPaymentsClient } from "@/components/admin/payments/admin-payments-client";
-import { EventFinancePanel, type FinancePanelEvent } from "@/components/admin/payments/event-finance-panel";
+import { EventFinancePanel } from "@/components/admin/payments/event-finance-panel";
+import type { FinancePanelEvent } from "@/lib/finance/panel-types";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { loadEventFinance } from "@/lib/finance/event-report";
+import { loadEventFinance, toFinancePanelEvent } from "@/lib/finance/event-report";
 import { isCashfreeConfigured, isWebhookSecretConfigured } from "@/lib/payments/cashfree";
-import { calculateMandatoryPlatformFeePaise, formatRupees } from "@/lib/finance/event-finance";
+import { formatRupees } from "@/lib/finance/event-finance";
 import { SampleDocumentsPanel } from "@/components/admin/payments/sample-documents-panel";
 import { CheckoutSelfTestButton } from "@/components/admin/payments/checkout-selftest-button";
 import { CheckCircle2, ShieldCheck, Webhook } from "lucide-react";
@@ -37,30 +38,7 @@ async function loadFinanceEvents(): Promise<FinancePanelEvent[]> {
     );
     return loaded
       .filter((f): f is NonNullable<typeof f> => f !== null)
-      .map((f) => ({
-        id: f.event.id,
-        title: f.event.title,
-        startsAt: f.event.startsAt,
-        paymentCount: f.paymentCount,
-        attendeeCount: f.attendeeCount,
-        feesComplete: f.feesComplete,
-        warnings: f.warnings,
-        summary: {
-          grossPaise: f.summary.grossPaise,
-          refundedPaise: f.summary.refundedPaise,
-          collectedPaise: f.summary.collectedPaise,
-          gatewayFeePaise: f.summary.gatewayFeePaise,
-          expensesPaise: f.summary.expensesPaise,
-          netPaise: f.summary.netPaise,
-          packagePaise: f.summary.packagePaise,
-          directDisbursementPaise: f.summary.directDisbursementPaise,
-          reimbursableAdvancePaise: f.summary.reimbursableAdvancePaise,
-          finalNetPaise: f.summary.finalNetPaise,
-          interimDeficit: f.summary.interimDeficit,
-          partners: f.summary.partners.map((p) => ({ key: p.key, name: p.name, sharePaise: p.sharePaise, advancedPaise: p.advancedPaise, payoutPaise: p.payoutPaise })),
-        },
-        expenses: f.expenses.map((x) => ({ id: x.id, description: x.description, category: x.category, amountPaise: x.amountPaise, paidBy: x.paidBy, fundingSource: x.fundingSource, incurredOn: x.incurredOn, hasReceipt: Boolean(x.receiptPath) })),
-      }));
+      .map(toFinancePanelEvent);
   } catch (err) {
     console.error("[admin/payments] finance panel unavailable:", err);
     return [];
@@ -97,14 +75,8 @@ export default async function AdminPaymentsPage() {
 
   const confirmed = checkoutRows.filter((r) => r.status === "verified" || r.status === "reconciled");
   const confirmedPaise = Math.round(confirmed.reduce((sum, r) => sum + r.amount * 100, 0));
-  const registrationCount = financeEvents.reduce((sum, event) => sum + event.attendeeCount, 0);
-  const mandatoryFeePaise = financeEvents.reduce((sum, event) => {
-    if (event.attendeeCount <= 0) return sum;
-    const ticketPricePaise = Math.floor(
-      (event.summary.collectedPaise - event.summary.refundedPaise) / event.attendeeCount,
-    );
-    return sum + calculateMandatoryPlatformFeePaise(ticketPricePaise, event.attendeeCount);
-  }, 0);
+  const attendeeCount = financeEvents.reduce((sum, event) => sum + event.attendeeCount, 0);
+  const mandatoryFeePaise = financeEvents.reduce((sum, event) => sum + event.summary.gatewayFeePaise, 0);
   const awaiting = checkoutRows.filter((r) => r.status === "pending_verification").length;
   const checkoutReady = isCashfreeConfigured() && isWebhookSecretConfigured();
 
@@ -146,8 +118,8 @@ export default async function AdminPaymentsPage() {
             <ShieldCheck className="size-4 text-teal-600" />
             <span>Mandatory 4.0% Fee</span>
           </div>
-          <p className="mt-2 font-semibold text-slate-900 text-sm">{registrationCount} registrations · {formatRupees(mandatoryFeePaise)}</p>
-          <p className="text-[11px] text-slate-400 mt-0.5">Calculated as confirmed registrations × 4.0% of each registration fee, never by transaction count.</p>
+          <p className="mt-2 font-semibold text-slate-900 text-sm">{attendeeCount} attendees · {formatRupees(mandatoryFeePaise)}</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">4% of the ticket price for every confirmed attendee.</p>
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">

@@ -15,6 +15,7 @@ import {
   VerificationSuccessView,
   AnimatedOtpInput,
 } from "@/components/common/verification-success-animation";
+import { apiFetch } from "@/lib/client/request";
 
 export interface PhoneVerificationModalProps {
   isVerified: boolean;
@@ -73,7 +74,7 @@ export function PhoneVerificationModal({
 
     setSending(true);
     try {
-      const res = await fetch("/api/member/phone/send-otp", {
+      const res = await apiFetch("/api/member/phone/send-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: cleanPhone }),
@@ -106,7 +107,7 @@ export function PhoneVerificationModal({
 
     setVerifying(true);
     try {
-      const res = await fetch("/api/member/phone/verify-otp", {
+      const res = await apiFetch("/api/member/phone/verify-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: phone.replace(/\D/g, ""), code: cleanCode }),

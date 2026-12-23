@@ -22,6 +22,7 @@ import { adminServices } from "@/lib/admin/services";
 import { publicationStatusMeta } from "@/lib/admin/status-meta";
 import { formatEventDate, formatEventTime } from "@/lib/format";
 import { CompleteContentButton } from "@/components/admin/complete-content-button";
+import { CancelEventButton } from "@/components/admin/cancel-event-button";
 import { DeleteContentButton } from "@/components/admin/delete-content-button";
 import { createClient } from "@/lib/supabase/server";
 
@@ -65,6 +66,8 @@ export default async function AdminEventDetail({
   const e = res.data;
   const meta = publicationStatusMeta[e.status];
   const settings = (eventData?.settings as Record<string, unknown> | null) ?? {};
+  const cancelledAt = (eventData as { cancelled_at?: string | null } | null)?.cancelled_at ?? null;
+  const isOver = Boolean(eventData?.ends_at && Date.parse(eventData.ends_at) <= new Date().getTime());
   const isOnline = eventData?.format === "online" || settings.format === "online";
   const meetUrl = (settings.onlineInfo as string) || (eventData?.maps_url?.includes("meet.google.com") ? eventData.maps_url : null);
   const venueName = (eventData?.venue as string) || (settings.venueName as string);
@@ -428,6 +431,15 @@ export default async function AdminEventDetail({
             </p>
           )}
         </div>
+      ) : null}
+
+      {cancelledAt ? (
+        <section className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm leading-6 text-red-900 sm:p-6">
+          <h2 className="text-base font-semibold">This event was cancelled on {formatEventDate(cancelledAt)}</h2>
+          <p className="mt-1">It is no longer on the website, and everyone with an active registration was notified. Please make any refunds in the Cashfree dashboard.</p>
+        </section>
+      ) : ctx.mode === "live" && can(ctx, "events.publish") && ["published", "archived"].includes(String(eventData?.status)) && !isOver ? (
+        <CancelEventButton eventId={eventId} title={e.title} />
       ) : null}
     </div>
   );

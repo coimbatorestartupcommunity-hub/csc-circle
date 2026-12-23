@@ -20,12 +20,18 @@ export async function GET(request: Request, { params }: { params: Promise<{ even
   if (finance === null) return authResponse({ error: "Event not found." }, 404);
 
   const includeReceipts = new URL(request.url).searchParams.get("receipts") === "1";
-  const pdf = await buildFinancialReportPdf(finance, { includeReceipts });
-  const slug = finance.event.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+  let pdf: Uint8Array;
+  try {
+    pdf = await buildFinancialReportPdf(finance, { includeReceipts });
+  } catch (err) {
+    console.error("[finance] report build failed:", err);
+    return authResponse({ error: "The report could not be created. Please try again." }, 500);
+  }
+  const name = finance.event.title.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 80) || "Event";
   return new Response(Buffer.from(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="financial-report-${slug}.pdf"`,
+      "Content-Disposition": `inline; filename="Financial_Report_${includeReceipts ? "with_Receipts_" : ""}${name}.pdf"`,
       "Cache-Control": "private, no-store",
     },
   });

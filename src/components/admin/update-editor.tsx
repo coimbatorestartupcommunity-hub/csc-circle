@@ -12,6 +12,8 @@ import type { CommunityUpdateRecord, UpdateGalleryImage } from "@/types/cms";
 import { UPDATE_CATEGORIES } from "@/types/cms";
 import { CompleteContentButton } from "@/components/admin/complete-content-button";
 import { DeleteContentButton } from "@/components/admin/delete-content-button";
+import { apiFetch } from "@/lib/client/request";
+import { fitForUpload } from "@/lib/client/upload";
 
 const slugify = (value: string) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90);
 
@@ -36,8 +38,8 @@ export function UpdateEditor({ initial }: { initial?: CommunityUpdateRecord }) {
     if (!file) return;
     setUploading(true); setNotice(null);
     try {
-      const form = new FormData(); form.append("file", file); form.append("kind", "updateImage");
-      const response = await fetch("/api/admin/cms/upload", { method: "POST", body: form });
+      const form = new FormData(); form.append("file", await fitForUpload(file)); form.append("kind", "updateImage");
+      const response = await apiFetch("/api/admin/cms/upload", { method: "POST", body: form });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Image upload failed.");
       if (gallery) set("gallery", [...value.gallery, { path: result.path as string, alt: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ") }]);
@@ -50,7 +52,7 @@ export function UpdateEditor({ initial }: { initial?: CommunityUpdateRecord }) {
   async function save(): Promise<string | null> {
     setBusy(true); setNotice(null);
     try {
-      const response = await fetch("/api/admin/updates", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(value) });
+      const response = await apiFetch("/api/admin/updates", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(value) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "The update could not be saved.");
       if (!value.id) set("id", result.id);
@@ -68,7 +70,7 @@ export function UpdateEditor({ initial }: { initial?: CommunityUpdateRecord }) {
     if (!id) return;
     setBusy(true); setNotice(null);
     try {
-      const response = await fetch(`/api/admin/updates/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) });
+      const response = await apiFetch(`/api/admin/updates/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "The update status could not be changed.");
       setStatus(action === "publish" ? "published" : action === "unpublish" ? "draft" : "archived");

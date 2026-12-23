@@ -9,6 +9,7 @@ import { BrandLogo } from "@/components/layout/brand-logo";
 import { PayPageClient } from "@/components/payments/pay-page-client";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ensureCashfreeCheckout } from "@/lib/payments/cashfree-orders";
+import { areEventPaymentsClosed } from "@/lib/payments/event-closed";
 import { getCashfreeMode, isCashfreeConfigured } from "@/lib/payments/cashfree";
 import { nowMs } from "@/lib/time";
 import { formatEventDate, formatEventTime } from "@/lib/format";
@@ -174,6 +175,17 @@ export default async function PayPage({
     );
   }
   if (order.payment_gateway !== "cashfree") notFound();
+  if (await areEventPaymentsClosed(admin, order.event_id)) {
+    return (
+      <Notice
+        icon={Clock}
+        title="Payments for this event are closed"
+        body="This event is no longer accepting payments, so please do not pay again. If money has already left your account, contact us with your booking reference and we will help."
+        href={eventPath}
+        cta="Back to the event"
+      />
+    );
+  }
   if (!isCashfreeConfigured()) {
     return (
       <Notice

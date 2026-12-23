@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { nowMs } from "@/lib/time";
+import { apiFetch } from "@/lib/client/request";
 
 export interface WebsiteMaintenanceControlProps {
   initialConfig: {
@@ -89,7 +90,7 @@ export function WebsiteMaintenanceControl({ initialConfig }: WebsiteMaintenanceC
   async function handleToggle(newEnabledState: boolean) {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/maintenance", {
+      const res = await apiFetch("/api/admin/maintenance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -132,7 +133,7 @@ export function WebsiteMaintenanceControl({ initialConfig }: WebsiteMaintenanceC
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/maintenance", {
+      const res = await apiFetch("/api/admin/maintenance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

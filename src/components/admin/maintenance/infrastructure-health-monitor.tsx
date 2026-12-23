@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import type { ServiceHealthMetric } from "@/app/api/admin/maintenance/health/route";
+import { apiFetch } from "@/lib/client/request";
 
 export function InfrastructureHealthMonitor() {
   const [metrics, setMetrics] = React.useState<ServiceHealthMetric[]>([]);
@@ -30,7 +31,7 @@ export function InfrastructureHealthMonitor() {
   const fetchHealth = React.useCallback(async (isManual = false) => {
     if (isManual) setLoading(true);
     try {
-      const res = await fetch("/api/admin/maintenance/health");
+      const res = await apiFetch("/api/admin/maintenance/health");
       if (!res.ok) throw new Error("Health check endpoint responded with error");
       const data = await res.json();
       setMetrics(data.metrics || []);

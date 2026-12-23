@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { apiFetch } from "@/lib/client/request";
 
 type RoleOption = { id: string; label: string; permissions: { id: string; label: string }[] };
 type InvitationRow = { id: string; email: string; fullName?: string | null; role: string; roleLabel: string; invitedBy: string; status: string; deliveryStatus: string; attempts: number; deliveryIssue: string | null; expiresAt: string; sentAt: string | null; acceptedAt: string | null; acceptedBy: string | null; revokedAt: string | null; createdAt: string; message: string | null };
@@ -41,7 +42,7 @@ export function AdminInvitationManager({ isDemo }: { isDemo: boolean }) {
     if (isDemo) { setLoading(false); return; }
     setLoading(true);
     try {
-      const response = await fetch("/api/admin/invitations", { cache: "no-store" });
+      const response = await apiFetch("/api/admin/invitations", { cache: "no-store" });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error ?? "Invitation records could not be loaded.");
       setRoles(payload.roles ?? []); setInvitations(payload.invitations ?? []);
@@ -56,7 +57,7 @@ export function AdminInvitationManager({ isDemo }: { isDemo: boolean }) {
     if (role === "super_admin" && !confirmSuperAdmin) { setNotice({ error: true, text: "Confirm that this invitee should receive all administrator permissions." }); return; }
     setSending(true);
     try {
-      const response = await fetch("/api/admin/invitations", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, role, fullName, message, confirmSuperAdmin }) });
+      const response = await apiFetch("/api/admin/invitations", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, role, fullName, message, confirmSuperAdmin }) });
       const payload = await response.json();
       if (typeof payload.invitationUrl === "string" && payload.invitationUrl) { setLastInvite({ url: payload.invitationUrl, email, role: selectedRole?.label ?? role }); setCopied(false); }
       if (!response.ok) throw new Error(payload.error ?? "Invitation could not be sent.");
@@ -69,7 +70,7 @@ export function AdminInvitationManager({ isDemo }: { isDemo: boolean }) {
   async function act(row: InvitationRow, action: "resend" | "revoke") {
     setBusyId(row.id); setNotice(null);
     try {
-      const response = await fetch(`/api/admin/invitations/${row.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) });
+      const response = await apiFetch(`/api/admin/invitations/${row.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) });
       const payload = await response.json(); if (!response.ok) throw new Error(payload.error ?? "Invitation action failed.");
       setNotice({ error: false, text: action === "revoke" ? "Invitation revoked." : "A fresh single-use invitation link was sent." }); await load();
     } catch (error) { setNotice({ error: true, text: error instanceof Error ? error.message : "Invitation action failed." }); }

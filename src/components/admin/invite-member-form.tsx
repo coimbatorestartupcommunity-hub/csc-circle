@@ -4,6 +4,7 @@ import * as React from "react";
 import { UserPlus, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { apiFetch } from "@/lib/client/request";
 
 export function InviteMemberForm({ disabled }: { disabled?: boolean }) {
   const [email, setEmail] = React.useState("");
@@ -14,7 +15,7 @@ export function InviteMemberForm({ disabled }: { disabled?: boolean }) {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setMessage(""); setError(false);
     try {
-      const response = await fetch("/api/admin/members/invite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+      const response = await apiFetch("/api/admin/members/invite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
       const data = await response.json();
       if (!response.ok || !data.ok) throw new Error(data.error ?? "Invitation could not be sent.");
       setEmail(""); setMessage(data.message ?? "Invitation sent.");

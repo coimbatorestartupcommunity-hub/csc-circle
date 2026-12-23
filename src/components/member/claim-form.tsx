@@ -22,6 +22,8 @@ import { memberRequest } from "@/lib/services/member/request";
 import { claimSchema, type ClaimFormValues } from "@/lib/validations/member";
 import { designationOptions } from "@/lib/content/member-taxonomy";
 import { notifySubmissionSuccess } from "@/lib/ui/submission-feedback";
+import { apiFetch } from "@/lib/client/request";
+import { fitForUpload } from "@/lib/client/upload";
 
 const ACCEPTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -178,10 +180,10 @@ export function ClaimForm({ isDemo }: { isDemo: boolean }) {
         try {
           const dirBlob = await autoCrop43(photoSource);
           const form = new FormData();
-          form.append("original", originalFile);
-          form.append("portrait", new File([portraitBlob], "portrait.webp", { type: "image/webp" }));
-          form.append("directory", new File([dirBlob], "directory.webp", { type: "image/webp" }));
-          const uploadRes = await fetch("/api/member/portrait", { method: "POST", body: form });
+          form.append("original", await fitForUpload(originalFile, 2 * 1024 * 1024));
+          form.append("portrait", await fitForUpload(new File([portraitBlob], "portrait.webp", { type: portraitBlob.type || "image/webp" }), 1024 * 1024));
+          form.append("directory", await fitForUpload(new File([dirBlob], "directory.webp", { type: dirBlob.type || "image/webp" }), 1024 * 1024));
+          const uploadRes = await apiFetch("/api/member/portrait", { method: "POST", body: form });
           if (!uploadRes.ok) {
             toast.warning("Membership claimed! You can upload your profile photo later in Account Settings.");
           }

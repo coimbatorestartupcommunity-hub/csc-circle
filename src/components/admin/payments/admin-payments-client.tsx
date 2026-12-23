@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PaymentAuditTimeline } from "./payment-audit-timeline";
 import type { EnrichedAdminPaymentRow } from "@/types/admin-payments";
+import { apiFetch } from "@/lib/client/request";
 
 const STATUS_LABELS: Record<string, string> = {
   verified: "Confirmed",
@@ -46,7 +47,7 @@ export function AdminPaymentsClient({ initialRows, canVerify }: { initialRows: E
     if (!deleteOrder) return;
     setDeleting(true);
     try {
-      const res = await fetch("/api/admin/payments/delete", {
+      const res = await apiFetch("/api/admin/payments/delete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderId: deleteOrder.id }),

@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  PARTNER_KEYS,
   computeFinancials,
   formatRupees,
   parseRupeesToPaise,
   splitEqually,
   calculateMandatoryPlatformFeePaise,
 } from "../src/lib/finance/event-finance";
+
+const PARTNER_KEYS = ["csc", "rotaract_texcity", "she_builds"] as const;
+const PARTNERS = PARTNER_KEYS.map((key) => ({ key, name: key, logo: null }));
 
 describe("mandatory platform fee", () => {
   it("calculates 4.0% per ₹799 registration exactly in paise", () => {
@@ -40,6 +42,7 @@ describe("computeFinancials", () => {
   it("splits net revenue three ways and reimburses advanced expenses", () => {
     // 100 tickets at Rs 799 = Rs 79,900; gateway fee Rs 1,886.00; expenses: venue 20,000 by CSC, food 30,000 by She Builds
     const s = computeFinancials({
+      partners: PARTNERS,
       grossPaise: 7_990_000,
       refundedPaise: 0,
       gatewayFeePaise: 188_600,
@@ -62,6 +65,7 @@ describe("computeFinancials", () => {
 
   it("keeps the cash invariant: nothing created or lost", () => {
     const s = computeFinancials({
+      partners: PARTNERS,
       grossPaise: 7_990_000 + 79_900,
       refundedPaise: 79_900,
       gatewayFeePaise: 190_001,
@@ -77,6 +81,7 @@ describe("computeFinancials", () => {
 
   it("produces a negative share (a loss) when expenses exceed income", () => {
     const s = computeFinancials({
+      partners: PARTNERS,
       grossPaise: 100_000,
       refundedPaise: 0,
       gatewayFeePaise: 2_000,
@@ -90,6 +95,7 @@ describe("computeFinancials", () => {
 
   it("separates pool disbursements from reimbursable advances", () => {
     const s = computeFinancials({
+      partners: PARTNERS,
       grossPaise: 319_600,
       refundedPaise: 0,
       gatewayFeePaise: 12_784,
@@ -103,6 +109,44 @@ describe("computeFinancials", () => {
     expect(s.reimbursableAdvancePaise).toBe(125_000);
     expect(s.interimDeficit).toBe(true);
     expect(s.partners.find((p) => p.key === "she_builds")?.advancedPaise).toBe(125_000);
+  });
+
+  it("reproduces the approved report: gateway taxes, an adjustment and a paid reimbursement", () => {
+    const input = {
+      partners: PARTNERS,
+      grossPaise: 1_837_700,
+      refundedPaise: 0,
+      gatewayFeePaise: calculateMandatoryPlatformFeePaise(79_900, 23),
+      pgTaxPaise: 8_485,
+      expenses: [
+        { amountPaise: 500_000, paidBy: "csc", fundingSource: "event_collections" as const },
+        { amountPaise: 125_000, paidBy: "csc", fundingSource: "event_collections" as const },
+        { amountPaise: 647_000, paidBy: "csc", fundingSource: "event_collections" as const },
+        { amountPaise: 33_000, paidBy: "csc", fundingSource: "event_collections" as const },
+        { amountPaise: 375_000, paidBy: "she_builds", fundingSource: "out_of_pocket_advance" as const },
+        { amountPaise: 148_000, paidBy: "she_builds", entryType: "adjustment" as const },
+      ],
+    };
+    const s = computeFinancials({ ...input, reimbursedPartners: ["she_builds"] });
+    expect(s.expensesPaise).toBe(1_680_000);
+    expect(s.netExpensesPaise).toBe(1_532_000);
+    expect(s.deductionsPaise).toBe(1_613_993);
+    expect(s.netPaise).toBe(223_707);
+    expect(s.partners.map((p) => p.sharePaise)).toEqual([74_569, 74_569, 74_569]);
+    expect(s.partners[2]).toMatchObject({ reimbursementPaise: 227_000, reimbursed: true, payoutPaise: 74_569 });
+    expect(s.unallocatedPaise).toBe(0);
+    // Before the reimbursement is paid, it is still part of what that partner is owed.
+    expect(computeFinancials(input).partners[2].payoutPaise).toBe(74_569 + 227_000);
+  });
+
+  it("gives everything to CSC when an event has no other partner", () => {
+    const s = computeFinancials({ grossPaise: 100_000, refundedPaise: 0, gatewayFeePaise: 4_000, expenses: [] });
+    expect(s.partners).toHaveLength(1);
+    expect(s.partners[0]).toMatchObject({ key: "csc", sharePaise: 96_000 });
+  });
+
+  it("refuses an adjustment that is not charged to a partner", () => {
+    expect(() => computeFinancials({ grossPaise: 100, refundedPaise: 0, gatewayFeePaise: 0, expenses: [{ amountPaise: 5, paidBy: "other", entryType: "adjustment" }] })).toThrow();
   });
 
   it("rejects bad inputs", () => {

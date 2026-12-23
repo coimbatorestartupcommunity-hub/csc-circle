@@ -30,6 +30,8 @@ import {
 } from "@/lib/agreements/templates";
 import type { DigitalAgreementRow } from "@/lib/agreements/db";
 import { getTodayIstDate } from "@/lib/agreements/dates";
+import { apiFetch, errorText } from "@/lib/client/request";
+import { fitForUpload } from "@/lib/client/upload";
 
 const AGREEMENT_TYPES = Object.values(AGREEMENT_TYPE_META);
 const LEADER_OPTIONS = Object.values(LEADERSHIP_PROFILES);
@@ -139,7 +141,7 @@ export function AdminAgreementsClient({
         }
       }
 
-      const res = await fetch("/api/admin/agreements", {
+      const res = await apiFetch("/api/admin/agreements", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -155,10 +157,12 @@ export function AdminAgreementsClient({
         try {
           const lForm = new FormData();
           lForm.append("token", data.agreement.signing_token);
-          lForm.append("logo", partnerLogoFile);
-          await fetch("/api/agreements/partner-logo", { method: "POST", body: lForm });
-        } catch {
-          // Non-blocking fallback
+          lForm.append("logo", await fitForUpload(partnerLogoFile));
+          const logo = await apiFetch("/api/agreements/partner-logo", { method: "POST", body: lForm });
+          if (!logo.ok) throw new Error((await logo.json()).error ?? "Please add it again from the signing page.");
+        } catch (error) {
+          // The agreement itself is saved, so say exactly what is missing.
+          toast.error(`The agreement was saved, but the partner logo was not. ${errorText(error, "Please add it again from the signing page.")}`);
         }
       }
 
@@ -171,6 +175,8 @@ export function AdminAgreementsClient({
           : "Draft saved. Nothing has been sent. Review it, then use Send on the agreement page.",
       );
       router.refresh();
+    } catch (error) {
+      toast.error(errorText(error, "The agreement could not be created. Please try again."));
     } finally {
       setSubmitting(false);
     }
@@ -184,7 +190,7 @@ export function AdminAgreementsClient({
 
     setDeletingId(agr.id);
     try {
-      const res = await fetch(`/api/admin/agreements/${agr.id}`, {
+      const res = await apiFetch(`/api/admin/agreements/${agr.id}`, {
         method: "DELETE",
       });
       const data = await res.json();
@@ -195,8 +201,8 @@ export function AdminAgreementsClient({
       setAgreements((prev) => prev.filter((a) => a.id !== agr.id));
       toast.success(`Agreement ${agr.reference_code} deleted successfully.`);
       router.refresh();
-    } catch {
-      toast.error("Failed to delete agreement");
+    } catch (error) {
+      toast.error(errorText(error, "The agreement could not be deleted. Please try again."));
     } finally {
       setDeletingId(null);
     }

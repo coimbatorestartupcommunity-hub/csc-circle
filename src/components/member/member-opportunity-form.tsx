@@ -5,6 +5,7 @@ import { Send, CheckCircle2, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { apiFetch } from "@/lib/client/request";
 
 const categories = [
   "Co-Founder Search",
@@ -40,7 +41,7 @@ export function MemberOpportunityForm({ userEmail = "" }: { userEmail?: string }
     setError(null);
 
     try {
-      const res = await fetch("/api/member/opportunities", {
+      const res = await apiFetch("/api/member/opportunities", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -55,14 +56,12 @@ export function MemberOpportunityForm({ userEmail = "" }: { userEmail?: string }
         }),
       });
 
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Failed to submit opportunity. Please try again.");
-      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || "Your opportunity was not saved. Please try again.");
 
       setSubmitted(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Submission failed.");
+      setError(err instanceof Error ? err.message : "Your opportunity was not saved. Please try again.");
     } finally {
       setBusy(false);
     }

@@ -1,33 +1,18 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAdminContext, can } from "@/lib/admin/gate";
-import { authResponse, isSafeOrigin, readAuthBody } from "@/lib/auth/http";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { authResponse, readAuthBody } from "@/lib/auth/http";
+import { financeAccess } from "@/lib/finance/finance-api";
 
-const schema = z.object({
-  enabled: z.boolean(),
-});
+const schema = z.object({ enabled: z.boolean() });
 
-export async function PATCH(
-  request: Request,
-  { params }: { params: Promise<{ eventId: string }> },
-) {
-  const ctx = await getAdminContext();
-  if (ctx.mode !== "live" || !can(ctx, "payments.verify")) {
-    return authResponse({ error: "Unauthorized" }, 403);
-  }
-  if (!isSafeOrigin(request)) {
-    return authResponse({ error: "Request origin could not be verified." }, 403);
-  }
+export async function PATCH(request: Request, { params }: { params: Promise<{ eventId: string }> }) {
+  const { eventId } = await params;
+  const access = await financeAccess(request, eventId);
+  if (access.response) return access.response;
   const parsed = schema.safeParse(await readAuthBody(request));
   if (!parsed.success) return authResponse({ error: "Invalid package setting." }, 422);
 
-  const { eventId } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(eventId)) return authResponse({ error: "Not found" }, 404);
-  const admin = createAdminClient();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const db = admin as unknown as { from: (table: string) => any };
-  const { error } = await db
+  const { error } = await access.db
     .from("events")
     .update({
       include_financial_reporting_package: parsed.data.enabled,

@@ -1,62 +1,49 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAdminContext, can } from "@/lib/admin/gate";
-import { authResponse, isSafeOrigin } from "@/lib/auth/http";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { parseRupeesToPaise } from "@/lib/finance/event-finance";
+import { authResponse } from "@/lib/auth/http";
+import { EXPENSE_CATEGORIES, parseRupeesToPaise, type ExpenseCategory } from "@/lib/finance/event-finance";
+import { clearReimbursed, financeAccess } from "@/lib/finance/finance-api";
+import { isClosedLedgerError, LEDGER_CLOSED } from "@/lib/finance/finance-settings";
+import { attachReceipt, readReceipt } from "@/lib/finance/receipts";
 
-const MAX_RECEIPT_BYTES = 8 * 1024 * 1024;
-const RECEIPT_MIME = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
-const EXT: Record<string, string> = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+const categories = Object.keys(EXPENSE_CATEGORIES) as [ExpenseCategory, ...ExpenseCategory[]];
 
 const fieldsSchema = z.object({
-  description: z.string().trim().min(3).max(200),
-  category: z.enum(["venue", "food", "decor", "printing", "marketing", "equipment", "speaker", "transport", "other"]),
-  paidBy: z.enum(["csc", "rotaract_texcity", "she_builds", "other"]),
-  incurredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  description: z.string().trim().min(3, "Say what it was for (at least 3 characters).").max(200),
+  category: z.enum(categories),
+  // "collection" = paid from the event money, "advance:<partner>" = paid from their own pocket, "adjust:<partner>" = charged back to them.
+  source: z.string().regex(/^(collection|(advance|adjust):[a-z0-9_]{2,40})$/, "Choose who paid."),
+  incurredOn: z.string().date("Choose the date."),
   notes: z.string().trim().max(1000).optional(),
-  fundingSource: z.enum(["event_collections", "out_of_pocket_advance"]),
 });
 
-/** Adds an expense, optionally with its receipt (PDF or image, up to 8 MB). */
+/** Adds an expense or a partner adjustment, optionally with its receipt. */
 export async function POST(request: Request, { params }: { params: Promise<{ eventId: string }> }) {
-  const ctx = await getAdminContext();
-  if (ctx.mode !== "live" || !can(ctx, "payments.verify")) return authResponse({ error: "Unauthorized" }, 403);
-  if (!isSafeOrigin(request)) return authResponse({ error: "Request origin could not be verified." }, 403);
-
   const { eventId } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(eventId)) return authResponse({ error: "Not found" }, 404);
+  const access = await financeAccess(request, eventId);
+  if (access.response) return access.response;
+  const { db, settings } = access;
 
   const form = await request.formData().catch(() => null);
   if (!form) return authResponse({ error: "Invalid form data." }, 422);
-
   const parsed = fieldsSchema.safeParse({
     description: form.get("description"),
     category: form.get("category"),
-    paidBy: form.get("paidBy"),
+    source: form.get("source"),
     incurredOn: form.get("incurredOn"),
     notes: (form.get("notes") as string | null) || undefined,
-    fundingSource: form.get("fundingSource") || "out_of_pocket_advance",
   });
-  if (!parsed.success) return authResponse({ error: parsed.error.issues[0]?.message ?? "Invalid expense fields." }, 422);
+  if (!parsed.success) return authResponse({ error: parsed.error.issues[0]?.message ?? "Please check the expense details." }, 422);
 
+  const [kind, key = "csc"] = parsed.data.source.split(":");
+  const isPartner = settings.partners.some((p) => p.key === key);
+  if ((kind === "adjust" && !isPartner) || (kind === "advance" && !isPartner && key !== "other")) {
+    return authResponse({ error: "That partner is not part of this event." }, 422);
+  }
   const amountPaise = parseRupeesToPaise(String(form.get("amount") ?? ""));
   if (!amountPaise || amountPaise > 100_000_000) return authResponse({ error: "Enter a valid amount in rupees (up to 10,00,000)." }, 422);
-
-  const file = form.get("receipt");
-  let receipt: { bytes: Buffer; mime: string } | null = null;
-  if (file instanceof File && file.size > 0) {
-    if (!RECEIPT_MIME.has(file.type)) return authResponse({ error: "Receipt must be a PDF, JPG, PNG or WebP file." }, 422);
-    if (file.size > MAX_RECEIPT_BYTES) return authResponse({ error: "Receipt must be 8 MB or smaller." }, 422);
-    receipt = { bytes: Buffer.from(await file.arrayBuffer()), mime: file.type };
-  }
-
-  const admin = createAdminClient();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const db = admin as unknown as { from: (t: string) => any };
-
-  const { data: event } = await db.from("events").select("id").eq("id", eventId).maybeSingle();
-  if (!event) return authResponse({ error: "Event not found." }, 404);
+  const file = await readReceipt(form.get("receipt"));
+  if (file.error !== null) return authResponse({ error: file.error }, 422);
 
   const { data: row, error } = await db
     .from("event_expenses")
@@ -65,29 +52,26 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
       description: parsed.data.description,
       category: parsed.data.category,
       amount_paise: amountPaise,
-      paid_by: parsed.data.paidBy,
-      funding_source: parsed.data.fundingSource,
+      entry_type: kind === "adjust" ? "adjustment" : "expense",
+      paid_by: key,
+      funding_source: kind === "collection" ? "event_collections" : "out_of_pocket_advance",
       incurred_on: parsed.data.incurredOn,
       notes: parsed.data.notes ?? null,
-      created_by: ctx.userId,
+      created_by: access.userId,
     })
     .select("id")
     .single();
+  if (isClosedLedgerError(error)) return authResponse({ error: LEDGER_CLOSED }, 409);
   if (error || !row) {
     console.error("[finance] expense insert failed:", error);
-    return authResponse({ error: "Could not save the expense." }, 503);
+    return authResponse({ error: "Could not save the expense. Please try again." }, 503);
   }
 
-  if (receipt) {
-    const receiptPath = `${eventId}/${row.id}.${EXT[receipt.mime]}`;
-    const { error: uploadError } = await admin.storage.from("event-receipts").upload(receiptPath, receipt.bytes, { contentType: receipt.mime, upsert: true });
-    if (uploadError) {
-      // Do not leave an expense that claims a receipt it does not have.
-      await db.from("event_expenses").delete().eq("id", row.id);
-      return authResponse({ error: "Receipt upload failed, so the expense was not saved. Please try again." }, 503);
-    }
-    await db.from("event_expenses").update({ receipt_path: receiptPath, receipt_mime: receipt.mime, updated_at: new Date().toISOString() }).eq("id", row.id);
+  if (file.receipt && !(await attachReceipt(db, eventId, row.id, file.receipt))) {
+    // Do not leave an expense that claims a receipt it does not have.
+    await db.from("event_expenses").delete().eq("id", row.id);
+    return authResponse({ error: "The receipt could not be stored, so the expense was not saved. Please try again." }, 503);
   }
-
+  if (kind !== "collection") await clearReimbursed(db, eventId, settings, key);
   return NextResponse.json({ ok: true, id: row.id }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
 }

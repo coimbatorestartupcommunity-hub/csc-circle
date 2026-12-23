@@ -29,6 +29,11 @@ const FONT_FILES: Record<FontFamily, Record<keyof DocFonts, string>> = {
 const PLAIN_TEXT = { calt: false, clig: false, liga: false, rlig: false, dlig: false, ccmp: false, kern: false };
 const fontBytes = new Map<string, Promise<Uint8Array>>();
 
+/** Embeds one of the document fonts with kerning and ligatures off, so measured widths equal printed widths. */
+export async function embedDocFont(doc: PDFDocument, file: string): Promise<PDFFont> {
+  return doc.embedFont(await readFontFile(file), { subset: true, features: PLAIN_TEXT });
+}
+
 function readFontFile(name: string): Promise<Uint8Array> {
   let cached = fontBytes.get(name);
   if (!cached) {
@@ -44,7 +49,7 @@ export async function newPdf(family: FontFamily): Promise<{ doc: PDFDocument; fo
   const files = FONT_FILES[family];
   const [regular, medium, strong] = await Promise.all(
     (["regular", "medium", "strong"] as const).map(async (key) =>
-      doc.embedFont(await readFontFile(files[key]), { subset: true, features: PLAIN_TEXT }),
+      embedDocFont(doc, files[key]),
     ),
   );
   return { doc, fonts: { regular, medium, strong } };
@@ -169,6 +174,11 @@ export class Canvas {
 
 const IST = "Asia/Kolkata";
 
+/** "20 December 2026" in India time. */
+export function fullDate(iso: string | Date): string {
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: IST }).format(new Date(iso));
+}
+
 /** "December 5, 2026" in India time. */
 export function longDate(iso: string | Date): string {
   return new Intl.DateTimeFormat("en-US", { day: "numeric", month: "long", year: "numeric", timeZone: IST }).format(new Date(iso));
@@ -176,7 +186,7 @@ export function longDate(iso: string | Date): string {
 
 /** "19 Dec 2026". */
 export function shortDate(iso: string | Date): string {
-  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: IST }).format(new Date(iso));
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: IST }).format(new Date(iso));
 }
 
 /** Rupees with Indian digit grouping, e.g. 7990000 -> "₹79,900.00". */

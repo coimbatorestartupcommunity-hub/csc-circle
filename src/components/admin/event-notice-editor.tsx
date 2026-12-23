@@ -10,6 +10,8 @@ import { ArrowUpRight, CalendarDays, ImagePlus, Plus, Trash2 } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { apiFetch } from "@/lib/client/request";
+import { fitForUpload } from "@/lib/client/upload";
 
 type EventOption = { id: string; slug: string; title: string; status: string; startsAt: string; endsAt: string; venue: string | null; location: string; registrationState: string };
 type Notice = { id: string; eventId: string; eventTitle: string; eventStatus: string; eventSlug: string; title: string; message: string; buttonLabel: string; bannerPath: string; previewUrl: string | null; status: string; startsAt: string | null; stopsAt: string | null; priority: number; updatedAt: string; completedAt?: string | null };
@@ -48,7 +50,7 @@ export function EventNoticeEditor({ isDemo, canPublish, canEditEvents, initialEv
   const selectedNotice = data.notices.find((notice) => notice.id === selectedId);
 
   const reload = React.useCallback(async (preferId?: string) => {
-    const response = await fetch("/api/admin/event-notices", { cache: "no-store" });
+    const response = await apiFetch("/api/admin/event-notices", { cache: "no-store" });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error ?? "Could not load event notices.");
     const next = result as Data;
@@ -69,7 +71,7 @@ export function EventNoticeEditor({ isDemo, canPublish, canEditEvents, initialEv
   React.useEffect(() => {
     if (isDemo) return;
     let active = true;
-    void fetch("/api/admin/event-notices", { cache: "no-store" }).then(async (response) => {
+    void apiFetch("/api/admin/event-notices", { cache: "no-store" }).then(async (response) => {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not load event notices.");
       if (!active) return;
@@ -110,8 +112,8 @@ export function EventNoticeEditor({ isDemo, canPublish, canEditEvents, initialEv
     setMessage("");
     try {
       const body = new FormData();
-      body.append("file", file);
-      const response = await fetch("/api/admin/announcement/banner", { method: "POST", body });
+      body.append("file", await fitForUpload(file));
+      const response = await apiFetch("/api/admin/announcement/banner", { method: "POST", body });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error ?? "Banner upload failed.");
       setDraft((current) => ({ ...current, bannerPath: result.bannerPath }));
@@ -132,7 +134,7 @@ export function EventNoticeEditor({ isDemo, canPublish, canEditEvents, initialEv
     setSaving(true);
     setMessage("");
     try {
-      const response = await fetch("/api/admin/event-notices", {
+      const response = await apiFetch("/api/admin/event-notices", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(["save", "publish"].includes(operation)
           ? { operation, id: draft.id, eventId: draft.eventId, title: draft.title, message: draft.message, buttonLabel: draft.buttonLabel, bannerPath: draft.bannerPath, startsAt: draft.startsAt, stopsAt: draft.stopsAt, priority: draft.priority }

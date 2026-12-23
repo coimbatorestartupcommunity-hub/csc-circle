@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/client/request";
 
 /** Hide a published event from the public site, or show a hidden one again. Registrations and passes are never touched. */
 export function EventVisibilityButton({ eventId, title, status }: { eventId: string; title: string; status: string }) {
@@ -20,7 +21,7 @@ export function EventVisibilityButton({ eventId, title, status }: { eventId: str
     if (!window.confirm(message)) return;
     setBusy(true);
     try {
-      const response = await fetch(`/api/admin/events/${eventId}/visibility`, {
+      const response = await apiFetch(`/api/admin/events/${eventId}/visibility`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ visible: isHidden }),

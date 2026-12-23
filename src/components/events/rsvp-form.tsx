@@ -31,6 +31,7 @@ import {
 } from "@/lib/validations/forms";
 import type { EventRecord } from "@/types";
 import { notifySubmissionSuccess } from "@/lib/ui/submission-feedback";
+import { apiFetch } from "@/lib/client/request";
 
 function InfoBanner() {
   return (
@@ -88,7 +89,7 @@ export function RsvpForm({
   const onSubmit = async (values: RsvpFormValues) => {
     const ev = events.find((e) => e.id === values.eventId);
     try {
-      const res = await fetch("/api/rsvp", {
+      const res = await apiFetch("/api/rsvp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -275,7 +276,7 @@ export function ConsultationForm() {
 
   const onSubmit = async (values: ConsultationFormValues) => {
     try {
-      const res = await fetch("/api/consultations", {
+      const res = await apiFetch("/api/consultations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

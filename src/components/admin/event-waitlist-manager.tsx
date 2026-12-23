@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Copy, Loader2, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/client/request";
 
 export type WaitlistRow = {
   id: string;
@@ -50,7 +51,7 @@ export function EventWaitlistManager({ eventId, rows, canManage }: { eventId: st
     if (!window.confirm(message)) return;
     setBusy(`${row.id}:${action}`);
     try {
-      const response = await fetch(`/api/admin/events/${eventId}/waitlist/${row.id}`, {
+      const response = await apiFetch(`/api/admin/events/${eventId}/waitlist/${row.id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action }),

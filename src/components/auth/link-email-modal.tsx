@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { apiFetch } from "@/lib/client/request";
 
 interface LinkEmailModalProps {
   isOpen: boolean;
@@ -37,7 +38,7 @@ export function LinkEmailModal({ isOpen, onSuccess, nextUrl = "/profile" }: Link
 
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/phone/link-email", {
+      const res = await apiFetch("/api/auth/phone/link-email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), password: password || undefined }),

@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
+import { areEventPaymentsClosed, PAYMENTS_CLOSED_MESSAGE } from "./event-closed";
 import { UPI_CONFIG, hasExplicitProductionMerchantApproval } from "./config";
 
 export const GUEST_VERIFICATION_COOKIE_NAME = "csc_guest_verification";
@@ -321,6 +322,12 @@ export async function createPaymentOrder(
   ) {
     return { ok: false as const, error: "Registration is not open for this event.", status: 409 };
   }
+
+  const paymentsClosed = await areEventPaymentsClosed(admin, event.id).catch(() => null);
+  if (paymentsClosed === null) {
+    return { ok: false as const, error: "We could not start the payment just now. Please try again in a minute.", status: 503 };
+  }
+  if (paymentsClosed) return { ok: false as const, error: PAYMENTS_CLOSED_MESSAGE, status: 409 };
 
   if (event.capacity != null) {
     const { count: confirmedCount } = await admin

@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { apiFetch } from "@/lib/client/request";
 
 const categories = [
   "Government Grants & Subsidies",
@@ -120,7 +121,7 @@ export function ResourceSubmissionForm({
     setError(null);
 
     try {
-      const res = await fetch("/api/resources/propose", {
+      const res = await apiFetch("/api/resources/propose", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -144,10 +145,12 @@ export function ResourceSubmissionForm({
         throw new Error(data.error || "Failed to submit resource playbook. Please try again.");
       }
 
-      setSubmittedRef(data.referenceCode || "RES-CONFIRMED");
+      // Success is shown only for a proposal the server saved and gave a reference to.
+      if (!data.ok || !data.referenceCode) throw new Error("Your resource was not saved. Please try again.");
+      setSubmittedRef(data.referenceCode);
       if (onSuccess) onSuccess();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Submission failed.");
+      setError(err instanceof Error ? err.message : "Your resource was not saved. Please try again.");
     } finally {
       setBusy(false);
     }

@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
 import { CSC_WHATSAPP_FOOTER } from "@/lib/notifications/whatsapp-outbox";
 
@@ -71,11 +72,20 @@ export function formatTeamAlertMessage(params: TeamAlertParams): string {
  * Sends an alert to the administrators.
  * Non-blocking: will never crash caller or user requests.
  */
-export async function dispatchTeamWhatsAppAlert(params: TeamAlertParams): Promise<{
-  success: boolean;
-  messageId?: string;
-  error?: string;
-}> {
+export function dispatchTeamWhatsAppAlert(params: TeamAlertParams): Promise<AlertResult> {
+  const work = sendAlert(params);
+  try {
+    // Callers do not wait for the alert. This keeps the server running until it is sent, even after the reply has gone out.
+    after(() => work.then(() => undefined, () => undefined));
+  } catch {
+    // Not inside a request (a script or a test): the caller can await the result.
+  }
+  return work;
+}
+
+type AlertResult = { success: boolean; messageId?: string; error?: string };
+
+async function sendAlert(params: TeamAlertParams): Promise<AlertResult> {
   const formattedText = formatTeamAlertMessage(params);
 
   try {

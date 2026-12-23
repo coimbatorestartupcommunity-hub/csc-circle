@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Lock, LockOpen } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/client/request";
 
 /**
  * Close registration for an event, or open it again. This is separate from "Completed":
@@ -38,7 +39,7 @@ export function EventRegistrationButton({
     if (!window.confirm(message)) return;
     setBusy(true);
     try {
-      const response = await fetch(`/api/admin/events/${eventId}/registration`, {
+      const response = await apiFetch(`/api/admin/events/${eventId}/registration`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ open: isClosed }),

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MailCheck } from "lucide-react";
+import { apiFetch } from "@/lib/client/request";
 
 export function NotificationEmailCheck() {
   const router = useRouter();
@@ -16,7 +17,7 @@ export function NotificationEmailCheck() {
     setMessage("");
     setFailed(false);
     try {
-      const response = await fetch("/api/admin/notifications/verify", { method: "POST" });
+      const response = await apiFetch("/api/admin/notifications/verify", { method: "POST" });
       const result = await response.json();
       if (!response.ok) {
         setFailed(true);

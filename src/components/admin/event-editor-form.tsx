@@ -21,6 +21,8 @@ import {
   type ParsedEventEditorValues,
 } from "@/lib/validations/admin";
 import type { EventRecord } from "@/types";
+import { apiFetch } from "@/lib/client/request";
+import { fitForUpload } from "@/lib/client/upload";
 
 const selectClass =
   "h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -108,9 +110,9 @@ export function EventEditorForm({
     setUploadingCover(true);
     try {
       const body = new FormData();
-      body.append("file", file);
+      body.append("file", await fitForUpload(file));
       body.append("alt", getValues("imageAlt")?.trim() || `${getValues("title")?.trim() || "CSC event"} event cover`);
-      const response = await fetch("/api/admin/events/cover", { method: "POST", body });
+      const response = await apiFetch("/api/admin/events/cover", { method: "POST", body });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error ?? "Event image could not be uploaded.");
       setValue("coverImage", result.path, { shouldDirty: true, shouldValidate: true });
@@ -128,11 +130,11 @@ export function EventEditorForm({
     if (v.status === "published" && !publicationConsent) { toast.error("Confirm that CSC may publish the event on the Updates surface."); return; }
     setSaving(true);
     try {
-      const res = await fetch("/api/admin/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: v, id: eventId }) });
+      const res = await apiFetch("/api/admin/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: v, id: eventId }) });
       const data = await res.json();
       if (!res.ok || !data.ok) { toast.error(data.error ?? "Event was not saved."); return; }
       if (v.status === "published") {
-        const surfaces = await fetch(`/api/admin/events/${data.id}/publish-surfaces`, {
+        const surfaces = await apiFetch(`/api/admin/events/${data.id}/publish-surfaces`, {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ publicationConsent: true }),
         });

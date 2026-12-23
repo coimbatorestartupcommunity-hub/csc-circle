@@ -13,6 +13,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/client/request";
 
 export interface ResendAllPassesButtonProps {
   eventId: string;
@@ -31,7 +32,7 @@ export function ResendAllPassesButton({
     setSending(true);
     setSentMessage(null);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/admin/events/${encodeURIComponent(eventId)}/resend-all-passes`,
         {
           method: "POST",

@@ -11,6 +11,7 @@ import { reviewSchema } from "@/lib/validations/forms";
 import { reviewModerationMeta } from "@/lib/content/member-taxonomy";
 import { StatusBadge } from "@/components/member/status-badge";
 import { RatingStars } from "@/components/testimonials/rating-stars";
+import { apiFetch } from "@/lib/client/request";
 
 type CurrentReview = { id: string; rating: number; review: string; moderation: keyof typeof reviewModerationMeta };
 type AccountState = "loading" | "signed_out" | "ready" | "error";
@@ -30,7 +31,7 @@ export function ReviewInvitation({ className }: { className?: string }) {
 
   const refreshStatus = React.useCallback(async () => {
     try {
-      const response = await fetch("/api/member/review", { cache: "no-store" });
+      const response = await apiFetch("/api/member/review", { cache: "no-store" });
       const data = await response.json();
       if (response.status === 401) { setAccount("signed_out"); setCurrent(null); return; }
       if (!response.ok) throw new Error(data.error ?? "Review status could not be loaded.");
@@ -43,7 +44,7 @@ export function ReviewInvitation({ className }: { className?: string }) {
 
   React.useEffect(() => {
     let active = true;
-    void fetch("/api/member/review", { cache: "no-store" }).then(async (response) => {
+    void apiFetch("/api/member/review", { cache: "no-store" }).then(async (response) => {
       const data = await response.json();
       if (!active) return;
       if (response.status === 401) { setAccount("signed_out"); return; }
@@ -68,7 +69,7 @@ export function ReviewInvitation({ className }: { className?: string }) {
     }
     setErrors({}); setMessage(""); setFailed(false); setSubmitting(true);
     try {
-      const response = await fetch("/api/member/review", {
+      const response = await apiFetch("/api/member/review", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(parsed.data),

@@ -129,7 +129,7 @@ export default function PrivacyPage() {
                   <tr>
                     <td className="p-4 font-bold text-brand-ink">WhatsApp Messages &amp; Assistant</td>
                     <td className="p-4">Your phone number, WhatsApp profile name, the messages you send to +1 555-823-1801, our replies, and the time of each message.</td>
-                    <td className="p-4">Sending sign-in codes, membership and booking confirmations, passes and reminders; asking for feedback after an event you attended; sharing the collaboration page of that event; occasional community check-ins; and answering your questions. Answers are written by an automated AI assistant, Logic Super Intelligence, which receives your question and the recent messages in that chat. Reply SUPPORT to reach a person. We do not use your number for third-party advertising.</td>
+                    <td className="p-4">Sending sign-in codes, membership and booking confirmations, passes, reminders and notices of event changes or cancellations; asking for feedback after an event you attended; sharing the collaboration page of that event; occasional community check-ins; and answering your questions. Answers are written by an automated AI assistant, Logic Super Intelligence, which receives your question and the recent messages in that chat. Reply SUPPORT to reach a person. We do not use your number for third-party advertising.</td>
                   </tr>
                   <tr>
                     <td className="p-4 font-bold text-brand-ink">Startup Directory</td>

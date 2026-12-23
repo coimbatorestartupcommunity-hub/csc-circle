@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/client/request";
 
 type Assignment = { id: string; userId: string; role: string; roleLabel: string; email: string; name: string; createdAt: string };
 type Role = { id: string; label: string; permissions: { id: string; label: string }[] };
@@ -18,7 +19,7 @@ export function AdminRoleManager({ isDemo }: { isDemo: boolean }) {
   const load = React.useCallback(async () => {
     if (isDemo) { setLoading(false); return; }
     setLoading(true);
-    try { const response = await fetch("/api/admin/roles", { cache: "no-store" }); const payload = await response.json(); if (!response.ok) throw new Error(payload.error ?? "Roles could not be loaded."); setAssignments(payload.assignments ?? []); setRoles(payload.roles ?? []); setHistory(payload.history ?? []); }
+    try { const response = await apiFetch("/api/admin/roles", { cache: "no-store" }); const payload = await response.json(); if (!response.ok) throw new Error(payload.error ?? "Roles could not be loaded."); setAssignments(payload.assignments ?? []); setRoles(payload.roles ?? []); setHistory(payload.history ?? []); }
     catch (error) { setNotice({ error: true, message: error instanceof Error ? error.message : "Roles could not be loaded." }); }
     finally { setLoading(false); }
   }, [isDemo]);
@@ -26,7 +27,7 @@ export function AdminRoleManager({ isDemo }: { isDemo: boolean }) {
   async function revoke(assignment: Assignment) {
     if (!window.confirm(`Revoke ${assignment.roleLabel} access for ${assignment.email}?`)) return;
     setBusy(assignment.id); setNotice(null);
-    try { const response = await fetch("/api/admin/roles", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId: assignment.userId, role: assignment.role }) }); const payload = await response.json(); if (!response.ok) throw new Error(payload.error ?? "Role could not be revoked."); setNotice({ error: false, message: `${assignment.roleLabel} access was revoked. Subsequent privileged requests will be checked against the updated role.` }); await load(); }
+    try { const response = await apiFetch("/api/admin/roles", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId: assignment.userId, role: assignment.role }) }); const payload = await response.json(); if (!response.ok) throw new Error(payload.error ?? "Role could not be revoked."); setNotice({ error: false, message: `${assignment.roleLabel} access was revoked. Subsequent privileged requests will be checked against the updated role.` }); await load(); }
     catch (error) { setNotice({ error: true, message: error instanceof Error ? error.message : "Role could not be revoked." }); }
     finally { setBusy(null); }
   }

@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Eye, Loader2, MapPin, Share2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/client/request";
 
 type SharingState = {
   eligible: boolean;
@@ -49,7 +50,7 @@ export function CommunityProfileSharing({ memberId, portraitUrl }: { memberId: s
     : state ? "Pending Activation" : "Checking eligibility…";
 
   const refresh = React.useCallback(async () => {
-    const response = await fetch("/api/member/community-sharing", { cache: "no-store" });
+    const response = await apiFetch("/api/member/community-sharing", { cache: "no-store" });
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error ?? "Profile sharing status could not be loaded.");
     const next = payload.state as SharingState;
@@ -61,7 +62,7 @@ export function CommunityProfileSharing({ memberId, portraitUrl }: { memberId: s
     const controller = new AbortController();
     void (async () => {
       try {
-        const response = await fetch("/api/member/community-sharing", { cache: "no-store", signal: controller.signal });
+        const response = await apiFetch("/api/member/community-sharing", { cache: "no-store", signal: controller.signal });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error ?? "Profile sharing status could not be loaded.");
         const next = payload.state as SharingState;
@@ -77,7 +78,7 @@ export function CommunityProfileSharing({ memberId, portraitUrl }: { memberId: s
   async function save(enabled: boolean) {
     setSaving(true); setError(""); setNotice("");
     try {
-      const response = await fetch("/api/member/community-sharing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled, preferences }) });
+      const response = await apiFetch("/api/member/community-sharing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled, preferences }) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error ?? "Profile sharing could not be updated.");
       setConfirming(false); setStopping(false);

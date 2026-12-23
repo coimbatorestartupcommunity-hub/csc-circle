@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { emptyResumeData, type ResumeData } from "@/lib/member/resume-schema";
+import { apiFetch } from "@/lib/client/request";
 
 function bullets(value: string) { return value.split("\n").map((line) => line.trim()).filter(Boolean); }
 function bulletText(value: string[]) { return value.join("\n"); }
@@ -23,7 +24,7 @@ export function ResumeBuilder({ memberName, initial }: { memberName: string; ini
   async function save(): Promise<boolean> {
     setSaving(true); setError("");
     try {
-      const response = await fetch("/api/member/resume", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+      const response = await apiFetch("/api/member/resume", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Resume could not be saved.");
       setSavedAt(result.updatedAt ?? new Date().toISOString());

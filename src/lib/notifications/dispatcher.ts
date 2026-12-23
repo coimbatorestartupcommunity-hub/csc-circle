@@ -10,12 +10,12 @@ import { buildEventPassQrPayload, PASS_QR_STYLE } from "@/lib/member/qr";
 import { formatEventRange } from "@/lib/format";
 import { chooseNotificationRecipient } from "@/lib/notifications/recipients";
 import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
-import { buildEventReminderMessage, buildEventReviewMessage, buildRegistrationConfirmedMessage } from "@/lib/notifications/whatsapp-event-messages";
+import { buildEventCancelledMessage, buildEventReminderMessage, buildEventReviewMessage, buildEventUpdatedMessage, buildRegistrationConfirmedMessage } from "@/lib/notifications/whatsapp-event-messages";
 import { buildPayerAttachments } from "@/lib/finance/payer-documents";
 import type { Database } from "@/lib/supabase/database.types";
 
 /** Emails that are also sent on WhatsApp. Login codes and collaboration pages have their own senders. */
-const WHATSAPP_TEMPLATES = new Set(["MembershipApproved", "EventConfirmed", "EventReminder", "EventReviewRequest"]);
+const WHATSAPP_TEMPLATES = new Set(["MembershipApproved", "EventConfirmed", "EventReminder", "EventReviewRequest", "EventUpdated", "EventCancelled"]);
 type Job = Database["public"]["Tables"]["notifications"]["Row"];
 type Service = NonNullable<ReturnType<typeof createSubmissionClient>>;
 async function isCurrent(sb: Service, job: Job) {
@@ -114,6 +114,16 @@ async function isCurrent(sb: Service, job: Job) {
   }
   return true;
 }
+/**
+ * Event changes and cancellations go to WhatsApp only when they concern the whole event: a new date, time or venue, or the
+ * event being called off. A renamed event or one person's cancelled booking is sent by email only.
+ */
+export function belongsOnWhatsApp(key: string, payload: Record<string, unknown>) {
+  if (!WHATSAPP_TEMPLATES.has(key)) return false;
+  if (key === "EventUpdated") return payload.scheduleOrVenueChanged === true && payload.confirmed === true;
+  if (key === "EventCancelled") return payload.eventCancelled === true;
+  return true;
+}
 export async function dispatchNotifications(batch = 15) {
   let c;
   try { c = emailConfiguration(); } catch { return { state: "configuration_error", claimed: 0, accepted: 0, deferred: 0 }; }
@@ -142,12 +152,30 @@ export async function dispatchNotifications(batch = 15) {
       let payload: Record<string, unknown> = originalPayload;
       let attachments: { filename: string; content: Buffer; contentType: string; cid?: string }[] | undefined;
       let whatsappPassToken: string | undefined;
+      let whatsappPhone = "";
+      let skipWhatsApp = false;
       if (job.related_record_type === "paid_event_registrations" && job.related_record_id) {
         const { data: registration } = await sb.from("paid_event_registrations").select("full_name,reference,status,review_note,event_id,member_registration_id").eq("id", job.related_record_id).maybeSingle();
         if (registration) {
           const { data: event } = await sb.from("events").select("title,starts_at,ends_at,venue,location").eq("id", registration.event_id).maybeSingle();
           payload = { ...originalPayload, name: registration.full_name, reference: registration.reference, status: registration.status, reviewNote: registration.review_note ?? "", eventTitle: event?.title ?? "Event", startsAt: event?.starts_at, endsAt: event?.ends_at, venue: event?.venue, location: event?.location, memberRegistrationId: registration.member_registration_id };
         }
+      }
+      if ((job.template_key === "EventUpdated" || job.template_key === "EventCancelled") && job.related_record_type === "event_registrations" && job.related_record_id) {
+        // Guests have no account, so their name, address and number come from the booking itself.
+        const { data: registration } = await sb.from("event_registrations").select("status,attendee_name,source_email,source_parent_registration_id,paid_registration_id").eq("id", job.related_record_id).maybeSingle();
+        const { data: booking } = registration?.paid_registration_id
+          ? await sb.from("paid_event_registrations").select("full_name,email,whatsapp").eq("id", registration.paid_registration_id).maybeSingle()
+          : { data: null };
+        payload = {
+          ...originalPayload,
+          name: registration?.attendee_name?.trim() || originalPayload.name || booking?.full_name || "",
+          confirmed: registration?.status === "confirmed",
+        };
+        // Additional attendees share the main attendee's number, which already gets its own message.
+        whatsappPhone = booking?.whatsapp ?? "";
+        skipWhatsApp = Boolean(registration?.source_parent_registration_id);
+        recipients = [chooseNotificationRecipient(resolvedMemberEmail, job.recipient, registration?.source_email, booking?.email)];
       }
       if (job.template_key === "EventConfirmed" && job.related_record_type === "event_registrations" && job.related_record_id) {
         payload = { ...originalPayload, registrationId: job.related_record_id };
@@ -241,6 +269,7 @@ export async function dispatchNotifications(batch = 15) {
           let recipientPhone =
             (typeof payload.phone === "string" && payload.phone) ||
             (typeof payload.whatsapp === "string" && payload.whatsapp) ||
+            whatsappPhone ||
             "";
 
           let recipientName =
@@ -263,7 +292,7 @@ export async function dispatchNotifications(batch = 15) {
             }
           }
 
-          if (recipientPhone && recipientPhone.replace(/\D/g, "").length >= 10 && job.audience !== "admin" && WHATSAPP_TEMPLATES.has(job.template_key)) {
+          if (recipientPhone && recipientPhone.replace(/\D/g, "").length >= 10 && job.audience !== "admin" && !skipWhatsApp && belongsOnWhatsApp(job.template_key, payload)) {
             try {
               const { getSubsystemMaintenanceConfig } = await import("@/lib/services/system-settings");
               const subsystems = await getSubsystemMaintenanceConfig();
@@ -312,6 +341,18 @@ export async function dispatchNotifications(batch = 15) {
                   templateVariables = job.template_key === "EventConfirmed"
                     ? [attendee, eventInput.eventTitle || "the event", eventInput.dateRange || "See your confirmation email", eventInput.venue || "See your confirmation email", eventInput.reference || "-"]
                     : [attendee, eventInput.eventTitle || "your event", eventInput.dateRange || "soon", eventInput.venue || "the venue"];
+                } else if (job.template_key === "EventUpdated" || job.template_key === "EventCancelled") {
+                  const input = {
+                    name: recipientName,
+                    eventTitle: String(payload.eventTitle || ""),
+                    dateRange: payload.startsAt && payload.endsAt ? formatEventRange(String(payload.startsAt), String(payload.endsAt)) : "",
+                    venue: [payload.venue, payload.location].filter((v) => typeof v === "string" && v).join(", "),
+                  };
+                  const updated = job.template_key === "EventUpdated";
+                  whatsappMsg = updated ? buildEventUpdatedMessage(input) : buildEventCancelledMessage(input);
+                  templateName = updated ? "csc_event_update" : "csc_event_cancelled";
+                  templateVariables = [input.name.trim() || "there", input.eventTitle || "your event", input.dateRange || (updated ? "See the event page" : "the published date")];
+                  if (updated) templateVariables.push(input.venue || "See the event page");
                 } else {
                   // EventReviewRequest: the rating request after the event.
                   const eventTitle = String(payload.eventTitle || "our event");

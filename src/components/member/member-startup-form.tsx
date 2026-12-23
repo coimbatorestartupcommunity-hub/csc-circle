@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { CheckCircle2, Clock3, ImagePlus, Loader2 } from "lucide-react";
+import { apiFetch } from "@/lib/client/request";
+import { fitForUpload } from "@/lib/client/upload";
 
 type StartupValues = Partial<MemberStartupInput>;
 const textFields = [
@@ -70,8 +72,8 @@ export function MemberStartupForm({ initial, startupId, revisionId, isPublished 
     if (!isSupportedStartupImage(file) || file.size > 8 * 1024 * 1024) { setError("Use a valid JPG, JPEG, PNG, WebP, GIF, TIFF, AVIF or HEIC image smaller than 8 MB."); return; }
     setUploading(kind); setError("");
     try {
-      const body = new FormData(); body.append("file", file); body.append("kind", kind); body.append("startupId", startupKey); if (isPublished) body.append("revisionId", revisionKey);
-      const response = await fetch("/api/member/startup-assets", { method: "POST", body });
+      const body = new FormData(); body.append("file", await fitForUpload(file)); body.append("kind", kind); body.append("startupId", startupKey); if (isPublished) body.append("revisionId", revisionKey);
+      const response = await apiFetch("/api/member/startup-assets", { method: "POST", body });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error ?? "Image upload failed.");
       update(kind === "logo" ? "logoPath" : "directoryImagePath", result.path);

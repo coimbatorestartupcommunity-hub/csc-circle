@@ -150,6 +150,8 @@ export function renderNotification(key: TemplateKey, payload: Record<string, unk
       ? "Payment Successful & Event Registration Confirmed"
       : key === "EventRSVPAdminAlert" && (payload.totalAmountPaid !== undefined || payload.amountPaise !== undefined || payload.priceMinor !== undefined)
       ? "New Verified Paid Event Registration"
+      : key === "EventCancelled" && payload.eventCancelled === true
+      ? "Event Cancelled"
       : heading;
 
   if (key === "EventConfirmed") {
@@ -164,6 +166,11 @@ export function renderNotification(key: TemplateKey, payload: Record<string, unk
       venue: "",
     };
   }
+
+  // The organisers called off the whole event: say so, and say what happens to the payment (Terms, section 4).
+  const effectiveBody = key === "EventCancelled" && payload.eventCancelled === true
+    ? "We are sorry to tell you that this event has been cancelled. Your registration and entry pass are no longer valid. If you paid for this event, your payment will be refunded to the original payment method."
+    : body;
 
   const greetingName = textValue(payload, "name", 100);
   const greeting = greetingName ? `Hello ${greetingName},` : "Hello,";
@@ -217,7 +224,7 @@ export function renderNotification(key: TemplateKey, payload: Record<string, unk
         : "2. On the day: Show your QR code at the entrance desk for instant check-in.")
     : "";
 
-  const text = `${effectiveHeading}\n\n${greeting}\n\n${body}${details ? `\n\n${details}` : ""}${passText}\n\n${buttonText}: ${link}\n\nQuestions? ${c.support}\nInstagram: https://www.instagram.com/coimbatorestartupcommunity/\nWhatsApp group: https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB\nWebsite: ${c.base}\n\nCSC Circle — Coimbatore Startup Community\nCoimbatore, Tamil Nadu · Estd 2026\nConnect. Build. Grow.`;
+  const text = `${effectiveHeading}\n\n${greeting}\n\n${effectiveBody}${details ? `\n\n${details}` : ""}${passText}\n\n${buttonText}: ${link}\n\nQuestions? ${c.support}\nInstagram: https://www.instagram.com/coimbatorestartupcommunity/\nWhatsApp group: https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB\nWebsite: ${c.base}\n\nCSC Circle — Coimbatore Startup Community\nCoimbatore, Tamil Nadu · Estd 2026\nConnect. Build. Grow.`;
 
   const detailsHtml = htmlDetails(rows);
 
@@ -227,7 +234,7 @@ export function renderNotification(key: TemplateKey, payload: Record<string, unk
     badgeText: "COIMBATORE STARTUP COMMUNITY ✦",
     headline: effectiveHeading,
     greeting,
-    body,
+    body: effectiveBody,
     buttonText,
     buttonUrl: link,
     htmlDetailsContent: detailsHtml,

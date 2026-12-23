@@ -7,6 +7,8 @@ import { Camera, Loader2, RotateCcw, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { notifySubmissionSuccess } from "@/lib/ui/submission-feedback";
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/client/request";
+import { fitForUpload } from "@/lib/client/upload";
 
 function canvasCrop(source: string, area: Area): Promise<Blob> {
   return new Promise((resolve, reject) => {
@@ -77,10 +79,10 @@ export function MemberPortraitUpload({ portraitUrl, directoryPhotoUrl }: { portr
         canvasCrop(source, directoryArea),
       ]);
       const form = new FormData();
-      form.append("original", original);
-      form.append("portrait", new File([portraitBlob], "portrait.webp", { type: "image/webp" }));
-      form.append("directory", new File([directoryBlob], "directory.webp", { type: "image/webp" }));
-      const response = await fetch("/api/member/portrait", { method: "POST", body: form });
+      form.append("original", await fitForUpload(original, 2 * 1024 * 1024));
+      form.append("portrait", await fitForUpload(new File([portraitBlob], "portrait.webp", { type: portraitBlob.type || "image/webp" }), 1024 * 1024));
+      form.append("directory", await fitForUpload(new File([directoryBlob], "directory.webp", { type: directoryBlob.type || "image/webp" }), 1024 * 1024));
+      const response = await apiFetch("/api/member/portrait", { method: "POST", body: form });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not save your photos.");
       setUploadedUrl(result.portraitUrl);

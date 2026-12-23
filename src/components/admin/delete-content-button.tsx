@@ -6,6 +6,7 @@ import { Trash2, Loader2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
+import { apiFetch } from "@/lib/client/request";
 
 export interface DeleteContentButtonProps {
   kind:
@@ -48,7 +49,7 @@ export function DeleteContentButton({
   async function handleDelete() {
     setBusy(true);
     try {
-      const response = await fetch("/api/admin/delete-content", {
+      const response = await apiFetch("/api/admin/delete-content", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ kind, id, slug }),

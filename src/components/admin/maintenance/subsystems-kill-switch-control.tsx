@@ -23,6 +23,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 import type { SubsystemMaintenanceConfig, SubsystemKey } from "@/lib/services/system-settings";
+import { apiFetch } from "@/lib/client/request";
 
 export interface SubsystemsKillSwitchControlProps {
   initialConfig: SubsystemMaintenanceConfig;
@@ -101,7 +102,7 @@ export function SubsystemsKillSwitchControl({ initialConfig }: SubsystemsKillSwi
   async function toggleSubsystem(key: SubsystemKey, shouldPause: boolean, reasonText?: string) {
     setLoadingKey(key);
     try {
-      const res = await fetch("/api/admin/maintenance", {
+      const res = await apiFetch("/api/admin/maintenance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

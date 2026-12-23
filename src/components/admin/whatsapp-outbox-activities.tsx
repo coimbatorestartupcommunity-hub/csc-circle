@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { apiFetch } from "@/lib/client/request";
 
 export interface OutboxItem {
   id: string;
@@ -59,7 +60,7 @@ export function WhatsAppOutboxActivities({ initialOutbox }: WhatsAppOutboxActivi
   async function handleRetry(messageId: string) {
     setRetryingId(messageId);
     try {
-      const res = await fetch("/api/admin/whatsapp/retry-outbox", {
+      const res = await apiFetch("/api/admin/whatsapp/retry-outbox", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messageId }),
@@ -88,7 +89,7 @@ export function WhatsAppOutboxActivities({ initialOutbox }: WhatsAppOutboxActivi
     if (failedCount === 0) return;
     setRetryingAll(true);
     try {
-      const res = await fetch("/api/admin/whatsapp/retry-outbox", {
+      const res = await apiFetch("/api/admin/whatsapp/retry-outbox", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ retryAllFailed: true }),

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { apiFetch } from "@/lib/client/request";
 
 export function NotificationRetry({ jobs }: { jobs: { id: string; type: string }[] }) {
   const router = useRouter();
@@ -20,7 +21,7 @@ export function NotificationRetry({ jobs }: { jobs: { id: string; type: string }
         setMessage("");
         const data = new FormData(event.currentTarget);
         try {
-          const res = await fetch("/api/admin/notifications", {
+          const res = await apiFetch("/api/admin/notifications", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({

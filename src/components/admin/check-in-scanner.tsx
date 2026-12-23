@@ -17,6 +17,7 @@ import {
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { apiFetch } from "@/lib/client/request";
 
 type ResultState =
   | "idle"
@@ -109,7 +110,7 @@ export function CheckInScanner({
       const payload = JSON.parse(text);
       if (payload.t !== "csc.eventpass" || payload.v !== 1 || !payload.ref) throw new Error("invalid");
       if (isDemo) { setResult("invalid"); setDetail("DEMO only. No entry authorized and no attendance recorded."); return; }
-      const res = await fetch("/api/admin/check-in", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: eventId, payload }) });
+      const res = await apiFetch("/api/admin/check-in", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: eventId, payload }) });
       const data = await res.json();
       if (!res.ok || !data.status || !(data.status in resultMeta)) {
         setResult("invalid"); setDetail(data.error ?? "Verification unavailable. No entry authorized."); return;
@@ -122,7 +123,7 @@ export function CheckInScanner({
         if (typeof navigator !== "undefined" && navigator.vibrate) {
           navigator.vibrate(50);
         }
-        void fetch(`/api/admin/check-in/pass?event=${encodeURIComponent(eventId)}&ref=${encodeURIComponent(payload.ref)}`)
+        void apiFetch(`/api/admin/check-in/pass?event=${encodeURIComponent(eventId)}&ref=${encodeURIComponent(payload.ref)}`)
           .then((r) => (r.ok ? r.json() : null))
           .then((card) => { if (card?.attendee) setVerifiedMember(card.attendee); })
           .catch(() => {});

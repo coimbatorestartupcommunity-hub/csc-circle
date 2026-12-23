@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
+import { apiFetch } from "@/lib/client/request";
 
 export function LiveVerificationTool() {
   const [phone, setPhone] = React.useState("");
@@ -26,7 +27,7 @@ export function LiveVerificationTool() {
 
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/whatsapp/test-dispatch", {
+      const res = await apiFetch("/api/admin/whatsapp/test-dispatch", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phone: cleanPhone, text }),

@@ -3,11 +3,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchCashfreeRefunds, refundedPaise as sumRefundedPaise } from "@/lib/payments/cashfree";
 import {
   computeFinancials,
+  type EntryType,
   type FinancialSummary,
-  type PaidBy,
   type ExpenseFundingSource,
   calculateMandatoryPlatformFeePaise,
 } from "@/lib/finance/event-finance";
+import type { FinancePanelEvent } from "@/lib/finance/panel-types";
+import { loadFinanceSettings } from "@/lib/finance/finance-settings";
 
 import { ISSUER } from "@/lib/finance/issuer";
 export { ISSUER };
@@ -21,12 +23,13 @@ export interface ExpenseRow {
   description: string;
   category: string;
   amountPaise: number;
-  paidBy: PaidBy;
+  paidBy: string;
   incurredOn: string;
   receiptPath: string | null;
   receiptMime: string | null;
   notes: string | null;
   fundingSource?: ExpenseFundingSource;
+  entryType?: EntryType;
 }
 
 export interface EventFinance {
@@ -35,9 +38,15 @@ export interface EventFinance {
   attendeeCount: number;
   expenses: ExpenseRow[];
   summary: FinancialSummary;
-  /** False when a gateway fee is not available yet (it appears after settlement): the fee total is then a lower bound. */
+  /** False when a refund could not be read from the payment provider: the refund total is then a lower bound. */
   feesComplete: boolean;
   warnings: string[];
+  /** Set when an admin has closed this event's payments. */
+  closedAt?: string | null;
+  /** Date printed on the report (YYYY-MM-DD). Falls back to the closing date, then today. */
+  reportDate?: string | null;
+  /** Marks made-up preview data on the document itself. */
+  sample?: boolean;
 }
 
 // The finance tables are newer than the generated Supabase types.
@@ -124,7 +133,7 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
 
   const { data: expenseRows, error: expenseError } = await db
     .from("event_expenses")
-    .select("id,description,category,amount_paise,paid_by,funding_source,incurred_on,receipt_path,receipt_mime,notes")
+    .select("id,description,category,amount_paise,paid_by,funding_source,entry_type,incurred_on,receipt_path,receipt_mime,notes")
     .eq("event_id", eventId)
     .order("incurred_on", { ascending: true })
     .order("created_at", { ascending: true });
@@ -135,21 +144,26 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
     description: String(r.description),
     category: String(r.category),
     amountPaise: Number(r.amount_paise),
-    paidBy: r.paid_by as PaidBy,
+    paidBy: String(r.paid_by),
     incurredOn: String(r.incurred_on),
     receiptPath: (r.receipt_path as string | null) ?? null,
     receiptMime: (r.receipt_mime as string | null) ?? null,
     notes: (r.notes as string | null) ?? null,
     fundingSource: ((r.funding_source as ExpenseFundingSource | null) ?? "out_of_pocket_advance"),
+    entryType: ((r.entry_type as EntryType | null) ?? "expense"),
   }));
 
-  const missingReceipts = expenses.filter((e) => !e.receiptPath).length;
+  const missingReceipts = expenses.filter((e) => e.entryType !== "adjustment" && !e.receiptPath).length;
   if (missingReceipts > 0) warnings.push(`${missingReceipts} expense(s) have no receipt attached.`);
 
+  const settings = await loadFinanceSettings(eventId);
   const summary = computeFinancials({
     grossPaise,
     refundedPaise,
     gatewayFeePaise,
+    pgTaxPaise: settings.pgTaxPaise,
+    partners: settings.partners,
+    reimbursedPartners: settings.reimbursedPartners,
     packagePaise:
       (event as unknown as { include_financial_reporting_package?: boolean; financial_reporting_package_paise?: number })
         .include_financial_reporting_package
@@ -159,6 +173,7 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
       amountPaise: e.amountPaise,
       paidBy: e.paidBy,
       fundingSource: e.fundingSource,
+      entryType: e.entryType,
     })),
   });
 
@@ -170,6 +185,8 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
     summary,
     feesComplete,
     warnings,
+    closedAt: settings.closedAt,
+    reportDate: settings.reportDate,
   };
 }
 
@@ -191,3 +208,22 @@ export interface ReceiptInput {
 
 export { buildReceiptPdf, buildInvoicePdf } from "@/lib/finance/receipt-pdf";
 export { buildFinancialReportPdf } from "@/lib/finance/report-pdf";
+
+/** What the finance screens need from an event's ledger. Storage paths stay on the server. */
+export function toFinancePanelEvent(f: EventFinance): FinancePanelEvent {
+  return {
+    id: f.event.id,
+    title: f.event.title,
+    paymentCount: f.paymentCount,
+    attendeeCount: f.attendeeCount,
+    feesComplete: f.feesComplete,
+    warnings: f.warnings,
+    closedAt: f.closedAt ?? null,
+    reportDate: f.reportDate ?? null,
+    summary: { ...f.summary, partners: f.summary.partners.map(({ logo, ...p }) => ({ ...p, hasLogo: Boolean(logo) })) },
+    expenses: f.expenses.map((e) => ({
+      id: e.id, description: e.description, category: e.category, amountPaise: e.amountPaise, paidBy: e.paidBy,
+      fundingSource: e.fundingSource, entryType: e.entryType, incurredOn: e.incurredOn, notes: e.notes, hasReceipt: Boolean(e.receiptPath),
+    })),
+  };
+}

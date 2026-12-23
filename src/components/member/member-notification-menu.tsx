@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Bell, Check, CheckCheck, Loader2, Trash2, X } from "lucide-react";
 import { cn } from "cn";
 import { notificationAction } from "@/lib/notifications/actions";
+import { apiFetch } from "@/lib/client/request";
 
 type InboxItem = {
   id: string;
@@ -39,7 +40,7 @@ export function MemberNotificationMenu() {
 
   const load = React.useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch("/api/member/notifications", { cache: "no-store", signal });
+      const response = await apiFetch("/api/member/notifications", { cache: "no-store", signal });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Notifications are unavailable.");
       setItems(Array.isArray(data.items) ? data.items : []);
@@ -155,7 +156,7 @@ export function MemberNotificationMenu() {
   async function markRead(id?: string) {
     setWorking(true);
     try {
-      const response = await fetch("/api/member/notifications", {
+      const response = await apiFetch("/api/member/notifications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(id ? { action: "read", id } : { action: "read_all" }),
@@ -176,7 +177,7 @@ export function MemberNotificationMenu() {
   async function deleteNotification(id: string) {
     setWorking(true);
     try {
-      const response = await fetch("/api/member/notifications", {
+      const response = await apiFetch("/api/member/notifications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "delete", id }),
@@ -196,7 +197,7 @@ export function MemberNotificationMenu() {
   async function clearAllNotifications() {
     setWorking(true);
     try {
-      const response = await fetch("/api/member/notifications", {
+      const response = await apiFetch("/api/member/notifications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "clear_all" }),
