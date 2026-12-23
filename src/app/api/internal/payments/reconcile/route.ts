@@ -1,5 +1,6 @@
 import { hasCronSecret } from "@/lib/internal/cron-auth";
-import { reconcilePayments } from "@/lib/payments/reconciler";
+import { recheckOpenCashfreeOrders } from "@/lib/payments/cashfree-orders";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const maxDuration = 300;
 
@@ -9,7 +10,7 @@ function verifyAuth(request: Request): boolean {
     [
       // Vercel Cron (vercel.json) authenticates with the project's CRON_SECRET.
       { value: process.env.CRON_SECRET, minLength: 16 },
-      // External 24x7 pinger (Render) uses the dedicated reconciliation secret.
+      // Any other scheduler uses the dedicated reconciliation secret.
       { value: process.env.CSC_PAYMENT_RECONCILE_SECRET || process.env.RECONCILIATION_CRON_SECRET, minLength: 32 },
     ],
     ["x-reconcile-secret"],
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const summary = await reconcilePayments();
+    const summary = await recheckOpenCashfreeOrders(createAdminClient());
     return Response.json(summary, {
       status: summary.ok ? 200 : 207,
       headers: { "Cache-Control": "no-store" },

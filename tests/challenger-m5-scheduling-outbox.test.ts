@@ -5,7 +5,9 @@ import { readFileSync } from "node:fs";
 import { GET as reconcileGet, POST as reconcilePost } from "@/app/api/internal/payments/reconcile/route";
 import { GET as imapHealthGet } from "@/app/api/internal/payments/imap-health/route";
 import * as reconcilerModule from "@/lib/payments/reconciler";
+import * as cashfreeOrders from "@/lib/payments/cashfree-orders";
 import * as imapClientModule from "@/lib/payments/imap-client";
+vi.mock("server-only", () => ({}));
 import * as adminGateModule from "@/lib/admin/gate";
 import * as supabaseAdminModule from "@/lib/supabase/admin";
 
@@ -21,6 +23,7 @@ describe("Milestone M5 — Background Scheduling, Secret Separation & Outbox Iso
     process.env.CRON_SECRET = VALID_CRON_SECRET;
     delete process.env.RECONCILIATION_CRON_SECRET;
     vi.restoreAllMocks();
+    vi.spyOn(supabaseAdminModule, "createAdminClient").mockReturnValue({} as any);
   });
 
   afterEach(() => {
@@ -95,13 +98,10 @@ describe("Milestone M5 — Background Scheduling, Secret Separation & Outbox Iso
     });
 
     it("authenticates successfully via Bearer token with CSC_PAYMENT_RECONCILE_SECRET", async () => {
-      vi.spyOn(reconcilerModule, "reconcilePayments").mockResolvedValue({
+      vi.spyOn(cashfreeOrders, "recheckOpenCashfreeOrders").mockResolvedValue({
         ok: true,
-        leaseAcquired: true,
-        messagesFetched: 5,
-        evidenceRecorded: 2,
+        ordersChecked: 5,
         ordersMatched: 1,
-        ambiguousCredits: 0,
         errors: [],
       });
 
@@ -112,7 +112,7 @@ describe("Milestone M5 — Background Scheduling, Secret Separation & Outbox Iso
       expect(res.status).toBe(200);
       const json = await res.json();
       expect(json.ok).toBe(true);
-      expect(json.messagesFetched).toBe(5);
+      expect(json.ordersChecked).toBe(5);
       expect(json.ordersMatched).toBe(1);
     });
 
@@ -120,13 +120,10 @@ describe("Milestone M5 — Background Scheduling, Secret Separation & Outbox Iso
       delete process.env.CSC_PAYMENT_RECONCILE_SECRET;
       process.env.RECONCILIATION_CRON_SECRET = ALTERNATIVE_RECON_SECRET;
 
-      vi.spyOn(reconcilerModule, "reconcilePayments").mockResolvedValue({
+      vi.spyOn(cashfreeOrders, "recheckOpenCashfreeOrders").mockResolvedValue({
         ok: true,
-        leaseAcquired: true,
-        messagesFetched: 0,
-        evidenceRecorded: 0,
+        ordersChecked: 0,
         ordersMatched: 0,
-        ambiguousCredits: 0,
         errors: [],
       });
 
@@ -138,13 +135,10 @@ describe("Milestone M5 — Background Scheduling, Secret Separation & Outbox Iso
     });
 
     it("authenticates successfully via x-reconcile-secret custom header", async () => {
-      vi.spyOn(reconcilerModule, "reconcilePayments").mockResolvedValue({
+      vi.spyOn(cashfreeOrders, "recheckOpenCashfreeOrders").mockResolvedValue({
         ok: true,
-        leaseAcquired: true,
-        messagesFetched: 1,
-        evidenceRecorded: 1,
+        ordersChecked: 1,
         ordersMatched: 0,
-        ambiguousCredits: 1,
         errors: [],
       });
 
@@ -156,13 +150,10 @@ describe("Milestone M5 — Background Scheduling, Secret Separation & Outbox Iso
     });
 
     it("proxies POST requests through to GET handler", async () => {
-      vi.spyOn(reconcilerModule, "reconcilePayments").mockResolvedValue({
+      vi.spyOn(cashfreeOrders, "recheckOpenCashfreeOrders").mockResolvedValue({
         ok: true,
-        leaseAcquired: true,
-        messagesFetched: 0,
-        evidenceRecorded: 0,
+        ordersChecked: 0,
         ordersMatched: 0,
-        ambiguousCredits: 0,
         errors: [],
       });
 
@@ -175,13 +166,10 @@ describe("Milestone M5 — Background Scheduling, Secret Separation & Outbox Iso
     });
 
     it("returns HTTP 207 Multi-Status when reconciler encounters non-fatal partial errors", async () => {
-      vi.spyOn(reconcilerModule, "reconcilePayments").mockResolvedValue({
+      vi.spyOn(cashfreeOrders, "recheckOpenCashfreeOrders").mockResolvedValue({
         ok: false,
-        leaseAcquired: true,
-        messagesFetched: 2,
-        evidenceRecorded: 1,
+        ordersChecked: 2,
         ordersMatched: 0,
-        ambiguousCredits: 0,
         errors: ["Transient IMAP socket error on UID 104"],
       });
 
@@ -196,7 +184,7 @@ describe("Milestone M5 — Background Scheduling, Secret Separation & Outbox Iso
     });
 
     it("returns HTTP 500 when reconciler throws an unhandled exception", async () => {
-      vi.spyOn(reconcilerModule, "reconcilePayments").mockRejectedValue(
+      vi.spyOn(cashfreeOrders, "recheckOpenCashfreeOrders").mockRejectedValue(
         new Error("Database connection pool exhausted")
       );
 
@@ -360,13 +348,10 @@ describe("Milestone M5 — Background Scheduling, Secret Separation & Outbox Iso
     });
 
     it("verifies Supabase pg_net / pg_cron webhook HTTPS POST trigger is supported", async () => {
-      vi.spyOn(reconcilerModule, "reconcilePayments").mockResolvedValue({
+      vi.spyOn(cashfreeOrders, "recheckOpenCashfreeOrders").mockResolvedValue({
         ok: true,
-        leaseAcquired: true,
-        messagesFetched: 0,
-        evidenceRecorded: 0,
+        ordersChecked: 0,
         ordersMatched: 0,
-        ambiguousCredits: 0,
         errors: [],
       });
 
@@ -385,7 +370,6 @@ describe("Milestone M5 — Background Scheduling, Secret Separation & Outbox Iso
       expect(res.status).toBe(200);
       const json = await res.json();
       expect(json.ok).toBe(true);
-      expect(json.leaseAcquired).toBe(true);
     });
   });
 });

@@ -26,8 +26,8 @@ vi.mock("@/lib/supabase/admin", () => ({
 const mockReconciler = vi.hoisted(() => ({
   reconcilePayments: vi.fn(),
 }));
-vi.mock("@/lib/payments/reconciler", () => ({
-  reconcilePayments: mockReconciler.reconcilePayments,
+vi.mock("@/lib/payments/cashfree-orders", () => ({
+  recheckOpenCashfreeOrders: mockReconciler.reconcilePayments,
 }));
 
 import { POST as reconcileNowRoute } from "@/app/api/admin/payments/reconcile-now/route";
@@ -63,7 +63,7 @@ describe("POST /api/admin/payments/reconcile-now", () => {
   });
 
   it("runs the leased worker for authorized admins and returns its summary", async () => {
-    mockReconciler.reconcilePayments.mockResolvedValue({ ok: true, processed: 3, matched: 1 });
+    mockReconciler.reconcilePayments.mockResolvedValue({ ok: true, ordersChecked: 3, ordersMatched: 1 });
     const res = await reconcileNowRoute(new Request("http://localhost/api/admin/payments/reconcile-now", { method: "POST" }));
     expect(res.status).toBe(200);
     expect(mockReconciler.reconcilePayments).toHaveBeenCalledTimes(1);
@@ -71,7 +71,7 @@ describe("POST /api/admin/payments/reconcile-now", () => {
   });
 
   it("propagates worker failure without claiming success", async () => {
-    mockReconciler.reconcilePayments.mockResolvedValue({ ok: false, error: "imap down" });
+    mockReconciler.reconcilePayments.mockResolvedValue({ ok: false, errors: ["Cashfree is down"] });
     const res = await reconcileNowRoute(new Request("http://localhost/api/admin/payments/reconcile-now", { method: "POST" }));
     expect(res.status).toBe(207);
     expect(await res.json()).toMatchObject({ ok: false });

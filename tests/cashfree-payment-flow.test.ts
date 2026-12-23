@@ -29,7 +29,12 @@ class Query {
   insert(row: Row) { this.mode = "insert"; this.payload = row; return this; }
   update(patch: Row) { this.mode = "update"; this.payload = patch; return this; }
   eq(col: string, val: unknown) { this.filters.push([col, val]); return this; }
-  private rows() { return (db[this.table] ??= []).filter((r) => this.filters.every(([c, v]) => r[c] === v)); }
+  not() { this.filters.push(["__open", true]); this.many = true; return this; }
+  gte() { return this; }
+  order() { return this; }
+  limit() { return this; }
+  private many = false;
+  private rows() { return (db[this.table] ??= []).filter((r) => this.filters.every(([c, v]) => (c === "__open" ? !["verified", "reconciled"].includes(String(r.status)) : r[c] === v))); }
   private run(): { data: Row | null; error: { code?: string; message: string } | null } {
     if (this.mode === "insert") {
       const key = UNIQUE[this.table];
@@ -43,6 +48,7 @@ class Query {
       for (const r of this.rows()) Object.assign(r, this.payload);
       return { data: null, error: null };
     }
+    if (this.many) return { data: this.rows() as unknown as Row, error: null };
     return { data: this.rows()[0] ?? null, error: null };
   }
   single() { return Promise.resolve(this.run()); }
@@ -426,5 +432,38 @@ describe("Cashfree checkout session", () => {
     const session = await ensureCashfreeCheckout(createAdminClient() as never, db.event_payment_orders[0] as never);
     expect(session.paymentSessionId).toBe("session_TEST_000001");
     expect(apiCalls).toHaveLength(0);
+  });
+});
+
+describe("daily check of open Cashfree orders", () => {
+  const run = async () => {
+    await loadRoutes();
+    const { recheckOpenCashfreeOrders } = await import("../src/lib/payments/cashfree-orders");
+    const { createAdminClient } = await import("../src/lib/supabase/admin");
+    db.payment_worker_state = [{ id: "primary" }];
+    return recheckOpenCashfreeOrders(createAdminClient());
+  };
+
+  it("confirms a paid order whose notification never arrived", async () => {
+    expect(await run()).toEqual({ ok: true, ordersChecked: 1, ordersMatched: 1, errors: [] });
+    expect(fulfill).toHaveBeenCalledTimes(1);
+    expect(db.payment_worker_state[0]).toMatchObject({ last_sync_status: "success", last_sync_matched_count: 1 });
+  });
+
+  it("leaves an unpaid order alone and does not call it an error", async () => {
+    cfOrder = orderReply({ order_status: "ACTIVE" });
+    cfPayments = [];
+    expect(await run()).toEqual({ ok: true, ordersChecked: 1, ordersMatched: 0, errors: [] });
+    expect(fulfill).not.toHaveBeenCalled();
+  });
+
+  it("skips confirmed orders and reports when Cashfree cannot be reached", async () => {
+    db.event_payment_orders[0].status = "reconciled";
+    expect((await run()).ordersChecked).toBe(0);
+    db.event_payment_orders[0].status = "pending";
+    cfDown = true;
+    const down = await run();
+    expect(down.ok).toBe(false);
+    expect(db.payment_worker_state[0].last_sync_status).toBe("error");
   });
 });

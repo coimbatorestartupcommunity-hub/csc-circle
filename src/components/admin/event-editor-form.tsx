@@ -73,22 +73,13 @@ export function EventEditorForm({
 
   const isCashfree = values.paymentGateway === "cashfree";
 
+  // Every paid event uses the online checkout, which confirms payments by itself.
   React.useEffect(() => {
     if (values.admission === "paid" && !isCashfree) {
-      if (!values.upiPayeeName) {
-        setValue("upiPayeeName", "VIKASH S", { shouldDirty: true });
-      }
-      if (!values.upiVpa) {
-        setValue("upiVpa", "9342877474@ptaxis", { shouldDirty: true });
-      }
-      if (!values.upiQrPath) {
-        setValue("upiQrPath", "event-upi-qr/00000000-0000-4000-8000-000000000000.webp", { shouldDirty: true });
-      }
-      if (values.registrationMode !== "paid_upi") {
-        setValue("registrationMode", "paid_upi", { shouldDirty: true });
-      }
+      setValue("paymentGateway", "cashfree", { shouldDirty: true });
+      setValue("registrationMode", "rsvp", { shouldDirty: true });
     }
-  }, [values.admission, isCashfree, values.upiPayeeName, values.upiVpa, values.upiQrPath, values.registrationMode, setValue]);
+  }, [values.admission, isCashfree, setValue]);
   const coverImagePreview = values.coverImage?.startsWith("event-covers/")
     ? coverPreview || (eventId ? `/api/admin/events/cover?event=${eventId}` : "")
     : values.coverImage || undefined;
@@ -379,7 +370,7 @@ export function EventEditorForm({
                       setValue("pricePerAttendee", "0");
                       setValue("registrationMode", "rsvp");
                     } else {
-                      setValue("registrationMode", getValues("paymentGateway") === "cashfree" ? "rsvp" : "paid_upi");
+                      setValue("registrationMode", "rsvp");
                       setValue("currency", "INR");
                     }
                   },
@@ -436,21 +427,6 @@ export function EventEditorForm({
                 </Field>
               </div>
 
-              <Field>
-                <FieldLabel htmlFor="e-gateway">Online payment</FieldLabel>
-                <select
-                  id="e-gateway"
-                  className={selectClass}
-                  {...register("paymentGateway", {
-                    onChange: (e) => setValue("registrationMode", e.target.value === "cashfree" ? "rsvp" : "paid_upi", { shouldDirty: true }),
-                  })}
-                >
-                  <option value="upi">Manual UPI QR</option>
-                  <option value="cashfree">Online checkout (UPI, cards, netbanking, wallets)</option>
-                </select>
-              </Field>
-
-              {isCashfree ? (
                 <div className="rounded-xl border border-brand-border bg-brand-cloud p-4">
                   <div className="flex items-center gap-2 text-sm font-semibold text-brand-ink">
                     <CheckCircle2 className="size-4 text-brand-accent" />
@@ -460,43 +436,12 @@ export function EventEditorForm({
                     Attendees pay on a secure payment page. Payment is verified server-side before the QR entry pass is issued. No UPI ID or QR is needed.
                   </p>
                 </div>
-              ) : null}
-
-              {/* Automated Dynamic UPI QR Section */}
-              {!isCashfree ? (
-              <>
-              <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-4 ring-1 ring-teal-300/40">
-                <div className="flex items-center gap-2 font-semibold text-teal-950 text-sm">
-                  <CheckCircle2 className="size-4 text-teal-600" />
-                  <span>Automated Dynamic UPI QR Active</span>
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-teal-800">
-                  Every paid registration automatically generates a secure, order-specific dynamic UPI QR code bound to <strong>VIKASH S</strong> (<code>9342877474@ptaxis</code>). Manual QR upload is not required.
-                </p>
-                <div className="mt-2.5 flex items-center gap-2 text-[11px] text-teal-900 font-mono bg-white/80 px-2.5 py-1 rounded-lg border border-teal-200 w-fit">
-                  <span>Payee: <strong>VIKASH S</strong> · VPA: <strong>9342877474@ptaxis</strong></span>
-                </div>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="e-upi-payee">UPI payee name</FieldLabel>
-                  <Input id="e-upi-payee" placeholder="e.g. CSC Community" {...register("upiPayeeName")} />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="e-upi-vpa">UPI VPA (UPI ID)</FieldLabel>
-                  <Input id="e-upi-vpa" placeholder="username@bank" {...register("upiVpa")} />
-                </Field>
-              </div>
-              </>
-              ) : null}
-
               <Field>
                 <FieldLabel htmlFor="e-payinfo">Payment instructions</FieldLabel>
                 <Textarea id="e-payinfo" rows={2} placeholder="Explain payment steps to attendees" {...register("paymentInstructions")} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="e-pay-note">UPI payment note</FieldLabel>
+                <FieldLabel htmlFor="e-pay-note">Payment note</FieldLabel>
                 <Textarea id="e-pay-note" rows={2} placeholder="Transaction reference requirements or remarks" {...register("paymentNote")} />
               </Field>
             </div>

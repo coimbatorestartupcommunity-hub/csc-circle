@@ -263,7 +263,7 @@ export function MemberIdCard({
           Download as PDF
         </Button>
 
-        {/* Apple Wallet & Google Wallet Integration */}
+        {/* Full-screen pass for the entrance */}
         {!isDemo && !isLocked && (
           <div className="col-span-2 my-1">
             <WalletActions

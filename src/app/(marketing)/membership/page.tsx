@@ -22,7 +22,7 @@ import { siteConfig, routes } from "@/lib/content/site";
 export const metadata: Metadata = {
   title: "CSC Membership Guide — Automated 5-Min Issuance & Digital Passes",
   description:
-    "Everything about CSC Circle membership — 5-minute automated cryptographic approval, Apple & Google Wallet passes, member benefits, and ecosystem responsibilities.",
+    "Everything about CSC Circle membership — automated approval in about 5 minutes, your digital ID card, member benefits, and ecosystem responsibilities.",
   alternates: { canonical: "/membership" },
 };
 
@@ -60,8 +60,8 @@ const steps = [
   },
   {
     icon: Wallet,
-    title: "5. Export to Apple & Google Wallet",
-    body: "Sync your pass directly to Apple Wallet (.pkpass) or Google Wallet for offline NFC/QR access at all meetups and check-in kiosks.",
+    title: "5. Save Your Card",
+    body: "Download your card as a PDF or an image, or open it on your phone, and show its QR code at meetups.",
   },
   {
     icon: Compass,
@@ -73,7 +73,7 @@ const steps = [
 const benefits = [
   {
     title: "Official Digital Membership ID",
-    body: "Issued with a unique Founding Member serial number, exportable to Apple Wallet and Google Wallet with dynamic QR authentication.",
+    body: "Issued with a unique Founding Member serial number, with a QR code that organizers can scan to verify it.",
   },
   {
     title: "Express Event Admission",
@@ -146,7 +146,7 @@ export default function MembershipPage() {
                 How Your Digital Pass is Issued
               </h2>
               <p className="mt-0.5 text-xs text-brand-secondary">
-                From initial sign-in to Apple/Google Wallet synchronization in 6 simple steps.
+                From sign-in to your digital card in 6 simple steps.
               </p>
             </div>
 

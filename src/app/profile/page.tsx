@@ -39,7 +39,7 @@ const subPages = [
   {
     href: "/profile/id-card",
     label: "Member ID Card",
-    desc: "Digital cryptographic ID with Apple & Google Wallet pass sync.",
+    desc: "Your digital membership card with its QR code.",
     icon: IdCard,
     badge: "Credential",
   },

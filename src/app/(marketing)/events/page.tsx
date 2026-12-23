@@ -44,7 +44,7 @@ const entrySteps = [
   {
     step: "02",
     title: "Cryptographic Pass",
-    desc: "Dynamic QR pass issued with instant Apple & Google Wallet export.",
+    desc: "A QR pass is sent to your email and added to your profile.",
   },
   {
     step: "03",

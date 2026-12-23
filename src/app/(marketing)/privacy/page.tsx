@@ -105,7 +105,7 @@ export default function PrivacyPage() {
                   <tr>
                     <td className="p-4 font-bold text-brand-ink">Event Ticketing</td>
                     <td className="p-4">Event registration ID, cryptographic pass QR token, check-in timestamp, and session admittance.</td>
-                    <td className="p-4">Issuing non-transferable passes, entrance check-in at in-person events, Apple/Google Wallet sync, and, for online sessions only, the pre-session Google Meet virtual gate.</td>
+                    <td className="p-4">Issuing non-transferable passes, entrance check-in at in-person events, and, for online sessions only, the pre-session Google Meet virtual gate.</td>
                   </tr>
                   <tr>
                     <td className="p-4 font-bold text-brand-ink">Payments &amp; Receipts</td>

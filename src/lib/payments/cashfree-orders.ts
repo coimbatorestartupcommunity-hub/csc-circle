@@ -117,7 +117,7 @@ export type SettleResult =
 export async function settleCashfreePayment(
   admin: SupabaseClient<Database>,
   order: OrderRow,
-  source: "webhook" | "return",
+  source: "webhook" | "return" | "recheck",
 ): Promise<SettleResult> {
   let cfOrder: CashfreeOrder;
   let payments: CashfreePayment[];
@@ -240,4 +240,53 @@ export async function settleCashfreePayment(
   }
 
   return { ok: true };
+}
+
+export interface CashfreeRecheckSummary {
+  ok: boolean;
+  ordersChecked: number;
+  ordersMatched: number;
+  errors: string[];
+}
+
+const RECHECK_DAYS = 7;
+const RECHECK_LIMIT = 100;
+
+/**
+ * Safety net for a payment whose notification never reached us: asks Cashfree about every recent order
+ * that is still open and confirms the ones that were paid. Settling twice is harmless.
+ */
+export async function recheckOpenCashfreeOrders(admin: SupabaseClient<Database>): Promise<CashfreeRecheckSummary> {
+  const startedAt = new Date().toISOString();
+  const { data, error } = await admin
+    .from("event_payment_orders")
+    .select("*")
+    .eq("payment_gateway" as never, "cashfree" as never)
+    .not("status", "in", "(verified,reconciled)")
+    .gte("created_at", new Date(Date.now() - RECHECK_DAYS * 86_400_000).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(RECHECK_LIMIT);
+
+  const errors: string[] = error ? [`Could not read open orders: ${error.message}`] : [];
+  let ordersMatched = 0;
+  for (const order of (data ?? []) as OrderRow[]) {
+    const result = await settleCashfreePayment(admin, order, "recheck");
+    if (result.ok) ordersMatched += 1;
+    else if (result.state === "error") errors.push(`${order.order_reference}: ${result.error}`);
+  }
+
+  const { error: saveError } = await admin
+    .from("payment_worker_state")
+    .update({
+      last_sync_started_at: startedAt,
+      last_sync_completed_at: new Date().toISOString(),
+      last_sync_message_count: data?.length ?? 0,
+      last_sync_matched_count: ordersMatched,
+      last_sync_status: errors.length ? "error" : "success",
+      last_error: errors.length ? errors.join("; ").slice(0, 500) : null,
+    })
+    .eq("id", "primary");
+  if (saveError) console.error("[cashfree] could not save the recheck result:", saveError.message);
+
+  return { ok: errors.length === 0, ordersChecked: data?.length ?? 0, ordersMatched, errors };
 }

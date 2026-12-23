@@ -60,7 +60,7 @@ export default function TermsPage() {
 
           {/* Section 3: Digital Membership ID */}
           <div className="flex flex-col gap-2">
-            <h2 className="text-xl font-bold tracking-tight text-brand-ink">3. Digital Membership Cards &amp; Apple/Google Wallets</h2>
+            <h2 className="text-xl font-bold tracking-tight text-brand-ink">3. Digital Membership Cards</h2>
             <ul className="list-disc space-y-1.5 pl-5 text-xs leading-relaxed">
               <li>
                 <strong>Automated 5-Minute Verification:</strong> Membership claims undergo automated cryptographic checks and
@@ -73,8 +73,8 @@ export default function TermsPage() {
                 results in immediate account revocation.
               </li>
               <li>
-                <strong>Apple &amp; Google Wallet Integration:</strong> Members are granted a non-exclusive license to store their
-                pass in native device wallets for express offline identification at ecosystem events.
+                <strong>Personal Copies:</strong> Members may save a copy of their pass on their own devices for identification at
+                community events.
               </li>
             </ul>
           </div>

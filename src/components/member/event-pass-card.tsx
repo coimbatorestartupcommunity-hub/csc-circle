@@ -319,7 +319,7 @@ export function EventPassCard({ pass, isDemo }: { pass: EventPass; isDemo: boole
           Download Pass (PDF)
         </Button>
 
-        {/* Apple Wallet & Google Wallet Integration */}
+        {/* Full-screen pass for the entrance */}
         {!isDemo && (
           <div className="col-span-2 my-1">
             <WalletActions

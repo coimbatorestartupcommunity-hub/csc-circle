@@ -13,7 +13,6 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     // Generated build output of the WhatsApp worker (not tracked in git).
-    "workers/*/dist/**",
   ]),
   {
     // Test doubles for large typed clients (Supabase, request objects) are intentionally loose.

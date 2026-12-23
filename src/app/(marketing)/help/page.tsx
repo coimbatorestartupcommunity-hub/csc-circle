@@ -21,7 +21,7 @@ import { siteConfig } from "@/lib/content/site";
 export const metadata: Metadata = {
   title: "Help & FAQ — Coimbatore Startup Community",
   description:
-    "Comprehensive answers covering official WhatsApp circles, digital membership IDs, Apple/Google Wallet cards, event check-in, legal agreements, and platform security.",
+    "Comprehensive answers covering official WhatsApp circles, digital membership IDs, event check-in, legal agreements, and platform security.",
   alternates: { canonical: "/help" },
 };
 
@@ -100,22 +100,22 @@ const faq: FAQCategory[] = [
     ],
   },
   {
-    category: "Digital Membership ID & Multi-Platform Wallets",
-    description: "Automated 5-minute cryptographic issuance, Apple Wallet (.pkpass), and Google Wallet integration.",
+    category: "Digital Membership ID",
+    description: "Automated approval in about 5 minutes, with a digital card and QR code.",
     items: [
       {
         q: "How does the automated 5-minute membership issuance pipeline work?",
         a: "Membership ID claims are processed via an automated cryptographic pipeline. When you sign in with Google or email and submit your profile details, our system validates the record, assigns your unique sequential Founding Member serial number, signs the record with an SHA-256 seal, and mints your active Digital ID automatically within 5 minutes.",
       },
       {
-        q: "Can I add my CSC Membership Card to Apple Wallet and Google Wallet?",
+        q: "Can I use my CSC Membership Card without an internet connection?",
         a: (
           <>
-            Yes! Once your membership is approved, visit your{" "}
+            Yes. Open your{" "}
             <Link href="/profile/id-card" className="font-semibold text-brand-accent underline underline-offset-2">
               Digital ID Card
             </Link>{" "}
-            dashboard. You can download an official <strong>Apple Wallet (.pkpass)</strong> file for your iPhone / Apple Watch or click <strong>Save to Google Wallet</strong> on Android devices for one-tap offline NFC/QR access.
+            before you travel. You can show it on your phone or download it as a PDF or an image. Apple Wallet and Google Wallet passes are not available yet.
           </>
         ),
       },
@@ -186,7 +186,7 @@ const faq: FAQCategory[] = [
       },
       {
         q: "How does check-in work at an in-person event?",
-        a: "Please arrive about 10 minutes early and show the QR pass from your email, your profile, or Apple/Google Wallet at the entrance desk. It is verified in under a second. In-person events do not use Google Meet.",
+        a: "Please arrive about 10 minutes early and show the QR pass from your email or your profile at the entrance desk. It is verified in under a second. In-person events do not use Google Meet.",
       },
     ],
   },
@@ -297,7 +297,7 @@ export default function HelpPage() {
       <PageHero
         eyebrow="Knowledge Base & FAQ"
         title="Help & FAQ"
-        description="Comprehensive answers covering official WhatsApp circles, digital membership IDs, Apple/Google Wallet cards, event check-in, legal agreements, and platform security."
+        description="Comprehensive answers covering official WhatsApp circles, digital membership IDs, event check-in, legal agreements, and platform security."
       />
       <section className="py-14 sm:py-16">
         <Container className="mx-auto flex max-w-4xl flex-col gap-12">

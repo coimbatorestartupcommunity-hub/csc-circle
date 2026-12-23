@@ -103,7 +103,7 @@ export default async function MemberProfilePage() {
             </div>
             <div className="flex items-center gap-2 rounded-xl bg-white/90 p-2.5 ring-1 ring-brand-border/60">
               <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
-              <span>Apple Wallet &amp; Google Wallet instant integration</span>
+              <span>Digital card as a PDF or an image</span>
             </div>
             <div className="flex items-center gap-2 rounded-xl bg-white/90 p-2.5 ring-1 ring-brand-border/60">
               <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />

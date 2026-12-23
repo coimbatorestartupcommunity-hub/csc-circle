@@ -2,14 +2,11 @@ import { getAdminContext, can } from "@/lib/admin/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authResponse } from "@/lib/auth/http";
 import { distributedRateLimit, clientIp } from "@/lib/rate-limit";
-import { reconcilePayments } from "@/lib/payments/reconciler";
+import { recheckOpenCashfreeOrders } from "@/lib/payments/cashfree-orders";
 
 /**
- * Admin-triggered bank reconciliation run. Uses the administrator's live
- * session as authorization (no shared secret travels through the browser)
- * and executes the same leased worker pipeline as the scheduled trigger:
- * IMAP fetch, DKIM authentication, parsing, evidence persistence,
- * attribution, settlement, and cursor advancement.
+ * Lets an administrator ask Cashfree about every recent open order right away, instead of waiting for the
+ * daily check. Uses the administrator's own session; no shared secret travels through the browser.
  */
 export async function POST(request: Request) {
   try {
@@ -41,7 +38,7 @@ export async function POST(request: Request) {
     }
 
     try {
-      const summary = await reconcilePayments();
+      const summary = await recheckOpenCashfreeOrders(admin);
       return authResponse(summary, summary.ok ? 200 : 207);
     } catch (error) {
       return authResponse(

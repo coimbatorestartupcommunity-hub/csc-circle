@@ -50,10 +50,10 @@ export function MemberVisualAnalytics({
       note: isEmailVerified ? "Unified Account Active" : "Action Needed in Settings",
     },
     {
-      label: "Apple & Google Wallet Ready",
+      label: "Event Passes",
       score: totalPasses > 0 ? 100 : 0,
       isComplete: totalPasses > 0,
-      note: totalPasses > 0 ? "Passes Downloadable" : "Available on Event RSVP",
+      note: totalPasses > 0 ? "Ready to Download" : "Available After You Register",
     },
     {
       label: "Founder Directory Listing",

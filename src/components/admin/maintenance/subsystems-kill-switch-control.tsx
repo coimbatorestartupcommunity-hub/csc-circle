@@ -60,9 +60,9 @@ const SUBSYSTEMS_META: SubsystemMeta[] = [
   },
   {
     key: "idCardGeneration",
-    name: "Member Digital ID Card & Wallet Generator",
+    name: "Member Digital ID Card Generator",
     category: "Credentialing",
-    description: "Controls on-demand cryptographic badge generation, Apple Wallet (.pkpass), and Google Wallet passes.",
+    description: "Controls the creation and download of digital membership cards.",
     icon: BadgeCheck,
     defaultPauseReason: "Digital credential generation temporarily paused for scheduled cryptographic certificate update.",
   },
