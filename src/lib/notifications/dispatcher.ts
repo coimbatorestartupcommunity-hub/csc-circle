@@ -270,7 +270,7 @@ export async function dispatchNotifications(batch = 15) {
                 const cleanText = message.text.replace(/\r?\n\s*\r?\n/g, "\n\n").trim().slice(0, 900);
                 let whatsappMsg: string;
                 // Business-initiated messages to people who have not messaged us in the last 24 hours need an
-                // approved Meta template. The sender uses the template once it is listed in MSG91_APPROVED_TEMPLATES
+                // approved Meta template. The sender uses the template once it is listed in WHATSAPP_APPROVED_TEMPLATES
                 // and falls back to the plain text below until then.
                 let templateName: string | undefined;
                 let templateVariables: string[] | undefined;

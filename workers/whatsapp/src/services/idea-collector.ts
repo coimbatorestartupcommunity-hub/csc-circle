@@ -53,7 +53,7 @@ export async function recordCommunityIdea(
       CSC_WHATSAPP_FOOTER;
 
     await sb.from("whatsapp_message_outbox").insert({
-      recipient_phone: "917550067712",
+      recipient_phone: "15558231801",
       recipient_chat_id: teamGroupChatId,
       message_type: "team_alert_community_idea",
       message_payload: {

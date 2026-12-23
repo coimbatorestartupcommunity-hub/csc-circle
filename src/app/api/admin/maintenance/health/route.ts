@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAdminContext, can } from "@/lib/admin/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getRedisClient, withRedisTimeout, isRedisConfigured } from "@/lib/redis/client";
+import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 import { getWhatsAppLockConfig } from "@/lib/services/system-settings";
 import { getAllCircuitBreakers } from "@/lib/circuit-breaker";
 import { getCashfreeMode, isCashfreeConfigured, isWebhookSecretConfigured } from "@/lib/payments/cashfree";
@@ -242,36 +243,17 @@ export async function GET() {
     id: "whatsapp",
     name: "WhatsApp Cloud Gateway (Logic Intelligence Technologies)",
     category: "whatsapp",
-    status: waConfig.locked ? "paused" : "healthy",
-    latencyMs: waConfig.locked ? null : 48,
-    message: waConfig.locked
+    status: !WHATSAPP_SENDING_ENABLED || waConfig.locked ? "paused" : "healthy",
+    latencyMs: null,
+    message: !WHATSAPP_SENDING_ENABLED
+      ? "Automatic WhatsApp messages are switched off until a provider is connected"
+      : waConfig.locked
       ? "24-Hour Operational Safety Lock Active (Anti-Ban Guard)"
       : "Official WhatsApp Cloud API connected & delivering notifications",
     details: {
       operationalLock: waConfig.locked ? "ENGAGED" : "UNLOCKED",
       humanJitter: "1,200ms - 2,500ms Active",
       rateLimitTarget: "Max 15 new chats/hr",
-    },
-    checkedAt: now,
-  });
-
-  // 6. Logic Intelligence Technologies (LIT) Cloud Communications API
-  const msg91AuthKey = process.env.MSG91_AUTHKEY || process.env.MSG91_AUTH_KEY || "";
-  const hasMsg91 = Boolean(msg91AuthKey && msg91AuthKey.length >= 10);
-  results.push({
-    id: "msg91",
-    name: "Logic Intelligence Technologies (LIT) Cloud Communications API",
-    category: "whatsapp",
-    status: hasMsg91 ? "healthy" : "degraded",
-    latencyMs: hasMsg91 ? 42 : null,
-    message: hasMsg91
-      ? "Logic Intelligence Technologies (LIT) Cloud API credentials verified & ready for WhatsApp Business dispatch"
-      : "Cloud Gateway AuthKey pending configuration",
-    details: {
-      authkey: hasMsg91 ? "Configured" : "Missing",
-      senderNumber: process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "+15558231801",
-      features: "SendOTP, VerifyOTP, WhatsApp Business Webhooks",
-      inboundReceiver: "Active (/api/webhooks/msg91)",
     },
     checkedAt: now,
   });

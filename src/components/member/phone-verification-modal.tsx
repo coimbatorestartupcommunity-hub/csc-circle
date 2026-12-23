@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Clock } from "lucide-react";
 import { WHATSAPP_MAINTENANCE_LOCK } from "@/lib/whatsapp/maintenance-config";
+import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 import {
   VerificationSuccessView,
   AnimatedOtpInput,
@@ -37,8 +38,8 @@ export function PhoneVerificationModal({
 
   // Check on mount if modal should appear - prompts on every profile navigation until verified
   React.useEffect(() => {
-    // If WhatsApp is in 24-hour maintenance lock, suppress modal prompt
-    if (WHATSAPP_MAINTENANCE_LOCK.isLocked()) {
+    // If WhatsApp codes cannot be sent (no provider, or maintenance lock), suppress modal prompt
+    if (!WHATSAPP_SENDING_ENABLED || WHATSAPP_MAINTENANCE_LOCK.isLocked()) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- close the modal when the WhatsApp maintenance lock is active
       setOpen(false);
       return;

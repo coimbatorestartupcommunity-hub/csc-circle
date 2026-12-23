@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}));
 
-    // Resilient extraction across MSG91, Meta Cloud API, and generic webhooks
+    // Resilient extraction across Meta Cloud API, and generic webhooks
     const customerNumber = (
       body.customerNumber ||
       body.mobile ||

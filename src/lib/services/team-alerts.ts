@@ -2,7 +2,7 @@ import "server-only";
 import { enqueueWhatsAppNotification, formatForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
 import { triggerViaSocketFlow } from "@/lib/services/viasocket";
 import { CSC_WHATSAPP_FOOTER } from "@/lib/notifications/whatsapp-outbox";
-import { sendMsg91WhatsAppTextMessage } from "@/lib/services/msg91";
+import { sendWhatsAppTextMessage } from "@/lib/services/whatsapp-gateway";
 
 /**
  * Core Leadership Team WhatsApp Group Alerts Dispatcher
@@ -102,7 +102,7 @@ export async function dispatchTeamWhatsAppAlert(params: TeamAlertParams): Promis
 
     // 2. Enqueue directly to WhatsApp message outbox for delivery to the group
     const outboxRes = await enqueueWhatsAppNotification({
-      recipientPhone: "917550067712",
+      recipientPhone: "15558231801",
       recipientChatId: TEAM_WHATSAPP_GROUP_CHAT_ID,
       text: formattedText,
       messageType: `team_alert_${params.type}`,
@@ -113,7 +113,7 @@ export async function dispatchTeamWhatsAppAlert(params: TeamAlertParams): Promis
     const adminPhones = ["919342877474"];
     for (const phone of adminPhones) {
       try {
-        await sendMsg91WhatsAppTextMessage({
+        await sendWhatsAppTextMessage({
           recipientPhone: phone,
           text: formattedText,
         });

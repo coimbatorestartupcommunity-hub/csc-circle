@@ -4,7 +4,7 @@ import "server-only";
  * viaSocket Flow Automation Service
  * Emits real-time event webhooks to https://flow.viasocket.com/
  * to orchestrate low-code / no-code automations (e.g. syncing with Google Sheets,
- * Slack alerts, Segmento CDP, and MSG91 multi-step sequences).
+ * Slack alerts, Segmento CDP, and WhatsApp multi-step sequences).
  */
 
 export interface ViaSocketEventPayload {

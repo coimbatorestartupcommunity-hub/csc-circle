@@ -49,7 +49,7 @@ export async function findMemberByWhatsApp(
 }
 
 /**
- * WhatsApp-native booking (live path: /api/webhooks/msg91 -> whatsapp-inbound-router).
+ * WhatsApp-native booking (live path: /api/webhooks/whatsapp -> whatsapp-inbound-router).
  *   BOOK            -> numbered list of upcoming events
  *   BOOK 2          -> summary + price + terms; asks the member to confirm
  *   BOOK 2 CONFIRM  -> creates a Cashfree-gated order and replies with a payment link

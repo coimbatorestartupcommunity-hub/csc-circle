@@ -92,7 +92,7 @@ describe("CSC Circle WhatsApp Live Intelligence & Groq AI Agent", () => {
   describe("Prompt Engine & 4-Tier Security Boundary", () => {
     it("includes verified member data in system prompt only when verified", () => {
       const verifiedPrompt = buildSystemPrompt({
-        senderPhone: "917550067712",
+        senderPhone: "919876501234",
         isVerifiedMember: true,
         memberSummary: {
           exists: true,
@@ -110,7 +110,7 @@ describe("CSC Circle WhatsApp Live Intelligence & Groq AI Agent", () => {
 
     it("refuses to expose private member data when unverified", () => {
       const unverifiedPrompt = buildSystemPrompt({
-        senderPhone: "917550067712",
+        senderPhone: "919876501234",
         isVerifiedMember: false,
       });
 
@@ -138,7 +138,7 @@ describe("CSC Circle WhatsApp Live Intelligence & Groq AI Agent", () => {
       });
 
       const reply = await processInboundWhatsAppMessage(
-        { from: "917550067712@c.us", body: "Hello" },
+        { from: "919876501234@c.us", body: "Hello" },
         mockWhatsAppClient
       );
 
@@ -149,7 +149,7 @@ describe("CSC Circle WhatsApp Live Intelligence & Groq AI Agent", () => {
 
     it("politely informs sender when a voice note is received and asks for text", async () => {
       const reply = await processInboundWhatsAppMessage(
-        { from: "917550067712@c.us", type: "ptt", mimetype: "audio/ogg" },
+        { from: "919876501234@c.us", type: "ptt", mimetype: "audio/ogg" },
         mockWhatsAppClient
       );
 
@@ -161,7 +161,7 @@ describe("CSC Circle WhatsApp Live Intelligence & Groq AI Agent", () => {
 
     it("handles STOP opt-out command", async () => {
       const reply = await processInboundWhatsAppMessage(
-        { from: "917550067712@c.us", body: "STOP" },
+        { from: "919876501234@c.us", body: "STOP" },
         mockWhatsAppClient
       );
 
@@ -173,7 +173,7 @@ describe("CSC Circle WhatsApp Live Intelligence & Groq AI Agent", () => {
 
     it("handles START opt-in command", async () => {
       const reply = await processInboundWhatsAppMessage(
-        { from: "917550067712@c.us", body: "START" },
+        { from: "919876501234@c.us", body: "START" },
         mockWhatsAppClient
       );
 
@@ -184,7 +184,7 @@ describe("CSC Circle WhatsApp Live Intelligence & Groq AI Agent", () => {
 
     it("escalates to human support ticket on HUMAN command", async () => {
       const reply = await processInboundWhatsAppMessage(
-        { from: "917550067712@c.us", body: "HUMAN need assistance with registration" },
+        { from: "919876501234@c.us", body: "HUMAN need assistance with registration" },
         mockWhatsAppClient
       );
 

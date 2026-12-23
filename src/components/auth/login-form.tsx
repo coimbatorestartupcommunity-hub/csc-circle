@@ -18,34 +18,13 @@ import { LinkEmailModal } from "@/components/auth/link-email-modal";
 import { authRequest } from "@/lib/auth/request";
 import { loginSchema, type LoginValues } from "@/lib/validations/auth";
 import { safeNext } from "@/lib/auth/redirects";
-import { siteConfig } from "@/lib/content/site";
-import { CircularSocialIcon } from "@/components/common/brand-icons";
 import {
   VerificationSuccessView,
   AnimatedOtpInput,
 } from "@/components/common/verification-success-animation";
 
-/** Opens WhatsApp with LOGIN ready to send. Messaging us first opens WhatsApp's 24 hour window, so the code always arrives. */
-const WHATSAPP_LOGIN_LINK = `${siteConfig.social.whatsappAgent.split("?")[0]}?text=LOGIN`;
-
-function WhatsAppStartedLoginHint({ className = "" }: { className?: string }) {
-  return (
-    <p className={`text-[11px] leading-relaxed text-slate-500 ${className}`}>
-      Code not arriving? Send <span className="font-semibold text-slate-800">LOGIN</span> to our WhatsApp number and we will reply with your code.{" "}
-      <a
-        href={WHATSAPP_LOGIN_LINK}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="font-semibold text-slate-900 underline underline-offset-2 hover:no-underline"
-      >
-        Message us on WhatsApp
-      </a>
-    </p>
-  );
-}
-
 export function LoginForm() {
-  const [authMode, setAuthMode] = React.useState<"email" | "phone">("phone");
+  const [authMode, setAuthMode] = React.useState<"email" | "phone">("email");
   const [captchaToken, setCaptchaToken] = React.useState("");
   const [isOtpSuccess, setIsOtpSuccess] = React.useState(false);
   const router = useRouter();
@@ -64,14 +43,12 @@ export function LoginForm() {
   );
   const [needsConfirm, setNeedsConfirm] = React.useState<string | null>(null);
 
-  // Phone WhatsApp OTP State
+  // Mobile number sign-in: the code goes to the email linked to the number
   const [phone, setPhone] = React.useState("");
   const [otpCode, setOtpCode] = React.useState("");
   const [otpSent, setOtpSent] = React.useState(false);
   const [sendingOtp, setSendingOtp] = React.useState(false);
   const [verifyingOtp, setVerifyingOtp] = React.useState(false);
-  const [channel, setChannel] = React.useState<"whatsapp" | "email">("whatsapp");
-  const [emailForOtp, setEmailForOtp] = React.useState("");
   const [countdown, setCountdown] = React.useState(0);
   const [showEmailModal, setShowEmailModal] = React.useState(false);
 
@@ -117,8 +94,7 @@ export function LoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           phone: cleanPhone,
-          channel,
-          email: channel === "email" && emailForOtp.trim() ? emailForOtp.trim() : undefined,
+          channel: "email",
         }),
       });
 
@@ -130,11 +106,7 @@ export function LoginForm() {
 
       setOtpSent(true);
       setCountdown(30); // 30-second resend cooldown requested by user
-      toast.success(
-        channel === "email"
-          ? "Verification code dispatched to your email! (Check inbox & spam)"
-          : "Verification code dispatched to your WhatsApp! (Resend available in 30s)"
-      );
+      toast.success("If this number is linked to an account, the code is on its way to that account's email. Check spam too.");
     } catch {
       setFormError("Network error while dispatching code. Please try again.");
     } finally {
@@ -207,8 +179,8 @@ export function LoginForm() {
               : "text-slate-600 hover:text-slate-900"
           }`}
         >
-          <CircularSocialIcon network="whatsapp" size={20} className="shrink-0" />
-          <span className={authMode === "phone" ? "text-black font-semibold" : ""}>WhatsApp</span>
+          <Phone className="size-4 shrink-0 text-slate-500" />
+          <span className={authMode === "phone" ? "text-black font-semibold" : ""}>Mobile number</span>
         </button>
         <button
           type="button"
@@ -242,7 +214,7 @@ export function LoginForm() {
         </div>
       ) : null}
 
-      {/* WhatsApp / Phone OTP Sign-in Mode */}
+      {/* Mobile number sign-in */}
       {authMode === "phone" ? (
         <div className="flex flex-col gap-3 text-left">
           {isOtpSuccess ? (
@@ -272,53 +244,10 @@ export function LoginForm() {
                   />
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  {channel === "email"
-                    ? "We will send a 6-digit verification code directly to your email address."
-                    : "We will send a 6-digit verification code directly and exclusively to your WhatsApp."}
+                  We will send a 6-digit code to the email address linked to this number. No linked email? Sign in with
+                  email or Google instead.
                 </p>
               </div>
-
-              {/* Delivery Channel Toggle */}
-              <div className="flex items-center gap-3 pt-1 text-xs text-slate-600">
-                <span className="font-semibold text-slate-800">Send verification code to:</span>
-                <label className="flex items-center gap-1.5 cursor-pointer font-medium">
-                  <input
-                    type="radio"
-                    name="otp-channel"
-                    checked={channel === "whatsapp"}
-                    onChange={() => setChannel("whatsapp")}
-                    className="accent-emerald-600"
-                  />
-                  <span>WhatsApp only</span>
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer font-medium">
-                  <input
-                    type="radio"
-                    name="otp-channel"
-                    checked={channel === "email"}
-                    onChange={() => setChannel("email")}
-                    className="accent-indigo-600"
-                  />
-                  <span>Email only</span>
-                </label>
-              </div>
-
-              {channel === "email" ? (
-                <div className="flex flex-col gap-1.5 pt-0.5">
-                  <Label htmlFor="login-otp-email" className="text-xs font-semibold text-slate-800">
-                    Email Address <span className="text-[11px] font-normal text-slate-500">(Optional if mobile is already linked)</span>
-                  </Label>
-                  <Input
-                    id="login-otp-email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="name@example.com"
-                    value={emailForOtp}
-                    onChange={(e) => setEmailForOtp(e.target.value)}
-                    className="h-10 text-sm font-medium rounded-xl"
-                  />
-                </div>
-              ) : null}
 
               <Button
                 type="submit"
@@ -328,7 +257,6 @@ export function LoginForm() {
                 {sendingOtp ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}
                 Send Verification Code
               </Button>
-              {channel === "whatsapp" ? <WhatsAppStartedLoginHint className="pt-1" /> : null}
             </form>
           ) : (
             <form onSubmit={handleVerifyPhoneOtp} className="flex flex-col gap-3">
@@ -358,7 +286,7 @@ export function LoginForm() {
                   />
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-slate-500">
-                  <span>Code sent to WhatsApp (+91 {phone.replace(/\D/g, "").slice(-10)})</span>
+                  <span>Check the email linked to +91 {phone.replace(/\D/g, "").slice(-10)}</span>
                   {countdown > 0 ? (
                     <span className="font-medium text-slate-400">Resend in {countdown}s</span>
                   ) : (
@@ -371,7 +299,6 @@ export function LoginForm() {
                     </button>
                   )}
                 </div>
-                <WhatsAppStartedLoginHint className="pt-1" />
               </div>
 
               <Button

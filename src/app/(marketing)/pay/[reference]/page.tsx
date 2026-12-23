@@ -155,14 +155,9 @@ export default async function PayPage({
       <Notice
         icon={CheckCircle2}
         title={returnStatus === "paid" ? "Payment successful. You're in!" : "Payment already received"}
-        body="This booking is confirmed. Your QR entry pass, receipt and invoice are on their way to your email, and we will confirm on WhatsApp as well. You can also view and download your event pass from your profile on this website."
+        body="This booking is confirmed. Your QR entry pass, receipt and invoice are on their way to your email. You can also view and download your event pass from your profile on this website."
         href="/profile/events"
         cta="View and download your pass"
-        secondary={{
-          href: `${siteConfig.social.whatsappAgent.replace(/\?.*$/, "")}?text=${encodeURIComponent("PASS")}`,
-          label: "Get your pass on WhatsApp",
-          hint: "Opens WhatsApp with a ready message. Tap send and your entry pass and booking details arrive on WhatsApp.",
-        }}
       />
     );
   }

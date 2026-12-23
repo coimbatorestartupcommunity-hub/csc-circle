@@ -1,17 +1,14 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import {
-  sendMsg91WhatsAppTextMessage,
-  sendMsg91WhatsAppTemplate,
-  SELF_RECIPIENT_CODE,
-} from "@/lib/services/msg91";
+import { sendWhatsAppTemplate, sendWhatsAppTextMessage } from "@/lib/services/whatsapp-gateway";
+import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 
 export const SYSTEM_NOTIFICATION_CONTACT_ID = "00000000-0000-0000-0000-000000000000";
 
 // Single source of truth lives in community-pulse.ts (no server-only import there).
 export { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
 
-/** Template names defined in scripts/submit-whatsapp-templates.mjs. See isUsableTemplate() above. */
+/** Templates that need Meta approval before use. See isUsableTemplate() below. */
 export const SUBMITTED_TEMPLATES = new Set([
   "csc_agreement_invite",
   "csc_event_ticket_confirmed",
@@ -112,7 +109,8 @@ export async function enqueueWhatsAppNotification(
           name: payload.name,
           enqueuedAt: new Date().toISOString(),
         },
-        status: "pending",
+        // Without a provider the message is closed at once, so old messages are not sent when one is connected later.
+        status: WHATSAPP_SENDING_ENABLED ? "pending" : "cancelled",
         idempotency_key: finalKey,
       })
       .select("id")
@@ -123,14 +121,16 @@ export async function enqueueWhatsAppNotification(
       return { success: false, error: error.message };
     }
 
-    // Serverless Direct Dispatch via MSG91 WhatsApp Gateway for instant delivery
+    if (!WHATSAPP_SENDING_ENABLED) return { success: true, outboxId: data.id, delivered: false };
+
+    // Direct dispatch through the WhatsApp gateway for instant delivery
     let delivered = false;
     try {
       let sendRes;
 
       // Note: Meta rejects OTP/passkey templates under UTILITY with INCORRECT_CATEGORY,
       // and phone_verification_success is pending review.
-      // Calling MSG91 template API with unapproved/pending templates returns 200 asynchronously but Meta drops them.
+      // Sending unapproved/pending templates can report success while Meta drops them.
       // Therefore, unapproved/pending templates MUST be bypassed in favor of direct text messaging.
       const UNAPPROVED_TEMPLATES = new Set([
         "csc_otp_verification",
@@ -146,10 +146,10 @@ export async function enqueueWhatsAppNotification(
 
       // Templates submitted to Meta for review. Meta can silently drop a template that is
       // still pending, so these are used ONLY once their name is listed in the
-      // MSG91_APPROVED_TEMPLATES env var (comma separated). Until then we send plain text,
+      // WHATSAPP_APPROVED_TEMPLATES env var (comma separated). Until then we send plain text,
       // which is delivered inside WhatsApp's 24 hour customer-service window.
       const approvedEnv = new Set(
-        (process.env.MSG91_APPROVED_TEMPLATES || "")
+        (process.env.WHATSAPP_APPROVED_TEMPLATES || "")
           .split(",")
           .map((n) => n.trim())
           .filter(Boolean),
@@ -174,7 +174,7 @@ export async function enqueueWhatsAppNotification(
               ]
             : [];
 
-        sendRes = await sendMsg91WhatsAppTemplate({
+        sendRes = await sendWhatsAppTemplate({
           recipientPhone: e164,
           templateName: targetTemplate,
           bodyParameters: bodyParams,
@@ -186,13 +186,13 @@ export async function enqueueWhatsAppNotification(
 
         // If template dispatch fails (e.g. pending approval), seamlessly fall back to text message
         if (!sendRes.success) {
-          sendRes = await sendMsg91WhatsAppTextMessage({
+          sendRes = await sendWhatsAppTextMessage({
             recipientPhone: e164,
             text: formattedText,
           });
         }
       } else {
-        sendRes = await sendMsg91WhatsAppTextMessage({
+        sendRes = await sendWhatsAppTextMessage({
           recipientPhone: e164,
           text: formattedText,
         });
@@ -205,15 +205,13 @@ export async function enqueueWhatsAppNotification(
           .update({
             status: "delivered",
             sent_at: new Date().toISOString(),
-            openwa_message_id: targetTemplate ? `template:${targetTemplate}` : "msg91_sent",
+            openwa_message_id: targetTemplate ? `template:${targetTemplate}` : "text_sent",
           })
           .eq("id", data.id);
       } else {
         await admin
           .from("whatsapp_message_outbox")
           .update({
-            // A message to the sending number itself can never be delivered: close it instead of leaving it pending.
-            ...(sendRes.code === SELF_RECIPIENT_CODE ? { status: "cancelled" } : {}),
             last_error_message: sendRes.message || "Gateway dispatch failed",
             last_error_code: String(sendRes.code || "DISPATCH_FAILED"),
           })

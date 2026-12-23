@@ -18,7 +18,6 @@ describe("health endpoint", () => {
     process.env.CRON_SECRET = SECRET;
     process.env.CASHFREE_APP_ID = "app_id";
     process.env.CASHFREE_SECRET_KEY = "k";
-    process.env.MSG91_AUTH_KEY = "m";
   });
 
   it("answers the quick liveness check without credentials", async () => {
@@ -39,7 +38,7 @@ describe("health endpoint", () => {
     const res = await GET(req("/api/internal/health?deep=1", { authorization: `Bearer ${SECRET}` }));
     const text = await res.text();
     expect(res.status).toBe(200);
-    expect(JSON.parse(text).checks).toMatchObject({ database: { ok: true }, payments: { configured: true, webhookSecret: true }, whatsapp: { configured: true } });
+    expect(JSON.parse(text).checks).toMatchObject({ database: { ok: true }, payments: { configured: true, webhookSecret: true }, whatsapp: { configured: false } });
     expect(text).not.toContain(SECRET);
     expect(text).not.toContain("rzp_live_x");
   });

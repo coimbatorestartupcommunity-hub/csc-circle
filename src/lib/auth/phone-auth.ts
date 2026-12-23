@@ -6,7 +6,6 @@ export { normalizePhoneForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
 import { sendSecurityCodeEmail } from "@/lib/auth/security-code";
 import { getRedisClient, withRedisTimeout } from "@/lib/redis/client";
 import { isRedisEnabled } from "@/lib/redis/config";
-import { sendOtpViaWidget, verifyOtpViaWidget } from "@/lib/auth/phone-otp-widget";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** Shape of the JSON stored in whatsapp_message_outbox.message_payload for one-time codes. */
@@ -31,16 +30,15 @@ function cleanExpiredOtpCodes() {
 
 /**
  * Generates and stores a cryptographically secure 6-digit OTP for a phone number.
- * Dispatches via WhatsApp, MSG91 SMS, and Email concurrently for guaranteed 100% delivery.
+ * Email codes only ever go to the address already linked to the number, never to one supplied by the caller:
+ * whoever receives the code is signed in to the account that owns the number.
  */
 export async function sendPhoneOtp({
   phone,
   channel = "whatsapp",
-  email,
 }: {
   phone: string;
   channel?: "whatsapp" | "email" | "both";
-  email?: string;
 }): Promise<{ success: boolean; phone: string; error?: string; whatsappDelivered?: boolean | null }> {
   cleanExpiredOtpCodes();
   const { e164 } = normalizePhoneForWhatsApp(phone);
@@ -119,21 +117,14 @@ export async function sendPhoneOtp({
   const dispatchJobs: Promise<unknown>[] = [];
   let whatsappDelivered: boolean | null = null;
 
-  // Code on WhatsApp. First choice is MSG91's hosted OTP (MSG91's own default template, which also reaches people who
-  // never messaged us); if that is not set up or MSG91 refuses, we send our own message as before.
   const sendCodeOnWhatsApp = async (): Promise<unknown> => {
-    if (await sendOtpViaWidget(e164, raw10)) {
-      whatsappDelivered = true;
-      return { success: true };
-    }
     try {
       const res = await enqueueWhatsAppNotification({
         recipientPhone: e164,
         text,
         messageType: "phone_login_otp",
         // Authentication template (Meta requires this category for one-time codes). Used once it is approved and listed
-        // in MSG91_APPROVED_TEMPLATES; until then the code goes as plain text, which only reaches people inside
-        // WhatsApp's 24 hour window.
+        // in WHATSAPP_APPROVED_TEMPLATES; until then the code goes as plain text.
         templateName: "csc_login_otp",
         templateVariables: [code],
         templateButtonParameter: code,
@@ -147,61 +138,29 @@ export async function sendPhoneOtp({
     }
   };
 
-  if (channel === "whatsapp") {
-    // 4a. STRICTLY WhatsApp dispatch ONLY
-    dispatchJobs.push(sendCodeOnWhatsApp());
-  } else if (channel === "email") {
-    // 4b. STRICTLY Email dispatch ONLY
-    dispatchJobs.push(
-      (async () => {
-        try {
-          let targetEmail = email?.trim();
-          let targetName: string | null = null;
-
-          if (!targetEmail || !targetEmail.includes("@")) {
-            const admin = createAdminClient();
-            const { data: profile } = await admin
-              .from("profiles")
-              .select("email, full_name, display_name")
-              .or(`whatsapp.eq.${e164},whatsapp.eq.+${e164},whatsapp.ilike.%${raw10}%`)
-              .maybeSingle();
-
-            if (profile?.email && !profile.email.endsWith("@login.csc.internal")) {
-              targetEmail = profile.email;
-              targetName = profile.full_name || profile.display_name || null;
-            }
-          }
-
-          if (targetEmail && targetEmail.includes("@") && !targetEmail.endsWith("@login.csc.internal")) {
-            await sendSecurityCodeEmail({
-              email: targetEmail,
-              code,
-              name: targetName,
-              purpose: "login",
-            });
-          }
-        } catch (emailErr) {
-          console.warn("[phone-auth] Email dispatch error:", emailErr);
-        }
-      })()
-    );
-  } else if (channel === "both") {
-    // Optional fallback only if explicitly requested as 'both'
-    dispatchJobs.push(sendCodeOnWhatsApp());
-
-    if (email && email.includes("@")) {
-      dispatchJobs.push(
-        sendSecurityCodeEmail({
-          email,
-          code,
-          name: null,
-          purpose: "login",
-        }).catch((emailErr) => {
-          console.warn("[phone-auth] Email dispatch error:", emailErr);
-        })
-      );
+  const sendCodeByEmail = async (): Promise<void> => {
+    try {
+      const admin = createAdminClient();
+      const { data: profiles } = await admin
+        .from("profiles")
+        .select("email, full_name, display_name")
+        .or(`whatsapp.eq.${e164},whatsapp.eq.+${e164},whatsapp.ilike.%${raw10}%`);
+      // Same choice as resolveOrCreatePhoneUser: the first profile with a real address is the account being signed in to.
+      const profile = profiles?.find((p) => p.email?.includes("@") && !p.email.endsWith("@login.csc.internal"));
+      if (!profile?.email) return;
+      await sendSecurityCodeEmail({
+        email: profile.email,
+        code,
+        name: profile.full_name || profile.display_name || null,
+        purpose: "login",
+      });
+    } catch (emailErr) {
+      console.warn("[phone-auth] Email dispatch error:", emailErr);
     }
-  }
+  };
+
+  if (channel !== "email") dispatchJobs.push(sendCodeOnWhatsApp());
+  if (channel !== "whatsapp") dispatchJobs.push(sendCodeByEmail());
 
   // Await all dispatch channels concurrently
   await Promise.allSettled(dispatchJobs);
@@ -217,9 +176,6 @@ export async function verifyPhoneOtpCode(phone: string, inputCode: string): Prom
   const raw10 = e164.slice(-10);
   const cleanInput = (inputCode || "").trim();
   if (!cleanInput || cleanInput.length < 6) return false;
-
-  // 0. A code MSG91 sent on WhatsApp (hosted OTP). MSG91 checks it, so our own stores are not involved.
-  if (await verifyOtpViaWidget(e164, raw10, cleanInput)) return true;
 
   let storedCode: string | null = null;
 
@@ -352,19 +308,6 @@ export async function verifyPhoneOtpCode(phone: string, inputCode: string): Prom
       }
     } catch (crossErr) {
       console.warn("[verifyPhoneOtpCode] Cross-channel code lookup note:", crossErr);
-    }
-  }
-
-  // 4. Try MSG91 Verify API as resilient fallback
-  if (!storedCode) {
-    try {
-      const { verifyMsg91Otp } = await import("@/lib/services/msg91");
-      const msg91Res = await verifyMsg91Otp({ phone: e164, otp: cleanInput });
-      if (msg91Res.success) {
-        storedCode = cleanInput;
-      }
-    } catch (msg91Err) {
-      console.warn("[verifyPhoneOtpCode] MSG91 verify fallback note:", msg91Err);
     }
   }
 

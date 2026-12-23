@@ -111,9 +111,9 @@ describe("CSC Circle WhatsApp Strategic Upgrades (v2.0.0)", () => {
 
   describe("Upgrade 7: Phone Normalization for WhatsApp", () => {
     it("normalizes 10-digit Indian numbers to E.164 and creates @c.us JID", () => {
-      const { e164, chatId } = normalizePhoneForWhatsApp("7550067712");
-      expect(e164).toBe("917550067712");
-      expect(chatId).toBe("917550067712@c.us");
+      const { e164, chatId } = normalizePhoneForWhatsApp("9876501234");
+      expect(e164).toBe("919876501234");
+      expect(chatId).toBe("919876501234@c.us");
     });
 
     it("handles pre-formatted and international inputs cleanly", () => {

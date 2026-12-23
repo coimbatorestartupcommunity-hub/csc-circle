@@ -6,8 +6,8 @@ const handleWhatsAppBooking = vi.fn();
 vi.mock("../src/lib/services/whatsapp-booking", () => ({
   handleWhatsAppBooking: (...a: unknown[]) => handleWhatsAppBooking(...a),
 }));
-vi.mock("../src/lib/services/msg91", () => ({
-  sendMsg91WhatsAppTextMessage: vi.fn().mockResolvedValue({ success: true, message: "queued" }),
+vi.mock("../src/lib/services/whatsapp-gateway", () => ({
+  sendWhatsAppTextMessage: vi.fn().mockResolvedValue({ success: true, message: "queued" }),
 }));
 vi.mock("../src/lib/supabase/admin", () => ({
   createAdminClient: vi.fn().mockReturnValue({ from: vi.fn().mockReturnValue({ insert: vi.fn().mockResolvedValue({ data: null, error: null }) }) }),

@@ -5,8 +5,8 @@ import { createRedisConnection } from "./queue/redis.js";
 import { createWhatsAppQueue } from "./queue/queue.js";
 import { OutboxDispatcher } from "./queue/dispatcher.js";
 import { WhatsAppWorkerService } from "./queue/worker.js";
-import { WhatsAppCloudClient, Msg91Messenger } from "./services/whatsapp-client.js";
-import { WhatsAppCloudProvider, Msg91WhatsAppProvider } from "./services/whatsapp.js";
+import { WhatsAppCloudClient } from "./services/whatsapp-client.js";
+import { WhatsAppCloudProvider } from "./services/whatsapp.js";
 import { logger } from "./utils/logger.js";
 import { processInboundWhatsAppMessage } from "./services/incoming-processor.js";
 import { syncEntityToKnowledgeStore } from "./services/live-queries.js";
@@ -26,15 +26,14 @@ async function main() {
   // 2. Redis Connection for BullMQ
   const redis = createRedisConnection(env.REDIS_URL);
 
-  // 3. WhatsApp Providers (MSG91 Official Cloud Delivery)
-  const msg91AuthKey = env.MSG91_AUTH_KEY || "";
-  if (!msg91AuthKey) {
-    console.error("[whatsapp-worker] MSG91_AUTH_KEY is not set; WhatsApp sending will fail until it is configured.");
-  }
-  const msg91Number = env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "15558231801";
-
-  const whatsappProvider = new Msg91WhatsAppProvider(msg91AuthKey, msg91Number);
-  const msg91Messenger = new Msg91Messenger(msg91AuthKey, msg91Number);
+  // 3. WhatsApp gateway
+  const whatsappClient = new WhatsAppCloudClient({
+    baseUrl: env.WHATSAPP_BASE_URL,
+    sessionId: env.WHATSAPP_SESSION_ID,
+    apiKey: env.WHATSAPP_API_KEY,
+    timeoutMs: env.WHATSAPP_REQUEST_TIMEOUT_MS,
+  });
+  const whatsappProvider = new WhatsAppCloudProvider(whatsappClient);
 
   // 4. Queue
   const queue = createWhatsAppQueue(redis);
@@ -123,8 +122,8 @@ async function main() {
     }
   }, 15 * 60 * 1000);
 
-  // 10. WhatsApp MSG91 Gateway Status
-  logger.info(`WhatsApp Gateway connected via MSG91 Cloud (+91 ${msg91Number}) ✓`);
+  // 10. WhatsApp gateway
+  logger.info(`WhatsApp gateway: ${env.WHATSAPP_BASE_URL}`);
 
   // 11. Lightweight Inbound Webhook HTTP Server for WhatsApp messages
   const server = http.createServer(async (req, res) => {
@@ -177,7 +176,7 @@ async function main() {
                 type: msgData.type,
                 mimetype: msgData.mimetype,
               },
-              msg91Messenger,
+              whatsappClient,
               redis
             ).catch((e) => logger.error("Error processing inbound message", { error: e }));
           }
@@ -200,8 +199,6 @@ async function main() {
   server.listen(env.WEBHOOK_PORT, "0.0.0.0", () => {
     logger.info(`Inbound WhatsApp Webhook HTTP Server listening on port ${env.WEBHOOK_PORT}`);
   });
-
-  logger.info(`WhatsApp Cloud session active via MSG91 Cloud (+91 ${msg91Number})`);
 
   // 10. Graceful Shutdown Handlers
   let isShuttingDown = false;

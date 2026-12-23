@@ -1,14 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Mock Supabase admin
-const mockProfileMaybeSingle = vi.fn();
+const mockProfiles = vi.fn().mockResolvedValue({ data: [], error: null });
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: vi.fn(() => ({
     from: vi.fn(() => ({
       select: vi.fn(() => ({
-        or: vi.fn(() => ({
-          maybeSingle: mockProfileMaybeSingle,
-        })),
+        or: mockProfiles,
       })),
       insert: vi.fn(() => ({
         select: vi.fn(() => ({
@@ -36,12 +34,6 @@ vi.mock("@/lib/auth/security-code", () => ({
   sendSecurityCodeEmail: (...args: any[]) => mockSendSecurityCodeEmail(...args),
 }));
 
-// Mock MSG91 config
-vi.mock("@/lib/services/msg91", () => ({
-  getMsg91Config: vi.fn(() => ({})),
-  sendMsg91Otp: vi.fn().mockResolvedValue({ success: true }),
-}));
-
 // Mock Redis
 vi.mock("@/lib/redis/config", () => ({
   isRedisEnabled: () => false,
@@ -56,11 +48,12 @@ import { sendPhoneOtp, verifyPhoneOtpCode } from "@/lib/auth/phone-auth";
 describe("Phone OTP cooldown and per-channel delivery", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockProfiles.mockReset().mockResolvedValue({ data: [], error: null });
   });
 
   it("sends the WhatsApp channel to WhatsApp only, even when the profile has a linked email", async () => {
-    mockProfileMaybeSingle.mockResolvedValueOnce({
-      data: { email: "founder@coimbatore.in", full_name: "Founder User" },
+    mockProfiles.mockResolvedValueOnce({
+      data: [{ email: "founder@coimbatore.in", full_name: "Founder User" }],
       error: null,
     });
 
@@ -88,8 +81,8 @@ describe("Phone OTP cooldown and per-channel delivery", () => {
   });
 
   it("sends the email channel to the linked profile email and not to WhatsApp", async () => {
-    mockProfileMaybeSingle.mockResolvedValueOnce({
-      data: { email: "founder@coimbatore.in", full_name: "Founder User" },
+    mockProfiles.mockResolvedValueOnce({
+      data: [{ email: "founder@coimbatore.in", full_name: "Founder User" }],
       error: null,
     });
 
@@ -108,22 +101,24 @@ describe("Phone OTP cooldown and per-channel delivery", () => {
     expect(await verifyPhoneOtpCode("9342877475", emailArgs.code)).toBe(true);
   });
 
-  it("sends the both channel to WhatsApp and the supplied email", async () => {
-    const res = await sendPhoneOtp({
-      phone: "9342877476",
-      channel: "both",
-      email: "both@coimbatore.in",
-    });
-
-    expect(res.success).toBe(true);
-    expect(mockEnqueueWhatsApp).toHaveBeenCalledTimes(1);
+  it("never sends a code to an address supplied by the caller", async () => {
+    mockProfiles.mockResolvedValueOnce({ data: [{ email: "owner@coimbatore.in", full_name: "Owner" }], error: null });
+    const options = { phone: "9342877476", channel: "email" as const, email: "attacker@example.com" };
+    await sendPhoneOtp(options);
     expect(mockSendSecurityCodeEmail).toHaveBeenCalledTimes(1);
-    expect(mockSendSecurityCodeEmail.mock.calls[0][0].email).toBe("both@coimbatore.in");
+    expect(mockSendSecurityCodeEmail.mock.calls[0][0].email).toBe("owner@coimbatore.in");
+  });
+
+  it("sends nothing when no account email is linked to the number", async () => {
+    mockProfiles.mockResolvedValueOnce({ data: [{ email: "phone_919342877477@login.csc.internal", full_name: null }], error: null });
+    await sendPhoneOtp({ phone: "9342877477", channel: "email" });
+    expect(mockSendSecurityCodeEmail).not.toHaveBeenCalled();
+    expect(mockEnqueueWhatsApp).not.toHaveBeenCalled();
   });
 
   it("dispatches OTP only to WhatsApp if no member profile email is found", async () => {
-    mockProfileMaybeSingle.mockResolvedValueOnce({
-      data: null,
+    mockProfiles.mockResolvedValueOnce({
+      data: [],
       error: null,
     });
 

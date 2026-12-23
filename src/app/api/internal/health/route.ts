@@ -1,3 +1,4 @@
+import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { getAllCircuitBreakers } from "@/lib/circuit-breaker";
@@ -60,7 +61,7 @@ export async function GET(request: Request) {
     webhookSecret: isWebhookSecretConfigured(),
     circuit: base.circuits.cashfree?.state ?? "CLOSED",
   };
-  const whatsapp = { configured: Boolean(process.env.MSG91_AUTH_KEY || process.env.MSG91_AUTHKEY) };
+  const whatsapp = { configured: WHATSAPP_SENDING_ENABLED };
 
   const healthy = database.ok && payments.configured && payments.webhookSecret && payments.circuit !== "OPEN";
   return NextResponse.json(

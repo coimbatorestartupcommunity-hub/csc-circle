@@ -28,12 +28,9 @@ export const CSC_BUSINESS_NUMBERS = new Set([
   // Current live line (+1 555-823-1801)
   "15558231801",
   "5558231801",
-  // Earlier line, still on the same MSG91 account
-  "917550067712",
-  "7550067712",
 ]);
 
-/** Loose shape of the provider webhook bodies we inspect (MSG91 and Meta Cloud API variants). */
+/** Loose shape of the provider webhook bodies we inspect (Meta Cloud API and similar variants). */
 type LooseWebhookBody = {
   status?: unknown;
   sender?: unknown;
@@ -46,7 +43,7 @@ type LooseWebhookBody = {
 
 /**
  * Checks whether an incoming webhook payload represents an OUTBOUND event
- * (e.g. MSG91 "On Outbound Request Received", delivery reports, blue ticks, or echo of our own dispatches).
+ * (e.g. "On Outbound Request Received", delivery reports, blue ticks, or echo of our own dispatches).
  */
 export function isOutboundWebhookPayload(rawBody: Record<string, unknown>): boolean {
   if (!rawBody || typeof rawBody !== "object") return false;
@@ -63,7 +60,7 @@ export function isOutboundWebhookPayload(rawBody: Record<string, unknown>): bool
   const direction = (body.direction || "").toString().toLowerCase();
   const rawStatus = (body.status || "").toString().toLowerCase();
 
-  // 0. Sender check: If sender/from is our business number (+1 555-823-1801, or the earlier +91 7550067712), this is an outbound event (echo of our send)
+  // 0. Sender check: If sender/from is our business number (+1 555-823-1801), this is an outbound event (echo of our send)
   const senderCandidate = (
     body.sender ||
     body.from ||
@@ -84,8 +81,8 @@ export function isOutboundWebhookPayload(rawBody: Record<string, unknown>): bool
   }
 
   // 2. Stringified JSON text check:
-  // When MSG91 sends an outbound callback for a message that was dispatched,
-  // MSG91 echoes back the sent payload as stringified JSON in `content` or `text` (e.g. `{"text": ...}`)
+  // When the provider sends an outbound callback for a message that was dispatched,
+  // it echoes back the sent payload as stringified JSON in `content` or `text` (e.g. `{"text": ...}`)
   const rawContent = (
     typeof body.content === "string"
       ? body.content
@@ -102,7 +99,7 @@ export function isOutboundWebhookPayload(rawBody: Record<string, unknown>): bool
     return true;
   }
 
-  // 3. Specific MSG91 outbound event labels & delivery lifecycle receipts
+  // 3. Specific outbound event labels & delivery lifecycle receipts
   const outboundLifecycleEvents = [
     "submitted",
     "delivered",
@@ -146,7 +143,7 @@ export function isOutboundWebhookPayload(rawBody: Record<string, unknown>): bool
 /**
  * WhatsApp Outbound Router
  *
- * Dedicated router to handle all outbound lifecycle notifications from MSG91 & WhatsApp Business API:
+ * Dedicated router to handle all outbound lifecycle notifications from the WhatsApp Business API:
  * - "On Outbound Request Received" / "On Outbound Message Received"
  * - Delivery status updates (Delivered, Read, Failed)
  * - Telemetry & viaSocket Flow dispatching

@@ -19,7 +19,6 @@ const GUARDED = [
   "src/lib/services/agent-language.ts",
   "scripts/seed-event-agreements.mjs",
   "scripts/seed-event-knowledge.mjs",
-  "scripts/submit-whatsapp-templates.mjs",
   "scripts/refresh-event-agreement-drafts.mjs",
   "src/lib/notifications/whatsapp-event-messages.ts",
   "src/lib/services/whatsapp-booking-intent.ts",

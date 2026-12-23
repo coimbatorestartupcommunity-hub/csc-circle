@@ -35,7 +35,7 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
   // Exclude bot/system sender number and logicintelligencetechnologies@gmail.com per user directive
   if (
     email?.toLowerCase() === "logicintelligencetechnologies@gmail.com" ||
-    (e164.endsWith("7550067712") || e164.endsWith("5558231801"))
+    e164.endsWith("5558231801")
   ) {
     return {
       whatsapp: false,
@@ -299,7 +299,7 @@ export async function backfillPhoneVerificationNotifications() {
   for (const member of verifiedMembers) {
     if (
       member.email.toLowerCase() === "logicintelligencetechnologies@gmail.com" ||
-      /(7550067712|5558231801)$/.test(member.phone.replace(/\D/g, ""))
+      /5558231801$/.test(member.phone.replace(/\D/g, ""))
     ) {
       continue;
     }

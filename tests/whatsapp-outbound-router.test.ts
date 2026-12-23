@@ -30,7 +30,7 @@ describe("WhatsApp Outbound Router & Safety Guards", () => {
   });
 
   describe("isOutboundWebhookPayload detection", () => {
-    it("detects MSG91 'On Outbound Request Received' event", () => {
+    it("detects 'On Outbound Request Received' event", () => {
       const payload = {
         eventName: "On Outbound Request Received",
         mobile: "919342877474",
@@ -39,7 +39,7 @@ describe("WhatsApp Outbound Router & Safety Guards", () => {
       expect(isOutboundWebhookPayload(payload)).toBe(true);
     });
 
-    it("detects MSG91 'On Outbound Message Received' event", () => {
+    it("detects 'On Outbound Message Received' event", () => {
       const payload = {
         event: "on outbound message received",
         customerNumber: "919342877474",
@@ -64,9 +64,9 @@ describe("WhatsApp Outbound Router & Safety Guards", () => {
       ).toBe(true);
     });
 
-    it("detects dispatches originating from our CSC Business Number (+91 7550067712)", () => {
+    it("detects dispatches originating from our CSC Business Number (+1 555-823-1801)", () => {
       const payload = {
-        sender: "917550067712",
+        sender: "15558231801",
         to: "919342877474",
         content: "Welcome to Coimbatore Startup Community!",
       };
@@ -77,14 +77,14 @@ describe("WhatsApp Outbound Router & Safety Guards", () => {
       const genuineInbound = {
         eventName: "On Inbound Request Received",
         customerNumber: "919342877474",
-        integratedNumber: "917550067712",
+        integratedNumber: "15558231801",
         content: "Hello",
       };
       expect(isOutboundWebhookPayload(genuineInbound)).toBe(false);
 
       const standardInbound = {
         from: "919342877474",
-        to: "917550067712",
+        to: "15558231801",
         text: "who is the founder?",
       };
       expect(isOutboundWebhookPayload(standardInbound)).toBe(false);
@@ -104,7 +104,7 @@ describe("WhatsApp Outbound Router & Safety Guards", () => {
         eventName: "On Outbound Request Received",
         messageId: "out-msg-uuid-999",
         customerNumber: "919342877474",
-        integratedNumber: "917550067712",
+        integratedNumber: "15558231801",
       });
 
       expect(result.handled).toBe(true);

@@ -32,10 +32,6 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
-      - key: MSG91_AUTHKEY
-        sync: false
-      - key: MSG91_WHATSAPP_INTEGRATED_NUMBER
-        value: "+917550067712"
       - key: VIASOCKET_FLOW_URL
         value: "https://flow.sokt.io/func/scriN3Z4WU6u"
       - key: COMPANY_NAME

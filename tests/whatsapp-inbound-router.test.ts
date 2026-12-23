@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { routeInboundWhatsAppMessage } from "../src/lib/services/whatsapp-inbound-router";
-import { sendMsg91WhatsAppTextMessage } from "../src/lib/services/msg91";
+import { sendWhatsAppTextMessage } from "../src/lib/services/whatsapp-gateway";
 import { createAdminClient } from "../src/lib/supabase/admin";
 
 vi.mock("../src/lib/services/whatsapp-login-code", async (orig) => ({
@@ -8,11 +8,14 @@ vi.mock("../src/lib/services/whatsapp-login-code", async (orig) => ({
   handleWhatsAppLoginRequest: vi.fn().mockResolvedValue({ replyText: "code sent", sendReply: false }),
 }));
 
-const sendMock = vi.mocked(sendMsg91WhatsAppTextMessage);
+/** These need a real answer from the AI endpoint, so they only run when its token is set. */
+const liveAiIt = it.skipIf(!process.env.MODAL_PROXY_TOKEN);
+
+const sendMock = vi.mocked(sendWhatsAppTextMessage);
 
 // Mock external network calls
-vi.mock("../src/lib/services/msg91", () => ({
-  sendMsg91WhatsAppTextMessage: vi.fn().mockResolvedValue({
+vi.mock("../src/lib/services/whatsapp-gateway", () => ({
+  sendWhatsAppTextMessage: vi.fn().mockResolvedValue({
     success: true,
     message: "Message queued",
   }),
@@ -29,7 +32,7 @@ vi.mock("../src/lib/supabase/admin", () => ({
 describe("CSC WhatsApp Inbound Router & Community RAG Knowledge Engine", () => {
   it("answers the user's exact query: 'I need to know about your community and also the whatsapp group guidelines'", async () => {
     const res = await routeInboundWhatsAppMessage({
-      phone: "917550067712",
+      phone: "919876501234",
       text: "I need to know about your community and also the whatsapp group guidelines",
     });
 
@@ -45,7 +48,7 @@ describe("CSC WhatsApp Inbound Router & Community RAG Knowledge Engine", () => {
 
   it("answers 'WhatsApp community guidelines' accurately", async () => {
     const res = await routeInboundWhatsAppMessage({
-      phone: "917550067712",
+      phone: "919876501234",
       text: "WhatsApp community guidelines",
     });
 
@@ -56,7 +59,7 @@ describe("CSC WhatsApp Inbound Router & Community RAG Knowledge Engine", () => {
 
   it("handles the new official command /rules and option 7", async () => {
     const res = await routeInboundWhatsAppMessage({
-      phone: "917550067712",
+      phone: "919876501234",
       text: "/rules",
     });
 
@@ -67,9 +70,9 @@ describe("CSC WhatsApp Inbound Router & Community RAG Knowledge Engine", () => {
     expect(res.replyText).toContain("Stage 3");
   }, 15000);
 
-  it("explains the 5 official WhatsApp groups and bios from csc-whatsapp-ecosystem-bios.txt", async () => {
+  liveAiIt("explains the 5 official WhatsApp groups and bios from csc-whatsapp-ecosystem-bios.txt", async () => {
     const res = await routeInboundWhatsAppMessage({
-      phone: "917550067712",
+      phone: "919876501234",
       text: "What are the 5 whatsapp groups in your ecosystem?",
     });
 
@@ -83,7 +86,7 @@ describe("CSC WhatsApp Inbound Router & Community RAG Knowledge Engine", () => {
 
   it("accurately names the leadership desk including Founder, Co-Founder, CTO, CEO, CCO, COO, CBO", async () => {
     const res = await routeInboundWhatsAppMessage({
-      phone: "917550067712",
+      phone: "919876501234",
       text: "Who is the CTO of CSC Circle?",
     });
 
@@ -92,9 +95,9 @@ describe("CSC WhatsApp Inbound Router & Community RAG Knowledge Engine", () => {
     expect(res.replyText).toContain("Logic Intelligence Technologies");
   }, 15000);
 
-  it("never refers to the digital ID card as pump set", async () => {
+  liveAiIt("never refers to the digital ID card as pump set", async () => {
     const res = await routeInboundWhatsAppMessage({
-      phone: "917550067712",
+      phone: "919876501234",
       text: "How do I download my membership card or gate pass?",
     });
 
@@ -106,7 +109,7 @@ describe("CSC WhatsApp Inbound Router & Community RAG Knowledge Engine", () => {
 
   it("strictly ensures bold formatting uses single asterisks (*word*) and NEVER double asterisks (**word**)", async () => {
     const res = await routeInboundWhatsAppMessage({
-      phone: "917550067712",
+      phone: "919876501234",
       text: "Who is the CTO of Coimbatore Startup Community?",
     });
 
@@ -119,7 +122,7 @@ describe("CSC WhatsApp Inbound Router & Community RAG Knowledge Engine", () => {
   }, 15000);
 
   it("answers 'agenda' with the full confirmed schedule of the featured event", async () => {
-    const res = await routeInboundWhatsAppMessage({ phone: "917550067712", text: "agenda" });
+    const res = await routeInboundWhatsAppMessage({ phone: "919876501234", text: "agenda" });
     expect(res.handled).toBe(true);
     expect(res.replyText).toContain("Welcome Address & Welcome Drinks");
     expect(res.replyText).toContain("Group Photography & Gift Hamper Distribution");
@@ -177,7 +180,7 @@ describe("Welcome for a first message", () => {
     expect(texts.length).toBeGreaterThan(1);
   });
 
-  it("does not repeat the welcome for a number we have already replied to", async () => {
+  liveAiIt("does not repeat the welcome for a number we have already replied to", async () => {
     vi.mocked(createAdminClient).mockReturnValue(clientWithPriorReplies([{ id: "x" }]));
     await routeInboundWhatsAppMessage({ phone: "919000000002", text: "agenda" });
     const texts = sendMock.mock.calls.map((c) => String(c[0].text));

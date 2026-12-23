@@ -3,10 +3,15 @@ import { authResponse, readAuthBody } from "@/lib/auth/http";
 import { sendPhoneOtp } from "@/lib/auth/phone-auth";
 import { rateLimit } from "@/lib/rate-limit";
 import { WHATSAPP_MAINTENANCE_LOCK } from "@/lib/whatsapp/maintenance-config";
+import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 import { getWhatsAppLockConfig } from "@/lib/services/system-settings";
 
 export async function POST(request: Request) {
   try {
+    if (!WHATSAPP_SENDING_ENABLED) {
+      return authResponse({ error: "Mobile number verification is not available right now. Your account works without it." }, 503);
+    }
+
     const waConfig = await getWhatsAppLockConfig();
     const isLocked = waConfig.locked && Date.now() < waConfig.unlockEpochMs;
 
@@ -40,19 +45,15 @@ export async function POST(request: Request) {
       return authResponse({ error: "Please enter a valid 10-digit mobile number." }, 400);
     }
 
-    const channel = (body?.channel === "email" || body?.channel === "both") ? body.channel : "whatsapp";
-    const res = await sendPhoneOtp({
-      phone,
-      channel,
-      email: ctx.user.email || undefined,
-    });
+    // WhatsApp only: a code read from an email inbox says nothing about who owns the phone number.
+    const res = await sendPhoneOtp({ phone, channel: "whatsapp" });
     if (!res.success) {
       return authResponse({ error: res.error || "Failed to dispatch verification code." }, 400);
     }
 
-    if (channel === "whatsapp" && res.whatsappDelivered === false) {
+    if (res.whatsappDelivered === false) {
       return authResponse(
-        { error: "We could not deliver the code on WhatsApp right now. Please try again in a moment or choose email instead." },
+        { error: "We could not deliver the code on WhatsApp right now. Please try again in a moment." },
         502,
       );
     }

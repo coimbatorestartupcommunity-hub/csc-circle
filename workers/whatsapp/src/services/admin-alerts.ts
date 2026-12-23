@@ -12,7 +12,7 @@ export async function dispatchRealTimeAdminAlert(params: {
   userSummary: string;
 }): Promise<void> {
   const sb = getSupabase();
-  const adminPhone = process.env.CSC_ADMIN_WHATSAPP_PHONE || "+917550067712";
+  const adminPhone = process.env.CSC_ADMIN_WHATSAPP_PHONE || "+15558231801";
 
   const alertMessage =
     `🚨 *ADMIN ALERT: Human Support Ticket Escalated*\n\n` +
@@ -41,7 +41,7 @@ export async function dispatchRealTimeAdminAlert(params: {
     // 2. Also dispatch to the 7-member leadership WhatsApp group
     const teamGroupChatId = process.env.CSC_TEAM_WHATSAPP_GROUP_CHAT_ID || "H3Nbi9oKWBcEmPQop0B5X3@g.us";
     await sb.from("whatsapp_message_outbox").insert({
-      recipient_phone: "917550067712",
+      recipient_phone: "15558231801",
       recipient_chat_id: teamGroupChatId,
       message_type: "team_alert_support_escalated",
       message_payload: {

@@ -75,7 +75,7 @@ vi.mock("../workers/whatsapp/src/services/live-queries", () => {
                   user_id: "user-123",
                   full_name: "Kovai Founder",
                   linked_account_email: "founder@example.com",
-                  whatsapp: "917550067712",
+                  whatsapp: "919876501234",
                 },
               ],
               error: null,
@@ -171,7 +171,7 @@ describe("CSC Circle WhatsApp Strategic Roadmap Features (v2.1.0)", () => {
 
     it("responds to MENU command via incoming processor", async () => {
       const reply = await processInboundWhatsAppMessage(
-        { from: "917550067712@c.us", body: "MENU" },
+        { from: "919876501234@c.us", body: "MENU" },
         mockMessenger
       );
       expect(reply).toContain("Quick Navigation");
@@ -181,7 +181,7 @@ describe("CSC Circle WhatsApp Strategic Roadmap Features (v2.1.0)", () => {
 
     it("responds to HELP command with the interactive menu", async () => {
       const reply = await processInboundWhatsAppMessage(
-        { from: "917550067712@c.us", body: "HELP" },
+        { from: "919876501234@c.us", body: "HELP" },
         mockMessenger
       );
       expect(reply).toContain("Quick Navigation");
@@ -190,7 +190,7 @@ describe("CSC Circle WhatsApp Strategic Roadmap Features (v2.1.0)", () => {
 
     it("responds to '1' or 'EVENTS' with the upcoming published events roster", async () => {
       const reply = await processInboundWhatsAppMessage(
-        { from: "917550067712@c.us", body: "EVENTS" },
+        { from: "919876501234@c.us", body: "EVENTS" },
         mockMessenger
       );
       expect(reply).toContain("Upcoming CSC Meetups & Workshops");
@@ -202,7 +202,7 @@ describe("CSC Circle WhatsApp Strategic Roadmap Features (v2.1.0)", () => {
 
   describe("Feature 2: Venue Gate Check-In & Dynamic QR Pass Verification", () => {
     it("retrieves attendee dynamic pass and digital card when PASS command is sent", async () => {
-      const passText = await getAttendeeEventPass("917550067712");
+      const passText = await getAttendeeEventPass("919876501234");
       expect(passText).toContain("Digital ID & Event Passes");
       expect(passText).toContain("Dynamic QR Gate Pass:");
       expect(passText).toContain("https://csc.logicintelligencetechnologies.in/events/check-in?token=");
@@ -212,7 +212,7 @@ describe("CSC Circle WhatsApp Strategic Roadmap Features (v2.1.0)", () => {
 
     it("routes 'PASS' command through processInboundWhatsAppMessage", async () => {
       const reply = await processInboundWhatsAppMessage(
-        { from: "917550067712@c.us", body: "PASS" },
+        { from: "919876501234@c.us", body: "PASS" },
         mockMessenger
       );
       expect(reply).toContain("Dynamic QR Gate Pass");
@@ -220,7 +220,7 @@ describe("CSC Circle WhatsApp Strategic Roadmap Features (v2.1.0)", () => {
     });
 
     it("verifies attendee gate check-in when organizer texts CHECKIN command", async () => {
-      const checkinRes = await verifyAttendeeGateEntry("917550067712", "CSC-EVT-7B9A2F");
+      const checkinRes = await verifyAttendeeGateEntry("919876501234", "CSC-EVT-7B9A2F");
       expect(checkinRes).toContain("Gate Check-In Approved");
       expect(checkinRes).toContain("CSC-EVT-7B9A2F");
       expect(checkinRes).toContain("AI Founders Meetup Coimbatore");
@@ -247,7 +247,7 @@ describe("CSC Circle WhatsApp Strategic Roadmap Features (v2.1.0)", () => {
 
     it("routes MATCH command through incoming processor", async () => {
       const reply = await processInboundWhatsAppMessage(
-        { from: "917550067712@c.us", body: "MATCH AI" },
+        { from: "919876501234@c.us", body: "MATCH AI" },
         mockMessenger
       );
       expect(reply).toContain("Kovai AI Labs");
@@ -257,14 +257,14 @@ describe("CSC Circle WhatsApp Strategic Roadmap Features (v2.1.0)", () => {
 
   describe("Feature 4: Event Idea & Ecosystem Feedback Capture", () => {
     it("prompts for topic if IDEA is sent with no content", async () => {
-      const emptyIdea = await recordCommunityIdea("917550067712", "IDEA");
+      const emptyIdea = await recordCommunityIdea("919876501234", "IDEA");
       expect(emptyIdea).toContain("Suggest a Meetup Topic or Speaker");
       expect(emptyIdea).toContain("*IDEA <your suggested topic");
     });
 
     it("records idea, logs reference, and alerts leadership team", async () => {
       const ideaReply = await recordCommunityIdea(
-        "917550067712",
+        "919876501234",
         "IDEA Workshop on Micro-SaaS pricing for B2B startups"
       );
       expect(ideaReply).toContain("Thank You for Shaping CSC Circle!");
@@ -275,7 +275,7 @@ describe("CSC Circle WhatsApp Strategic Roadmap Features (v2.1.0)", () => {
     it("routes 'IDEA ...' command through incoming processor", async () => {
       const reply = await processInboundWhatsAppMessage(
         {
-          from: "917550067712@c.us",
+          from: "919876501234@c.us",
           body: "IDEA How to raise angel funding in Tamil Nadu",
         },
         mockMessenger
@@ -319,7 +319,7 @@ describe("CSC Circle WhatsApp Strategic Roadmap Features (v2.1.0)", () => {
 
     it("routes PULSE command through incoming processor", async () => {
       const reply = await processInboundWhatsAppMessage(
-        { from: "917550067712@c.us", body: "PULSE" },
+        { from: "919876501234@c.us", body: "PULSE" },
         mockMessenger
       );
       expect(reply).toContain("Fortnightly Pulse Check-In");
@@ -331,7 +331,7 @@ describe("CSC Circle WhatsApp Strategic Roadmap Features (v2.1.0)", () => {
   describe("Feature 6: Voice Note Handling Constraint (No Whisper / Zero OpenAI Cost)", () => {
     it("politely refuses voice messages in English and Tanglish without consuming Whisper tokens", async () => {
       const reply = await processInboundWhatsAppMessage(
-        { from: "917550067712@c.us", type: "ptt", mimetype: "audio/ogg; codecs=opus" },
+        { from: "919876501234@c.us", type: "ptt", mimetype: "audio/ogg; codecs=opus" },
         mockMessenger
       );
       expect(reply).toContain("Voice Note Received");

@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     const isValid = await verifyPhoneOtpCode(phone, code);
     if (!isValid) {
       return NextResponse.json(
-        { error: "Invalid or expired verification code. Please check your WhatsApp and try again." },
+        { error: "Invalid or expired verification code. Please check it and try again." },
         { status: 401 }
       );
     }

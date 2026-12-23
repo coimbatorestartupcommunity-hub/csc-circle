@@ -23,15 +23,15 @@ vi.mock("@/lib/services/whatsapp-inbound-router", () => ({
   routeInboundWhatsAppMessage: (...args: any[]) => mockRouteInbound(...args),
 }));
 
-import { POST } from "../src/app/api/webhooks/msg91/route";
+import { POST } from "../src/app/api/webhooks/whatsapp/route";
 
-describe("MSG91 Webhook Route Integration", () => {
+describe("Webhook Route Integration", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("intercepts and absorbs MSG91 Outbound webhook without dispatching to inbound router", async () => {
-    const req = new Request("http://localhost:3000/api/webhooks/msg91", {
+  it("intercepts and absorbs Outbound webhook without dispatching to inbound router", async () => {
+    const req = new Request("http://localhost:3000/api/webhooks/whatsapp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -54,13 +54,13 @@ describe("MSG91 Webhook Route Integration", () => {
     expect(mockRouteInbound).not.toHaveBeenCalled();
   });
 
-  it("drops messages sent from our own CSC business number (+91 7550067712)", async () => {
-    const req = new Request("http://localhost:3000/api/webhooks/msg91", {
+  it("drops messages sent from our own CSC business number (+1 555-823-1801)", async () => {
+    const req = new Request("http://localhost:3000/api/webhooks/whatsapp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         eventName: "message",
-        customerNumber: "917550067712",
+        customerNumber: "15558231801",
         content: "Echo message from bot",
       }),
     });
@@ -75,7 +75,7 @@ describe("MSG91 Webhook Route Integration", () => {
 
   it("deduplicates identical requests delivered within 60s", async () => {
     const makeReq = () =>
-      new Request("http://localhost:3000/api/webhooks/msg91", {
+      new Request("http://localhost:3000/api/webhooks/whatsapp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -100,7 +100,7 @@ describe("MSG91 Webhook Route Integration", () => {
   });
 
   it("processes legitimate inbound user messages cleanly", async () => {
-    const req = new Request("http://localhost:3000/api/webhooks/msg91", {
+    const req = new Request("http://localhost:3000/api/webhooks/whatsapp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

@@ -55,13 +55,6 @@ vi.mock("@/lib/auth/security-code", () => ({
   sendSecurityCodeEmail: (...args: any[]) => mockSendSecurityCodeEmail(...args),
 }));
 
-// Mock MSG91
-vi.mock("@/lib/services/msg91", () => ({
-  getMsg91Config: vi.fn(() => ({ authKey: "test-key" })),
-  sendMsg91Otp: vi.fn().mockResolvedValue({ success: true }),
-  verifyMsg91Otp: vi.fn().mockResolvedValue({ success: false }),
-}));
-
 // Mock Redis
 vi.mock("@/lib/redis/config", () => ({
   isRedisEnabled: () => false,
@@ -75,6 +68,7 @@ vi.mock("@/lib/redis/client", () => ({
 vi.mock("@/lib/services/system-settings", () => ({
   getWhatsAppLockConfig: vi.fn().mockResolvedValue({ locked: false, unlockEpochMs: 0 }),
 }));
+vi.mock("@/lib/whatsapp/sending", () => ({ WHATSAPP_SENDING_ENABLED: true }));
 vi.mock("@/lib/whatsapp/maintenance-config", () => ({
   WHATSAPP_MAINTENANCE_LOCK: {
     isLocked: () => false,
@@ -107,7 +101,7 @@ describe("High-Concurrency OTP Dispatch & Verification Suite", () => {
           },
           body: JSON.stringify({
             phone: phoneNum,
-            channel: "both",
+            channel: "whatsapp",
           }),
         });
         return sendOtpHandler(req);

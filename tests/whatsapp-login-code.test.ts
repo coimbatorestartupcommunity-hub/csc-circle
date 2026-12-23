@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const sendPhoneOtp = vi.fn();
 const getWhatsAppLockConfig = vi.fn();
-const sendMsg91WhatsAppTextMessage = vi.fn().mockResolvedValue({ success: true, message: "queued" });
+const sendWhatsAppTextMessage = vi.fn().mockResolvedValue({ success: true, message: "queued" });
 
 vi.mock("../src/lib/auth/phone-auth", () => ({ sendPhoneOtp: (...a: unknown[]) => sendPhoneOtp(...a) }));
 vi.mock("../src/lib/services/system-settings", () => ({ getWhatsAppLockConfig: () => getWhatsAppLockConfig() }));
-vi.mock("../src/lib/services/msg91", () => ({
-  sendMsg91WhatsAppTextMessage: (...a: unknown[]) => sendMsg91WhatsAppTextMessage(...a),
+vi.mock("../src/lib/services/whatsapp-gateway", () => ({
+  sendWhatsAppTextMessage: (...a: unknown[]) => sendWhatsAppTextMessage(...a),
 }));
 vi.mock("../src/lib/supabase/admin", () => ({
   createAdminClient: vi.fn().mockReturnValue({ from: vi.fn().mockReturnValue({ insert: vi.fn().mockResolvedValue({ data: null, error: null }) }) }),
@@ -25,7 +25,7 @@ function freshPhone() {
 
 beforeEach(() => {
   sendPhoneOtp.mockReset();
-  sendMsg91WhatsAppTextMessage.mockClear();
+  sendWhatsAppTextMessage.mockClear();
   getWhatsAppLockConfig.mockResolvedValue({ locked: false, unlockEpochMs: 0, reason: "" });
 });
 
@@ -75,6 +75,6 @@ describe("WhatsApp-started login", () => {
     expect(res.command).toBe("LOGIN");
     expect(sendPhoneOtp).toHaveBeenCalledTimes(1);
     // The code message is the reply, so the router sends nothing extra.
-    expect(sendMsg91WhatsAppTextMessage).not.toHaveBeenCalled();
+    expect(sendWhatsAppTextMessage).not.toHaveBeenCalled();
   });
 });

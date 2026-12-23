@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatBiWeeklyCommunityPulse, CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
 import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
-import { sendMsg91WhatsAppTextMessage } from "@/lib/services/msg91";
+import { sendWhatsAppTextMessage } from "@/lib/services/whatsapp-gateway";
 import { formatForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
 import { handleWhatsAppBooking } from "@/lib/services/whatsapp-booking";
 import { detectBookingIntent } from "@/lib/services/whatsapp-booking-intent";
@@ -120,7 +120,7 @@ export async function routeInboundWhatsAppMessage(
       const welcomeText = buildWelcomeText(lang);
 
       await sendReplySafely(cleanPhone, welcomeText);
-      // Wait 600ms so MSG91 & WhatsApp strictly deliver Message 1 (Welcome) before Message 2 (Menu)
+      // Wait 600ms so WhatsApp strictly delivers Message 1 (Welcome) before Message 2 (Menu)
       await new Promise((r) => setTimeout(r, 600));
     }
 
@@ -679,7 +679,7 @@ async function sendReplySafely(phone: string, text: string): Promise<void> {
   const cleanPhone = phone.replace(/\D/g, "");
   const formattedText = formatForWhatsApp(text);
   try {
-    const res = await sendMsg91WhatsAppTextMessage({
+    const res = await sendWhatsAppTextMessage({
       recipientPhone: cleanPhone,
       text: formattedText,
     });
@@ -702,7 +702,7 @@ async function sendReplySafely(phone: string, text: string): Promise<void> {
       });
     } catch {}
   } catch (err) {
-    console.error("[sendReplySafely] Failed to send via MSG91 API:", err);
+    console.error("[sendReplySafely] Failed to send via the WhatsApp gateway:", err);
   }
 }
 
@@ -811,11 +811,9 @@ async function answerWithCommunityAI(userPrompt: string): Promise<string> {
     process.env.MODAL_AI_ENDPOINT ||
     "https://createwithvikash--ep-muse-spark-open-816b-a42b-server.us-west.modal.direct"
   ).trim().replace(/\/+$/, "");
-  const modalToken =
-    process.env.MODAL_PROXY_TOKEN ||
-    "REMOVED.REMOVED";
+  const modalToken = process.env.MODAL_PROXY_TOKEN;
 
-  if (modalBaseUrl) {
+  if (modalBaseUrl && modalToken) {
     try {
       const modalUrl = `${modalBaseUrl}/v1/chat/completions`;
       const modalHeaders: Record<string, string> = {
