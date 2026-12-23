@@ -29,6 +29,7 @@ export function OrganizationPicker({
   mode,
   disabled = false,
   canManage = true,
+  wrapNames = false,
 }: {
   legend: string;
   hint?: string;
@@ -41,6 +42,8 @@ export function OrganizationPicker({
   disabled?: boolean;
   /** Adding and editing organizations needs content management access. */
   canManage?: boolean;
+  /** Shows long names in full on narrow screens instead of cutting them short. */
+  wrapNames?: boolean;
 }) {
   const [organizationOptions, setOrganizationOptions] = React.useState(organizations);
   const [addingOrganization, setAddingOrganization] = React.useState(false);
@@ -149,7 +152,7 @@ export function OrganizationPicker({
               <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-cloud p-1 ring-1 ring-brand-border">
                 {logoSrc ? <Image src={logoSrc} alt="" width={40} height={40} unoptimized className="size-full object-contain" /> : <span aria-hidden="true" className="text-xs font-bold text-brand-muted">CSC</span>}
               </span>
-              <span className="min-w-0 flex-1 truncate">{org.name}</span>
+              <span className={`min-w-0 flex-1 ${wrapNames ? "break-words" : "truncate"}`}>{org.name}</span>
               {canManage ? <Button type="button" variant="ghost" size="sm" onClick={() => editOrganization(org)}>Edit</Button> : null}
             </div>;
           })}</div> : <p className="text-sm text-brand-muted">No organization records are available.</p>}

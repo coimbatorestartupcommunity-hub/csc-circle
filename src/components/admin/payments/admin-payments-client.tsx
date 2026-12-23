@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { PaymentAuditTimeline } from "./payment-audit-timeline";
 import type { EnrichedAdminPaymentRow } from "@/types/admin-payments";
 import { apiFetch } from "@/lib/client/request";
+import { formatRupees } from "@/lib/finance/event-finance";
 
 const STATUS_LABELS: Record<string, string> = {
   verified: "Confirmed",
@@ -166,7 +167,7 @@ export function AdminPaymentsClient({ initialRows, canVerify }: { initialRows: E
                             <p className="text-[10px] text-slate-400">{row.attendeeCount} attendee{row.attendeeCount > 1 ? "s" : ""}</p>
                           ) : null}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3.5 font-bold text-slate-900">₹{row.amount.toFixed(2)}</td>
+                        <td className="whitespace-nowrap px-4 py-3.5 font-bold text-slate-900">{formatRupees(Math.round(row.amount * 100))}</td>
                         <td className="whitespace-nowrap px-4 py-3.5 text-slate-600">
                           {formatWhen(row.paidAt ?? (confirmed ? row.verifiedAt : null))}
                           <p className="text-[10px] text-slate-400">Started {formatWhen(row.createdAt)}</p>
@@ -255,7 +256,7 @@ export function AdminPaymentsClient({ initialRows, canVerify }: { initialRows: E
                 <div className="flex justify-between gap-3"><span className="font-medium text-slate-500">Order</span><span className="break-all font-mono font-bold text-slate-900">{deleteOrder.reference}</span></div>
                 <div className="flex justify-between gap-3"><span className="font-medium text-slate-500">Attendee</span><span className="font-semibold text-slate-800">{deleteOrder.attendee}</span></div>
                 <div className="flex justify-between gap-3"><span className="font-medium text-slate-500">Event</span><span className="max-w-[200px] truncate text-slate-700">{deleteOrder.event}</span></div>
-                <div className="flex justify-between gap-3"><span className="font-medium text-slate-500">Amount</span><span className="font-bold text-slate-900">₹{deleteOrder.amount.toFixed(2)}</span></div>
+                <div className="flex justify-between gap-3"><span className="font-medium text-slate-500">Amount</span><span className="font-bold text-slate-900">{formatRupees(Math.round(deleteOrder.amount * 100))}</span></div>
               </div>
               <div className="mt-5 flex items-center justify-end gap-2.5">
                 <Button type="button" variant="outline" size="sm" disabled={deleting} onClick={() => setDeleteOrder(null)} className="rounded-xl text-xs font-medium">Cancel</Button>

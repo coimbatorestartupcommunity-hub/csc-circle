@@ -351,6 +351,7 @@ export function EventEditorForm({
               error={errors.organizerIds?.message}
               mode={isDemo ? "preview" : "live"}
               disabled={organizersLocked}
+              wrapNames
               canManage={canManageOrganizations}
             />
           </div>

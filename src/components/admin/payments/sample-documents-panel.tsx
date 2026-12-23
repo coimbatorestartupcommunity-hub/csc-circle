@@ -4,7 +4,7 @@ import { SAMPLE_KINDS, SAMPLE_LABELS } from "@/lib/finance/sample-documents-meta
 /** Buttons that open sample receipt and report PDFs (made-up data) so the layouts can be checked before the event. */
 export function SampleDocumentsPanel() {
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5" aria-labelledby="sample-docs-title">
+    <section className="mb-8 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5" aria-labelledby="sample-docs-title">
       <div className="flex items-center gap-2">
         <Eye className="size-4 text-teal-600" aria-hidden />
         <h2 id="sample-docs-title" className="text-sm font-semibold text-slate-900">Preview documents</h2>
