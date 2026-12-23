@@ -77,17 +77,38 @@ export async function handleWhatsAppBooking(
   const ta = opts.lang === "tanglish";
   const args = cmd.replace(/^(book|register)\s*/i, "").trim().split(/\s+/).filter(Boolean);
 
-  const { data: events } = await admin
+  const { data: published, error: eventsError } = await admin
     .from("events")
-    .select("id, title, slug, starts_at, venue, location, admission, price_minor")
+    .select("id, title, slug, starts_at, venue, location, admission, price_minor, registration_state, registration_deadline")
     .eq("status", "published")
     .or(LISTED_EVENTS)
     .gte("starts_at", new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString())
     .order("starts_at", { ascending: true })
     .limit(10);
 
-  if (!events || events.length === 0) {
-    return `📅 No events are open for booking right now. Browse ${SITE}/events\n\n${CSC_WHATSAPP_FOOTER}`;
+  if (eventsError) {
+    return ta
+      ? `⚠️ *Event list-a ippo load panna mudiyala.* Konjam neram kazhichu try pannunga, illa inga paarunga: ${SITE}/events`
+      : `⚠️ *We could not load the event list just now.* Please try again shortly, or see ${SITE}/events`;
+  }
+
+  // Only events that still accept registrations: a closed or full event would fail at the payment step.
+  const events = (published ?? []).filter(
+    (e) => (e.registration_state ?? "open") === "open" && (!e.registration_deadline || Date.parse(e.registration_deadline) > Date.now()),
+  );
+
+  if (events.length === 0) {
+    const closed = (published ?? []).length > 0;
+    return [
+      ta ? "🎟️ *Ippo booking-ku endha event-um open-a illa*" : "🎟️ *No event is open for booking right now*",
+      "",
+      closed
+        ? ta ? "Adutha event-oda registration ippo close aagi irukku. Details inga:" : "Registration for the next event is closed at the moment. See the details here:"
+        : ta ? "Pudhu events inga announce aagum:" : "New events are announced here:",
+      `${SITE}/events`,
+      "",
+      CSC_WHATSAPP_FOOTER,
+    ].join("\n");
   }
 
   const fmtDate = (iso: string) =>
@@ -109,17 +130,17 @@ export async function handleWhatsAppBooking(
   if (args.length === 0) {
     const invite = featuredEventInvite(opts.lang ?? "en");
     return (
-      `🎟️ *CSC Circle: Event Booking*\n\n` +
+      `🎟️ *Book an Event Ticket*\n\n` +
       (invite.length ? `${invite.join("\n")}\n` : "") +
       `Upcoming events:\n\n` +
       events.map((e, i) => `${i + 1}. *${e.title}*\n   📅 ${fmtDate(e.starts_at)} IST\n   💰 ${price(e)}`).join("\n\n") +
-      `\n\n${ta ? "Continue panna *BOOK <number>* nu reply pannunga" : "Reply *BOOK <number>* to continue"}: ${ta ? "udhaaranam" : "for example"}, *BOOK 1*.\n\n${CSC_WHATSAPP_FOOTER}`
+      `\n\n${ta ? "Event-oda number-oda reply pannunga, udhaaranam:" : "Reply with the event number, for example:"} *BOOK 1*\n\n${CSC_WHATSAPP_FOOTER}`
     );
   }
 
   const index = Number.parseInt(args[0], 10);
   const event = Number.isInteger(index) ? events[index - 1] : undefined;
-  if (!event) return `Please reply *BOOK <number>* using a number from the list. Send *BOOK* to see it again.`;
+  if (!event) return `Please choose a number from the list, for example *BOOK 1*. Send */book* to see the list again.`;
 
   const eventUrl = `${SITE}/events/${event.slug}`;
   if (event.admission !== "paid" || !event.price_minor) {

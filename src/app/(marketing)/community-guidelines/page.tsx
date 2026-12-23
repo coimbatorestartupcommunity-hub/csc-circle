@@ -18,7 +18,7 @@ import { Container } from "@/components/common/container";
 import { siteConfig } from "@/lib/content/site";
 
 export const metadata: Metadata = {
-  title: "Community Guidelines & WhatsApp Rules — Coimbatore Startup Community",
+  title: "Community Guidelines and WhatsApp Rules | Coimbatore Startup Community",
   description:
     "Standards of founder mutualism, 5 WhatsApp community rules, virtual meeting etiquette, anti-spam policies, and our 3-stage escalation protocol for CSC Circle.",
   alternates: { canonical: "/community-guidelines" },
@@ -26,9 +26,9 @@ export const metadata: Metadata = {
 
 const whatsappCircleRules = [
   {
-    name: "1. CSC Announcement (Broadcast Only)",
+    name: "1. CSC Announcements (Broadcast Only)",
     charter: "Admin-only, zero-noise verified alerts.",
-    rules: "Broadcast channel reserved for flagship summit announcements, StartupTN / Startup India partnerships, policy advisories, and pass releases. No chatter or promotional broadcasting permitted.",
+    rules: "Reserved for official event announcements, StartupTN and Startup India news, policy updates and pass releases. No chatter or promotional broadcasting permitted.",
   },
   {
     name: "2. CSC Circle (Main Community Hub)",
@@ -36,9 +36,9 @@ const whatsappCircleRules = [
     rules: "Encouraged: introductions, product demos, UI/UX critiques, architecture teardowns, and asking for peer advice. Prohibited: commercial flyers, discount links, MLM schemes, and unverified news.",
   },
   {
-    name: "3. CSC Mind Sprint (Innovation & Growth)",
-    charter: "Daily engineering sprints & hackathons.",
-    rules: "Dedicated to technical builders: Monday Logic puzzles, Tuesday product teardowns, Wednesday Build-in-Public sprints, Thursday tech challenges, and weekend hackathons. Strictly engineering and product focused.",
+    name: "3. CSC Mindsprint (Innovation & Growth)",
+    charter: "Engineering challenges & hackathons.",
+    rules: "For technical builders: logic puzzles, product teardowns, build-in-public updates, technical challenges and hackathons. Please keep posts focused on engineering and products.",
   },
   {
     name: "4. CSC Business Network (Enterprise & Capital)",
@@ -48,7 +48,7 @@ const whatsappCircleRules = [
   {
     name: "5. CSC Opportunities (Grants & Calls)",
     charter: "Capital intelligence & non-dilutive radar.",
-    rules: "Curated updates on TANSEED (up to ₹15L), SISFS (up to ₹50L), BIRAC, NIDHI-PRAYAS, and tier-1 accelerator cohorts. All third-party grants must cite primary government or accelerator URLs.",
+    rules: "Updates on schemes such as TANSEED, SISFS, BIRAC and NIDHI-PRAYAS, and on accelerator programmes. Every post must link to the official government or accelerator page, where the current amounts and dates are shown.",
   },
 ];
 
@@ -59,7 +59,7 @@ const guidelines = [
   },
   {
     title: "2. Strict No-Cold-DM & Anti-Solicitation Policy",
-    body: "Extracting member phone numbers or directories to send unsolicited sales pitches, marketing flyers, recruitment spam, or private cold DMs without prior public discussion and consent is strictly prohibited and triggers an immediate permanent ecosystem ban.",
+    body: "Extracting member phone numbers or directories to send unsolicited sales pitches, marketing flyers, recruitment spam, or private cold DMs without prior public discussion and consent is strictly prohibited and can lead to a permanent ban.",
   },
   {
     title: "3. Give-First & Founder Mutualism Ethos",
@@ -75,7 +75,7 @@ const guidelines = [
   },
   {
     title: "6. Anti-Scraping & Directory Protection",
-    body: "Scraping member directories, extracting founder emails, downloading member ID cards, or capturing profile data via automated scrapers, scripts, or headless bots is strictly prohibited. Violators trigger automated IP bans and legal enforcement under the IT Act 2000.",
+    body: "Scraping member directories, extracting founder emails, downloading member ID cards, or capturing profile data via automated scrapers, scripts, or headless bots is strictly prohibited. Violations can lead to a permanent ban and to legal action under the Information Technology Act, 2000.",
   },
   {
     title: "7. Intellectual Property & Confidentiality",
@@ -91,7 +91,7 @@ const guidelines = [
   },
   {
     title: "10. Platform Security & Ethical Disclosures",
-    body: "Do not attempt to probe, bypass rate limiters, or test vulnerabilities against CSC Circle infrastructure. If you identify a potential vulnerability, submit an encrypted report directly to our security engineering team under safe harbor rules.",
+    body: "Do not attempt to probe, bypass rate limiters, or test vulnerabilities against CSC Circle infrastructure. If you identify a potential vulnerability, report it by email as described on our Security page.",
   },
 ];
 
@@ -134,8 +134,7 @@ export default function CommunityGuidelinesPage() {
           <div className="rounded-3xl border border-brand-border bg-brand-white p-6 sm:p-8 shadow-xs">
             <h2 className="text-base font-bold text-brand-ink">Building on Mutual Respect, Integrity &amp; Trust</h2>
             <p className="mt-2 text-sm leading-relaxed text-brand-secondary">
-              These guidelines apply across all CSC touchpoints — including our digital platform, the 5 official WhatsApp
-              community circles, virtual Google Meet workshops, and in-person founder meetups across Coimbatore. They operate
+              These guidelines apply across the whole community: our website, the five official WhatsApp groups, online sessions on Google Meet, and in-person meetups in Coimbatore. They operate
               in conjunction with our{" "}
               <Link href="/terms" className="font-semibold text-brand-accent underline underline-offset-2">
                 Terms of Use

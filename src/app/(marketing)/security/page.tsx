@@ -18,9 +18,9 @@ import { Container } from "@/components/common/container";
 import { siteConfig } from "@/lib/content/site";
 
 export const metadata: Metadata = {
-  title: "Security Architecture & Responsible Disclosure — CSC Circle",
+  title: "Security and Responsible Disclosure | CSC Circle",
   description:
-    "Defense-in-depth architecture, cryptographic pass validation, Row-Level Security, and our responsible vulnerability disclosure SLA.",
+    "How CSC Circle protects accounts, passes and payments, and how to report a security vulnerability responsibly.",
   alternates: { canonical: "/security" },
 };
 
@@ -72,7 +72,7 @@ export default function SecurityPage() {
 
           <p className="text-base leading-relaxed">
             CSC Circle is engineered under the technical stewardship of{" "}
-            <strong>Logic Intelligence Technologies (LIT)</strong>. We treat community security and data privacy as fundamental
+            <strong>Logic Intelligence Technologies</strong>. We treat community security and data privacy as fundamental
             engineering obligations, applying modern defense-in-depth principles across every tier of our infrastructure.
           </p>
 
@@ -112,7 +112,7 @@ export default function SecurityPage() {
             <div className="mt-4 grid gap-3 sm:grid-cols-3 text-xs">
               <div className="rounded-2xl bg-brand-white p-4 shadow-2xs">
                 <FileCheck2 className="size-4 text-brand-accent mb-2" />
-                <strong className="block text-brand-ink text-sm">OAuth Authentication</strong>
+                <strong className="block text-brand-ink text-sm">Secure Sign-In</strong>
                 <p className="mt-1 text-brand-secondary">
                   Use Google sign-in, a strong password or a one-time code. Never share your authenticated session.
                 </p>
@@ -128,7 +128,7 @@ export default function SecurityPage() {
                 <AlertCircle className="size-4 text-brand-accent mb-2" />
                 <strong className="block text-brand-ink text-sm">Strict Anti-Scraping</strong>
                 <p className="mt-1 text-brand-secondary">
-                  Automated scraping of founder contacts violates our Terms and triggers automated IP and account bans.
+                  Automated scraping of founder contacts violates our Terms and can lead to a permanent ban.
                 </p>
               </div>
             </div>
@@ -142,14 +142,14 @@ export default function SecurityPage() {
             </div>
             <p className="mt-2 text-xs leading-relaxed">
               We welcome collaboration with independent security researchers, ethical hackers, and community builders.
-              If you identify a security vulnerability across our web platform, or APIs, please
+              If you identify a security vulnerability in our website or APIs, please
               report it responsibly under our Safe Harbor terms.
             </p>
 
             <div className="mt-4 rounded-2xl bg-brand-cloud p-4 text-xs font-mono space-y-1 text-brand-ink">
               <p className="break-words"><strong>Primary Security Desk:</strong> hello@logicintelligencetechnologies.in</p>
               <p className="break-words"><strong>CTO Direct Desk:</strong> coimbatorestartup.tech@gmail.com</p>
-              <p><strong>Subject Format:</strong> [SECURITY VULNERABILITY REPORT] &lt;Brief Component Name&gt;</p>
+              <p><strong>Subject Format:</strong> [SECURITY VULNERABILITY REPORT] followed by the name of the affected page or feature</p>
             </div>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-3 text-xs">
@@ -164,9 +164,9 @@ export default function SecurityPage() {
                 <p className="text-[11px] text-brand-muted mt-1">CVSS impact assessment and reproduction.</p>
               </div>
               <div className="rounded-xl border border-brand-border p-3">
-                <strong className="block text-brand-ink">Remediation SLA</strong>
-                <p className="text-brand-accent font-semibold mt-0.5">&lt; 24h Critical / &lt; 72h High</p>
-                <p className="text-[11px] text-brand-muted mt-1">Emergency patch rollouts via CI/CD pipeline.</p>
+                <strong className="block text-brand-ink">Remediation Target</strong>
+                <p className="text-brand-accent font-semibold mt-0.5">Critical: 24 hours. High: 72 hours.</p>
+                <p className="text-[11px] text-brand-muted mt-1">Our target times for releasing a fix.</p>
               </div>
             </div>
 

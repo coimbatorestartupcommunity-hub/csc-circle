@@ -30,7 +30,7 @@ export default async function AdminResourcesPage() {
     const list = await listResourcesAdmin();
     rows = list.map((r) => ({ id: r.id, title: r.title, category: r.category, resourceType: r.resourceType, publicationStatus: r.status, updatedAt: r.updatedAt ?? "" }));
 
-    proposals = list.map((r) => ({
+    proposals = list.filter((r) => /^\[Proposal\]/i.test(r.title)).map((r) => ({
       id: r.id,
       slug: r.slug,
       title: r.title,

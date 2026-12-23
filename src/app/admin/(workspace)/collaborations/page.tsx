@@ -90,13 +90,16 @@ export default async function AdminCollaborationsPage() {
         };
       });
 
-      proposals = (data ?? []).map((p) => {
+      proposals = (data ?? [])
+        // Only proposals from the public form carry a reference code. Normal pages keep a list of highlights here.
+        .filter((p) => Boolean((p.highlights as { referenceCode?: string } | null)?.referenceCode))
+        .map((p) => {
         const h = (p.highlights as Record<string, string | undefined> | null) || {};
         return {
           id: String(p.id),
           slug: p.slug,
           title: p.title || "Collaboration Proposal",
-          organization: h.organizationName || p.title?.split("—")[0]?.trim(),
+          organization: h.organizationName || p.title?.split(/—|:/)[0]?.trim(),
           representative: h.representativeName,
           designation: h.designation,
           email: h.email,

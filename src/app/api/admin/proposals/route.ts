@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getAdminContext, can } from "@/lib/admin/gate";
+import { cleanProposalTitle, stripProposalContact } from "@/lib/proposals";
+import { invalidatePublicContent } from "@/lib/redis/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,18 +25,18 @@ export async function GET() {
   try {
     const adminSb = createAdminClient() as any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-    // 1. Collaboration Proposals (status = 'proposal' or publication_status = 'draft')
+    // 1. Collaboration Proposals (publication_status = 'draft')
     const { data: collabData } = await adminSb
       .from("collaborations")
       .select("id, slug, title, tagline, summary, story, category, status, publication_status, highlights, created_at")
-      .or("status.eq.proposal,publication_status.eq.draft")
+      .eq("publication_status", "draft")
       .order("created_at", { ascending: false });
 
-    // 2. Event Proposals (status = 'draft' or title ilike '[Proposal]%')
+    // 2. Event Proposals (title starts with [Proposal])
     const { data: eventData } = await adminSb
       .from("events")
       .select("id, slug, title, summary, description, category, format, venue, capacity, admission, status, starts_at, created_at")
-      .or("status.eq.draft,title.ilike.%[Proposal]%")
+      .ilike("title", "[Proposal]%")
       .order("created_at", { ascending: false });
 
     // 3. Opportunity Intake (publication_status = 'draft' or source in ('community_submission','member_submission'))
@@ -89,166 +91,78 @@ export async function POST(request: Request) {
   const adminSb = createAdminClient() as any; // eslint-disable-line @typescript-eslint/no-explicit-any
   const now = new Date().toISOString();
 
+  // Events need the events permission, everything else the content permission.
+  if (!can(ctx, kind === "event" ? "events.publish" : "content.manage")) {
+    return NextResponse.json({ error: "Unauthorized access." }, { status: 403 });
+  }
+  const table = ({ collaboration: "collaborations", event: "events", opportunity: "opportunities", resource: "resources" } as const)[kind];
+  const statusColumn = kind === "event" ? "status" : "publication_status";
+
+  const refresh = async () => {
+    revalidateTag(table, { expire: 0 });
+    revalidateTag("cms-public", { expire: 0 });
+    revalidatePath(`/${table}`);
+    revalidatePath("/");
+    await invalidatePublicContent(table);
+  };
+
   try {
-    if (action === "approve") {
-      if (kind === "collaboration") {
-        const { error } = await adminSb
-          .from("collaborations")
-          .update({
-            status: "active",
-            publication_status: "published",
-            published_at: now,
-            updated_at: now,
-          })
-          .eq("id", id);
-        if (error) throw error;
-      } else if (kind === "event") {
-        const { data: existing } = await adminSb
-          .from("events")
-          .select("title")
-          .eq("id", id)
-          .maybeSingle();
+    const { data: row, error: readError } = await adminSb.from(table).select("*").eq("id", id).maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!row) return NextResponse.json({ error: "This proposal no longer exists." }, { status: 404 });
 
-        const cleanTitle = (existing?.title || "")
-          .replace(/^\[Proposal\]\s*/i, "")
-          .trim() || existing?.title || "Community Event";
-
-        const { error } = await adminSb
-          .from("events")
-          .update({
-            title: cleanTitle,
-            status: "published",
-            published_at: now,
-            updated_at: now,
-          })
-          .eq("id", id);
-        if (error) throw error;
-      } else if (kind === "opportunity") {
-        const { error } = await adminSb
-          .from("opportunities")
-          .update({
-            publication_status: "published",
-            publication_consent: true,
-            organization_verified: true,
-            published_at: now,
-            updated_at: now,
-          })
-          .eq("id", id);
-        if (error) throw error;
-      } else if (kind === "resource") {
-        const { data: existing } = await adminSb
-          .from("resources")
-          .select("title")
-          .eq("id", id)
-          .maybeSingle();
-
-        const cleanTitle = (existing?.title || "")
-          .replace(/^\[Proposal\]\s*/i, "")
-          .trim() || existing?.title || "Community Resource";
-
-        const { error } = await adminSb
-          .from("resources")
-          .update({
-            title: cleanTitle,
-            publication_status: "published",
-            published_at: now,
-            updated_at: now,
-          })
-          .eq("id", id);
-        if (error) throw error;
-      }
-
-      // Revalidate public caches immediately so live site updates instantly
-      revalidateTag("collaborations", { expire: 0 });
-      revalidateTag("events", { expire: 0 });
-      revalidateTag("opportunities", { expire: 0 });
-      revalidateTag("resources", { expire: 0 });
-      revalidateTag("cms-public", { expire: 0 });
-      revalidatePath("/collaborations");
-      revalidatePath("/events");
-      revalidatePath("/opportunities");
-      revalidatePath("/resources");
-      revalidatePath("/");
-
-      return NextResponse.json({
-        ok: true,
-        action: "approve",
-        message: "Proposal approved successfully and published directly to the live website!",
-      });
+    if (action === "delete") {
+      // Only drafts and archived proposals: a page that is live has to be taken offline first.
+      if (row[statusColumn] === "published") return NextResponse.json({ error: "Unpublish this item before deleting it." }, { status: 409 });
+      const { error } = await adminSb.from(table).delete().eq("id", id);
+      if (error) throw new Error(error.message);
+      await refresh();
+      return NextResponse.json({ ok: true, action, message: "Proposal removed." });
     }
 
     if (action === "reject") {
-      if (kind === "collaboration") {
-        await adminSb
-          .from("collaborations")
-          .update({ status: "cancelled", publication_status: "archived", updated_at: now })
-          .eq("id", id);
-      } else if (kind === "event") {
-        await adminSb
-          .from("events")
-          .update({ status: "cancelled", updated_at: now })
-          .eq("id", id);
-      } else if (kind === "opportunity") {
-        await adminSb
-          .from("opportunities")
-          .update({ publication_status: "archived", updated_at: now })
-          .eq("id", id);
-      } else if (kind === "resource") {
-        await adminSb
-          .from("resources")
-          .update({ publication_status: "archived", updated_at: now })
-          .eq("id", id);
-      }
-
-      revalidateTag("collaborations", { expire: 0 });
-      revalidateTag("events", { expire: 0 });
-      revalidateTag("opportunities", { expire: 0 });
-      revalidateTag("resources", { expire: 0 });
-      revalidatePath("/collaborations");
-      revalidatePath("/events");
-      revalidatePath("/opportunities");
-      revalidatePath("/resources");
-
-      return NextResponse.json({
-        ok: true,
-        action: "reject",
-        message: "Proposal marked as cancelled/archived.",
-      });
+      const patch = kind === "collaboration" ? { status: "cancelled", publication_status: "archived" } : { [statusColumn]: "archived" };
+      const { error } = await adminSb.from(table).update(patch).eq("id", id);
+      if (error) throw new Error(error.message);
+      await refresh();
+      return NextResponse.json({ ok: true, action, message: "Proposal archived." });
     }
 
-    if (action === "delete") {
-      if (kind === "collaboration") {
-        await adminSb.from("collaborations").delete().eq("id", id);
-      } else if (kind === "event") {
-        await adminSb.from("events").delete().eq("id", id);
-      } else if (kind === "opportunity") {
-        await adminSb.from("opportunities").delete().eq("id", id);
-      } else if (kind === "resource") {
-        await adminSb.from("resources").delete().eq("id", id);
+    // Approve. The proposer's contact details are kept in the audit log, which only administrators can read, and removed
+    // from the text that becomes public.
+    const title = cleanProposalTitle(row.title, "Community proposal");
+    let patch: Record<string, unknown>;
+    if (kind === "collaboration") {
+      patch = { title, tagline: null, story: stripProposalContact(row.story), highlights: [], status: "ongoing", publication_status: "published", published_at: now };
+    } else if (kind === "event") {
+      // The date is only a placeholder and publishing emails members, so an approved event stays a draft for the editor.
+      patch = { title, description: stripProposalContact(row.description), status: "draft" };
+    } else if (kind === "opportunity") {
+      patch = { publication_status: "published", publication_consent: true, organization_verified: true, published_at: now };
+    } else {
+      if (row.resource_type !== "link" && row.resource_type !== "video" && !row.document_path) {
+        return NextResponse.json({ error: "Upload the PDF for this resource in the editor, then publish it there." }, { status: 409 });
       }
-
-      revalidateTag("collaborations", { expire: 0 });
-      revalidateTag("events", { expire: 0 });
-      revalidateTag("opportunities", { expire: 0 });
-      revalidateTag("resources", { expire: 0 });
-      revalidatePath("/collaborations");
-      revalidatePath("/events");
-      revalidatePath("/opportunities");
-      revalidatePath("/resources");
-
-      return NextResponse.json({
-        ok: true,
-        action: "delete",
-        message: "Proposal removed successfully.",
-      });
+      patch = { title, description: stripProposalContact(row.description), publication_status: "published", published_at: now };
     }
-
-    return NextResponse.json({ error: "Unsupported action." }, { status: 400 });
+    await adminSb.from("audit_logs").insert({
+      action: "proposal.approved",
+      actor_id: ctx.userId,
+      target_type: kind,
+      target_id: id,
+      before: { title: row.title, text: row.story ?? row.description ?? null, highlights: row.highlights ?? null },
+    });
+    const { error } = await adminSb.from(table).update(patch).eq("id", id);
+    if (error) throw new Error(error.message);
+    await refresh();
+    return NextResponse.json({
+      ok: true,
+      action,
+      editUrl: kind === "event" ? `/admin/events/${id}/edit` : undefined,
+      message: kind === "event" ? "Approved as a draft. Set the real date and publish it in the event editor." : "Approved and published.",
+    });
   } catch (err) {
     console.error(`Error processing proposal ${action} for ${kind}:`, err);
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to execute proposal moderation action." },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "The change could not be saved. Please try again." }, { status: 500 });
   }
 }

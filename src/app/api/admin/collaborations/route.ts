@@ -3,6 +3,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { can, getAdminContext } from "@/lib/admin/gate";
 import { createClient } from "@/lib/supabase/server";
 import { collaborationSaveSchema } from "@/lib/validations/collaboration";
+import { stripProposalContact } from "@/lib/proposals";
 import { invalidatePublicContent } from "@/lib/redis/cache";
 import { notifyAttendeesOfCollaboration } from "@/lib/notifications/collaboration-published";
 
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
       title: value.title,
       tagline: value.tagline,
       summary: value.summary,
-      story: value.story,
+      story: value.publicationStatus === "published" ? stripProposalContact(value.story) : value.story,
       category: value.category,
       status: value.status,
       publication_status: value.publicationStatus,

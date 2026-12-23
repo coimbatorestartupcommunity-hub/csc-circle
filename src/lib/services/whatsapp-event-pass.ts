@@ -106,7 +106,7 @@ export function formatEventPassReply(pass: WhatsAppEventPass, tanglish: boolean)
     tanglish
       ? "Entrance-la intha QR-a kaamingga. Download panna intha link-a open pannunga:"
       : "Please show this QR at the entrance. Open the link to view or save it:",
-    `👉 ${pass.qrImageUrl}`,
+    pass.qrImageUrl,
     "",
     CSC_WHATSAPP_FOOTER,
   ];

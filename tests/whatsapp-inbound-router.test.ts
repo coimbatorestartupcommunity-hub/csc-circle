@@ -10,6 +10,11 @@ vi.mock("../src/lib/services/whatsapp-login-code", async (orig) => ({
   handleWhatsAppLoginRequest: vi.fn().mockResolvedValue({ replyText: "code sent", sendReply: false }),
 }));
 
+vi.mock("../src/lib/services/whatsapp-booking", async (orig) => ({
+  ...(await orig<typeof import("../src/lib/services/whatsapp-booking")>()),
+  handleWhatsAppBooking: vi.fn().mockResolvedValue("booking list"),
+}));
+
 /** These need a real answer from the AI endpoint, so they only run when its token is set. */
 const liveAiIt = it.skipIf(!process.env.LOGIC_API_KEY);
 
@@ -41,7 +46,7 @@ describe("CSC WhatsApp Inbound Router & Community RAG Knowledge Engine", () => {
     expect(res.handled).toBe(true);
     // Must contain community information
     expect(res.replyText).toContain("Coimbatore Startup Community");
-    expect(res.replyText).toContain("Connect");
+    expect(res.replyText).toMatch(/connect/i);
     // Must contain WhatsApp group guidelines / rules
     expect(res.replyText.toLowerCase()).toMatch(/guidelines|rules|conduct|prohibited/);
     // Must NOT contain the generic fallback
@@ -210,6 +215,18 @@ describe("Event pass on WhatsApp and ice breaker phrases", () => {
       ["/card", "CARD"],
       ["/support", "SUPPORT"],
       ["/help", "HELP"],
+      ["/book", "BOOK"],
+      ["/books", "BOOK"],
+      ["/books 2", "BOOK"],
+      ["Bookings", "BOOK"],
+      ["/cards", "CARD"],
+      ["Digital ID card", "CARD"],
+      ["/passes", "PASS"],
+      ["/login", "LOGIN"],
+      ["Contact us", "SUPPORT"],
+      ["When is the next event?", "EVENTS"],
+      ["adutha event eppo?", "EVENTS"],
+      ["அடுத்த நிகழ்வு எப்போது?", "EVENTS"],
     ]) {
       expect((await routeInboundWhatsAppMessage({ phone: "919000000003", text })).command, text).toBe(command);
     }

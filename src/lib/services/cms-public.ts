@@ -4,6 +4,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { connection } from "next/server";
 import type { CommunityUpdateRecord, OpportunityRecord, ResourceRecord, UpdateGalleryImage } from "@/types/cms";
 import { mapResourceTopics } from "@/types/cms";
+import { stripProposalContact } from "@/lib/proposals";
 import { cachedPublic } from "@/lib/redis/cache";
 
 /** Anon client WITHOUT the generated Database generic so the new CMS tables are
@@ -39,7 +40,7 @@ function mapResource(r: Row): ResourceRecord {
     category: String(r.category ?? "Learning Materials"),
     resourceType: (str(r.resource_type) as ResourceRecord["resourceType"]) ?? "document",
     summary: str(r.summary),
-    description: str(r.description),
+    description: stripProposalContact(str(r.description)) || null,
     tags: Array.isArray(r.tags) ? (r.tags as string[]) : [],
     language: str(r.language),
     pageCount: typeof r.page_count === "number" ? r.page_count : null,

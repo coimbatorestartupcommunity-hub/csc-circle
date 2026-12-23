@@ -72,7 +72,7 @@ describe("WhatsApp booking", () => {
 
   it("shows the list when a natural request does not name the featured event", async () => {
     const reply = await handleWhatsAppBooking(TENANT, "BOOK", { naturalText: "please book me a seat" });
-    expect(reply).toContain("Reply *BOOK <number>*");
+    expect(reply).toContain("Reply with the event number");
   });
 
   it("asks a guest for name and email instead of refusing", async () => {
@@ -167,6 +167,6 @@ describe("WhatsApp booking", () => {
   it("invites people to the featured event above the booking list", async () => {
     const reply = await handleWhatsAppBooking(TENANT, "BOOK");
     expect(reply).toContain("Will you be joining us?");
-    expect(reply).toContain("Reply *BOOK <number>*");
+    expect(reply).toContain("Reply with the event number");
   });
 });

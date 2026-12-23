@@ -56,7 +56,7 @@ export async function POST(request: Request) {
   const baseSlug = `proposal-${data.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}`;
   const slug = `${baseSlug}-${Date.now().toString(36)}`;
 
-  // Default to 14 days out if not specified
+  // The table needs a date. This is only a placeholder: the organiser sets the real one in the event editor.
   const startsAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
   const endsAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000 + 2 * 60 * 60 * 1000).toISOString();
   const capacityNum = parseInt(data.capacity || "50", 10) || 50;
@@ -72,8 +72,9 @@ export async function POST(request: Request) {
       summary: data.description.slice(0, 200),
       description: fullDescription,
       category: data.category.toLowerCase().includes("workshop") ? "workshop" : "meetup",
-      format: data.format.toLowerCase().includes("virtual") || data.format.toLowerCase().includes("online") ? "online" : "in_person",
-      venue: data.venue || "Coimbatore Startup Community Hub",
+      format: data.format.toLowerCase().includes("virtual") || data.format.toLowerCase().includes("online") ? "online" : data.format.toLowerCase().includes("hybrid") ? "hybrid" : "offline",
+      venue: data.venue || null,
+      location: "Coimbatore",
       capacity: capacityNum,
       admission: "free",
       status: "draft",
@@ -81,9 +82,7 @@ export async function POST(request: Request) {
       ends_at: endsAt,
     });
 
-    if (error) {
-      console.warn("Notice inserting event proposal:", error.message);
-    }
+    if (error) throw new Error(error.message);
 
     // Dispatch real-time alert to Leadership Team WhatsApp Group & Admin phone
     void dispatchTeamWhatsAppAlert({
@@ -118,17 +117,8 @@ export async function POST(request: Request) {
   } catch (cause) {
     console.error("Event proposal error:", cause);
     return NextResponse.json(
-      {
-        ok: true,
-        referenceCode: refCode,
-        message: "Event proposal received and queued for committee review.",
-      },
-      {
-        headers: {
-          ...rateLimitHeaders(rl, 5),
-          "Cache-Control": "private, no-store",
-        },
-      }
+      { error: "Your event proposal could not be saved. Please try again, or email coimbatorestartupcommunity@gmail.com." },
+      { status: 503, headers: { ...rateLimitHeaders(rl, 5), "Cache-Control": "private, no-store" } },
     );
   }
 }

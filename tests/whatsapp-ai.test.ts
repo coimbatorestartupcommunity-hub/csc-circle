@@ -88,3 +88,12 @@ describe("made-up prices and links", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("bold marks in answers", () => {
+  it("removes marks that would show as stars and keeps correct ones", async () => {
+    const { repairBold } = await import("../src/lib/services/whatsapp-ai");
+    expect(repairBold("To get a refund, *cancel at least*48 hours*before the event*.")).toBe("To get a refund, cancel at least 48 hours before the event.");
+    expect(repairBold("Refunds take **5 to 7 business days**.")).toBe("Refunds take *5 to 7 business days*.");
+    expect(repairBold("• *CSC CONNECT*: over")).toBe("• *CSC CONNECT*: over");
+  });
+});

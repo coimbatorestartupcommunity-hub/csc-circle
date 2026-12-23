@@ -99,7 +99,11 @@ export function InboundProposalsManager({
       }
 
       if (action === "approve") {
-        toast.success("Approved! Published directly to live website.");
+        toast.success(data.message || "Approved.");
+        if (data.editUrl) {
+          router.push(data.editUrl);
+          return;
+        }
         setProposals((prev) =>
           prev.map((p) =>
             p.id === id
@@ -173,7 +177,7 @@ export function InboundProposalsManager({
               )}
             </div>
             <p className="mt-0.5 text-xs sm:text-sm text-brand-secondary">
-              Community proposals submitted from the public website. Review details and approve with one click to publish live.
+              Community proposals submitted from the public website. {kind === "event" ? "Approve a proposal to open it as a draft, then set the date and publish it." : "Review the details, then approve to publish."}
             </p>
           </div>
         </div>
@@ -393,7 +397,7 @@ export function InboundProposalsManager({
                             ) : (
                               <CheckCircle2 className="size-3.5" />
                             )}
-                            <span>Approve &amp; Publish Live</span>
+                            <span>{kind === "event" ? "Approve & Open Editor" : "Approve & Publish"}</span>
                           </Button>
                         )}
 

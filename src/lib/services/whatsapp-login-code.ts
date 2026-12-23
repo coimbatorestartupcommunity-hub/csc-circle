@@ -8,10 +8,8 @@ import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
 /**
  * WhatsApp-started login.
  *
- * Meta only lets a business start a conversation with an approved template, and our account cannot create the
- * Authentication template yet. A person who messages us first opens a 24 hour window, inside which a normal text
- * message is always delivered. So the login page offers "send LOGIN to our WhatsApp number", and this module answers
- * that message with the same six digit code the website normally sends.
+ * A person who sends us "LOGIN" gets the same six digit code that the website normally sends. It goes out with the
+ * approved login template, and their own message also opens a 24 hour window for plain replies.
  *
  * The code is created for the number that sent the message, which WhatsApp itself has already proven is theirs.
  */

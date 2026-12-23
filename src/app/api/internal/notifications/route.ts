@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
 import { createSubmissionClient } from "@/lib/supabase/submissions";
+import { autoApproveDueMembershipClaims } from "@/lib/services/member/auto-approve";
 import { drainNotificationQueue } from "@/lib/notifications/schedule";
 export const maxDuration = 300;
 export async function GET(request: Request) {
@@ -12,6 +13,8 @@ export async function GET(request: Request) {
     if (new URL(request.url).searchParams.get("continuation") !== "1") {
       const sb=createSubmissionClient();
       if (!sb) return Response.json({error:"Queue unavailable"},{status:503});
+      // Safety net: approves applications that nobody opened the website for after the five minutes.
+      await autoApproveDueMembershipClaims();
       const scheduled=await sb.rpc("csc_schedule_event_reminders");
       if (scheduled.error) return Response.json({error:"Queue unavailable"},{status:503});
       const reviews = await sb.rpc("csc_schedule_event_review_requests");

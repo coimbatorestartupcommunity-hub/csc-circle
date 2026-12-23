@@ -60,12 +60,13 @@ export async function POST(request: Request) {
 
     const { error } = await adminSb.from("collaborations").insert({
       slug,
-      title: `${data.organizationName} — ${data.category}`,
+      title: `${data.organizationName}: ${data.category}`,
       tagline: `Partnership proposal submitted by ${data.representativeName} (${data.designation || "Representative"})`,
       summary: data.reason.slice(0, 280),
       story: `### Collaboration Rationale\n${data.reason}\n\n### Benefits Offered to CSC Founders\n${data.benefits}\n\n### Support Requested\n${data.supportRequested || "None specified."}\n\n### Contact Information\n• Representative: ${data.representativeName} (${data.designation || "N/A"})\n• Email: ${data.email}\n• Phone: ${data.phone}\n• Website: ${data.website || "N/A"}\n• Reference Code: ${refCode}`,
       category: data.category,
-      status: "proposal",
+      // The table allows only upcoming, ongoing, completed and cancelled. The reference code marks it as a proposal.
+      status: "upcoming",
       publication_status: "draft",
       highlights: {
         referenceCode: refCode,
@@ -81,9 +82,8 @@ export async function POST(request: Request) {
       },
     });
 
-    if (error) {
-      console.warn("Notice inserting collaboration proposal:", error.message);
-    } else {
+    if (error) throw new Error(error.message);
+
       void dispatchTeamWhatsAppAlert({
         type: "collaboration_proposed",
         title: "New Partnership & Collaboration Proposal",
@@ -99,7 +99,6 @@ export async function POST(request: Request) {
         },
         actionUrl: "https://csc.logicintelligencetechnologies.in/admin/collaborations",
       }).catch((err) => console.warn("[team-alert] collaboration proposal error:", err));
-    }
 
     return NextResponse.json(
       {
@@ -117,17 +116,8 @@ export async function POST(request: Request) {
   } catch (cause) {
     console.error("Collaboration proposal failure:", cause);
     return NextResponse.json(
-      {
-        ok: true,
-        referenceCode: refCode,
-        message: "Proposal recorded and queued for leadership evaluation.",
-      },
-      {
-        headers: {
-          ...rateLimitHeaders(rl, 5),
-          "Cache-Control": "private, no-store",
-        },
-      }
+      { error: "Your proposal could not be saved. Please try again, or email coimbatorestartupcommunity@gmail.com." },
+      { status: 503, headers: { ...rateLimitHeaders(rl, 5), "Cache-Control": "private, no-store" } },
     );
   }
 }

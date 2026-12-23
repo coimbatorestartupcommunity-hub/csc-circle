@@ -25,7 +25,7 @@ export function formatBiWeeklyCommunityPulse(lang: PulseLanguage = "en"): string
       `2️⃣ *Startup-la edhavadhu hurdles / problems face panreengala?*\n` +
       `   Tech architecture, funding or hiring blockers irundha sollunga, namma CSC network mentors kooda connect pannalam.\n\n` +
       `3️⃣ *Next Offline Meetup-ku enna topics & speakers venum?*\n` +
-      `   Unga ideas-ah share panna: *IDEA <your topic>* nu reply pannunga!\n\n` +
+      `   Unga ideas-ah share panna: *IDEA* nu type panni unga topic-a ezhudhunga.\n\n` +
       `4️⃣ *Monthly Community Feedback Survey:*\n` +
       `   Help us make CSC even better:\n` +
       `   🔗 https://csc.logicintelligencetechnologies.in/survey/member-onboarding\n` +
@@ -44,7 +44,7 @@ export function formatBiWeeklyCommunityPulse(lang: PulseLanguage = "en"): string
     `2️⃣ *Are you facing any startup roadblocks or challenges?*\n` +
     `   Whether it's go-to-market traction, tech architecture, funding, or hiring, let us know so fellow CSC founders & mentors can support you.\n\n` +
     `3️⃣ *What topics or speaker sessions do you want in our next offline meetup?*\n` +
-    `   Suggest topics directly by replying: *IDEA <your suggested topic or format>*\n\n` +
+    `   Type *IDEA* followed by your topic to suggest one.\n\n` +
     `4️⃣ *Monthly Community Pulse Survey:*\n` +
     `   Help shape upcoming CSC initiatives, workshops, and founder perks:\n` +
     `   🔗 https://csc.logicintelligencetechnologies.in/survey/member-onboarding\n` +

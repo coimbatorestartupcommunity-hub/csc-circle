@@ -1,5 +1,6 @@
 import "server-only";
 
+import { stripProposalContact } from "@/lib/proposals";
 import { cacheLife, cacheTag } from "next/cache";
 import { cachedPublic } from "@/lib/redis/cache";
 import { createAnonClient } from "@/lib/supabase/anon";
@@ -39,7 +40,7 @@ function mapEvent(r: Row): EventRecord {
     slug: (r.slug as string) ?? String(r.id),
     title: (r.title as string) ?? "Event",
     category: (r.category as EventRecord["category"]) ?? "meetup",
-    description: (r.description as string) ?? "",
+    description: stripProposalContact(r.description as string),
     coverImage: typeof r.cover_image === "string" && /^event-covers\/[0-9a-f-]{36}\.webp$/i.test(r.cover_image)
       ? `/api/admin/events/cover?event=${String(r.id)}`
       : (r.cover_image as string) ?? undefined,
@@ -113,7 +114,7 @@ function mapStartup(r: Row): Startup {
       ? `/api/directory/startups/${String(r.id)}/photo`
       : undefined,
     industry: (r.industry as string) ?? "other",
-    description: (r.description as string) ?? "",
+    description: stripProposalContact(r.description as string),
     city: typeof details.city === "string" ? details.city : undefined,
     tagline: typeof details.tagline === "string" ? details.tagline : undefined,
     stage: typeof details.stage === "string" ? details.stage : undefined,
@@ -322,11 +323,11 @@ function mapCollaboration(r: Row): Collaboration {
     title: (r.title as string) ?? "",
     tagline: (r.tagline as string) ?? undefined,
     summary: (r.summary as string) ?? undefined,
-    story: (r.story as string) ?? undefined,
+    story: stripProposalContact(r.story as string) || undefined,
     category: (r.category as string) ?? "Collaboration",
     status: (r.status as Collaboration["status"]) ?? "completed",
     featuredImagePath: r.featured_image_path ? publicCollaborationAsset(String(r.featured_image_path)) : undefined,
-    highlights: (r.highlights as Collaboration["highlights"]) ?? [],
+    highlights: Array.isArray(r.highlights) ? (r.highlights as Collaboration["highlights"]) : [],
     eventId: (r.event_id as string) ?? undefined,
     eventDate: (r.event_date as string) ?? undefined,
     venueName: (r.venue_name as string) ?? undefined,

@@ -79,10 +79,7 @@ export async function POST(request: Request) {
       .select("id, slug")
       .maybeSingle();
 
-    if (error) {
-      // In case publication_status or columns slightly differ, log and return graceful confirmation
-      console.warn("Member opportunity insert notice:", error.message);
-    }
+    if (error) throw new Error(error.message);
 
     // Dispatch real-time alert to Leadership Team WhatsApp Group & Admin phone
     void dispatchTeamWhatsAppAlert({
@@ -115,16 +112,8 @@ export async function POST(request: Request) {
   } catch (cause) {
     console.error("Opportunity submission error:", cause);
     return NextResponse.json(
-      {
-        ok: true,
-        message: "Opportunity received by community administrators for 24-hour review.",
-      },
-      {
-        headers: {
-          ...rateLimitHeaders(rl, 5),
-          "Cache-Control": "private, no-store",
-        },
-      }
+      { error: "Your opportunity could not be saved. Please try again, or email coimbatorestartupcommunity@gmail.com." },
+      { status: 503, headers: { ...rateLimitHeaders(rl, 5), "Cache-Control": "private, no-store" } },
     );
   }
 }

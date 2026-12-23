@@ -79,7 +79,8 @@ ${data.details}`;
       slug,
       title: `[Proposal] ${data.title}`,
       category: data.category,
-      resource_type: data.resourceType || "document",
+      // Without a PDF, a resource with a web address is a link; that is also the only kind that can be published as it is.
+      resource_type: data.externalUrl ? "link" : ["guide", "document", "template"].includes(data.resourceType) ? data.resourceType : "guide",
       summary: data.summary,
       description,
       external_url: data.externalUrl || null,
@@ -122,7 +123,7 @@ ${data.details}`;
   } catch (err) {
     console.error("Resource proposal submission error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to record resource submission." },
+      { error: "Your resource could not be saved. Please try again, or email coimbatorestartupcommunity@gmail.com." },
       { status: 500 }
     );
   }

@@ -3,6 +3,7 @@ import { LISTED_EVENTS } from "@/lib/events/listed";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { containsTamilScript, isAcceptableAgentReply } from "@/lib/services/agent-language";
 import { featuredEventPromptSection } from "@/lib/services/featured-event";
+import { liveContentBlock } from "@/lib/services/whatsapp-live-content";
 import { SITE_URL } from "@/lib/services/whatsapp-links";
 
 /** The WhatsApp assistant's answers, written by Logic Super Intelligence through the Logic API (LOGIC_API_KEY). */
@@ -29,10 +30,10 @@ HOW TO ANSWER
 - Never ask for passwords, one-time codes or card details. Never share another member's phone number or email. You cannot see payments, bookings or accounts.
 - For other topics, say briefly that you help with CSC Circle questions.
 
-WHAT PEOPLE CAN SEND HERE: *BOOK* (book an event), *PASS* (get their event pass), *EVENTS*, *LOGIN* (website sign-in code), *SUPPORT* (reach an organiser), *IDEA <topic>*, *MENU*. Mention one only when it solves their request.`;
+WHAT PEOPLE CAN SEND HERE: *BOOK* (book an event), *PASS* (get their event pass), *CARD* (membership card and status), *EVENTS*, *LOGIN* (website sign-in code), *SUPPORT* (reach an organiser), *IDEA* and a topic, *MENU*. Mention one only when it solves their request.`;
 
 const FACTS = `FACTS
-- CSC Circle, set up in 2026, is a founder-first startup community for Coimbatore and Western Tamil Nadu. Motto: Connect • Build • Grow. For founders, builders, developers, students with ideas, investors and mentors.
+- CSC Circle, set up in 2026, is a founder-first startup community for Coimbatore and Western Tamil Nadu. For founders, builders, developers, students with ideas, investors and mentors.
 - Membership is free, usually approved within about 5 minutes: ${SITE_URL}/membership
 - Membership card (Coimbatore Startup Community Membership ID Card) and event passes: ${SITE_URL}/profile/id-card
 - To join: open the membership page, sign in with Google or email and fill in the form. No fee and no registered company needed.
@@ -50,18 +51,18 @@ const FACTS = `FACTS
 const eventDate = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full", timeStyle: "short" });
 
 /** Upcoming published events, read live from the website's database. Null when they could not be read. */
-export async function upcomingEvents(): Promise<Array<{ title: string; when: string; url: string }> | null> {
+export async function upcomingEvents(): Promise<Array<{ title: string; when: string; url: string; open: boolean }> | null> {
   try {
     const { data, error } = await createAdminClient()
       .from("events")
-      .select("title, slug, starts_at")
+      .select("title, slug, starts_at, registration_state, registration_deadline")
       .eq("status", "published")
       .or(LISTED_EVENTS)
       .gte("starts_at", new Date().toISOString())
       .order("starts_at", { ascending: true })
       .limit(5);
     if (error || !data) return null;
-    return data.flatMap((e) => (e.starts_at ? [{ title: e.title, when: `${eventDate.format(new Date(e.starts_at))} IST`, url: `${SITE_URL}/events/${e.slug}` }] : []));
+    return data.flatMap((e) => (e.starts_at ? [{ title: e.title, when: `${eventDate.format(new Date(e.starts_at))} IST`, url: `${SITE_URL}/events/${e.slug}`, open: (e.registration_state ?? "open") === "open" && (!e.registration_deadline || Date.parse(e.registration_deadline) > Date.now()) }] : []));
   } catch {
     return null;
   }
@@ -98,21 +99,22 @@ async function knowledgeNotes(question: string): Promise<string> {
 
 /** Repeated at the very end, where the model pays most attention. */
 const REMINDER = `BEFORE YOU SEND, CHECK
-- Is the topic CSC Circle, its events, membership, startups or grants? If not, reply only with one line saying that you help with CSC Circle questions. Never write code, essays or homework.
-- Every fact, link and command comes from this text. The only commands are BOOK, PASS, EVENTS, LOGIN, SUPPORT, IDEA and MENU.
+- Is the topic CSC Circle, its events, membership, resources, collaborations, jobs, opportunities, startups or grants? If not, reply only with one line saying that you help with CSC Circle questions. Never write code, essays or homework.
+- Every fact, link and command comes from this text. The only commands are BOOK, PASS, CARD, EVENTS, LOGIN, SUPPORT, IDEA and MENU.
 - Say "our secure online checkout"; name Cashfree Payments only when asked which company processes payments.
 - Never describe or price the services of Logic Intelligence Technologies. For those, reply only: "Please message Logic Intelligence Technologies on +91 75500 67712 or write to hello@logicintelligencetechnologies.in."
 - A paid person without a pass: check the spam folder, send *PASS* here, and if it is still missing after 30 minutes email coimbatorestartupcommunity@gmail.com with the payment reference.
+- The live website lists are complete. Never add resources, templates, events, jobs or collaborations that are not in them, and give no details about an item beyond what is written here.
 - The answer is short and starts with the answer itself.`;
 
 async function buildInstructions(question: string): Promise<string> {
-  const [events, notes] = await Promise.all([upcomingEvents(), knowledgeNotes(question)]);
+  const [events, live, notes] = await Promise.all([upcomingEvents(), liveContentBlock(), knowledgeNotes(question)]);
   const eventBlock = !events
     ? `UPCOMING EVENTS: not available right now. Send people to ${SITE_URL}/events`
     : events.length
-      ? `UPCOMING EVENTS (complete list)\n${events.map((e) => `- ${e.title}, ${e.when}, ${e.url}`).join("\n")}`
+      ? `UPCOMING EVENTS (complete list)\n${events.map((e) => `- ${e.title}, ${e.when}, registration ${e.open ? "open" : "closed"}, ${e.url}`).join("\n")}`
       : "UPCOMING EVENTS: none announced yet. Say so when asked. Events in the notes below are over.";
-  const facts = [RULES, `Today is ${eventDate.format(new Date())} IST.`, eventBlock, FACTS, notes && `NOTES THAT MAY HELP\n${notes}`, featuredEventPromptSection()]
+  const facts = [RULES, `Today is ${eventDate.format(new Date())} IST.`, eventBlock, live, FACTS, notes && `NOTES THAT MAY HELP\n${notes}`, featuredEventPromptSection()]
     .filter(Boolean)
     .join("\n\n")
     .slice(0, MAX_INSTRUCTIONS - REMINDER.length - 2);
@@ -139,6 +141,22 @@ async function recentTurns(phone: string): Promise<Turn[]> {
   } catch {
     return [];
   }
+}
+
+/** Common Tamil words in English letters. */
+const TANGLISH =
+  /\b(enna|yenna|epdi|eppadi|eppo|epo|eppa|enga|enge|yaaru|yaru|irukka|iruka|irukku|iruku|irukkaa|irukkum|edhavadhu|ethavathu|edhu|venum|venuma|vendum|vendaam|mudiyuma|mudiyala|panna|pannanum|pannunga|pannalam|kidaikkuma|kedaikuma|kudunga|sollunga|solunga|theriyuma|theriyala|puriyala|aagum|aaguma|aachu|adutha|unga|ungaloda|naan|enaku|enakku|vanakkam|nandri|illa|illaya)\b/i;
+
+/** Bold marks that touch letters on both sides show as plain stars on WhatsApp, so such a line loses its marks. */
+export function repairBold(text: string): string {
+  return text
+    .replace(/\*\*/g, "*")
+    .split("\n")
+    .map((line) => {
+      const broken = /[\p{L}\p{N}]\*[\p{L}\p{N}]/u.test(line) || (line.match(/\*/g) ?? []).length % 2 === 1;
+      return broken ? line.replace(/\s*\*\s*/g, " ").replace(/ +([.,;:!?])/g, "$1").trim() : line;
+    })
+    .join("\n");
 }
 
 const plainAmount = (text: string) => text.replace(/[\s,]/g, "");
@@ -169,7 +187,7 @@ async function requestAnswer(key: string, messages: Array<{ role: string; conten
   const reply = data.choices?.[0]?.message?.content;
   if (!isAcceptableAgentReply(reply)) return { retry: "Write the answer again in English letters only, short and complete. Do not use Tamil script." };
   if (hasUnsupportedClaim(reply, source)) return { retry: "Answer again using only the prices and links in your instructions. If the answer is not there, say so." };
-  return { reply: reply.trim() };
+  return { reply: repairBold(reply.trim()) };
 }
 
 /** Returns the answer, or null when Logic is unavailable, so the caller can use the built-in answers instead. */
@@ -179,7 +197,12 @@ export async function askLogic(phone: string, question: string): Promise<string 
   const [instructions, history] = await Promise.all([buildInstructions(question), recentTurns(phone)]);
   // The webhook saves the question before it is answered, so it is normally the last saved turn as well.
   if (history.at(-1)?.role === "user" && history.at(-1)?.content === question.slice(0, 1_500)) history.pop();
-  const asked = question.slice(0, 4_000) + (containsTamilScript(question) ? "\n\n(Reply in Tanglish: Tamil written with English letters only.)" : "");
+  const tanglish = containsTamilScript(question) || TANGLISH.test(question);
+  const asked =
+    question.slice(0, 4_000) +
+    (tanglish
+      ? "\n\n(Reply in Tanglish, which means Tamil sentences written with English letters, not English sentences. Example of the style: \"Ippo pudhu event edhuvum announce pannala. Announce aanadhum website-la paakalam.\")"
+      : "");
   const send = (note = "") =>
     requestAnswer(
       key,

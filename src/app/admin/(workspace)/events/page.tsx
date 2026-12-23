@@ -59,7 +59,7 @@ export default async function AdminEventsPage() {
       const { data: rawEvents } = await sb
         .from("events")
         .select("id, slug, title, summary, description, category, format, venue, capacity, status, starts_at, created_at")
-        .or("status.eq.draft,title.ilike.%[Proposal]%")
+        .ilike("title", "[Proposal]%")
         .order("created_at", { ascending: false });
 
       eventProposals = (rawEvents ?? []).map((e) => {
@@ -97,7 +97,7 @@ export default async function AdminEventsPage() {
     <>
       <AdminPageHeader
         title="Event management"
-        description="Create, schedule, publish and manage CSC events. Community host proposals submitted via /events appear under Review Proposals for one-click approval."
+        description="Create, schedule, publish and manage CSC events. Community host proposals submitted via /events appear under Review Proposals and open as drafts when approved."
         isDemo={ctx.mode === "preview"}
         action={
           can(ctx, "events.create") ? (

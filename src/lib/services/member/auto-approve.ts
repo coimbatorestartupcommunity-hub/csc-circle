@@ -67,7 +67,7 @@ export async function autoApproveDueMembershipClaims(): Promise<number> {
         .eq("id", claim.id);
 
       // 2. Update membership status to active (triggers MembershipApproved notification job)
-      await admin
+      const { error: saveError } = await admin
         .from("memberships")
         .update({
           status: "active" as Database["public"]["Enums"]["membership_status"],
@@ -76,6 +76,12 @@ export async function autoApproveDueMembershipClaims(): Promise<number> {
           verification_token: verificationToken,
         })
         .eq("user_id", claim.user_id);
+      if (saveError) {
+        // For example, two approvals took the same member number. Put the claim back so the next run tries again.
+        await admin.from("membership_claims").update({ status: claim.status }).eq("id", claim.id);
+        console.error("[autoApproveDueMembershipClaims] A membership could not be activated:", saveError.message);
+        continue;
+      }
 
       // The queued MembershipApproved job sends the email and the WhatsApp message, so nothing else is sent here.
       approvedCount++;

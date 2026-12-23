@@ -5,8 +5,8 @@ import { Container } from "@/components/common/container";
 import { siteConfig } from "@/lib/content/site";
 
 export const metadata: Metadata = {
-  title: "Terms and Conditions — Coimbatore Startup Community",
-  description: "Official terms of use, electronic contract execution under Section 10A IT Act 2000, and participation rules for CSC Circle.",
+  title: "Terms and Conditions | Coimbatore Startup Community",
+  description: "Terms of use, event registration, payment and refund terms, and participation rules for CSC Circle.",
   alternates: { canonical: "/terms" },
 };
 
@@ -27,7 +27,7 @@ export default function TermsPage() {
             These Terms and Conditions (&ldquo;Terms&rdquo;) constitute a legally binding electronic agreement between you
             (&ldquo;User&rdquo;, &ldquo;Member&rdquo;, or &ldquo;Partner&rdquo;) and{" "}
             <strong>Coimbatore Startup Community (CSC)</strong>, administered in technology partnership with{" "}
-            <strong>Logic Intelligence Technologies (LIT)</strong>, governing your access to the CSC Circle platform,
+            <strong>Logic Intelligence Technologies</strong>, governing your access to the CSC Circle platform,
             digital membership cards, event booking portals, founder directories, WhatsApp circles, and ecosystem initiatives.
           </p>
 
@@ -40,7 +40,7 @@ export default function TermsPage() {
               In terms of Section 10A of the Information Technology Act, 2000 and the Indian Contract Act, 1872, contracts
               formed through electronic means (including clicking &ldquo;I Agree&rdquo;, submitting membership claims,
               confirming OTP verification tokens, booking event passes, or cryptographically executing Leadership Charters and MoUs)
-              are fully valid and enforceable in law. Your affirmative digital action constitutes an authentic electronic signature.
+              are not invalid merely because they were made electronically. By taking one of these actions, you confirm that you accept the terms shown to you at that time.
             </p>
           </div>
 
@@ -63,13 +63,12 @@ export default function TermsPage() {
             <h2 className="text-xl font-bold tracking-tight text-brand-ink">3. Digital Membership Cards</h2>
             <ul className="list-disc space-y-1.5 pl-5 text-xs leading-relaxed">
               <li>
-                <strong>Automated 5-Minute Verification:</strong> Membership claims are checked automatically, and an official digital membership ID is normally issued within about 5 minutes. Active members are indexed in the public Coimbatore
-                Startup Directory with customizable privacy settings.
+                <strong>Automated 5-Minute Verification:</strong> Membership claims are checked automatically, and an official digital membership ID is normally issued within about 5 minutes. Active members appear in the CSC member directory and can manage what their profile shows.
               </li>
               <li>
                 <strong>Strict Non-Transferability:</strong> An official CSC Digital ID Card is issued exclusively to an individual
                 verified member. Passes cannot be sold, rented, lent, or transferred. Attempting to share digital passes or QR tokens
-                results in immediate account revocation.
+                may result in the suspension or cancellation of the membership.
               </li>
               <li>
                 <strong>Personal Copies:</strong> Members may save a copy of their pass on their own devices for identification at
@@ -87,8 +86,7 @@ export default function TermsPage() {
                 the entrance desk; for online sessions, use it at the virtual check-in portal.
               </li>
               <li>
-                <strong>Paid Events &amp; Payment:</strong> Registration fees for paid events are collected only through the CSC Circle
-                Logic Intelligence Technologies Platform Checkout, which accepts UPI, cards, netbanking and wallets. Your registration is
+                <strong>Paid Events &amp; Payment:</strong> Registration fees for paid events are collected only through our secure online checkout, processed by Cashfree Payments, which accepts UPI, cards, netbanking and wallets. Your registration is
                 confirmed automatically once the payment has been verified, and your pass and receipt are then sent to your email and your
                 WhatsApp number. CSC Circle never asks for card details, OTPs or PINs on WhatsApp, email or phone.
               </li>
@@ -115,8 +113,7 @@ export default function TermsPage() {
             <p className="mt-2 text-xs leading-relaxed text-rose-900">
               Scraping member profiles, downloading founder directories via automated scripts or crawlers, or extracting telephone
               numbers to send unsolicited WhatsApp cold pitches, recruitment messages, or commercial flyers is strictly prohibited.
-              Violators face immediate permanent ecosystem bans and prosecution under Section 43 and Section 66 of the Information
-              Technology Act, 2000, along with civil claims for statutory data infringement under the DPDP Act 2023.
+              Violations may lead to a permanent ban and to legal action under applicable law, including the Information Technology Act, 2000.
             </p>
           </div>
 
@@ -131,14 +128,14 @@ export default function TermsPage() {
                 </p>
               </div>
               <div className="rounded-2xl border border-brand-border bg-brand-white p-4 shadow-xs">
-                <strong className="block text-brand-ink text-sm">LIT Platform Technology</strong>
+                <strong className="block text-brand-ink text-sm">Platform Technology</strong>
                 <p className="mt-1 text-brand-secondary">
-                  The underlying software architecture, APIs, cryptographic minting algorithms, and UI components remain the exclusive intellectual property of Logic Intelligence Technologies.
+                  The software, APIs, card and pass systems, and interface components remain the exclusive intellectual property of Logic Intelligence Technologies.
                 </p>
               </div>
             </div>
             <p className="mt-2 text-xs leading-relaxed">
-              Founders retain 100% complete ownership over all startup pitch decks, business blueprints, trade secrets, and proprietary
+              Founders retain full ownership of all startup pitch decks, business blueprints, trade secrets, and proprietary
               materials submitted or presented on the platform.
             </p>
           </div>
