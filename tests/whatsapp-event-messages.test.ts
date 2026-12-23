@@ -14,7 +14,7 @@ describe("WhatsApp event messages", () => {
   it("confirms the registration with details, reference and where the pass went", () => {
     const text = buildRegistrationConfirmedMessage(input);
     expect(text).toContain("Registration confirmed");
-    expect(text).toContain("Hello *Priya*");
+    expect(text).toContain("Hello *Priya Sharma*");
     expect(text).toContain("Women Entrepreneurs Networking Meet");
     expect(text).toContain("19 Dec 2026");
     expect(text).toContain("Living Room, Coimbatore");

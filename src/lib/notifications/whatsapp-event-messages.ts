@@ -2,7 +2,6 @@
  * Professional WhatsApp messages that mirror the event emails (registration confirmed, reminder).
  * Pure functions, English only, so they are easy to test. The footer is the shared CSC footer.
  */
-import { greetingName } from "@/lib/greeting-name";
 import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
 
 const CONTACT_EMAIL = "coimbatorestartupcommunity@gmail.com";
@@ -26,8 +25,8 @@ export function maskEmail(email: string | undefined): string {
   return `${value[0]}***${value.slice(at)}`;
 }
 
-function firstName(name: string | undefined): string {
-  return greetingName(name);
+function attendeeName(name: string | undefined): string {
+  return (name || "").trim() || "there";
 }
 
 function detailLines(i: EventMessageInput): string[] {
@@ -44,7 +43,7 @@ export function buildRegistrationConfirmedMessage(i: EventMessageInput): string 
   return [
     "✅ *Registration confirmed*",
     "",
-    `Hello *${firstName(i.name)}*, your registration for *${i.eventTitle || "the event"}* is confirmed. We look forward to seeing you.`,
+    `Hello *${attendeeName(i.name)}*, your registration for *${i.eventTitle || "the event"}* is confirmed. We look forward to seeing you.`,
     "",
     ...detailLines(i),
     "",
@@ -64,7 +63,7 @@ export function buildEventReminderMessage(i: EventMessageInput): string {
   return [
     `⏰ *Reminder: ${i.eventTitle || "your event"}*`,
     "",
-    `Hello *${firstName(i.name)}*, your event is coming up soon.`,
+    `Hello *${attendeeName(i.name)}*, your event is coming up soon.`,
     "",
     ...detailLines(i),
     "",

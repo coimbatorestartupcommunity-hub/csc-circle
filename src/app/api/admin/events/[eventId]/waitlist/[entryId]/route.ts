@@ -1,4 +1,3 @@
-import { greetingName } from "@/lib/greeting-name";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -71,7 +70,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
   const when = formatEventRange(String(event.starts_at), String(event.ends_at));
   const where = [event.venue, event.location].filter((v) => typeof v === "string" && v).join(", ");
   const expiryText = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }).format(linkExpiry);
-  const first = greetingName(String(entry.full_name));
+  const first = (String(entry.full_name).trim() || "there");
 
   const text = [
     `Hello ${first},`,
