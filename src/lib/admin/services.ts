@@ -224,11 +224,10 @@ export const adminServices = {
     }, async (context) => {
       const admin = createAdminClient();
       const sb = await createClient();
-      const [claimsResult, startupsResult, registrationsResult, consultationsResult, profileResult] = await Promise.all([
+      const [claimsResult, startupsResult, registrationsResult, profileResult] = await Promise.all([
         admin.from("membership_claims").select("id,status,submitted_at,applicant_type,startup_affiliation").or(`user_id.eq.${id},id.eq.${id}`).order("submitted_at", { ascending: false }),
         admin.from("directory_startups").select("id,name,slug,industry,status,updated_at").eq("user_id", id).order("updated_at", { ascending: false }),
         admin.from("event_registrations").select("id,event_id,reference,status,payment,attendance,created_at").eq("user_id", id).order("created_at", { ascending: false }),
-        admin.from("consultations").select("id,title,status,scheduled_at,created_at").eq("user_id", id).order("created_at", { ascending: false }),
         admin.from("profiles").select("portrait_path,profile_completion,email").eq("id", id).maybeSingle(),
       ]);
 
@@ -252,21 +251,17 @@ export const adminServices = {
       }
 
       const authResult = await admin.auth.admin.getUserById(id);
-      const consultations = (consultationsResult.data ?? []).map((row) => ({
-        id: row.id, title: row.title, status: row.status,
-        scheduledAt: row.scheduled_at ?? undefined, submittedAt: row.created_at,
-      }));
+      const consultations: AdminMemberDetails["consultations"] = [];
 
-      // Legacy website requests are keyed by contact email rather than Auth
-      // UUID. Match only this member's stored account email, and only after the
-      // role check; never expose the global consultation queue here.
+      // Requests are stored with the contact email. Only those of this member's account email are shown, and only to
+      // people who handle consultations.
       if (context.permissions.has("consultations.manage") && (profile?.email || authResult.data.user?.email)) {
-        const { data: legacyRows, error } = await admin.from("consultation_submissions")
+        const { data: requests, error } = await admin.from("consultation_submissions")
           .select("id,challenge,goal,status,scheduled_at,created_at")
           .eq("email", profile?.email || authResult.data.user!.email!)
           .order("created_at", { ascending: false });
         if (error) return fail("unknown", "Consultation history could not be loaded.");
-        for (const row of legacyRows ?? []) consultations.push({
+        for (const row of requests ?? []) consultations.push({
           id: row.id,
           title: row.goal || row.challenge || "Consultation request",
           status: row.status,

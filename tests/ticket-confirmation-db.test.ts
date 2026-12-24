@@ -236,10 +236,9 @@ describe("rules of the order table", () => {
     await expect(newOrder()).resolves.toBeTruthy();
   });
 
-  it("does not name a private bank account", async () => {
-    const order = await newOrder();
-    const { rows } = await db.query("select payee_vpa, payee_name, expected_account_suffix, upi_uri from public.event_payment_orders where id=$1", [order.id]);
-    expect(rows[0]).toEqual({ payee_vpa: null, payee_name: null, expected_account_suffix: null, upi_uri: null });
+  it("has no place for a private bank account", async () => {
+    const { rows } = await db.query("select table_name, column_name from information_schema.columns where table_schema='public' and table_name in ('events','event_payment_orders') and column_name ~ 'payee|upi_vpa|upi_uri|upi_qr|account_suffix|razorpay'");
+    expect(rows).toEqual([]);
   });
 
   it("is closed to visitors and signed-in members", async () => {

@@ -506,7 +506,6 @@ describe("trusted operations and replay protection", () => {
     expect(result[0].rows[0].result).toMatchObject({ ok: true, status: "active" });
     expect((await db.query(`select status from membership_claims where id='${claim}'`)).rows).toEqual([{ status: "active" }]);
     expect((await db.query(`select status,member_number,issued_at is not null as issued from memberships where user_id='${b}'`)).rows[0]).toMatchObject({ status: "active", issued: true });
-    expect((await db.query<{ n: number }>("select count(*)::int as n from payments")).rows[0].n).toBe(0);
     expect((await db.query<{ action: string }>(`select action from audit_logs where target_id='${claim}' order by created_at`)).rows.map((row) => row.action)).toEqual(["claim.pending_verification", "claim.active"]);
     expect((await db.query<{ type: string; status: string; recipient_user_id: string; title: string }>(
       "select type,status,recipient_user_id,title from notifications where channel='in_app' and related_record_id=$1 order by type", [claim],
@@ -543,14 +542,12 @@ describe("trusted operations and replay protection", () => {
       { type: "claim.pending_verification", status: "available", message: "Your CSC Circle membership application has been submitted and is awaiting review." },
     ]);
   });
-  it("registers idempotently without issuing a pass", async () => {
-    const first = await asUser(a, `select csc_register_event('${event}','Networking') as result`);
-    const second = await asUser(a, `select csc_register_event('${event}','Networking') as result`);
-    expect(first[0].rows).toEqual(second[0].rows);
-    expect((await db.query("select pass_token from event_registrations where user_id=$1", [a])).rows).toEqual([{ pass_token: null }]);
+  it("lets nobody register past the registration form", async () => {
+    await expect(asUser(a, `select csc_register_event('${event}','Networking')`)).rejects.toThrow(/does not exist/);
+    await expect(asUser(a, `insert into event_registrations(event_id,user_id,attendee_name,reference,status) values ('${event}','${a}','A','CSC-X','confirmed')`)).rejects.toThrow();
+    await db.exec(`insert into event_registrations(event_id,user_id,attendee_name,reference,status) values ('${event}','${a}','Member A','CSC-TEST-A','pending'), ('${event}','${b}','Member B','CSC-TEST-B','pending')`);
   });
   it("denies member approval and serializes final-seat decisions", async () => {
-    await asUser(b, `select csc_register_event('${event}','Mentorship')`);
     const rows = await db.query<{ id: string; user_id: string }>("select id,user_id from event_registrations order by user_id");
     const one = rows.rows.find(r => r.user_id === a)!.id;
     const two = rows.rows.find(r => r.user_id === b)!.id;

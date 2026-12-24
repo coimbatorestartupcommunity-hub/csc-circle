@@ -660,87 +660,6 @@ export type Database = {
         Update: { base_version?: number; created_at?: string; id?: string; proposed_data?: Json; proposed_private_details?: Json; review_reason?: string | null; reviewed_at?: string | null; reviewed_by?: string | null; startup_id?: string; status?: string; submitted_at?: string | null; submitted_by?: string; updated_at?: string }
         Relationships: []
       }
-      event_checkin_challenges: {
-        Row: {
-          id: string
-          registration_id: string
-          otp_hash: string
-          recipient_email: string
-          token_hash: string
-          expires_at: string
-          attempts: number
-          verified_at: string | null
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          registration_id: string
-          otp_hash: string
-          recipient_email: string
-          token_hash: string
-          expires_at: string
-          attempts?: number
-          verified_at?: string | null
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          registration_id?: string
-          otp_hash?: string
-          recipient_email?: string
-          token_hash?: string
-          expires_at?: string
-          attempts?: number
-          verified_at?: string | null
-          created_at?: string
-        }
-        Relationships: []
-      }
-      event_join_sessions: {
-        Row: {
-          id: string
-          registration_id: string
-          event_id: string
-          token_hash: string
-          meeting_url: string
-          attendee_email: string
-          created_at: string
-          expires_at: string
-          redeemed_at: string | null
-          is_revoked: boolean
-          ip_address: string | null
-          user_agent: string | null
-        }
-        Insert: {
-          id?: string
-          registration_id: string
-          event_id: string
-          token_hash: string
-          meeting_url: string
-          attendee_email: string
-          created_at?: string
-          expires_at: string
-          redeemed_at?: string | null
-          is_revoked?: boolean
-          ip_address?: string | null
-          user_agent?: string | null
-        }
-        Update: {
-          id?: string
-          registration_id?: string
-          event_id?: string
-          token_hash?: string
-          meeting_url?: string
-          attendee_email?: string
-          created_at?: string
-          expires_at?: string
-          redeemed_at?: string | null
-          is_revoked?: boolean
-          ip_address?: string | null
-          user_agent?: string | null
-        }
-        Relationships: []
-      }
       event_registration_import_metadata: {
         Row: { created_at: string; metadata: Json; registration_id: string }
         Insert: { created_at?: string; metadata?: Json; registration_id: string }
@@ -873,7 +792,6 @@ export type Database = {
           organizer: string
           price_minor: number
           price_per_attendee: number | null
-          payment_note: string | null
           registration_deadline: string | null
           registration_mode: Database["public"]["Enums"]["event_registration_mode"]
           registration_state: string
@@ -883,9 +801,6 @@ export type Database = {
           summary: string
           status: Database["public"]["Enums"]["publication_status"]
           title: string
-          upi_payee_name: string | null
-          upi_qr_path: string | null
-          upi_vpa: string | null
           venue: string | null
         }
         Insert: {
@@ -908,7 +823,6 @@ export type Database = {
           organizer?: string
           price_minor?: number
           price_per_attendee?: number | null
-          payment_note?: string | null
           registration_deadline?: string | null
           registration_mode?: Database["public"]["Enums"]["event_registration_mode"]
           registration_state?: string
@@ -918,9 +832,6 @@ export type Database = {
           summary?: string
           status?: Database["public"]["Enums"]["publication_status"]
           title: string
-          upi_payee_name?: string | null
-          upi_qr_path?: string | null
-          upi_vpa?: string | null
           venue?: string | null
         }
         Update: {
@@ -943,7 +854,6 @@ export type Database = {
           organizer?: string
           price_minor?: number
           price_per_attendee?: number | null
-          payment_note?: string | null
           registration_deadline?: string | null
           registration_mode?: Database["public"]["Enums"]["event_registration_mode"]
           registration_state?: string
@@ -953,9 +863,6 @@ export type Database = {
           summary?: string
           status?: Database["public"]["Enums"]["publication_status"]
           title?: string
-          upi_payee_name?: string | null
-          upi_qr_path?: string | null
-          upi_vpa?: string | null
           venue?: string | null
         }
         Relationships: []
@@ -1232,53 +1139,6 @@ export type Database = {
         }
         Relationships: []
       }
-      payments: {
-        Row: {
-          amount_minor: number
-          created_at: string
-          currency: string
-          evidence_path: string | null
-          id: string
-          reference: string | null
-          registration_id: string
-          reviewed_at: string | null
-          reviewed_by: string | null
-          status: string
-        }
-        Insert: {
-          amount_minor: number
-          created_at?: string
-          currency?: string
-          evidence_path?: string | null
-          id?: string
-          reference?: string | null
-          registration_id: string
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          status?: string
-        }
-        Update: {
-          amount_minor?: number
-          created_at?: string
-          currency?: string
-          evidence_path?: string | null
-          id?: string
-          reference?: string | null
-          registration_id?: string
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          status?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "payments_registration_id_fkey"
-            columns: ["registration_id"]
-            isOneToOne: true
-            referencedRelation: "event_registrations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       profiles: {
         Row: {
           about_me: string
@@ -1407,59 +1267,6 @@ export type Database = {
           },
         ]
       }
-      rsvp_submissions: {
-        Row: {
-          consent: boolean
-          created_at: string
-          email: string
-          event_id: string | null
-          event_label: string | null
-          full_name: string
-          goal: string | null
-          id: string
-          startup: string | null
-          status: string
-          updated_at: string
-          whatsapp: string
-        }
-        Insert: {
-          consent?: boolean
-          created_at?: string
-          email: string
-          event_id?: string | null
-          event_label?: string | null
-          full_name: string
-          goal?: string | null
-          id?: string
-          startup?: string | null
-          status?: string
-          updated_at?: string
-          whatsapp: string
-        }
-        Update: {
-          consent?: boolean
-          created_at?: string
-          email?: string
-          event_id?: string | null
-          event_label?: string | null
-          full_name?: string
-          goal?: string | null
-          id?: string
-          startup?: string | null
-          status?: string
-          updated_at?: string
-          whatsapp?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "rsvp_submissions_event_id_fkey"
-            columns: ["event_id"]
-            isOneToOne: false
-            referencedRelation: "events"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       paid_event_registrations: {
         Row: { member_registration_id: string | null; reference: string; user_id: string | null; additional_attendee_names: string | null; attendee_count: number; consent_contact: boolean; consent_payment_terms: boolean; created_at: string; dietary_accessibility_notes: string | null; email: string; event_id: string; full_name: string; id: string; organization: string; payment_screenshot_path: string | null; payment_evidence_type: "manual_screenshot" | "authenticated_bank_alert" | "bank_transaction_feed" | "admin_verified_external_evidence"; payment_evidence_id: string | null; referral_source: Database["public"]["Enums"]["paid_registration_referral"] | null; reviewed_at: string | null; reviewed_by: string | null; review_note: string | null; role: Database["public"]["Enums"]["paid_registration_role"]; status: Database["public"]["Enums"]["paid_registration_status"]; total_amount_paid: number; upi_transaction_ref: string; whatsapp: string }
         Insert: { member_registration_id?: string | null; reference?: string; user_id?: string | null; additional_attendee_names?: string | null; attendee_count: number; consent_contact: boolean; consent_payment_terms: boolean; created_at?: string; dietary_accessibility_notes?: string | null; email: string; event_id: string; full_name: string; id?: string; organization: string; payment_screenshot_path?: string | null; payment_evidence_type?: "manual_screenshot" | "authenticated_bank_alert" | "bank_transaction_feed" | "admin_verified_external_evidence"; payment_evidence_id?: string | null; referral_source?: Database["public"]["Enums"]["paid_registration_referral"] | null; reviewed_at?: string | null; reviewed_by?: string | null; review_note?: string | null; role: Database["public"]["Enums"]["paid_registration_role"]; status?: Database["public"]["Enums"]["paid_registration_status"]; total_amount_paid: number; upi_transaction_ref: string; whatsapp: string }
@@ -1474,12 +1281,6 @@ export type Database = {
           { foreignKeyName: "event_payment_attributions_order_id_fkey"; columns: ["order_id"]; isOneToOne: true; referencedRelation: "event_payment_orders"; referencedColumns: ["id"] },
           { foreignKeyName: "event_payment_attributions_evidence_id_fkey"; columns: ["evidence_id"]; isOneToOne: true; referencedRelation: "event_payment_evidence"; referencedColumns: ["id"] }
         ]
-      }
-      guest_email_verifications: {
-        Row: { id: string; email: string; code_hash: string; token_hash: string | null; event_id: string | null; created_at: string; expires_at: string; verified_at: string | null; consumed_at: string | null; attempts: number; metadata: Json }
-        Insert: { id?: string; email: string; code_hash: string; token_hash?: string | null; event_id?: string | null; created_at?: string; expires_at?: string; verified_at?: string | null; consumed_at?: string | null; attempts?: number; metadata?: Json }
-        Update: { id?: string; email?: string; code_hash?: string; token_hash?: string | null; event_id?: string | null; created_at?: string; expires_at?: string; verified_at?: string | null; consumed_at?: string | null; attempts?: number; metadata?: Json }
-        Relationships: [{ foreignKeyName: "guest_email_verifications_event_id_fkey"; columns: ["event_id"]; isOneToOne: false; referencedRelation: "events"; referencedColumns: ["id"] }]
       }
       cashfree_webhook_events: {
         Row: { event_id: string; event_type: string; payload: Json; processed: boolean; processed_at: string | null; error_message: string | null; created_at: string }
@@ -1506,7 +1307,6 @@ export type Database = {
           amount_paise: number
           currency: string
           status: string
-          guest_token_hash: string | null
           consent_contact: boolean
           consent_payment_terms: boolean
           matched_evidence_id: string | null
@@ -1539,7 +1339,6 @@ export type Database = {
           amount_paise: number
           currency?: string
           status?: string
-          guest_token_hash?: string | null
           consent_contact?: boolean
           consent_payment_terms?: boolean
           matched_evidence_id?: string | null
@@ -1572,7 +1371,6 @@ export type Database = {
           amount_paise?: number
           currency?: string
           status?: string
-          guest_token_hash?: string | null
           consent_contact?: boolean
           consent_payment_terms?: boolean
           matched_evidence_id?: string | null
@@ -2141,10 +1939,6 @@ export type Database = {
         Returns: undefined
       }
       csc_notification_recipient: { Args: { member: string }; Returns: string }
-      csc_register_event: {
-        Args: { event: string; objective: string }
-        Returns: Json
-      }
       csc_release_notification_dispatch: {
         Args: { worker: string }
         Returns: undefined
@@ -2176,18 +1970,6 @@ export type Database = {
           p_challenge: string
           p_email: string
           p_full_name: string
-          p_startup: string
-          p_whatsapp: string
-        }
-        Returns: string
-      }
-      submit_rsvp: {
-        Args: {
-          p_email: string
-          p_event_id: string
-          p_event_label: string
-          p_full_name: string
-          p_goal: string
           p_startup: string
           p_whatsapp: string
         }

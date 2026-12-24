@@ -46,7 +46,6 @@ This section supersedes the deferred-service descriptions below. The release is 
 | Membership claims | Member claim and admin queue/actions | `membership_claims`, `memberships`, audited transaction | Self-approval denied; issuance requires prior verification and verified Auth email |
 | Digital membership card | Existing CSC card/export UI | Random membership token, active status and expiry | Predictable token removed; verifier checks current status; new migration pending |
 | Member event registration | RSVP when authenticated, `/api/registrations` | `event_registrations`, `events`, `payments` | Idempotency and approval/payment/capacity rules tested in isolated PostgreSQL |
-| Visitor RSVP | `/api/rsvp`, visitor queue in admin registrations | `rsvp_submissions` | Server-only validated RPC; published/open event required; not an official pass |
 | Consultations | Public form and admin detail/action | `consultation_submissions` | Persisted queue and guarded transitions; new migration pending |
 | Reviews/testimonials | Member review, admin moderation, public carousel | `reviews`, narrow public projection | Self-publication denied; real approved data only; no opinion editing in moderation RPC |
 | Startup directory | `/member/startup`, admin startup actions | `directory_startups`, profile consent | Pending submissions and explicit publication approval; live consent revocation honored by RLS |

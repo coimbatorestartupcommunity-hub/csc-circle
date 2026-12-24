@@ -144,12 +144,8 @@ describe("eventEditorSchema online format and payments validation", () => {
       admission: "paid" as const,
       price: "999",
       currency: "INR",
-      registrationMode: "paid_upi" as const,
       pricePerAttendee: "999",
       maxAttendeesPerRegistration: 2,
-      upiPayeeName: "CSC Circle",
-      upiVpa: "csc@okaxis",
-      upiQrPath: "event-upi-qr/12345678-1234-1234-1234-123456789abc.webp",
       status: "published" as const,
     };
 

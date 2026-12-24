@@ -20,7 +20,7 @@ Daily Hobby cron is a safety net, not a high-throughput worker or precise remind
 |---|---|---|
 | membership_claims insert | MembershipApplicationReceived | MembershipAdminAlert |
 | memberships / claims status | MembershipApproved, MembershipRejected, MembershipMoreInformation, MembershipStatusChanged | Existing private review queue |
-| rsvp_submissions / event_registrations insert | EventRSVPReceived | EventRSVPAdminAlert |
+| event_registrations insert | EventRSVPReceived | EventRSVPAdminAlert |
 | event_registrations status | EventConfirmed, EventWaitlisted, PaymentPendingVerification, EventCancelled | Existing registrations queue |
 | published event schedule / venue / archive change | EventUpdated | Existing event audit |
 | confirmed upcoming registration | EventReminder | Existing attendance workspace |

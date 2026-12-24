@@ -345,10 +345,10 @@ describe("Universal Content Editing & Test Event Lifecycle", () => {
       await db.query(`
         insert into public.event_payment_orders (
           order_reference, event_id, full_name, email, whatsapp, organization, role,
-          attendee_count, amount_paise, upi_uri, consent_contact, consent_payment_terms
+          attendee_count, amount_paise, consent_contact, consent_payment_terms
         ) values (
           'CSC-ORD-0123456789ABCDEF', '${testEventId}', 'Tester', 'test@test.com', '9999999999', 'Org', 'Student',
-          1, 100, 'upi://pay', true, true
+          1, 100, true, true
         );
       `);
 
