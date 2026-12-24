@@ -86,14 +86,6 @@ export const onboardingStep5Schema = z.object({
   directoryParticipation: z.boolean(),
   displayNamePublicly: z.boolean(),
   displayPhotoPublicly: z.boolean(),
-  communityProfileVisible: z.boolean().default(false),
-  showProfilePhotoToMembers: z.boolean().default(false),
-  showCityToMembers: z.boolean().default(false),
-  showProfessionalRoleToMembers: z.boolean().default(false),
-  showAboutMeToMembers: z.boolean().default(false),
-  showSkillsToMembers: z.boolean().default(false),
-  showStartupAffiliationsToMembers: z.boolean().default(false),
-  shareWhatsappWithMembers: z.boolean().default(false),
 });
 
 export type OnboardingData = z.infer<typeof onboardingStep1Schema> &

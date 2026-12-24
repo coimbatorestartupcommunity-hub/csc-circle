@@ -14,6 +14,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { memberStartupSchema } from "@/lib/validations/member-startup";
 import { isExactPendingStartupRevisionRetry } from "@/lib/member/startup-revision-retry";
 import { classifyStartupSaveError, startupSaveErrorResponse } from "@/lib/member/startup-save-errors";
+import { publishingChoicesNeeded } from "@/lib/content/member-taxonomy";
 const consentSchema = onboardingStep5Schema;
 const onboardingSchema = onboardingStep1Schema
   .merge(onboardingStep2FieldsSchema)
@@ -158,7 +159,7 @@ export async function POST(request: Request, context: { params: Promise<{ action
       const { data: profile } = await sb.from("profiles").select("display_name,consent").eq("id", user.id).maybeSingle();
       const consent = profile?.consent;
       if (!profile?.display_name?.trim() || !consent || typeof consent !== "object" || Array.isArray(consent) || consent.directoryParticipation !== true || consent.displayNamePublicly !== true) {
-        return authResponse({ error: "Complete your profile and enable directory participation and public-name consent before submitting." }, 422);
+        return authResponse({ error: publishingChoicesNeeded }, 422);
       }
       const admin = createAdminClient();
       const { data: existingStartup } = v.existingId ? await sb.from("directory_startups").select("id,status,directory_image_path,logo_url").eq("id", v.existingId).eq("user_id", user.id).maybeSingle() : { data: null };

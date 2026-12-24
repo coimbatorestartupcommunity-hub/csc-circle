@@ -27,6 +27,17 @@ export const designationLabels: Record<MemberDesignation, string> = {
   other: "Ecosystem Builder",
 };
 
+/** What the three publishing choices of a member do. The Member Directory has its own choices on the profile page. */
+export const publishingChoices = {
+  directoryParticipation: "Publish my startups in the Startup Directory",
+  displayNamePublicly: "Show my name with my startups and reviews",
+  displayPhotoPublicly: "Show my photo with my startups and reviews",
+} as const;
+
+/** Shown when a startup is sent for review while these choices are off. */
+export const publishingChoicesNeeded =
+  `Please add your name to your profile, then switch on “${publishingChoices.directoryParticipation}” and “${publishingChoices.displayNamePublicly}” in Settings.`;
+
 /** Active founder personas displayed in forms and selection pickers */
 export const activeFounderDesignations: MemberDesignation[] = [
   "startup_founder",

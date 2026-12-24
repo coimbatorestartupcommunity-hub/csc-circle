@@ -212,7 +212,7 @@ export default async function MemberProfilePage() {
 
       <MemberProfileReviewsSection reviews={reviews} eligibleEvents={eligibleEvents} />
 
-      <CommunityProfileSharing memberId={profile.id} portraitUrl={profile.portraitUrl} />
+      <CommunityProfileSharing memberId={profile.id} />
 
       <div className="flex justify-center">
         {directoryReady ? (

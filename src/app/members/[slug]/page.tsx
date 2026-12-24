@@ -13,20 +13,8 @@ import type { MemberDesignation } from "@/types/member";
 
 export const instant = false;
 
-type PublicMember = {
-  member_id: string;
-  display_name: string;
-  city: string | null;
-  designation: string | null;
-  about_me: string | null;
-  skills: string[];
-  startup_name: string | null;
-  whatsapp: string | null;
-  has_photo: boolean;
-  startup_website: string | null;
-  member_number?: string | null;
-  membership_status?: string | null;
-};
+const roleOf = (designation: string | null) =>
+  designation ? designationLabels[designation as MemberDesignation] ?? designation.replaceAll("_", " ") : "Member";
 
 export async function generateMetadata({
   params,
@@ -35,19 +23,19 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(slug)) {
-    return { title: "CSC Member Profile — Founder Circle" };
+    return { title: "CSC Member Profile" };
   }
   const member = await fetchDiscoverableMember(slug);
   if (!member) {
-    return { title: "CSC Member Profile — Founder Circle" };
+    return { title: "CSC Member Profile" };
   }
 
-  const designation = member.designation ? member.designation.replaceAll("_", " ") : "Founder";
+  const designation = roleOf(member.designation);
   const startup = member.startup_name ? ` at ${member.startup_name}` : "";
   const title = `${member.display_name} — ${designation}${startup} | CSC Circle`;
   const description =
     member.about_me?.slice(0, 160) ||
-    `Verified founder profile of ${member.display_name} (${designation}${startup}) on Coimbatore Startup Community (CSC Circle).`;
+    `${member.display_name} is a member of Coimbatore Startup Community (CSC Circle). ${designation}${startup}.`;
   const profileUrl = `${siteConfig.url}/members/${member.member_id}`;
 
   return {
@@ -95,9 +83,6 @@ export default async function CommunityMemberPage({
     (startup) => startup.founder.id === member.member_id,
   );
   const phone = member.whatsapp?.replace(/\D/g, "");
-  const profileUrl = `${siteConfig.url}/members/${member.member_id}`;
-  const shareText = `Connect with ${member.display_name} on Coimbatore Startup Community (CSC Circle):`;
-  const linkedinShareUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(profileUrl)}`;
 
   return (
     <article className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-5 sm:gap-6">
@@ -143,7 +128,7 @@ export default async function CommunityMemberPage({
         <div className="mt-2 flex max-w-full flex-wrap justify-center gap-2 text-sm text-brand-secondary sm:gap-3">
           {member.designation && (
             <span className="font-semibold text-brand-ink break-words">
-              {designationLabels[member.designation as MemberDesignation] ?? member.designation.replaceAll("_", " ")}
+              {roleOf(member.designation)}
             </span>
           )}
           {member.city && (
@@ -189,7 +174,7 @@ export default async function CommunityMemberPage({
 
       {member.about_me && (
         <section className="min-w-0 rounded-2xl bg-white p-5 ring-1 ring-brand-border sm:p-7">
-          <h2 className="font-bold text-brand-ink text-sm sm:text-base">About Founder</h2>
+          <h2 className="font-bold text-brand-ink text-sm sm:text-base">About</h2>
           <p className="mt-3 whitespace-pre-wrap break-words text-xs leading-relaxed text-brand-secondary sm:text-sm">
             {member.about_me}
           </p>
@@ -198,7 +183,7 @@ export default async function CommunityMemberPage({
 
       {member.skills && member.skills.length > 0 && (
         <section className="min-w-0 rounded-2xl bg-white p-5 ring-1 ring-brand-border sm:p-7">
-          <h2 className="font-bold text-brand-ink text-sm sm:text-base">Ecosystem Skills &amp; Focus</h2>
+          <h2 className="font-bold text-brand-ink text-sm sm:text-base">Skills</h2>
           <div className="mt-3 flex flex-wrap gap-2">
             {member.skills.map((skill) => (
               <span

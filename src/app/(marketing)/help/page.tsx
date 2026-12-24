@@ -95,7 +95,7 @@ const faq: FAQCategory[] = [
       },
       {
         q: "Is my WhatsApp phone number kept private?",
-        a: "Yes. In compliance with the DPDP Act 2023, your telephone number is strictly private by default. It is never displayed on the public member directory unless you explicitly toggle phone visibility in your profile privacy settings. Messages you send us are used only to answer you and provide the service you asked for.",
+        a: "Yes. In compliance with the DPDP Act 2023, your telephone number is strictly private by default. It is never shown in the public Member Directory unless you tick “WhatsApp number” under “CSC Member Directory” on your Account Profile page. Messages you send us are used only to answer you and provide the service you asked for.",
       },
     ],
   },

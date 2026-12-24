@@ -1,3 +1,5 @@
+import { publishingChoicesNeeded } from "@/lib/content/member-taxonomy";
+
 export type StartupSaveErrorCode =
   | "STARTUP_DETAILS_INVALID"
   | "DIRECTORY_CONSENT_REQUIRED"
@@ -30,7 +32,7 @@ export function classifyStartupSaveError(code: string, message: string): Startup
 export function startupSaveErrorResponse(code: StartupSaveErrorCode) {
   const messages: Record<StartupSaveErrorCode, string> = {
     STARTUP_DETAILS_INVALID: "Complete the highlighted required startup information and check the directory URL slug.",
-    DIRECTORY_CONSENT_REQUIRED: "Enable CSC Founder Directory participation and public-name consent in your member profile before submitting.",
+    DIRECTORY_CONSENT_REQUIRED: publishingChoicesNeeded,
     DIRECTORY_IMAGE_INVALID: "This directory image reference is not valid for this startup. Keep its approved image or upload a replacement.",
     DIRECTORY_IMAGE_MISSING: "The saved directory image could not be found. Please upload your 4:3 image again.",
     STARTUP_LOGO_INVALID: "The company logo could not be matched to this startup. Replace it or remove the optional logo.",

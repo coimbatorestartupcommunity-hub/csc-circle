@@ -14,6 +14,7 @@ import { memberRequest } from "@/lib/services/member/request";
 import {
   designationOptions,
   goalOptions,
+  publishingChoices,
 } from "@/lib/content/member-taxonomy";
 import {
   onboardingStep1Schema,
@@ -306,9 +307,9 @@ export function OnboardingWizard({ isDemo }: { isDemo: boolean }) {
                 ["membershipTerms", "I accept the CSC membership terms.", true],
                 ["operationalEmail", "Send me operational emails about my membership and events.", false],
                 ["marketingEmail", "Send me occasional community updates (optional).", false],
-                ["directoryParticipation", "Include me in the public founder directory.", false],
-                ["displayNamePublicly", "Display my name publicly.", false],
-                ["displayPhotoPublicly", "Display my photo publicly.", false],
+                ["directoryParticipation", `${publishingChoices.directoryParticipation}.`, false],
+                ["displayNamePublicly", `${publishingChoices.displayNamePublicly}.`, false],
+                ["displayPhotoPublicly", `${publishingChoices.displayPhotoPublicly}.`, false],
               ] as const
             ).map(([key, label, required]) => (
               <label key={key} className="flex items-start gap-3 text-sm text-brand-secondary">
@@ -325,6 +326,9 @@ export function OnboardingWizard({ isDemo }: { isDemo: boolean }) {
               </label>
             ))}
             {errors.membershipTerms ? <FieldError>{errors.membershipTerms}</FieldError> : null}
+            <p className="rounded-xl bg-brand-cloud p-3 text-xs leading-relaxed text-brand-secondary">
+              Active members are listed in the public CSC Member Directory. You can choose what it shows, or hide your profile, on your Account Profile page at any time. Your mobile number stays private unless you share it.
+            </p>
           </div>
         ) : null}
 

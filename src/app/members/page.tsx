@@ -16,10 +16,10 @@ export const instant = false;
 
 export default async function MembersPage() {
   await connection();
-  const initialMembers = await fetchDiscoverableMembers({
-    search: "",
-    limit: 50,
-    offset: 0,
+  // When this fails, the list below asks again and shows the error itself.
+  const initialMembers = await fetchDiscoverableMembers({ limit: 50 }).catch((error) => {
+    console.error("[members] the first page could not be read:", error);
+    return [];
   });
 
   return (

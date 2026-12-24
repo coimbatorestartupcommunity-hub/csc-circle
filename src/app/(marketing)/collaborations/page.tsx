@@ -1,16 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import {
-  Handshake,
-  Building2,
-  GraduationCap,
-  Briefcase,
-  Layers,
-  Sparkles,
-  ArrowRight,
-  ShieldCheck,
-  CheckCircle2,
-} from "lucide-react";
+import { Handshake } from "lucide-react";
 import { Container } from "@/components/common/container";
 import { PageHero } from "@/components/common/page-hero";
 import { EmptyState } from "@/components/common/empty-state";
@@ -34,29 +23,6 @@ export const metadata: Metadata = {
   },
 };
 
-const partnershipPillars = [
-  {
-    icon: GraduationCap,
-    title: "Academic Incubators & Universities",
-    desc: "Establishing student startup cells, campus ambassador cohorts, collegiate hackathons, and guest masterclasses.",
-  },
-  {
-    icon: Building2,
-    title: "Government & Nodal Agencies",
-    desc: "Collaborating with StartupTN, EDII, and MSME Development Institute for grant distribution and policy outreach.",
-  },
-  {
-    icon: Briefcase,
-    title: "Industry & Trade Associations",
-    desc: "Bridging traditional manufacturing leaders (CODISSIA, CII, Nativelead) with innovative software and deeptech startups.",
-  },
-  {
-    icon: Layers,
-    title: "Corporate & Technology Partners",
-    desc: "Delivering cloud infrastructure credits, software tooling sponsorships, and API access grants for early-stage builders.",
-  },
-];
-
 export default async function CollaborationsPage() {
   const collaborations = await getPublicCollaborations();
 
@@ -70,33 +36,6 @@ export default async function CollaborationsPage() {
 
       <section className="py-14 sm:py-16 lg:py-20">
         <Container className="flex flex-col gap-14">
-          {/* 4 Partnership Pillars */}
-          <div className="rounded-3xl border border-brand-border bg-brand-white p-6 sm:p-8 shadow-xs">
-            <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-brand-accent">
-                  Ecosystem Alliances
-                </span>
-                <h3 className="text-lg font-bold text-brand-ink mt-0.5">
-                  Institutional Partnership Pillars
-                </h3>
-              </div>
-              <span className="text-xs text-brand-muted">48h Dedicated Review SLA</span>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {partnershipPillars.map((p) => (
-                <div key={p.title} className="rounded-2xl bg-brand-cloud/40 p-4 border border-brand-border/60">
-                  <span className="flex size-9 items-center justify-center rounded-xl bg-brand-white text-brand-ink ring-1 ring-brand-border">
-                    <p.icon className="size-4" />
-                  </span>
-                  <h4 className="mt-2 text-sm font-bold text-brand-ink">{p.title}</h4>
-                  <p className="mt-1 text-xs leading-relaxed text-brand-secondary">{p.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
           {/* Active Collaborations List */}
           <div className="flex flex-col gap-5">
             <div>

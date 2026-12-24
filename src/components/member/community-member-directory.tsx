@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Search, MapPin, ArrowUpRight, UsersRound, Loader2, Sparkles, Building2, Award } from "lucide-react";
+import { Search, MapPin, ArrowUpRight, UsersRound, Loader2, Building2, Award } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { designationLabels } from "@/lib/content/member-taxonomy";
@@ -319,14 +319,14 @@ export function CommunityMemberDirectory({
         </div>
       ) : null}
 
-      {!busy && !error && !filteredMembers.length ? (
+      {!busy && !error && !hasMore && !filteredMembers.length ? (
         <section className="rounded-2xl bg-white p-10 text-center ring-1 ring-brand-border">
           <UsersRound className="mx-auto size-8 text-brand-muted" />
-          <h2 className="mt-3 font-semibold text-brand-ink">No matching founder profiles found</h2>
+          <h2 className="mt-3 font-semibold text-brand-ink">No matching members found</h2>
           <p className="mt-1 text-sm text-brand-muted">
             {activePersona === "all"
-              ? "Members appear here after they choose to share a profile with the CSC community."
-              : "Try switching to 'All Builders' or a different persona filter."}
+              ? "Try another name, city, skill or startup."
+              : "Try “All Builders” or another group."}
           </p>
         </section>
       ) : null}

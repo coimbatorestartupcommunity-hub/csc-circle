@@ -185,10 +185,10 @@ export function ClaimForm({ isDemo }: { isDemo: boolean }) {
           form.append("directory", await fitForUpload(new File([dirBlob], "directory.webp", { type: dirBlob.type || "image/webp" }), 1024 * 1024));
           const uploadRes = await apiFetch("/api/member/portrait", { method: "POST", body: form });
           if (!uploadRes.ok) {
-            toast.warning("Membership claimed! You can upload your profile photo later in Account Settings.");
+            toast.warning("Membership claimed. Your photo was not saved, so please add it on your Account Profile page.");
           }
         } catch {
-          toast.warning("Membership claimed! You can upload your profile photo later in Account Settings.");
+          toast.warning("Membership claimed. Your photo was not saved, so please add it on your Account Profile page.");
         }
       }
 

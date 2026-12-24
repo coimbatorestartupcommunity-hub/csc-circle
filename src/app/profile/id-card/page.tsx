@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { IdCard, ShieldCheck, CalendarDays, MapPin, Ticket, Sparkles, Share2 } from "lucide-react";
+import { IdCard, ShieldCheck, CalendarDays, MapPin, Ticket, Sparkles } from "lucide-react";
 import { MemberPageHeader } from "@/components/member/member-page-header";
 import { MemberIdCard } from "@/components/member/member-id-card";
 import { EmptyState } from "@/components/common/empty-state";
-import { SocialShareToolbar } from "@/components/common/social-share-toolbar";
+import { LinkedInShareButton } from "@/components/member/linkedin-share-button";
 import { getMemberContext } from "@/lib/services/member/context";
 import { memberServices } from "@/lib/services/member/services";
+import { fetchDiscoverableMember } from "@/lib/services/member/discoverable";
 import { eventPassViewModel } from "@/lib/member/event-pass-view-model";
 import { isPassEligible } from "@/types/member";
 import { formatEventDate, formatEventTime } from "@/lib/format";
@@ -31,6 +32,10 @@ export default async function IdCardPage() {
   const statusMeta = membershipStatusMeta[status];
   const memberNumber = cardRes.ok ? cardRes.data.memberNumber : profile?.membership.memberNumber;
   const fullName = cardRes.ok ? cardRes.data.fullName : profile?.fullName || "Member";
+
+  // A member who is hidden in the directory shares the community page, never a page that does not open.
+  const isListed = ctx.mode === "live" && profile ? Boolean(await fetchDiscoverableMember(profile.id).catch(() => null)) : false;
+  const shareUrl = isListed && profile ? `${siteConfig.url}/members/${profile.id}` : siteConfig.url;
 
   return (
     <>
@@ -86,24 +91,23 @@ export default async function IdCardPage() {
                   <p className="mt-1 font-medium text-brand-ink">{cardRes.data.startupName || "Coimbatore Startup Community"}</p>
                 </div>
               </div>
-              <div className="mt-4 flex flex-col items-center justify-center gap-2 border-t border-brand-border/60 pt-4 text-center">
-                <SocialShareToolbar
-                  url={
-                    profile?.id
-                      ? `https://csc.logicintelligencetechnologies.in/members/${profile.id}`
-                      : "https://csc.logicintelligencetechnologies.in"
-                  }
-                  title={`Official Member Credential — ${cardRes.data.fullName} | CSC Circle`}
-                  summary={`Verified Member (${cardRes.data.memberNumber}) at Coimbatore Startup Community. Designation: ${cardRes.data.designationLabel || "Founder"} · ${cardRes.data.startupName || "CSC Circle"}. View verified credential.`}
-                  hashtags={[
-                    "#CoimbatoreStartups",
-                    "#CSCCircle",
-                    "#VerifiedFounder",
-                    "#TamilNaduFounders",
-                  ]}
+              <div className="mt-1 flex flex-col items-center justify-center gap-3 border-t border-brand-border/60 pt-5 text-center">
+                <LinkedInShareButton
+                  url={shareUrl}
+                  postText={[
+                    "I am an active member of Coimbatore Startup Community (CSC Circle).",
+                    [
+                      `Name: ${cardRes.data.fullName}`,
+                      `Membership ID: ${cardRes.data.memberNumber}`,
+                      `Designation: ${cardRes.data.designationLabel || "Member"}`,
+                      ...(cardRes.data.startupName ? [`Startup: ${cardRes.data.startupName}`] : []),
+                    ].join("\n"),
+                    shareUrl,
+                    "#CoimbatoreStartupCommunity #CSCCircle #Coimbatore #Startups",
+                  ].join("\n\n")}
                 />
                 <span className="text-[11px] text-brand-muted">
-                  Cryptographically verified · Non-transferable digital membership card
+                  Verified digital membership card · Non-transferable
                 </span>
                 <span className="text-[11px] text-brand-muted">{siteConfig.technologyPartner.credit}</span>
               </div>

@@ -324,6 +324,36 @@ describe("CSC founder hub database permissions", () => {
     expect(directLookup[0].rows).toHaveLength(0);
   });
 
+  it("shows in the public directory only what a member has not switched off", async () => {
+    await db.exec(`update memberships set status='active',member_number='CSC-2026-900001',issued_at=now(),verification_token=repeat('a',64) where user_id='${a}';
+      update profiles set display_name='Choice Test Founder', city='Hidden City', designations=array['developer']::member_designation[], skills=array['Hidden Expertise'], about_me='Hidden introduction', portrait_path='${a}/p.webp', whatsapp='+919000000001', consent='{}'::jsonb where id='${a}';`);
+    const state = async () => (await asUser(a, "select public.get_member_profile_sharing_state() s"))[0].rows[0] as { s: Record<string, unknown> };
+    const seen = async () => (await asUser(b, `select city,designation,about_me,skills,has_photo,whatsapp from public.get_discoverable_member('${a}')`))[0].rows;
+    const found = async (word: string) => (await asUser(b, `select member_id from public.list_discoverable_members('${word}',30,0)`))[0].rows;
+
+    // Nothing stored: everything is shown except the WhatsApp number, and the member sees the same.
+    expect(await seen()).toEqual([{ city: "Hidden City", designation: "developer", about_me: "Hidden introduction", skills: ["Hidden Expertise"], has_photo: true, whatsapp: null }]);
+    expect((await state()).s).toMatchObject({ eligible: true, reason: null, sharingEnabled: true, showPhoto: true, showCity: true, showSkills: true, shareWhatsapp: false });
+    expect(await found("Hidden Expertise")).toEqual([{ member_id: a }]);
+
+    // Single details are hidden and can no longer be found through the search box.
+    await asUser(a, `select public.set_member_profile_sharing(true,'{"showPhoto":false,"showCity":false,"showRole":true,"showAbout":false,"showSkills":false,"showStartups":true,"shareWhatsapp":true}'::jsonb)`);
+    expect(await seen()).toEqual([{ city: null, designation: "developer", about_me: null, skills: [], has_photo: false, whatsapp: "+919000000001" }]);
+    expect(await found("Hidden Expertise")).toEqual([]);
+    expect(await found("Hidden City")).toEqual([]);
+    expect(await found("Choice Test")).toEqual([{ member_id: a }]);
+
+    // The whole profile is hidden.
+    await asUser(a, `select public.set_member_profile_sharing(false,'{"showPhoto":true,"showCity":true,"showRole":true,"showAbout":true,"showSkills":true,"showStartups":true,"shareWhatsapp":true}'::jsonb)`);
+    expect(await seen()).toEqual([]);
+    expect(await found("Choice Test")).toEqual([]);
+    expect((await state()).s).toMatchObject({ eligible: true, sharingEnabled: false });
+
+    // The view behind it is not readable for members.
+    await expect(asUser(b, "select * from private.directory_profiles")).rejects.toThrow(/permission denied/);
+    await db.exec(`update profiles set consent='{}'::jsonb, portrait_path=null where id='${a}'`);
+  });
+
   it("prevents unverified, inactive, and non-card holders from enabling community sharing", async () => {
     await db.exec(`update profiles set display_name='Sharing Test Member' where id='${b}'; update memberships set status='pending_verification',member_number=null,issued_at=null,verification_token=null where user_id='${b}';`);
     await expect(asUser(b, `select set_member_profile_sharing(true,'{"showCity":true}'::jsonb)`)).rejects.toThrow(/active CSC membership/i);

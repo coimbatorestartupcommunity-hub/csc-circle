@@ -25,7 +25,7 @@ const schema = z.object({
     showSkills: z.boolean(),
     showStartups: z.boolean(),
     shareWhatsapp: z.boolean(),
-  }).partial().default({}),
+  }),
 });
 
 export async function POST(request: Request) {

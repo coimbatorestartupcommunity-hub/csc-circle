@@ -12,14 +12,7 @@ import { eventHasConcluded } from "@/lib/events/completion";
 
 export const metadata = { title: "Reviews" };
 
-export default async function MemberReviewsPage({
-  searchParams,
-}: {
-  searchParams?: Promise<{ event?: string; collaboration?: string }>;
-}) {
-  const params = searchParams ? await searchParams : {};
-  const requestedEventId = params.event;
-  const requestedCollabId = params.collaboration;
+export default async function MemberReviewsPage() {
   const ctx = await getMemberContext();
   const userId = ctx.user?.id;
   const isLive = ctx.mode === "live" && Boolean(userId);

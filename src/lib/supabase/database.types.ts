@@ -2178,11 +2178,11 @@ export type Database = {
       review_startup_revision: { Args: { p_decision: string; p_reason?: string; p_revision_id: string }; Returns: Json }
       list_discoverable_members: {
         Args: { p_limit?: number; p_offset?: number; p_search?: string }
-        Returns: { about_me: string | null; city: string | null; designation: string | null; display_name: string; has_photo: boolean; member_id: string; skills: string[]; startup_name: string | null; whatsapp: string | null }[]
+        Returns: { about_me: string | null; city: string | null; designation: string | null; display_name: string; has_photo: boolean; member_id: string; member_number: string | null; membership_status: string; skills: string[]; startup_name: string | null; whatsapp: string | null }[]
       }
       get_discoverable_member: {
         Args: { p_member_id: string }
-        Returns: { about_me: string | null; city: string | null; designation: string | null; display_name: string; has_photo: boolean; member_id: string; skills: string[]; startup_name: string | null; startup_website: string | null; whatsapp: string | null }[]
+        Returns: { about_me: string | null; city: string | null; designation: string | null; display_name: string; has_photo: boolean; member_id: string; member_number: string | null; membership_status: string; skills: string[]; startup_name: string | null; startup_website: string | null; whatsapp: string | null }[]
       }
       get_directory_startup_contacts: { Args: { p_startup_id: string }; Returns: Json }
       csc_save_collaboration_organization: { Args: { payload: Json }; Returns: string }

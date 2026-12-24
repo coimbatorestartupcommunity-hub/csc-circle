@@ -1,17 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthUser, createClient } from "@/lib/supabase/server";
 import { rolePermissions } from "@/lib/admin/permissions";
-
-function googlePicture(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "https:" || !/(^|\.)googleusercontent\.com$/i.test(url.hostname)) return null;
-    return url.toString();
-  } catch {
-    return null;
-  }
-}
+import { googlePictureUrl } from "@/lib/media/google-picture";
 
 export async function GET() {
   const user = await getAuthUser();
@@ -27,7 +17,7 @@ export async function GET() {
     const activeAdmin = !roleError && activeAccount && (roles ?? []).some(({ role }) => role in rolePermissions);
     const portraitUrl = profile?.portrait_path ? "/api/member/portrait" : null;
     const metadata = user.user_metadata ?? {};
-    const googleUrl = googlePicture(metadata.avatar_url) ?? googlePicture(metadata.picture);
+    const googleUrl = googlePictureUrl(metadata.avatar_url) ?? googlePictureUrl(metadata.picture);
     const status = membership?.status ?? "not_started";
     const statusLabels: Record<string, string> = {
       not_started: "Membership not claimed",
@@ -57,7 +47,7 @@ export async function GET() {
     return NextResponse.json({
       authenticated: true,
       name: metadata.name || user.email || "Member",
-      avatarUrl: googlePicture(metadata.avatar_url) ?? googlePicture(metadata.picture),
+      avatarUrl: googlePictureUrl(metadata.avatar_url) ?? googlePictureUrl(metadata.picture),
       isAdmin: false,
       accountHref: "/profile",
       accountLabel: "Profile",

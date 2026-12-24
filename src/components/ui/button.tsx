@@ -1,3 +1,4 @@
+import * as React from "react"
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
@@ -45,6 +46,17 @@ function Button({
   size = "default",
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+  // A link that looks like a button stays a real link, also for the keyboard and for screen readers.
+  if (React.isValidElement<Record<string, unknown>>(props.render) && props.render.type !== "button") {
+    const { render, ...linkProps } = props
+    delete linkProps.nativeButton
+    delete linkProps.focusableWhenDisabled
+    return React.cloneElement(render as React.ReactElement<Record<string, unknown>>, {
+      "data-slot": "button",
+      ...linkProps,
+      className: cn(buttonVariants({ variant, size, className })),
+    })
+  }
   return (
     <ButtonPrimitive
       data-slot="button"

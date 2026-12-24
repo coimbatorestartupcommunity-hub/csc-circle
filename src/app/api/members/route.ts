@@ -30,6 +30,6 @@ export async function GET(request: Request) {
     );
   } catch (err) {
     console.error("[api/members] Failed to load discoverable members:", err);
-    return NextResponse.json({ members: [], hasMore: false });
+    return NextResponse.json({ error: "Member profiles could not be loaded. Please try again in a moment." }, { status: 503 });
   }
 }

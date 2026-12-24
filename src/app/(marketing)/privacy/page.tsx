@@ -128,7 +128,7 @@ export default function PrivacyPage() {
                   <tr>
                     <td className="p-4 font-bold text-brand-ink">Account &amp; Digital ID</td>
                     <td className="p-4">Full name, email address, WhatsApp number, city, professional role, bio, and optional portrait photo.</td>
-                    <td className="p-4">Signing you in, issuing your digital membership card, and listing you in the member directory. Your phone number is shown to members only if you choose to share it.</td>
+                    <td className="p-4">Signing you in, issuing your digital membership card, and listing you in the public Member Directory. You can hide your profile or single details there at any time. Your phone number is shown only if you choose to share it.</td>
                   </tr>
                   <tr>
                     <td className="p-4 font-bold text-brand-ink">WhatsApp Messages &amp; Assistant</td>

@@ -1,81 +1,53 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchDiscoverableMember } from "@/lib/services/member/discoverable";
+import { loadGooglePicture } from "@/lib/media/google-picture";
 
+const notFound = () => new NextResponse(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+
+/** One hour, so a photo that a member hides also disappears from browsers that showed it before. */
+const CACHE = "public, max-age=3600";
+
+/** The photo of a member in the public Member Directory. */
 export async function GET(request: Request, { params }: { params: Promise<{ memberId: string }> }) {
   const { memberId } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(memberId)) return new NextResponse(null, { status: 404 });
-  const member = await fetchDiscoverableMember(memberId);
-  if (!member?.has_photo) return new NextResponse(null, { status: 404 });
+  const member = await fetchDiscoverableMember(memberId).catch(() => null);
+  if (!member?.has_photo) return notFound();
+
   const admin = createAdminClient();
-  const [{ data: profile }, { data: membership }] = await Promise.all([
-    admin.from("profiles").select("portrait_path,avatar_url").eq("id", memberId).maybeSingle(),
-    admin.from("memberships").select("status").eq("user_id", memberId).maybeSingle(),
-  ]);
-  if (membership?.status !== "active") return new NextResponse(null, { status: 404 });
+  const { data: profile } = await admin.from("profiles").select("portrait_path,avatar_url").eq("id", memberId).maybeSingle();
 
   if (!profile?.portrait_path) {
-    let avatarUrl = profile?.avatar_url?.trim() ?? "";
-    if (!avatarUrl) {
-      try {
-        const { data: authUser } = await admin.auth.admin.getUserById(memberId);
-        const meta = authUser?.user?.user_metadata;
-        avatarUrl = ((meta?.avatar_url as string) || (meta?.picture as string) || "").trim();
-      } catch {
-        // Ignore auth user lookup failure
-      }
+    let address: unknown = profile?.avatar_url?.trim();
+    if (!address) {
+      const { data } = await admin.auth.admin.getUserById(memberId);
+      const metadata = data?.user?.user_metadata;
+      address = metadata?.avatar_url || metadata?.picture;
     }
-
-    if (/^https:\/\//i.test(avatarUrl)) {
-      try {
-        const upstream = await fetch(avatarUrl, {
-          cache: "force-cache",
-          signal: AbortSignal.timeout(5000),
-        });
-        if (upstream.ok && upstream.body) {
-          const contentType = upstream.headers.get("content-type") || "image/jpeg";
-          const buffer = await upstream.arrayBuffer();
-          return new NextResponse(buffer, {
-            headers: {
-              "Content-Type": contentType,
-              "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
-              "X-Content-Type-Options": "nosniff",
-              "Content-Disposition": "inline; filename=member-avatar.jpg",
-            },
-          });
-        }
-      } catch {
-        // Fall back to 307 redirect if fetch fails
-      }
-
-      return NextResponse.redirect(avatarUrl, {
-        status: 307,
-        headers: {
-          "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
-        },
-      });
-    }
-    return new NextResponse(null, { status: 404 });
-  }
-
-  const etag = `W/"${Buffer.from(profile.portrait_path).toString("base64url")}"`;
-  if (request.headers.get("if-none-match") === etag) {
-    return new NextResponse(null, {
-      status: 304,
+    const picture = await loadGooglePicture(address);
+    if (!picture) return notFound();
+    return new NextResponse(picture.bytes, {
       headers: {
-        "ETag": etag,
-        "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+        "Content-Type": picture.type,
+        "Cache-Control": CACHE,
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": "inline; filename=member-photo",
       },
     });
   }
 
+  const etag = `W/"${Buffer.from(profile.portrait_path).toString("base64url")}"`;
+  if (request.headers.get("if-none-match") === etag) {
+    return new NextResponse(null, { status: 304, headers: { ETag: etag, "Cache-Control": CACHE } });
+  }
+
   const { data, error } = await admin.storage.from("member-portraits").download(profile.portrait_path);
-  if (error || !data) return new NextResponse(null, { status: 404 });
+  if (error || !data) return notFound();
   return new NextResponse(data, {
     headers: {
       "Content-Type": "image/webp",
-      "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
-      "ETag": etag,
+      "Cache-Control": CACHE,
+      ETag: etag,
       "X-Content-Type-Options": "nosniff",
       "Content-Disposition": "inline; filename=member-profile.webp",
     },
