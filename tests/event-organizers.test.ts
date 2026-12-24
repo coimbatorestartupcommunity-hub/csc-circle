@@ -6,6 +6,7 @@ const CSC = "7c5a9307-4483-4af1-929d-4388a4c92420";
 const ROTARACT = "aa2b4beb-fd3f-47d6-b76d-9affd743172d";
 const NEW_ORG = "11111111-1111-4111-8111-111111111111";
 const EVENT = "22222222-2222-4222-8222-222222222222";
+const ADMIN = { mode: "live", userId: "admin", roles: ["admin"], permissions: new Set(), displayName: "Admin" } as SignedInAdmin;
 
 const state = vi.hoisted(() => ({
   organizations: [] as Record<string, unknown>[],
@@ -39,6 +40,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 vi.mock("@/lib/admin/gate", () => ({ can: () => true, getAdminContext: vi.fn() }));
 
+import type { SignedInAdmin } from "../src/lib/admin/reserved-access";
 import { loadOrganizerChoices, planOrganizers, saveOrganizers } from "../src/lib/finance/event-organizers";
 import { loadFinanceSettings } from "../src/lib/finance/finance-settings";
 
@@ -73,7 +75,7 @@ describe("event organizers become the finance partners", () => {
       { key: "new_college", name: "New College", logo: "collaboration-logos/33333333-3333-4333-8333-333333333333.webp", organizationId: NEW_ORG },
     ]);
     expect(p.names).toBe("Coimbatore Startup Community, New College");
-    expect(await saveOrganizers(EVENT, "admin", p)).toBe(true);
+    expect(await saveOrganizers({ id: EVENT, title: "Meet" }, ADMIN, p)).toBe(true);
     expect(state.saved[0]).toMatchObject({ event_id: EVENT, partners: p.partners });
   });
 
@@ -87,7 +89,7 @@ describe("event organizers become the finance partners", () => {
   it("removes a partner without entries, and its reimbursement mark", async () => {
     state.settings = { partners: savedPartners, reimbursed_partners: ["rotaract_texcity"] };
     const p = await plan(EVENT, [CSC]);
-    await saveOrganizers(EVENT, "admin", p);
+    await saveOrganizers({ id: EVENT, title: "Meet" }, ADMIN, p);
     expect(state.saved[0]).toMatchObject({ reimbursed_partners: [] });
   });
 
@@ -100,14 +102,14 @@ describe("event organizers become the finance partners", () => {
   it("refuses a change on a closed event but lets the same organizers through without rewriting them", async () => {
     state.settings = { partners: savedPartners, closed_at: "2026-12-21T00:00:00Z" };
     expect(await planOrganizers(EVENT, [CSC, NEW_ORG])).toMatchObject({ status: 409 });
-    expect(await saveOrganizers(EVENT, "admin", await plan(EVENT, [CSC, ROTARACT]))).toBe(true);
+    expect(await saveOrganizers({ id: EVENT, title: "Meet" }, ADMIN, await plan(EVENT, [CSC, ROTARACT]))).toBe(true);
     expect(state.saved).toEqual([]);
   });
 
   it("refuses an organization that does not exist, and reports a failed save", async () => {
     expect(await planOrganizers(null, ["99999999-9999-4999-8999-999999999999"])).toMatchObject({ status: 422 });
     state.saveError = { message: "offline" };
-    expect(await saveOrganizers(EVENT, "admin", await plan(null, [CSC]))).toBe(false);
+    expect(await saveOrganizers({ id: EVENT, title: "Meet" }, ADMIN, await plan(null, [CSC]))).toBe(false);
   });
 
   it("follows a renamed organization until the event is closed", async () => {

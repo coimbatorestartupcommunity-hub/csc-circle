@@ -3,7 +3,6 @@ import { authResponse, readAuthBody } from "@/lib/auth/http";
 import { clientIp, distributedRateLimit } from "@/lib/rate-limit";
 import { phoneCodeLimit, sendPhoneOtp } from "@/lib/auth/phone-auth";
 import { isIndianMobile, phoneKey } from "@/lib/phone/key";
-import { WHATSAPP_MAINTENANCE_LOCK } from "@/lib/whatsapp/maintenance-config";
 import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 import { getWhatsAppLockConfig } from "@/lib/services/system-settings";
 
@@ -22,9 +21,8 @@ export async function POST(request: Request) {
       if (lock.locked && Date.now() < lock.unlockEpochMs) {
         return authResponse(
           {
-            error: lock.reason || "WhatsApp verification is temporarily paused for scheduled maintenance.",
+            error: lock.reason || "WhatsApp codes are paused right now. Please use your email or Google to sign in.",
             locked: true,
-            maintenanceNotice: WHATSAPP_MAINTENANCE_LOCK.getNotice(lock.reason, lock.tamilReason, lock.unlockEpochMs),
           },
           503,
         );

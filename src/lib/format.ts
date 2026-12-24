@@ -59,6 +59,18 @@ export function formatEventTime(iso: string): string {
   }).format(new Date(iso));
 }
 
+/** e.g. "24 Dec, 3:17 pm" in Asia/Kolkata, the same text on the server and in every browser. */
+export function formatDateTime(iso: string): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: DATE_TZ,
+  }).format(new Date(iso)).replace(/[\u202f\u00a0]/g, " ");
+}
+
 /** e.g. "Sat, 14 Mar 2026 · 6:30–8:30 PM IST". */
 export function formatEventRange(startIso: string, endIso: string): string {
   const date = formatEventDate(startIso);

@@ -1,74 +1,56 @@
 import { getAdminContext } from "@/lib/admin/gate";
-import { authResponse } from "@/lib/auth/http";
+import { authResponse, isSafeOrigin } from "@/lib/auth/http";
+import { NOT_RESENDABLE, resendWhatsAppMessage } from "@/lib/notifications/whatsapp-outbox";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendWhatsAppTextMessage } from "@/lib/services/whatsapp-gateway";
 import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 import { isWhatsAppPaused } from "@/lib/whatsapp/pause";
 
-type OutboxRow = { id: string; recipient_phone: string; message_type: string; message_payload: unknown; attempts: number | null };
-
 const COLUMNS = "id, recipient_phone, message_type, message_payload, attempts";
-/** One-time codes have expired by the time someone retries, and received messages were never ours to send. */
-const NOT_RESENDABLE = ["phone_login_otp", "auth_security_code", "inbound_user_message"];
 
-/** Sends the message again and saves what really happened. Returns the reason when it was not sent. */
-async function resend(row: OutboxRow): Promise<string | null> {
-  const text = (row.message_payload as { text?: unknown } | null)?.text;
-  if (NOT_RESENDABLE.includes(row.message_type) || typeof text !== "string" || !text.trim()) {
-    return "This type of message cannot be sent again.";
-  }
-  const result = await sendWhatsAppTextMessage({ recipientPhone: row.recipient_phone, text });
-  const now = new Date().toISOString();
-  const { error } = await createAdminClient()
-    .from("whatsapp_message_outbox")
-    .update({
-      attempts: (row.attempts ?? 0) + 1,
-      updated_at: now,
-      ...(result.success
-        ? { status: "accepted_by_gateway", sent_at: now, openwa_message_id: result.messageId ?? null, last_error_message: null, last_error_code: null }
-        : { status: "failed", last_error_message: result.message ?? "Not sent", last_error_code: String(result.code ?? "") }),
-    })
-    .eq("id", row.id);
-  if (error) console.error(`[retry-outbox] could not save the result: ${error.code}`);
-  return result.success ? null : (result.message ?? "Not sent");
-}
-
+/** Sends one failed message again, or all of them (the newest 50 at a time). */
 export async function POST(request: Request) {
+  if (!isSafeOrigin(request)) return authResponse({ error: "Permission denied." }, 403);
   try {
     const ctx = await getAdminContext();
     if (ctx.mode !== "live" || !ctx.userId || !ctx.permissions.has("members.read")) {
       return authResponse({ error: "Permission denied." }, 403);
     }
     if (!WHATSAPP_SENDING_ENABLED) return authResponse({ error: "WhatsApp is not connected yet, so nothing was sent." }, 503);
-    if (await isWhatsAppPaused()) return authResponse({ error: "WhatsApp is paused, so nothing was sent. Release the lock first." }, 503);
+    if (await isWhatsAppPaused()) return authResponse({ error: "WhatsApp is paused, so nothing was sent. Release the pause first." }, 503);
 
-    const body = await request.json().catch(() => ({}));
+    const body = ((await request.json().catch(() => null)) ?? {}) as { messageId?: unknown; retryAllFailed?: unknown };
     const messageId = typeof body.messageId === "string" ? body.messageId.trim() : "";
-    const sb = createAdminClient();
+    const admin = createAdminClient();
 
     if (messageId) {
-      const { data: row, error } = await sb.from("whatsapp_message_outbox").select(COLUMNS).eq("id", messageId).maybeSingle();
-      if (error || !row) return authResponse({ error: "Message not found." }, 404);
-      const reason = await resend(row as OutboxRow);
-      return reason ? authResponse({ error: `Not sent: ${reason}` }, 502) : authResponse({ ok: true, message: "Message sent again." });
+      const { data: row, error } = await admin.from("whatsapp_message_outbox").select(COLUMNS).eq("id", messageId).maybeSingle();
+      if (error || !row) return authResponse({ error: "This message no longer exists. Refresh the page." }, 404);
+      const reason = await resendWhatsAppMessage(row);
+      return reason ? authResponse({ error: reason }, 502) : authResponse({ ok: true, message: "The message was sent again." });
     }
 
-    if (body.retryAllFailed) {
-      const { data, error } = await sb
+    if (body.retryAllFailed === true) {
+      const { data, error } = await admin
         .from("whatsapp_message_outbox")
         .select(COLUMNS)
         .eq("status", "failed")
         .not("message_type", "in", `(${NOT_RESENDABLE.join(",")})`)
         .order("created_at", { ascending: false })
         .limit(50);
-      if (error) return authResponse({ error: "The failed messages could not be loaded." }, 500);
+      if (error) return authResponse({ error: "The failed messages could not be loaded. Please try again." }, 500);
+      const rows = data ?? [];
       let sent = 0;
-      for (const row of (data ?? []) as OutboxRow[]) if (!(await resend(row))) sent++;
-      const failed = (data?.length ?? 0) - sent;
-      return authResponse({ ok: true, retriedCount: sent, message: `${sent} message(s) sent again${failed ? `, ${failed} still could not be sent` : ""}.` });
+      for (const row of rows) if ((await resendWhatsAppMessage(row)) === null) sent++;
+      const failed = rows.length - sent;
+      if (!rows.length) return authResponse({ error: "There is no failed message that can be sent again." }, 409);
+      if (!sent) return authResponse({ error: "None of the messages could be sent. The reasons are shown in the list." }, 502);
+      return authResponse({
+        ok: true,
+        message: `${sent} ${sent === 1 ? "message was" : "messages were"} sent again${failed ? `, ${failed} could not be sent` : ""}.`,
+      });
     }
 
-    return authResponse({ error: "Provide messageId or retryAllFailed." }, 400);
+    return authResponse({ error: "Choose a message to send again." }, 400);
   } catch (err) {
     console.error("[retry-outbox]", err instanceof Error ? err.message : "unknown error");
     return authResponse({ error: "The messages could not be sent. Please try again." }, 500);

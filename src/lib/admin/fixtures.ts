@@ -11,7 +11,6 @@ import type {
   AdminPaymentRow,
   AdminReviewRow,
   AdminStartupRow,
-  AuditLog,
   ContentBlock,
   MediaAsset,
   NotificationRecord,
@@ -65,12 +64,6 @@ export const demoReviews: AdminReviewRow[] = [
 export const demoConsultations: AdminConsultationRow[] = [
   { id: "co1", reference: "CON-DEMO-0001", fullName: "Demo Member C", startup: "Sample Fund", whatsapp: "+91 90000 00003", email: "c@example.com", requested: "Funding Opportunities", submittedAt: d(3), status: "under_review" },
   { id: "co2", reference: "CON-DEMO-0002", fullName: "Demo Member A", startup: "Sample AI Studio", requested: "Technical Support", submittedAt: d(10), assignedTo: "Demo Community Admin", status: "scheduled", scheduledAt: d(-5) },
-];
-
-export const demoAudit: AuditLog[] = [
-  { id: "au1", action: "events.publish", actorId: "demo", actorRole: "event_manager", targetType: "event", targetId: "e1", createdAt: d(5) },
-  { id: "au2", action: "members.approve", actorId: "demo", actorRole: "community_admin", targetType: "membership", targetId: "m1", createdAt: d(40) },
-  { id: "au3", action: "reviews.moderate", actorId: "demo", actorRole: "content_manager", targetType: "review", targetId: "rv2", createdAt: d(12) },
 ];
 
 export const demoNotifications: NotificationRecord[] = [

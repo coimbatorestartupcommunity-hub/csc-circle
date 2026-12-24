@@ -4,16 +4,12 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { MessageSquare, Send, CheckCircle2, ShieldCheck, Loader2 } from "lucide-react";
+import { Send, CheckCircle2, ShieldCheck, Loader2 } from "lucide-react";
 import { contactFormSchema, type ContactFormInput } from "@/lib/validations/contact.schema";
-import { uniqueKey } from "@/lib/time";
 import { apiFetch } from "@/lib/client/request";
 
 export function ContactForm() {
-  const [submissionSuccess, setSubmissionSuccess] = React.useState<{
-    contactId: string;
-    whatsappStatus: string;
-  } | null>(null);
+  const [submissionSuccess, setSubmissionSuccess] = React.useState<{ contactId: string } | null>(null);
 
   const {
     register,
@@ -33,14 +29,9 @@ export function ContactForm() {
 
   const onSubmit = async (values: ContactFormInput) => {
     try {
-      const idempotencyKey = uniqueKey("web-contact");
-
       const res = await apiFetch("/api/contact", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": idempotencyKey,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: values.name,
           phone: values.phone,
@@ -53,11 +44,8 @@ export function ContactForm() {
       const json = await res.json();
 
       if (res.status === 202 && json.success) {
-        setSubmissionSuccess({
-          contactId: json.contactId,
-          whatsappStatus: json.whatsappStatus,
-        });
-        toast.success("Your inquiry has been received! Check your WhatsApp shortly.");
+        setSubmissionSuccess({ contactId: json.contactId });
+        toast.success("Your message has reached the CSC team.");
         reset();
       } else if (res.status === 429) {
         toast.error("Too many requests from your device. Please wait a few moments before trying again.");
@@ -77,20 +65,14 @@ export function ContactForm() {
         <div className="flex size-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
           <CheckCircle2 className="size-7" />
         </div>
-        <h3 className="mt-4 text-xl font-bold text-brand-ink">Inquiry Received!</h3>
+        <h3 className="mt-4 text-xl font-bold text-brand-ink">Message Received</h3>
         <p className="mt-2 max-w-md text-sm text-brand-secondary">
-          Thank you for reaching out. Your request has been recorded with reference{" "}
+          Thank you for reaching out. Our team will contact you on the number you gave. Your reference is{" "}
           <span className="font-mono font-semibold text-brand-ink">
             {submissionSuccess.contactId.slice(0, 8)}
           </span>
           .
         </p>
-        {submissionSuccess.whatsappStatus === "queued" && (
-          <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
-            <MessageSquare className="size-3.5" />
-            WhatsApp acknowledgement dispatched to your number
-          </div>
-        )}
         <button
           type="button"
           onClick={() => setSubmissionSuccess(null)}
@@ -177,10 +159,10 @@ export function ContactForm() {
           />
           <div className="flex flex-col text-xs leading-relaxed text-brand-secondary">
             <span className="font-semibold text-brand-ink">
-              I agree to receive a WhatsApp confirmation and assistance from Coimbatore Startup Community regarding my inquiry.
+              Coimbatore Startup Community may also answer me on WhatsApp.
             </span>
             <span className="mt-0.5 text-[11px] text-brand-muted">
-              We respect your privacy. Zero marketing spam, zero promotions without consent.
+              Only about this message. We do not send advertising.
             </span>
           </div>
         </label>

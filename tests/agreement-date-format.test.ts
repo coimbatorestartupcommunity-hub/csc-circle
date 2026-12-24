@@ -24,12 +24,12 @@ describe("agreement wording and PDF", () => {
     expect(text).toContain("the Event Date");
   });
 
-  it("renders draft and signed PDFs, with the signed one carrying the same page count", async () => {
+  it("renders draft and signed PDFs, the signed one with its certificate", async () => {
     const sections = buildAgreementSections({ ...base, effectiveDate: "2026-12-04" });
     const common = {
       referenceCode: "CSC-AGR-2026-0001", title: "Event Collaboration", eyebrow: "Event", subtitle: "Pact", effectiveDate: "2026-12-04",
       durationLabel: "Event term", recipientName: base.recipientName, recipientRole: base.recipientRole, recipientOrg: base.recipientOrg,
-      recipientEmail: base.recipientEmail, cscSignatoryName: "K. N. Reyash", cscSignatoryRole: "Founder, Coimbatore Startup Community", sections,
+      recipientEmail: base.recipientEmail, cscSignatoryName: "K. N. Reyash", cscSignatoryRole: "Founder & President, Coimbatore Startup Community", sections,
     };
     const draft = await PDFDocument.load(new Uint8Array(await generateAgreementPdf({ ...common, status: "draft" })));
     const signed = await PDFDocument.load(new Uint8Array(await generateAgreementPdf({
@@ -37,6 +37,8 @@ describe("agreement wording and PDF", () => {
       signedOrg: base.recipientOrg, signedAt: "2026-12-05T09:30:00.000Z", documentHash: "a".repeat(64),
     })));
     expect(draft.getPageCount()).toBeGreaterThan(1);
-    expect(signed.getPageCount()).toBe(draft.getPageCount());
+    // The certificate needs room, but never more than one page.
+    expect(signed.getPageCount() - draft.getPageCount()).toBeGreaterThanOrEqual(0);
+    expect(signed.getPageCount() - draft.getPageCount()).toBeLessThanOrEqual(1);
   }, 60_000);
 });

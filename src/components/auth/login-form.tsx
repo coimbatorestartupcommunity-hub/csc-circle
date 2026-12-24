@@ -19,8 +19,6 @@ import { authRequest } from "@/lib/auth/request";
 import { loginSchema, type LoginValues } from "@/lib/validations/auth";
 import { safeNext } from "@/lib/auth/redirects";
 import { siteConfig } from "@/lib/content/site";
-import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
-import { WHATSAPP_MAINTENANCE_LOCK } from "@/lib/whatsapp/maintenance-config";
 import {
   VerificationSuccessView,
   AnimatedOtpInput,
@@ -31,7 +29,8 @@ import { indianMobileDigits } from "@/lib/phone/key";
 /** Opens WhatsApp with LOGIN ready to send. Our reply to a person who writes first always arrives. */
 const WHATSAPP_LOGIN_LINK = `${siteConfig.social.whatsappAgent.split("?")[0]}?text=LOGIN`;
 
-export function LoginForm() {
+/** `whatsappReady`: codes can be sent on WhatsApp now, as set by the administrators. Otherwise they go to the linked email. */
+export function LoginForm({ whatsappReady = false }: { whatsappReady?: boolean }) {
   const [authMode, setAuthMode] = React.useState<"email" | "phone">("email");
   const [captchaToken, setCaptchaToken] = React.useState("");
   const [isOtpSuccess, setIsOtpSuccess] = React.useState(false);
@@ -57,18 +56,7 @@ export function LoginForm() {
   const [otpSent, setOtpSent] = React.useState(false);
   const [sendingOtp, setSendingOtp] = React.useState(false);
   const [verifyingOtp, setVerifyingOtp] = React.useState(false);
-  // WhatsApp codes are offered once WhatsApp is connected and its pause has ended. Decided after the page loads,
-  // because the time on the server and in the browser can differ.
-  const [whatsappReady, setWhatsappReady] = React.useState(false);
-  const [channel, setChannel] = React.useState<"whatsapp" | "email">("email");
-  React.useEffect(() => {
-    if (!WHATSAPP_SENDING_ENABLED || WHATSAPP_MAINTENANCE_LOCK.isLocked()) return;
-    const timer = setTimeout(() => {
-      setWhatsappReady(true);
-      setChannel("whatsapp");
-    }, 0);
-    return () => clearTimeout(timer);
-  }, []);
+  const [channel, setChannel] = React.useState<"whatsapp" | "email">(whatsappReady ? "whatsapp" : "email");
   const [countdown, setCountdown] = React.useState(0);
   const [showEmailModal, setShowEmailModal] = React.useState(false);
 

@@ -14,9 +14,11 @@ import { generateAgreementPdf } from "@/lib/agreements/pdf";
 describe("Comprehensive System Audit — Today's Deliverables", () => {
   it("verifies all required font and brand assets exist", () => {
     const assets = [
-      "public/fonts/agreements/CormorantGaramond.ttf",
-      "public/fonts/agreements/CormorantGaramond-Italic.ttf",
-      "public/fonts/agreements/PlusJakartaSans.ttf",
+      "public/fonts/documents/Inter-Regular.ttf",
+      "public/fonts/documents/Inter-Bold.ttf",
+      "public/fonts/documents/Poppins-Bold.ttf",
+      "public/brand/documents/csc.png",
+      "public/brand/documents/lit.png",
       "public/fonts/agreements/Caveat.ttf",
       "public/brand/csc-circle-seal.png",
       "public/brand/lit-seal.png",
@@ -37,7 +39,6 @@ describe("Comprehensive System Audit — Today's Deliverables", () => {
       "public/images/agreements/social/linkedin.png",
       "public/images/agreements/social/instagram.png",
       "public/images/agreements/social/mail.png",
-      "public/images/agreements/social/stay-connected.png",
     ];
 
     for (const a of assets) {
@@ -128,8 +129,12 @@ describe("Comprehensive System Audit — Today's Deliverables", () => {
       path.join(process.cwd(), "src/lib/agreements/pdf.ts"),
       "utf-8",
     );
-    expect(pdfCode).toContain("Logic Intelligence Technologies (LIT)");
-    expect(pdfCode).toContain("DIGITAL EXECUTION & SIGNATURES");
+    // The agreement uses the design of the financial reports: the Technology Partner is named on every page.
+    expect(pdfCode).toContain("extends BrandedDocument");
+    expect(pdfCode).toContain("Certificate of Electronic Signature");
+    const design = readFileSync(path.join(process.cwd(), "src/lib/pdf/branded-document.ts"), "utf-8");
+    expect(design).toContain("TECHNOLOGY PARTNER");
+    expect(design).toContain("Powered by Logic Intelligence Technologies");
 
     const footerCode = readFileSync(
       path.join(process.cwd(), "src/components/agreements/signing-footer.tsx"),

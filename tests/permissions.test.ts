@@ -45,8 +45,8 @@ describe("admin RBAC", () => {
   });
 
   it("keeps every TypeScript role permission exactly aligned with PostgreSQL authorization", () => {
-    const sql = readFileSync(resolve(process.cwd(), "supabase/migrations/20261019153828_security_hardening.sql"), "utf8");
-    const functionBody = sql.match(/create or replace function private\.has_permission\(permission text\)[\s\S]*?\$\$;/i)?.[0];
+    const sql = readFileSync(resolve(process.cwd(), "supabase/migrations/20261224200000_admin_role.sql"), "utf8");
+    const functionBody = sql.match(/create or replace function private\.has_permission\(permission text\)[\s\S]*?\$function\$;/i)?.[0];
     expect(functionBody).toBeTruthy();
     for (const [role, permissions] of Object.entries(rolePermissions)) {
       if (role === "super_admin") {

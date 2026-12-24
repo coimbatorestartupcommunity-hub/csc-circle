@@ -1,12 +1,12 @@
-import { getAdminContext, can } from "@/lib/admin/gate";
+import { recordActivity, reservedAccess } from "@/lib/admin/reserved-access";
 import { authResponse } from "@/lib/auth/http";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildReceiptPdf } from "@/lib/finance/event-report";
 
-/** Payment receipt PDF for one settled order (LIT letterhead, Udyam number, no GST). */
+/** Payment receipt PDF for one settled order (issued by Logic Intelligence Technologies, no GST). */
 export async function GET(_request: Request, { params }: { params: Promise<{ orderReference: string }> }) {
-  const ctx = await getAdminContext();
-  if (ctx.mode !== "live" || !can(ctx, "payments.verify")) return authResponse({ error: "Unauthorized" }, 403);
+  const { admin: owner, refusal } = await reservedAccess("data.export");
+  if (refusal) return refusal;
 
   const { orderReference } = await params;
   if (!/^CSC-ORD-[0-9A-Z]{8,32}$/.test(orderReference)) return authResponse({ error: "Not found" }, 404);
@@ -38,6 +38,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ord
     gatewayPaymentId: order.cashfree_payment_id ?? order.razorpay_payment_id ?? null,
     paidAt: order.cashfree_captured_at ?? order.razorpay_captured_at ?? order.matched_at ?? null,
   });
+  await recordActivity(owner, "export.receipt", { type: "payment", id: order.order_reference }, { title: event.title, name: order.full_name });
   return new Response(Buffer.from(pdf), {
     headers: {
       "Content-Type": "application/pdf",

@@ -1,18 +1,22 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import fontkit from "@pdf-lib/fontkit";
 import sharp from "sharp";
-import { PDFDocument, degrees, setCharacterSpacing, type Color, type PDFEmbeddedPage, type PDFFont, type PDFImage } from "pdf-lib";
+import { PDFDocument, type PDFEmbeddedPage, type PDFImage } from "pdf-lib";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { EXPENSE_CATEGORIES, type PartnerSettlement } from "@/lib/finance/event-finance";
 import { ISSUER } from "@/lib/finance/issuer";
 import { minorUnitsToIndianRupeesWords } from "@/lib/finance/money-words";
-import { Canvas, clean, embedDocFont, fullDate, hex, inr, shortDate, widthOf, wrap } from "@/lib/finance/pdf-kit";
+import { ticketAmounts } from "@/lib/finance/attendees";
+import { displayPhone } from "@/lib/phone/key";
+import { fullDate, hex, inr, shortDate, widthOf, wrap } from "@/lib/finance/pdf-kit";
+import {
+  BAND, BOTTOM, BOX, BrandedDocument, CW, EDGE, EDGE_STRONG, GREY, H, INK, L, loadDocumentFonts, loadLogo, MUTED, NAVY, R, RED, ROW_LINE, TOP, WHITE,
+  type Logo, type Style,
+} from "@/lib/pdf/branded-document";
 import type { EventFinance, ExpenseRow, PaymentRow } from "@/lib/finance/event-report";
 
 /**
- * Final financial report PDF. The version with receipts adds Annexure A, the details of every confirmed payment, and
+ * Final financial report PDF. The version with receipts adds Annexure A, every attendee with their payment, and
  * Annexure B, the expense receipts on file.
  *
  * Both versions use the approved report design: A4, partner logos at the top left, the Technology Partner logo at the
@@ -20,50 +24,6 @@ import type { EventFinance, ExpenseRow, PaymentRow } from "@/lib/finance/event-r
  * statement, the equal settlement, the itemised expenses, the advance reconciliation, notes, and the sign-off boxes.
  * Every distance below was measured from the approved PDF, in points from the top left of the page.
  */
-
-const W = 594.96;
-const H = 841.92;
-const L = 42.75;
-const R = 552.75;
-const CW = R - L;
-const TOP = 100.5;
-const BOTTOM = 776;
-
-const NAVY = hex("#0b2a5b");
-const INK = hex("#1b2433");
-const MUTED = hex("#6b7686");
-const GREY = hex("#4a5568");
-const RED = hex("#b3261e");
-const WHITE = hex("#ffffff");
-const BAND = hex("#f3f5fa");
-const BOX = hex("#fafbfd");
-const EDGE = hex("#e1e5ee");
-const EDGE_STRONG = hex("#cfd5e1");
-const ROW_LINE = hex("#e8ebf2");
-const LOGO_RING = hex("#d9dee8");
-
-interface Fonts {
-  regular: PDFFont;
-  semi: PDFFont;
-  bold: PDFFont;
-  title: PDFFont;
-  brand: PDFFont;
-  brandSemi: PDFFont;
-}
-
-interface Style {
-  font: PDFFont;
-  size: number;
-  color: Color;
-  /** Extra space after every letter. */
-  spacing?: number;
-  slant?: boolean;
-}
-
-interface Logo {
-  image: PDFImage | null;
-  initials: string;
-}
 
 interface Row {
   no?: string;
@@ -93,20 +53,9 @@ interface TableLayout {
 const TITLE_LINE = 11.42;
 const SUB_LINE = 9.24;
 
-function spacedWidth(text: string, s: Style): number {
-  return widthOf(text, s.font, s.size) + (s.spacing ?? 0) * [...clean(text, s.font)].length;
-}
-
 function dateAndTime(iso: string): string {
   const time = new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
   return `${shortDate(iso)}, ${time.toUpperCase()}`;
-}
-
-/** Bookings store Indian numbers with and without the country code; the report shows them all the same way. */
-function readablePhone(raw: string): string {
-  const digits = raw.replace(/\D/g, "");
-  const local = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
-  return local.length === 10 ? `+91 ${local.slice(0, 5)} ${local.slice(5)}` : raw;
 }
 
 function minus(paise: number): string {
@@ -125,92 +74,23 @@ const SHARE_WORDS: Record<number, { way: string; fraction: string; heading: stri
   6: { way: "Six", fraction: "one-sixth", heading: "One Sixth", count: "six" },
 };
 
-class Report {
-  c!: Canvas;
-  y = TOP;
-  readonly pages: Canvas[] = [];
+/** Distances in the notes and the sign-off: as approved, and the smallest that still read well. */
+const GAPS = { heading: [14.3, 9.3], noteLine: [9.95, 9.3], note: [1.5, 0.7], signatures: [11.3, 7] } as const;
+const SIGNATURE_BOX = 87.7;
+/** Three signature boxes in a row as approved; two and four organisations get two wider ones, so every row is full. */
+const signaturesPerRow = (organisations: number) => (organisations === 2 || organisations === 4 ? 2 : 3);
 
-  constructor(
-    readonly doc: PDFDocument,
-    readonly f: Fonts,
-    readonly partnerLogos: Logo[],
-    readonly lit: Logo,
-  ) {
-    this.newPage();
+class Report extends BrandedDocument {
+  /** 0 = the approved distances, 1 = the smallest ones. */
+  tight = 0;
+
+  protected override headingGap(): number {
+    return this.gap("heading");
   }
 
-  newPage() {
-    this.c = new Canvas(this.doc.addPage([W, H]), H);
-    this.pages.push(this.c);
-    this.partnerLogos.forEach((logo, i) => this.logo(logo, 43.1 + i * 52.15, 40.1, 44.4));
-    this.logo(this.lit, 469.9, 40.1, 47.2);
-    this.centred("TECHNOLOGY PARTNER", 493.2, 98.2, { font: this.f.brandSemi, size: 6.375, color: NAVY, spacing: 1.65 });
-    this.y = TOP;
-  }
-
-  ensure(height: number) {
-    if (this.y + height > BOTTOM) this.newPage();
-  }
-
-  text(str: string, x: number, y: number, s: Style) {
-    const page = this.c.page;
-    if (s.spacing) page.pushOperators(setCharacterSpacing(s.spacing));
-    page.drawText(clean(str, s.font), {
-      x, y: H - y, size: s.size, font: s.font, color: s.color, ...(s.slant ? { ySkew: degrees(12) } : {}),
-    });
-    if (s.spacing) page.pushOperators(setCharacterSpacing(0));
-  }
-
-  right(str: string, xRight: number, y: number, s: Style) {
-    this.text(str, xRight - spacedWidth(str, s), y, s);
-  }
-
-  centred(str: string, x: number, y: number, s: Style) {
-    this.text(str, x - spacedWidth(str, s) / 2, y, s);
-  }
-
-  /** A rounded box. `corners` limits the rounding to the top corners. */
-  box(x: number, y: number, w: number, h: number, o: { fill?: Color; stroke?: Color; radius?: number; topOnly?: boolean }) {
-    const r = o.radius ?? 5.7;
-    const b = o.topOnly ? 0 : r;
-    const d = `M ${r} 0 H ${w - r} Q ${w} 0 ${w} ${r} V ${h - b} Q ${w} ${h} ${w - b} ${h} H ${b} Q 0 ${h} 0 ${h - b} V ${r} Q 0 0 ${r} 0 Z`;
-    this.c.page.drawSvgPath(d, { x, y: H - y, color: o.fill, borderColor: o.stroke, borderWidth: o.stroke ? 0.75 : 0 });
-  }
-
-  logo(logo: Logo, x: number, y: number, size: number) {
-    if (logo.image) this.c.image(logo.image, x + 0.4, y + 0.4, size - 0.8, size - 0.8);
-    this.c.page.drawCircle({
-      x: x + size / 2, y: H - y - size / 2, size: size / 2, borderColor: LOGO_RING, borderWidth: 0.75, ...(logo.image ? {} : { color: BAND }),
-    });
-    if (!logo.image) {
-      const fs = size * 0.3;
-      this.centred(logo.initials, x + size / 2, y + size / 2 + fs * 0.36, { font: this.f.title, size: fs, color: NAVY });
-    }
-  }
-
-  /** Section heading with its navy rule. Starts a new page when `keep` points of content would not fit below it. */
-  heading(title: string, keep: number) {
-    const style: Style = { font: this.f.title, size: 8.625, color: NAVY, spacing: 0.9 };
-    const lines = this.wrapSpaced(title.toUpperCase(), style, CW);
-    if (this.y + 35 + (lines.length - 1) * 12.5 + keep > BOTTOM) this.newPage();
-    this.y += this.y === TOP ? 9 : 14.3;
-    lines.forEach((line, i) => this.text(line, L, this.y + 9 + i * 12.5, style));
-    this.y += 14.3 + (lines.length - 1) * 12.5;
-    this.c.rect(L, this.y, CW, 1.5, { fill: NAVY });
-    this.y += 6;
-  }
-
-  private wrapSpaced(text: string, s: Style, max: number): string[] {
-    const lines: string[] = [];
-    let line = "";
-    for (const word of text.split(" ")) {
-      const next = line ? `${line} ${word}` : word;
-      if (line && spacedWidth(next, s) > max) {
-        lines.push(line);
-        line = word;
-      } else line = next;
-    }
-    return [...lines, line];
+  gap(name: keyof typeof GAPS): number {
+    const [normal, smallest] = GAPS[name];
+    return normal - (normal - smallest) * this.tight;
   }
 
   private tableHead(t: TableLayout) {
@@ -226,7 +106,7 @@ class Report {
 
   table(t: TableLayout, rows: Row[]) {
     this.tableHead(t);
-    for (const row of rows) {
+    const measured = rows.map((row) => {
       const net = row.kind === "net";
       const total = row.kind === "total";
       const strong = net || total || row.boldTitle !== false;
@@ -237,8 +117,13 @@ class Report {
       const subs = row.sub ? wrap(row.sub, this.f.regular, 6.375, t.titleRight - t.titleX) : [];
       const mids = row.mid && t.midX && t.midRight ? wrap(row.mid, this.f.regular, 7.875, t.midRight - t.midX) : [];
       const text = Math.max(titles.length * lineH + subs.length * SUB_LINE, mids.length * TITLE_LINE, row.logo ? 25.5 : 0);
-      const h = text + (total ? 6.6 : net ? 6 : 6.7);
-      if (this.y + h > BOTTOM) {
+      return { row, net, total, titleFont, size, lineH, titles, subs, mids, h: text + (total ? 6.6 : net ? 6 : 6.7) };
+    });
+    // The last item stays on the same page as the totals below it.
+    const last = rows.findLastIndex((row) => !row.kind);
+    measured.forEach(({ row, net, total, titleFont, size, lineH, titles, subs, mids, h }, index) => {
+      const needed = index === last ? measured.slice(index).reduce((sum, m) => sum + m.h, 0) : h;
+      if (this.y + needed > BOTTOM) {
         this.newPage();
         this.y += 8.5;
         this.tableHead(t);
@@ -271,65 +156,107 @@ class Report {
         font: net || total || row.boldAmount ? this.f.bold : this.f.regular, size, color: row.negative ? RED : color,
       });
       this.y += h;
-    }
+    });
   }
 
-  /** Annexure A: who paid, how to reach them, the order, when it was paid, and how much. */
-  payments(rows: PaymentRow[]) {
-    const cols = { who: 63.75, contact: 214, order: 372, whoRight: 206, contactRight: 364, orderRight: 478 };
+  /**
+   * Annexure A: every ticket on its own line, all lines equally high. Tickets bought in one payment stay together and are
+   * marked as a group.
+   */
+  attendees(payments: PaymentRow[], tail: number) {
+    const cols = { who: [63.75, 196], contact: [204, 346], order: [354, 449], ticket: [458, 492] } as const;
     const head: Style = { font: this.f.bold, size: 5.625, color: MUTED, spacing: 0.825 };
     const main: Style = { font: this.f.regular, size: 7.125, color: INK };
     const minor: Style = { font: this.f.regular, size: 6.375, color: MUTED };
+    const strong: Style = { ...main, font: this.f.bold };
+    const LINE = 9.6;
     const drawHead = () => {
       this.c.rect(L, this.y, CW, 15, { fill: BAND });
       this.c.rect(L, this.y + 14.25, CW, 0.75, { fill: ROW_LINE });
       this.text("#", 47.25, this.y + 8.3, head);
-      this.text("ATTENDEE & ORGANISATION", cols.who, this.y + 8.3, head);
-      this.text("EMAIL & MOBILE", cols.contact, this.y + 8.3, head);
-      this.text("ORDER ID & PAID ON", cols.order, this.y + 8.3, head);
+      this.text("ATTENDEE & ORGANISATION", cols.who[0], this.y + 8.3, head);
+      this.text("EMAIL & MOBILE", cols.contact[0], this.y + 8.3, head);
+      this.text("ORDER ID & PAID ON", cols.order[0], this.y + 8.3, head);
+      this.text("TICKET", cols.ticket[0], this.y + 8.3, head);
       this.right("AMOUNT (INR)", 548.25, this.y + 8.3, head);
       this.y += 15;
     };
-    const lines = (text: string, style: Style, width: number) => wrap(text, style.font, style.size, width).map((line) => ({ line, style }));
-    drawHead();
-    rows.forEach((p, i) => {
-      const party = p.attendeeCount > 1
-        ? `${plural(p.attendeeCount, "attendee")}${p.additionalAttendees ? `, including ${p.additionalAttendees}` : ""}`
-        : "";
-      const cells = [
-        { x: cols.who, lines: [
-          ...lines(p.name, { ...main, font: this.f.bold }, cols.whoRight - cols.who),
-          ...lines(p.organization ?? "Organisation not given", minor, cols.whoRight - cols.who),
-          ...(party ? lines(party, minor, cols.whoRight - cols.who) : []),
-        ] },
-        { x: cols.contact, lines: [
-          ...lines(p.email || "Email not given", main, cols.contactRight - cols.contact),
-          ...lines(p.phone ? readablePhone(p.phone) : "Mobile not given", minor, cols.contactRight - cols.contact),
-        ] },
-        { x: cols.order, lines: [
-          ...lines(p.orderReference, main, cols.orderRight - cols.order),
-          ...lines(p.paidAt ? dateAndTime(p.paidAt) : "Time not recorded", minor, cols.orderRight - cols.order),
-        ] },
-      ];
-      const h = Math.max(...cells.map((c) => c.lines.length)) * 9.6 + 7.4;
-      if (this.y + h > BOTTOM) {
+    // One line where possible, a little smaller when that is enough. Only longer text wraps; nothing is cut off.
+    const lines = (text: string, style: Style, [left, right]: readonly [number, number]) => {
+      let size = style.size;
+      while (size > style.size - 1.2 && widthOf(text, style.font, size) > right - left) size -= 0.1;
+      if (widthOf(text, style.font, size) <= right - left) return [{ line: text, style: { ...style, size } }];
+      return wrap(text, style.font, style.size, right - left).map((line) => ({ line, style }));
+    };
+
+    let number = 0;
+    const groups = payments.map((p) => {
+      const amounts = ticketAmounts(p.amountPaise, p.attendees.length);
+      const people = p.attendees.map((a, i) => {
+        const cells = [
+          { x: cols.who[0], lines: [...lines(a.name, strong, cols.who), ...lines(a.organization ?? "Organisation not given", minor, cols.who)] },
+          { x: cols.contact[0], lines: [...lines(a.email ?? "Email not given", main, cols.contact), ...lines(a.phone ? displayPhone(a.phone) : "Mobile not given", minor, cols.contact)] },
+          { x: cols.order[0], lines: [...lines(p.orderReference, { ...main, font: this.f.semi }, cols.order), ...lines(p.paidAt ? dateAndTime(p.paidAt) : "Time not recorded", minor, cols.order)] },
+          { x: cols.ticket[0], lines: lines(`${i + 1} of ${p.attendees.length}`, main, cols.ticket) },
+        ];
+        const below = i === 0 && p.refundedPaise > 0
+          ? { text: `Refunded ${inr(p.refundedPaise)}`, color: RED }
+          : p.attendees.length > 1 ? { text: `of ${inr(p.amountPaise)}`, color: MUTED } : null;
+        number += 1;
+        return { number, cells, amount: inr(amounts[i]), below, lineCount: Math.max(2, ...cells.map((c) => c.lines.length)) };
+      });
+      return { people, lineCount: people.reduce((sum, person) => sum + person.lineCount, 0) };
+    });
+
+    // Slightly closer lines when that keeps the whole list on one page.
+    const count = number;
+    const room = BOTTOM - this.y - 15 - tail;
+    const fitting = (room - groups.reduce((sum, g) => sum + g.lineCount, 0) * LINE) / count;
+    const pad = fitting >= 5 ? Math.min(7.4, fitting - 0.01) : 7.4;
+    const heightOf = (g: (typeof groups)[number]) => g.lineCount * LINE + g.people.length * pad;
+
+    // The list is split between payments, and the last page never holds only a line or two.
+    const pages: (typeof groups)[] = [[]];
+    let left = room + tail;
+    for (const group of groups) {
+      if (heightOf(group) > left && pages[pages.length - 1].length) {
+        pages.push([]);
+        left = BOTTOM - TOP - 8.5 - 15;
+      }
+      pages[pages.length - 1].push(group);
+      left -= heightOf(group);
+    }
+    if (left < tail) pages.push([]);
+    const last = pages[pages.length - 1];
+    const before = pages[pages.length - 2];
+    while (before && before.length > 1 && last.reduce((sum, g) => sum + g.people.length, 0) < 5) last.unshift(before.pop() as (typeof groups)[number]);
+
+    pages.forEach((page, index) => {
+      if (index > 0) {
         this.newPage();
         this.y += 8.5;
-        drawHead();
       }
-      const base = this.y + 10.4;
-      this.text(String(i + 1), 47.25, base, { ...main, color: MUTED });
-      for (const cell of cells) cell.lines.forEach(({ line, style }, n) => this.text(line, cell.x, base + n * 9.6, style));
-      this.right(inr(p.amountPaise), 548.25, base, { ...main, font: this.f.bold });
-      if (p.refundedPaise > 0) this.right(`Refunded ${inr(p.refundedPaise)}`, 548.25, base + 9.6, { ...minor, color: RED });
-      this.y += h;
-      this.c.rect(L, this.y - 0.75, CW, 0.75, { fill: ROW_LINE });
+      drawHead();
+      for (const group of page) {
+        const together = group.people.length > 1;
+        if (together) this.c.rect(L, this.y, CW, heightOf(group), { fill: BOX });
+        const start = this.y;
+        for (const person of group.people) {
+          const base = this.y + pad / 2 + 6.7;
+          this.text(String(person.number), 47.25, base, { ...main, color: MUTED });
+          for (const cell of person.cells) cell.lines.forEach(({ line, style }, n) => this.text(line, cell.x, base + n * LINE, style));
+          this.right(person.amount, 548.25, base, strong);
+          if (person.below) this.right(person.below.text, 548.25, base + LINE, { ...minor, color: person.below.color });
+          this.y += person.lineCount * LINE + pad;
+          this.c.rect(L, this.y - 0.75, CW, 0.75, { fill: ROW_LINE });
+        }
+        if (together) this.c.rect(L, start, 1.5, this.y - start - 0.75, { fill: NAVY });
+      }
     });
-    this.ensure(18);
     this.c.rect(L, this.y, CW, 18, { fill: BAND });
     const total: Style = { font: this.f.bold, size: 7.875, color: INK };
-    this.text(`${plural(rows.length, "payment")} · ${plural(rows.reduce((sum, p) => sum + p.attendeeCount, 0), "attendee")}`, cols.who, this.y + 11.6, total);
-    this.right(inr(rows.reduce((sum, p) => sum + p.amountPaise, 0)), 548.25, this.y + 11.6, total);
+    this.text(`Total: ${plural(count, "attendee")} · ${plural(payments.length, "payment")}`, cols.who[0], this.y + 11.6, total);
+    this.right(inr(payments.reduce((sum, p) => sum + p.amountPaise, 0)), 548.25, this.y + 11.6, total);
     this.y += 18;
   }
 
@@ -342,31 +269,38 @@ class Report {
     this.y += (slant ? 3 : 1.7) + lines.length * 9.5;
   }
 
-  /** Numbered notes. Each starts with a bold lead. */
-  notes(items: Array<[lead: string, body: string]>) {
+  /** Breaks the numbered notes into lines. Each note starts with a bold lead. */
+  noteLines(items: Array<[lead: string, body: string]>) {
     const size = 7.125;
-    items.forEach(([lead, body], i) => {
-      const x = 53.8;
+    const space = widthOf(" ", this.f.regular, size);
+    return items.map(([lead, body]) => {
       const words = [...lead.split(" ").map((w) => ({ w, font: this.f.bold })), ...body.split(" ").map((w) => ({ w, font: this.f.regular }))];
       const lines: (typeof words)[] = [[]];
       let used = 0;
-      const space = widthOf(" ", this.f.regular, size);
       for (const word of words) {
         const w = widthOf(word.w, word.font, size);
-        if (used > 0 && used + space + w > R - x) {
+        if (used > 0 && used + space + w > R - 53.8) {
           lines.push([]);
           used = 0;
         }
         lines[lines.length - 1].push(word);
         used += (used > 0 ? space : 0) + w;
       }
-      const h = lines.length * 9.95 + 1.5;
+      return lines;
+    });
+  }
+
+  notes(notes: ReturnType<Report["noteLines"]>) {
+    const size = 7.125;
+    const space = widthOf(" ", this.f.regular, size);
+    notes.forEach((lines, i) => {
+      const h = lines.length * this.gap("noteLine") + this.gap("note");
       this.ensure(h);
       this.right(`${i + 1}.`, 51.2, this.y + 7.7, { font: this.f.regular, size, color: INK });
       lines.forEach((line, n) => {
-        let cx = x;
+        let cx = 53.8;
         for (const { w, font } of line) {
-          this.text(w, cx, this.y + 7.7 + n * 9.95, { font, size, color: INK });
+          this.text(w, cx, this.y + 7.7 + n * this.gap("noteLine"), { font, size, color: INK });
           cx += widthOf(w, font, size) + space;
         }
       });
@@ -374,13 +308,33 @@ class Report {
     });
   }
 
+  /**
+   * Makes room for the notes and the sign-off together, so the signatures never stand alone on a page: with slightly
+   * smaller distances when that is enough, otherwise both move to the next page.
+   */
+  makeRoomForSignOff(notes: ReturnType<Report["noteLines"]>, consentLines: number, organisations: number) {
+    const height = (tight: number) => {
+      this.tight = tight;
+      const rows = Math.ceil(organisations / signaturesPerRow(organisations));
+      return 2 * (this.gap("heading") + 20.3) + notes.reduce((sum, lines) => sum + lines.length * this.gap("noteLine") + this.gap("note"), 0)
+        + consentLines * 10.3 + this.gap("signatures") + rows * SIGNATURE_BOX + (rows - 1) * 8;
+    };
+    const room = BOTTOM - this.y;
+    const [normal, smallest] = [height(0), height(1)];
+    this.tight = 0;
+    if (smallest > room) this.newPage();
+    // Four points more than needed, so the signatures do not touch the footer.
+    else if (normal > room) this.tight = Math.min(1, (normal - room + 4) / (normal - smallest));
+  }
+
   signatures(names: string[]) {
-    const w = 157.5;
-    const h = 87.7;
-    for (let start = 0; start < names.length; start += 3) {
+    const perRow = signaturesPerRow(names.length);
+    const [w, step] = perRow === 2 ? [245.3, 263.3] : [157.5, 175.5];
+    const h = SIGNATURE_BOX;
+    for (let start = 0; start < names.length; start += perRow) {
       this.ensure(h);
-      names.slice(start, start + 3).forEach((name, i) => {
-        const x = 43.1 + i * 175.5;
+      names.slice(start, start + perRow).forEach((name, i) => {
+        const x = 43.1 + i * step;
         const mid = x + w / 2;
         this.box(x, this.y, w, h, { stroke: EDGE_STRONG });
         const lines = wrap(name, this.f.bold, 7.125, w - 14).slice(0, 2);
@@ -396,56 +350,6 @@ class Report {
     }
   }
 
-  footers() {
-    this.pages.forEach((c, i) => {
-      this.c = c;
-      c.rect(L, 782.25, CW, 0.75, { fill: EDGE });
-      this.logo(this.lit, 285.4, 787.1, 24.7);
-      this.centred("Powered by Logic Intelligence Technologies", 297.6, 819, { font: this.f.brandSemi, size: 5.625, color: NAVY, spacing: 0.6 });
-      this.right(`Page ${i + 1} of ${this.pages.length}`, R, 819, { font: this.f.regular, size: 6, color: MUTED });
-    });
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Logos
-// ---------------------------------------------------------------------------
-
-function initialsOf(name: string): string {
-  return name.split(/\s+/).filter((w) => /^[a-z0-9]/i.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
-}
-
-async function loadLogo(doc: PDFDocument, name: string, logo: string | null): Promise<Logo> {
-  const initials = initialsOf(name);
-  if (!logo) return { image: null, initials };
-  try {
-    let bytes: Buffer;
-    const builtin = /^builtin:([a-z0-9-]+)$/.exec(logo);
-    if (builtin) {
-      bytes = await readFile(path.join(process.cwd(), "public", "brand", "documents", `${builtin[1]}.png`));
-    } else {
-      let source: Buffer;
-      if (/^\/brand\/[a-z0-9-]+\.png$/.test(logo)) {
-        source = await readFile(path.join(process.cwd(), "public", "brand", path.basename(logo)));
-      } else {
-        const { data, error } = await createAdminClient().storage.from("member-portraits").download(logo);
-        if (error || !data) throw new Error(error?.message ?? "empty download");
-        source = Buffer.from(await data.arrayBuffer());
-      }
-      const size = 280;
-      const circle = Buffer.from(`<svg width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}"/></svg>`);
-      bytes = await sharp(source)
-        .resize(size, size, { fit: "contain", background: "#ffffff" })
-        .flatten({ background: "#ffffff" })
-        .composite([{ input: circle, blend: "dest-in" }])
-        .png()
-        .toBuffer();
-    }
-    return { image: await doc.embedPng(new Uint8Array(bytes)), initials };
-  } catch (err) {
-    console.warn("[finance] logo unavailable:", logo, err instanceof Error ? err.message : err);
-    return { image: null, initials };
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -476,12 +380,8 @@ export async function buildFinancialReportPdf(
 
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
-  const [regular, semi, bold, title, brand, brandSemi] = await Promise.all(
-    ["Inter-Regular.ttf", "Inter-SemiBold.ttf", "Inter-Bold.ttf", "Poppins-Bold.ttf", "Montserrat-Medium.ttf", "Montserrat-SemiBold.ttf"]
-      .map((file) => embedDocFont(doc, file)),
-  );
   const logos = await Promise.all(partners.map((p) => loadLogo(doc, p.name, p.logo)));
-  const r = new Report(doc, { regular, semi, bold, title, brand, brandSemi }, logos, await loadLogo(doc, ISSUER.name, "builtin:lit"));
+  const r = new Report(doc, await loadDocumentFonts(doc, finance), logos, await loadLogo(doc, ISSUER.name, "builtin:lit"));
   const { f } = r;
 
   // Title -----------------------------------------------------------------------------------------------------------
@@ -583,7 +483,7 @@ export async function buildFinancialReportPdf(
   );
 
   // Settlement ------------------------------------------------------------------------------------------------------
-  r.heading(shareWords ? `Equal ${shareWords.way}-Way Settlement (${shareWords.heading} Each)` : "Settlement", 100);
+  r.heading(shareWords ? `Equal ${shareWords.way}-Way Settlement (${shareWords.heading} Each)` : "Settlement", 33 + partners.length * 32.2);
   r.table({ titleX: 103.75, titleRight: 430, heads: { title: "Organisation", amount: "Share (INR)" } }, [
     ...partners.map((p, i) => ({
       logo: logos[i],
@@ -595,8 +495,8 @@ export async function buildFinancialReportPdf(
     { title: "Total distributed", amount: inr(s.surplusPaise), kind: "total" as const },
   ]);
 
-  // Itemised expenses -----------------------------------------------------------------------------------------------
-  r.newPage();
+  // Itemised expenses, on the second page as approved. Settlements of many partners start there, and these follow them. -
+  if (r.pages.length === 1) r.newPage();
   r.heading("Itemised Event Expenses", 60);
   const paidFrom = (e: ExpenseRow) =>
     e.fundingSource === "event_collections" ? "Event collection" : `Advanced by ${nameOf.get(e.paidBy) ?? "another person"}`;
@@ -626,25 +526,33 @@ export async function buildFinancialReportPdf(
   const reconciled = partners.filter((p) => p.advancedPaise > 0 || p.adjustmentPaise > 0);
   for (const p of reconciled) reconciliation(r, p, expenses, adjustments);
 
-  // Notes -----------------------------------------------------------------------------------------------------------
-  r.heading("Notes & Basis of Preparation", 40);
-  r.notes(reportNotes(finance, expenses, reconciled, opts.includeReceipts, shareWords?.count));
-
-  // Sign-off --------------------------------------------------------------------------------------------------------
-  r.heading("Review & Sign-off", 109);
+  // Notes and sign-off, always on the same page ---------------------------------------------------------------------
+  const notes = r.noteLines(reportNotes(finance, expenses, reconciled, opts.includeReceipts, shareWords?.count));
   const consent = wrap(
     "By signing below, each organisation confirms that it has reviewed the figures in this report and agrees with the amounts shown for settlement.",
     f.regular, 7.125, CW,
   );
+  r.makeRoomForSignOff(notes, consent.length, partners.length);
+  r.heading("Notes & Basis of Preparation", 40);
+  r.notes(notes);
+  r.heading("Review & Sign-off", consent.length * 10.3 + r.gap("signatures") + SIGNATURE_BOX);
   consent.forEach((line, i) => r.text(line, L, r.y + 7.7 + i * 10.3, { font: f.regular, size: 7.125, color: INK }));
-  r.y += consent.length * 10.3 + 11.3;
+  r.y += consent.length * 10.3 + r.gap("signatures");
   r.signatures(partners.map((p) => p.name));
+  r.tight = 0;
 
   if (opts.includeReceipts) {
     r.newPage();
-    r.heading("Annexure A · Payment Details", 60);
-    if (finance.payments.length) r.payments(finance.payments);
-    else r.smallPrint("No confirmed payments were recorded for this event.");
+    r.heading("Annexure A · Attendee & Payment Details", 60);
+    if (finance.payments.length) {
+      const groups = finance.payments.some((p) => p.attendees.length > 1);
+      const intro = groups
+        ? "Every ticket is listed on its own line. Tickets bought in one payment share an order ID and are marked with a blue bar."
+        : "Every ticket is listed on its own line, with the payment it belongs to.";
+      r.text(intro, L, r.y + 7.7, { font: f.regular, size: 7.125, color: INK });
+      r.y += 15;
+      r.attendees(finance.payments, 31);
+    } else r.smallPrint("No confirmed payments were recorded for this event.");
     r.smallPrint("Personal data, for Coimbatore Startup Community's own records. Do not pass on email addresses or mobile numbers without the attendee's consent.");
     await appendReceipts(r, expenses, paidFrom, opts.receiptSource ?? storageReceiptSource);
   }
@@ -725,7 +633,7 @@ function reportNotes(
           ? `The net surplus is shared equally among the ${partnerCount} organisations.`
           : `The net surplus belongs to ${s.partners[0].name}.`
     } Payouts are settled manually; this report records the amounts due and does not move money.`],
-    ["Supporting documents.", `${withReceipts ? "Every confirmed payment is listed in Annexure A. " : ""}${
+    ["Supporting documents.", `${withReceipts ? "Every attendee and confirmed payment is listed in Annexure A. " : ""}${
       withReceipts && expenses.some((e) => e.receiptPath)
         ? "Expense receipts are attached in Annexure B; any others are held by Coimbatore Startup Community and are available on request."
         : "Receipts for the expenses above are held by Coimbatore Startup Community and are available on request."

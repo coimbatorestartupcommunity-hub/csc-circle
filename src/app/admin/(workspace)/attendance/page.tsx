@@ -1,7 +1,7 @@
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { DownloadButton } from "@/components/admin/reserved";
 import { StatCard } from "@/components/admin/stat-card";
 import { DataTable, type Column } from "@/components/admin/data-table";
-import { Download } from "lucide-react";
 import Link from "next/link";
 import { requireAdminPagePermission, can } from "@/lib/admin/gate";
 import { adminServices } from "@/lib/admin/services";
@@ -31,7 +31,7 @@ export default async function AttendancePage() {
     <>
       <AdminPageHeader
         title="Attendance reports"
-        description="Review attendance, manually check in confirmed attendees when scanning is unavailable, and export the access-controlled report."
+        description="See who attended, and check in confirmed attendees by hand when scanning is not possible."
         isDemo={ctx.mode === "preview"}
         action={
           <div className="flex flex-wrap items-center gap-2">
@@ -43,13 +43,7 @@ export default async function AttendancePage() {
               Attendee Check-in Portal ↗
             </Link>
             {ctx.mode === "live" ? (
-              <Link
-                href="/api/admin/attendance/export"
-                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-ink px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent"
-              >
-                <Download className="size-4" aria-hidden />
-                Download CSV
-              </Link>
+              <DownloadButton href="/api/admin/attendance/export" what="Downloading the attendance list" variant="default" className="h-10 gap-2 rounded-xl px-4">Download CSV</DownloadButton>
             ) : null}
           </div>
         }

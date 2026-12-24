@@ -40,7 +40,7 @@ async function checkMail() {
 
 export async function GET() {
   const ctx = await getAdminContext();
-  if (ctx.mode !== "preview" && !can(ctx, "settings.manage")) {
+  if (ctx.mode !== "preview" && !can(ctx, "settings.read")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 

@@ -35,9 +35,9 @@ describe("Digital Agreements Templates, Hashing & Editorial PDF Generator", () =
     const sections = buildAgreementSections({
       agreementType: "tech_partner",
       recipientName: "Vikash Saravanan",
-      recipientRole: "Founder & CEO, LIT / CTO, CSC",
+      recipientRole: "Founder & CEO",
       recipientOrg: "Logic Intelligence Technologies",
-      recipientEmail: "vikash@logicintelligencetechnologies.in",
+      recipientEmail: "partner@example.com",
       effectiveDate: "2026-11-26",
       durationLabel: "Perpetual / Auto-Renewing",
     });
@@ -46,6 +46,30 @@ describe("Digital Agreements Templates, Hashing & Editorial PDF Generator", () =
     expect(fullText).toContain("Logic Intelligence Technologies");
     expect(fullText).toContain("sole and exclusive Official Technology Partner");
     expect(fullText).toContain("shall not appoint, engage, onboard, or designate any competing");
+  });
+
+  it("states every commercial and data protection term of the company agreement", () => {
+    const text = buildAgreementSections({
+      agreementType: "tech_partner", recipientName: "Vikash Saravanan", recipientRole: "Founder & CEO", recipientOrg: "Logic Intelligence Technologies",
+      recipientEmail: "partner@example.com", effectiveDate: "2026-11-01", durationLabel: "Perpetual / Auto-Renewing", formData: { relatedAgreement: "Read together with another agreement." },
+    }).flatMap((s) => s.clauses).join("\n");
+    for (const term of ["1 November 2026", "UDYAM-TN-03-0345274", "1.6 Related Agreement: Read together", "4.0% of the gross ticket price", "INR 499.00 per event", "T+2 settlement cycle", "48 hours before paid ticketing", "not registered for GST", "within 72 hours", "ninety (90) days' written notice", "Within thirty (30) days of termination", "TLS 1.2 or higher"]) expect(text, term).toContain(term);
+    expect(text).not.toMatch(/MSG91|SMS|Razorpay|undefined/);
+  });
+
+  it("numbers every clause under its section in every agreement", () => {
+    const roles = Object.keys(LEADERSHIP_PROFILES) as LeadershipRoleKey[];
+    const inputs = (Object.keys(AGREEMENT_TYPE_META) as AgreementType[]).filter((type) => type !== "custom").flatMap((type) => type === "leadership_charter" ? roles.map((role) => ({ type, role })) : [{ type, role: undefined }]);
+    for (const { type, role } of inputs) {
+      const sections = buildAgreementSections({ agreementType: type, recipientName: "A", recipientRole: "B", recipientOrg: "C", recipientEmail: "a@example.com", effectiveDate: "2026-11-26", durationLabel: AGREEMENT_TYPE_META[type].defaultDuration, leadershipRole: role });
+      sections.forEach((section, s) => {
+        expect(section.heading.startsWith(`${s + 1}. `), `${type} ${role ?? ""}: ${section.heading}`).toBe(true);
+        section.clauses.forEach((clause, c) => expect(clause.startsWith(`${s + 1}.${c + 1} `), `${type} ${role ?? ""}: ${clause.slice(0, 40)}`).toBe(true));
+      });
+      const text = sections.flatMap((s) => s.clauses).join("\n");
+      expect(text).not.toMatch(/for Active Tenure|media media|undefined/);
+      if (role) expect(text).toMatch(/fee of 4\.0% of the ticket price/);
+    }
   });
 
   it("generates distinct role mandates for all 7 Core Leaders", () => {
@@ -142,7 +166,7 @@ describe("Digital Agreements Templates, Hashing & Editorial PDF Generator", () =
         recipientOrg: "Test Org",
         recipientEmail: "signer@example.com",
         cscSignatoryName: "K. N. Reyash",
-        cscSignatoryRole: "Founder, Coimbatore Startup Community",
+        cscSignatoryRole: "Founder & President, Coimbatore Startup Community",
         sections,
         status: "signed",
         signedName: "Test Signer",
@@ -150,8 +174,6 @@ describe("Digital Agreements Templates, Hashing & Editorial PDF Generator", () =
         signedRole: "Founder",
         signedOrg: "Test Org",
         signedAt: "2026-11-26T14:30:00.000Z",
-        signedIp: "103.21.44.10",
-        signedUserAgent: "Vitest",
         documentHash: "a".repeat(64),
       });
 

@@ -120,7 +120,8 @@ function safeAction(base: string, path: string) {
   return url.href;
 }
 
-function htmlDetails(rows: Array<[string, string]>) {
+/** The box with "label: value" lines used in every notification email. */
+export function htmlDetails(rows: Array<[string, string]>) {
   if (!rows.length) return "";
   return `
     <div style="margin:20px 0 24px;padding:18px 20px;background:#FAF9F6;border:1px solid #E2E8F0;border-radius:16px;text-align:left;box-sizing:border-box;">
@@ -267,13 +268,16 @@ export function renderAdminInvitationEmail(input: {
     ? `<div style="margin:0 0 18px;padding:14px 18px;border-radius:12px;background:#FAF8F5;border-left:4px solid #7D8B53;color:#2D3748;font-size:13px;line-height:22px;text-align:left;white-space:pre-line;box-sizing:border-box;">${escapeHtml(input.message.trim())}</div>`
     : "";
 
-  const permissionItems = input.permissions.map((p) => `
-    <td valign="top" style="padding:4px 4px;width:50%;box-sizing:border-box;">
+  // Two in a row. All of them in one row would make the email wider than a phone.
+  const permissionCell = (label?: string) => `
+    <td valign="top" style="padding:4px 4px;width:50%;box-sizing:border-box;">${label ? `
       <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;padding:8px 8px;font-size:10px;font-weight:700;color:#334155;line-height:14px;">
-        ✦ ${escapeHtml(p)}
-      </div>
-    </td>
-  `).join("");
+        ✦ ${escapeHtml(label)}
+      </div>` : ""}
+    </td>`;
+  const permissionRows = input.permissions
+    .map((label, index) => index % 2 === 0 ? `<tr>${permissionCell(label)}${permissionCell(input.permissions[index + 1])}</tr>` : "")
+    .join("");
 
   const permissionsBox = `
     <div style="margin:18px 0 20px;padding:16px 16px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:16px;text-align:left;box-sizing:border-box;">
@@ -281,9 +285,7 @@ export function renderAdminInvitationEmail(input: {
         Your Assigned Administrative Permissions (${input.permissions.length})
       </p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">
-        <tr>
-          ${permissionItems}
-        </tr>
+        ${permissionRows}
       </table>
     </div>
   `;

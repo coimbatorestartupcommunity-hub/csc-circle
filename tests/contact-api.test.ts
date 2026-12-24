@@ -2,13 +2,9 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { POST } from "@/app/api/contact/route";
 
-// Mock submission client
-const mockRpc = vi.fn();
-vi.mock("@/lib/supabase/submissions", () => ({
-  createSubmissionClient: vi.fn(() => ({
-    rpc: mockRpc,
-  })),
-}));
+const save = vi.hoisted(() => vi.fn(async (input: Record<string, unknown>) => (input ? "c-12345" : "")));
+vi.mock("@/lib/services/contact-messages", () => ({ saveContactMessage: save }));
+vi.mock("@/lib/services/team-alerts", () => ({ dispatchTeamWhatsAppAlert: vi.fn(async () => ({ success: true })) }));
 
 describe("POST /api/contact route handler", () => {
   beforeEach(() => {
@@ -93,89 +89,28 @@ describe("POST /api/contact route handler", () => {
     const data = await res.json();
     expect(data.success).toBe(true);
     expect(data.contactId).toBe("bot-discarded");
-    expect(mockRpc).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
   });
 
-  it("returns 202 and queues outbox when consent is true and input is valid", async () => {
-    mockRpc.mockResolvedValueOnce({
-      data: {
-        contact_id: "c-12345",
-        outbox_id: "o-67890",
-        whatsapp_status: "queued",
-      },
-      error: null,
-    });
-
-    const req = new Request("http://localhost:3000/api/contact", {
+  it("saves the message with the number in one format", async () => {
+    const res = await POST(new Request("http://localhost:3000/api/contact", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Idempotency-Key": "test-idem-key-1",
-        "x-forwarded-for": "192.168.1.101",
-      },
-      body: JSON.stringify({
-        name: "Vikash Saravanan",
-        phone: "9876543210",
-        inquiry: "Looking for startup collaboration",
-        whatsappConsent: true,
-      }),
-    });
-
-    const res = await POST(req);
+      headers: { "Content-Type": "application/json", "x-forwarded-for": "192.168.1.101" },
+      body: JSON.stringify({ name: "Asha Rao", phone: "9876543210", inquiry: "Looking for startup collaboration", whatsappConsent: true }),
+    }));
     expect(res.status).toBe(202);
-    const data = await res.json();
-    expect(data.success).toBe(true);
-    expect(data.contactId).toBe("c-12345");
-    expect(data.whatsappStatus).toBe("queued");
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "submit_contact_inquiry",
-      expect.objectContaining({
-        p_name: "Vikash Saravanan",
-        p_phone: "+919876543210",
-        p_phone_chat_id: "919876543210@c.us",
-        p_whatsapp_consent: true,
-        p_idempotency_key: "test-idem-key-1",
-      })
-    );
+    expect(await res.json()).toMatchObject({ success: true, contactId: "c-12345" });
+    expect(save).toHaveBeenCalledWith({ name: "Asha Rao", phone: "+919876543210", chatId: "919876543210@c.us", message: "Looking for startup collaboration", whatsappConsent: true });
   });
 
-  it("returns 202 and skips outbox when consent is false", async () => {
-    mockRpc.mockResolvedValueOnce({
-      data: {
-        contact_id: "c-99999",
-        outbox_id: null,
-        whatsapp_status: "skipped_no_consent",
-      },
-      error: null,
-    });
-
-    const req = new Request("http://localhost:3000/api/contact", {
+  it("never claims success when the message was not saved", async () => {
+    save.mockRejectedValueOnce(new Error("database is down"));
+    const res = await POST(new Request("http://localhost:3000/api/contact", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-forwarded-for": "192.168.1.102",
-      },
-      body: JSON.stringify({
-        name: "Vikash",
-        phone: "9876543299",
-        inquiry: "Just leaving a note",
-        whatsappConsent: false,
-      }),
-    });
-
-    const res = await POST(req);
-    expect(res.status).toBe(202);
-    const data = await res.json();
-    expect(data.success).toBe(true);
-    expect(data.contactId).toBe("c-99999");
-    expect(data.whatsappStatus).toBe("skipped_no_consent");
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "submit_contact_inquiry",
-      expect.objectContaining({
-        p_whatsapp_consent: false,
-      })
-    );
+      headers: { "Content-Type": "application/json", "x-forwarded-for": "192.168.1.102" },
+      body: JSON.stringify({ name: "Asha Rao", phone: "9876543299", whatsappConsent: false }),
+    }));
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ success: false, error: expect.stringContaining("could not be saved") });
   });
 });

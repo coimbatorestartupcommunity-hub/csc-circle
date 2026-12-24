@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { LinkedInShareButton } from "@/components/member/linkedin-share-button";
 import { getMemberContext } from "@/lib/services/member/context";
 import { memberServices } from "@/lib/services/member/services";
+import { getSubsystemMaintenanceConfig } from "@/lib/services/system-settings";
 import { fetchDiscoverableMember } from "@/lib/services/member/discoverable";
 import { eventPassViewModel } from "@/lib/member/event-pass-view-model";
 import { isPassEligible } from "@/types/member";
@@ -17,10 +18,11 @@ export const metadata = { title: "Member ID & Events Pass" };
 
 export default async function IdCardPage() {
   const ctx = await getMemberContext();
-  const [profileRes, cardRes, registrationsRes] = await Promise.all([
+  const [profileRes, cardRes, registrationsRes, { idCardGeneration }] = await Promise.all([
     memberServices.getProfile(),
     memberServices.getCard(),
     memberServices.listRegistrations(),
+    getSubsystemMaintenanceConfig(),
   ]);
 
   const profile = profileRes.ok ? profileRes.data : null;
@@ -61,7 +63,7 @@ export default async function IdCardPage() {
         {cardRes.ok ? (
           <div className="grid w-full gap-6 xl:grid-cols-[minmax(22rem,0.9fr)_minmax(0,1.1fr)] xl:items-center">
             <div className="flex justify-center rounded-3xl bg-brand-white p-5 ring-1 ring-brand-border sm:p-7">
-              <MemberIdCard card={cardRes.data} isDemo={ctx.mode === "preview"} />
+              <MemberIdCard card={cardRes.data} isDemo={ctx.mode === "preview"} pausedReason={idCardGeneration.paused ? idCardGeneration.reason?.trim() || "Membership card downloads are paused right now. Your membership is not affected." : null} />
             </div>
             <section className="flex h-full flex-col justify-center gap-5 rounded-3xl bg-brand-white p-6 ring-1 ring-brand-border sm:p-8">
               <span className="flex size-11 items-center justify-center rounded-2xl bg-brand-purple text-brand-accent">

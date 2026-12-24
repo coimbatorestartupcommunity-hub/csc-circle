@@ -12,7 +12,6 @@ import {
   Layers,
   ShieldCheck,
   Compass,
-  ArrowRight,
   ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -70,10 +69,10 @@ const LEADERSHIP_TEAM: LeaderProfile[] = [
     id: "vikash",
     name: "Vikash Saravanan",
     role: "Chief Technology Officer",
-    focus: "Tech & LIT Architecture",
+    focus: "Technology & Platform Architecture",
     posterImage: "/images/agreements/leaders/4-vikash.jpg",
     circularImage: "/images/agreements/circular-image/vikash.jpg",
-    badge: "LIT Platform Architecture",
+    badge: "Platform Architecture",
   },
   {
     id: "swathi",

@@ -2,16 +2,19 @@ import { NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { getAdminContext, can } from "@/lib/admin/gate";
+import { recordActivity, reservedAccess } from "@/lib/admin/reserved-access";
 import { authResponse, isSafeOrigin, readAuthBody } from "@/lib/auth/http";
 import { agreementsTable, type DigitalAgreementRow } from "@/lib/agreements/db";
 import {
   AGREEMENT_TYPE_META,
+  CSC_SIGNATORY,
   buildAgreementSections,
   type AgreementType,
   type LeadershipRoleKey,
 } from "@/lib/agreements/templates";
 import { computeAgreementHash } from "@/lib/agreements/hash";
 import { sendAgreementInvitationEmail } from "@/lib/agreements/notify";
+import { agreementPdf, withSigningLink } from "@/lib/agreements/record";
 import { siteConfig } from "@/lib/content/site";
 
 const sectionSchema = z.object({
@@ -53,7 +56,7 @@ const createAgreementSchema = z.object({
 
 export async function GET() {
   const ctx = await getAdminContext();
-  if (ctx.mode !== "live" || !can(ctx, "settings.manage")) {
+  if (ctx.mode !== "live" || !can(ctx, "settings.read")) {
     return authResponse({ error: "Unauthorized" }, 403);
   }
   const { data, error } = await agreementsTable()
@@ -63,14 +66,12 @@ export async function GET() {
   if (error) {
     return authResponse({ error: "Could not load agreements." }, 503);
   }
-  return NextResponse.json({ agreements: (data ?? []) as DigitalAgreementRow[] });
+  return NextResponse.json({ agreements: ((data ?? []) as DigitalAgreementRow[]).map((row) => withSigningLink(row, can(ctx, "agreements.manage"))) });
 }
 
 export async function POST(request: Request) {
-  const ctx = await getAdminContext();
-  if (ctx.mode !== "live" || !can(ctx, "settings.manage")) {
-    return authResponse({ error: "Unauthorized" }, 403);
-  }
+  const { admin, refusal } = await reservedAccess("agreements.manage");
+  if (refusal) return refusal;
   if (!isSafeOrigin(request)) {
     return authResponse({ error: "Request origin could not be verified." }, 403);
   }
@@ -132,13 +133,14 @@ export async function POST(request: Request) {
       duration_label: durationLabel,
       form_data: v.formData,
       sections,
-      csc_signatory_name: v.cscSignatoryName?.trim() || "K. N. Reyash",
-      csc_signatory_role: v.cscSignatoryRole?.trim() || "Founder & President, Coimbatore Startup Community",
+      csc_signatory_name: v.cscSignatoryName?.trim() || CSC_SIGNATORY.name,
+      csc_signatory_role: v.cscSignatoryRole?.trim() || CSC_SIGNATORY.role,
       signing_token: signingToken,
       status: v.sendEmail ? "sent" : "draft",
+      issued_at: v.sendEmail ? new Date().toISOString() : null,
       expires_at: expiresAt,
       document_hash: documentHash,
-      created_by: ctx.userId,
+      created_by: admin.userId,
     })
     .select("*")
     .single();
@@ -151,18 +153,20 @@ export async function POST(request: Request) {
   const agreement = data as DigitalAgreementRow;
   const signingUrl = `${siteConfig.url}/agreements/sign/${agreement.signing_token}`;
 
+  let emailed = false;
   if (v.sendEmail) {
-    await sendAgreementInvitationEmail({
+    emailed = await sendAgreementInvitationEmail({
       recipientEmail: agreement.recipient_email,
       recipientName: agreement.recipient_name,
       title: agreement.title,
       referenceCode: agreement.reference_code,
       signingUrl,
-    }).catch((err) => console.warn("[agreements] invitation email error:", err));
+    }, await agreementPdf(agreement).catch(() => null));
   }
+  await recordActivity(admin, "agreement.created", { type: "agreement", id: agreement.id }, { title: agreement.title, reference: agreement.reference_code, recipient: agreement.recipient_name, emailed });
 
   return NextResponse.json(
-    { agreement, signingUrl },
+    { agreement, signingUrl, emailed },
     {
       status: 201,
       headers: {

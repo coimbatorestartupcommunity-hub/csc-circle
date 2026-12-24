@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authResponse } from "@/lib/auth/http";
 import { EXPENSE_CATEGORIES, parseRupeesToPaise, type ExpenseCategory } from "@/lib/finance/event-finance";
-import { clearReimbursed, financeAccess } from "@/lib/finance/finance-api";
+import { auditFinance, clearReimbursed, financeAccess } from "@/lib/finance/finance-api";
 import { isClosedLedgerError, LEDGER_CLOSED } from "@/lib/finance/finance-settings";
 import { attachReceipt, readReceipt } from "@/lib/finance/receipts";
 
@@ -73,5 +73,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
     return authResponse({ error: "The receipt could not be stored, so the expense was not saved. Please try again." }, 503);
   }
   if (kind !== "collection") await clearReimbursed(db, eventId, settings, key);
+  await auditFinance(access, "event.expense.added", eventId, { expense: parsed.data.description, amount_paise: amountPaise });
   return NextResponse.json({ ok: true, id: row.id }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
 }

@@ -10,12 +10,12 @@ import {
   MapPin,
   Video,
   Ticket,
-  Download,
   Users,
   QrCode,
   CheckCircle2,
 } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { DownloadButton } from "@/components/admin/reserved";
 import { StatusBadge } from "@/components/member/status-badge";
 import { requireAdminPagePermission, can } from "@/lib/admin/gate";
 import { adminServices } from "@/lib/admin/services";
@@ -35,7 +35,6 @@ export default async function AdminEventDetail({
 }) {
   const { eventId } = await params;
   const ctx = await requireAdminPagePermission(["events.update", "events.publish"]);
-  const isSuperAdmin = ctx.mode === "preview" || ctx.roles.includes("super_admin");
   const sb = ctx.mode === "live" ? await createClient() : null;
 
   const [res, { data: eventData }, { data: recentRegs }] = await Promise.all([
@@ -108,15 +107,13 @@ export default async function AdminEventDetail({
                 isCompleted={e.isCompleted}
               />
             ) : null}
-            {isSuperAdmin ? (
-              <DeleteContentButton
-                kind="event"
-                id={eventId}
-                slug={e.slug}
-                title={e.title}
-                redirectTo="/admin/events"
-              />
-            ) : null}
+            <DeleteContentButton
+              kind="event"
+              id={eventId}
+              slug={e.slug}
+              title={e.title}
+              redirectTo="/admin/events"
+            />
             {can(ctx, "registrations.read") ? (
               <Link
                 href={`/admin/events/${e.id}/registrations`}
@@ -389,12 +386,7 @@ export default async function AdminEventDetail({
               <p className="text-xs text-brand-muted">Attendees registered for this event.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href={`/api/admin/events/registrations/export?event=${e.id}`}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-brand-border bg-white px-3 text-xs font-medium text-brand-ink transition hover:bg-brand-cloud"
-              >
-                <Download className="size-3.5" /> Export CSV
-              </Link>
+              <DownloadButton href={`/api/admin/events/registrations/export?event=${e.id}`} what="Downloading the registrations" className="h-9 gap-1.5 rounded-xl px-3 text-xs">Download CSV</DownloadButton>
               <Link
                 href={`/admin/events/${e.id}/registrations`}
                 className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-brand-ink px-3.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-ink/90"

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronUp, FileText, Loader2, Lock, LockOpen, Paperclip, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { DownloadButton, Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { errorText, jsonInit, requestJson } from "@/lib/client/request";
@@ -15,7 +16,9 @@ import type { FinancePanelEvent } from "@/lib/finance/panel-types";
 const RECEIPT_TYPES = "application/pdf,image/jpeg,image/png,image/webp";
 const FIELD = "h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-900";
 const LABEL = "flex flex-col gap-1 text-[11px] font-semibold text-slate-600";
-const LINK = "inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50";
+const LINK = "h-9 gap-1.5 rounded-lg border-slate-200 px-3 text-xs font-semibold text-slate-800";
+/** The start of the sentence that tells other administrators who can do it. */
+const DETAILS = "Changing the report details of an event";
 
 function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -131,8 +134,8 @@ export function EventFinanceCard({ event, canEdit, startOpen = false }: { event:
           <p className="text-xs text-slate-500">{count(event.paymentCount, "confirmed payment")} · {count(event.attendeeCount, "attendee")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a href={`${base}/report`} target="_blank" rel="noreferrer" className={LINK}><FileText className="size-3.5" aria-hidden /> Financial report (PDF)</a>
-          <a href={`${base}/report?receipts=1`} target="_blank" rel="noreferrer" className={LINK}><FileText className="size-3.5" aria-hidden /> Report with receipts (PDF)</a>
+          <DownloadButton href={`${base}/report`} what="Downloading the financial report" size="sm" icon={<FileText className="size-3.5" aria-hidden />} className={LINK}>Financial report (PDF)</DownloadButton>
+          <DownloadButton href={`${base}/report?receipts=1`} what="Downloading the report with receipts" size="sm" icon={<FileText className="size-3.5" aria-hidden />} className={LINK}>Report with receipts (PDF)</DownloadButton>
           {closed ? <Button type="button" variant="outline" size="sm" aria-expanded onClick={() => setShowClosed(false)} className="h-9 gap-1.5"><ChevronUp className="size-3.5" aria-hidden /> Hide</Button> : null}
         </div>
       </div>
@@ -154,7 +157,7 @@ export function EventFinanceCard({ event, canEdit, startOpen = false }: { event:
 
       {canEdit ? (
         <label className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-700">
-          <input
+          <Reserved permission="finance.close" what={DETAILS}><input
             type="checkbox"
             checked={s.packagePaise === 49_900}
             disabled={!editable || busy !== null}
@@ -163,7 +166,7 @@ export function EventFinanceCard({ event, canEdit, startOpen = false }: { event:
               void run("package", () => requestJson(`${base}/package`, jsonInit("PATCH", { enabled }), "Could not update the package."), enabled ? "₹499 reporting package added." : "₹499 reporting package removed.", "Could not update the package.");
             }}
             className="size-4 accent-slate-900"
-          />
+          /></Reserved>
           <span className="font-semibold">Include the Financial Reporting, Reconciliation &amp; Data Handling Package (₹499.00)</span>
           <span className="text-slate-500">₹199.00 reporting + ₹150.00 reconciliation + ₹150.00 data handling</span>
         </label>
@@ -192,7 +195,7 @@ export function EventFinanceCard({ event, canEdit, startOpen = false }: { event:
                   {p.reimbursementPaise === 0 ? "None" : (
                     <label className="flex items-center gap-1.5">
                       {formatRupees(p.reimbursementPaise)}
-                      <input
+                      <Reserved permission="finance.close" what={DETAILS}><input
                         type="checkbox"
                         checked={p.reimbursed}
                         disabled={!editable || busy !== null}
@@ -201,7 +204,7 @@ export function EventFinanceCard({ event, canEdit, startOpen = false }: { event:
                           void run(`reimbursed:${p.key}`, () => requestJson(`${base}/settings`, jsonInit("PATCH", { reimbursed: { partner: p.key, paid } }), "Could not update the reimbursement."), paid ? "Marked as paid." : "Marked as not paid.", "Could not update the reimbursement.");
                         }}
                         className="size-3.5 accent-slate-900"
-                      />
+                      /></Reserved>
                       Paid
                     </label>
                   )}
@@ -218,7 +221,7 @@ export function EventFinanceCard({ event, canEdit, startOpen = false }: { event:
           <label className={LABEL}>PG taxes and charges (₹)<Input name="pgTax" inputMode="decimal" defaultValue={s.pgTaxPaise ? (s.pgTaxPaise / 100).toFixed(2) : ""} placeholder="0.00" className="h-9 text-xs" /></label>
           <label className={LABEL}>Date printed on the report<Input name="reportDate" type="date" defaultValue={event.reportDate ?? ""} className="h-9 text-xs" /></label>
           <p className="text-[11px] text-slate-500 sm:col-span-2">Take the taxes and charges from your Cashfree settlement. Leave the date empty to print the date the report is downloaded.</p>
-          <div className="sm:col-span-2"><Button type="submit" size="sm" disabled={busy !== null} className="h-9 gap-1.5 bg-slate-900 text-white hover:bg-slate-800">{busy === "settings" ? spinner : null} Save report details</Button></div>
+          <div className="sm:col-span-2"><Reserved permission="finance.close" what={DETAILS}><Button type="submit" size="sm" disabled={busy !== null} className="h-9 gap-1.5 bg-slate-900 text-white hover:bg-slate-800">{busy === "settings" ? spinner : null} Save report details</Button></Reserved></div>
         </form>
       ) : null}
 
@@ -249,12 +252,12 @@ export function EventFinanceCard({ event, canEdit, startOpen = false }: { event:
                     </label>
                   ) : null}
                   {editable ? (
-                    <Button type="button" variant="ghost" size="sm" disabled={busy !== null} className="h-7 px-2 text-rose-600 hover:bg-rose-50" aria-label={`Remove ${x.description}`}
+                    <Reserved permission="records.delete" what="Deleting an expense"><Button type="button" variant="ghost" size="sm" disabled={busy !== null} className="h-7 px-2 text-rose-600 hover:bg-rose-50" aria-label={`Remove ${x.description}`}
                       onClick={() => {
                         if (window.confirm(`Delete "${x.description}"${x.hasReceipt ? " and its receipt" : ""}? This cannot be undone.`)) void run(`expense:${x.id}`, () => requestJson(`${base}/expenses/${x.id}`, { method: "DELETE" }, "Could not remove the expense."), "Expense removed.", "Could not remove the expense.");
                       }}>
                       {busy === `expense:${x.id}` ? spinner : <Trash2 className="size-3.5" />}
-                    </Button>
+                    </Button></Reserved>
                   ) : null}
                 </span>
               </li>
@@ -300,7 +303,7 @@ export function EventFinanceCard({ event, canEdit, startOpen = false }: { event:
               <p className="min-w-0 flex-1 basis-64 text-xs text-slate-600">
                 Closed on {new Date(event.closedAt as string).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}. New payments are refused and the records are locked. Both reports can still be downloaded.
               </p>
-              <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => void setClosed(false)} className="h-9 gap-1.5">{busy === "close" ? spinner : <LockOpen className="size-3.5" />} Reopen event finance and revenue split</Button>
+              <Reserved permission="finance.close" what="Reopening the finances of an event"><Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => void setClosed(false)} className="h-9 gap-1.5">{busy === "close" ? spinner : <LockOpen className="size-3.5" />} Reopen event finance and revenue split</Button></Reserved>
             </div>
           ) : confirmClose ? (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3" role="alertdialog" aria-label="Close event finance and revenue split">
@@ -313,7 +316,7 @@ export function EventFinanceCard({ event, canEdit, startOpen = false }: { event:
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="min-w-0 flex-1 basis-64 text-xs text-slate-600">Event finished and everything recorded? Close it to stop new payments and lock the records.</p>
-              <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => setConfirmClose(true)} className="h-9 gap-1.5"><Lock className="size-3.5" /> Close event finance and revenue split</Button>
+              <Reserved permission="finance.close" what="Closing the finances of an event"><Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => setConfirmClose(true)} className="h-9 gap-1.5"><Lock className="size-3.5" /> Close event finance and revenue split</Button></Reserved>
             </div>
           )}
         </div>

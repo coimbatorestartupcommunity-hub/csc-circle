@@ -16,6 +16,48 @@ export interface PhoneVerificationNotificationInput {
 const BASE_URL = process.env.APP_BASE_URL || "https://csc.logicintelligencetechnologies.in";
 const SUPPORT_EMAIL = process.env.CSC_SUPPORT_EMAIL || "coimbatorestartupcommunity@gmail.com";
 
+/** The email a member gets after confirming a mobile number. "body" is plain text: the design makes it safe itself. */
+export function phoneVerifiedMessage({ name, e164 }: { name: string; e164: string }) {
+  return {
+    subject: "Mobile Number Verified — Coimbatore Startup Community",
+    html: renderMerakiEditorialEmail({
+      base: BASE_URL,
+      support: SUPPORT_EMAIL,
+      badgeText: "MOBILE VERIFICATION CONFIRMED ✦",
+      headline: "Mobile Number Verified",
+      headlineItalic: "Successfully",
+      greeting: `Vanakkam ${name},`,
+      body: `Your mobile number +${e164} has been verified on Coimbatore Startup Community (CSC).\n\nYou can now sign in with a code sent to this number, and your event passes also arrive on WhatsApp.`,
+      polaroidCaption: "CSC Verified Member Network",
+      thumbtackNote: "If you did not confirm this number yourself, reply to this email so that we can secure your account.",
+      gridNote: "Your mobile number is linked only to your own CSC Circle account.",
+      checklistItems: [
+        "Sign in with a one-time code sent to your mobile number",
+        "Event passes with your entry QR code on WhatsApp",
+        "Your membership ID card on your profile once your membership is approved",
+      ],
+      buttonText: "View Verified Profile & ID Card",
+      buttonUrl: `${BASE_URL}/profile`,
+    }),
+    text: [
+      `Hello ${name},`,
+      "",
+      `Your mobile number +${e164} has been verified on Coimbatore Startup Community (CSC).`,
+      "",
+      "You can now:",
+      "1. Sign in with a one-time code sent to this number",
+      "2. Receive your event passes with the entry QR code on WhatsApp",
+      "3. Open your membership ID card on your profile once your membership is approved",
+      "",
+      `View Profile: ${BASE_URL}/profile`,
+      "",
+      "If you did not confirm this number yourself, reply to this email so that we can secure your account.",
+      "",
+      "CSC Circle Team",
+    ].join("\n"),
+  };
+}
+
 /**
  * Dispatches WhatsApp, Email, and In-App Inbox notifications when a member's mobile number is verified.
  */
@@ -92,48 +134,8 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
     jobs.push(
       (async () => {
         try {
-          const emailHtml = renderMerakiEditorialEmail({
-            base: BASE_URL,
-            support: SUPPORT_EMAIL,
-            badgeText: "MOBILE VERIFICATION CONFIRMED ✦",
-            headline: "Mobile Number Verified",
-            headlineItalic: "Successfully",
-            greeting: `Vanakkam ${displayName},`,
-            body: `<p>Your mobile number <strong>+${e164}</strong> has been successfully verified on <strong>Coimbatore Startup Community (CSC)</strong>.</p><p>Your account is now authenticated with 30-second rapid OTP login, instant WhatsApp event tickets & RSVPs, and Coimbatore Startup Community Membership ID Card access.</p>`,
-            polaroidCaption: "CSC Verified Member Network",
-            thumbtackNote: "Verified members receive real-time WhatsApp ticket delivery and priority entry at all CSC roundtables.",
-            gridNote: "Your verified mobile number is securely encrypted and linked exclusively to your founder profile.",
-            checklistItems: [
-              "Instant WhatsApp Event RSVPs & QR Pass delivery",
-              "Coimbatore Startup Community Membership ID Card unlocked",
-              "Priority entry to CSC Founder Mixers & Ecosystem cohorts",
-            ],
-            buttonText: "View Verified Profile & ID Card",
-            buttonUrl: `${BASE_URL}/profile`,
-          });
-
-          const emailText = [
-            `Hello ${displayName},`,
-            "",
-            `Your mobile number +${e164} has been verified successfully on Coimbatore Startup Community (CSC).`,
-            "",
-            "Unlocked Features:",
-            "1. Instant WhatsApp Event Passes & RSVPs",
-            "2. Coimbatore Startup Community Membership ID Card",
-            "",
-            `View Profile: ${BASE_URL}/profile`,
-            "",
-            "CSC Circle Team",
-          ].join("\n");
-
           const cleanNotificationId = `pv-${userId.replace(/[^a-zA-Z0-9-]/g, "").slice(0, 32)}`;
-          await sendCommunityEmail({
-            to: email,
-            subject: "Mobile Number Verified — Coimbatore Startup Community",
-            text: emailText,
-            html: emailHtml,
-            notificationId: cleanNotificationId,
-          });
+          await sendCommunityEmail({ to: email, ...phoneVerifiedMessage({ name: displayName, e164 }), notificationId: cleanNotificationId });
 
           results.email = true;
         } catch (emailErr) {
@@ -155,7 +157,7 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
             type: "account",
             recipient_user_id: userId,
             title: "Mobile Number Verified",
-            message: "Your phone number is now linked for instant WhatsApp event passes, Digital ID card access, and priority notifications.",
+            message: "Your mobile number is now linked to your account. You can sign in with a one-time code, and your event passes also arrive on WhatsApp.",
             action_url: "/profile",
             status: "available",
             delivered_at: new Date().toISOString(),

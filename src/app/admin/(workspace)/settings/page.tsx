@@ -1,8 +1,12 @@
-import { Check } from "lucide-react";
+import { Check, LockKeyhole } from "lucide-react";
+import { mayOpen, navGroups } from "@/components/admin/admin-nav";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
-import { requireAdminPagePermission } from "@/lib/admin/gate";
+import { can, requireAdminPagePermission } from "@/lib/admin/gate";
 import {
   ALL_PERMISSIONS,
+  RESERVED_PERMISSIONS,
+  SUPER_ADMIN,
+  roleDescriptions,
   roleHasPermission,
   roleLabels,
   permissionLabels,
@@ -10,156 +14,119 @@ import {
   type AdminRole,
 } from "@/lib/admin/permissions";
 import { siteConfig } from "@/lib/content/site";
-import { can } from "@/lib/admin/gate";
-import { AdminUnavailable } from "@/components/admin/admin-unavailable";
 
 export const metadata = { title: "Settings" };
 
 const roles = Object.keys(rolePermissions) as AdminRole[];
 
-/** Admin workspaces grouped by the permission that governs access to each. */
-const workspaceAccess: { permission: (typeof ALL_PERMISSIONS)[number]; sections: string[] }[] = [
-  { permission: "content.manage", sections: ["Website Content", "Updates & Highlights", "Resources", "Opportunities", "Collaborations"] },
-  { permission: "members.read", sections: ["Members"] },
-  { permission: "members.approve", sections: ["Membership Claims"] },
-  { permission: "directory.manage", sections: ["Founder Directory", "Startup Revisions"] },
-  { permission: "events.update", sections: ["Events"] },
-  { permission: "registrations.read", sections: ["Registrations", "Attendance Records"] },
-  { permission: "attendance.scan", sections: ["Event Check-In"] },
-  { permission: "payments.verify", sections: ["Payments"] },
-  { permission: "reviews.moderate", sections: ["Reviews"] },
-  { permission: "audit.read", sections: ["Audit Logs"] },
-  { permission: "settings.manage", sections: ["Settings"] },
-  { permission: "roles.manage", sections: ["Roles & Invitations"] },
-];
-
-/** Human-readable list of the roles that currently hold a permission. */
-function rolesWith(permission: (typeof ALL_PERMISSIONS)[number]): string {
-  return roles.filter((r) => roleHasPermission(r, permission)).map((r) => roleLabels[r]).join(", ");
-}
+/** Every admin page with the roles that can open it, taken from the menu itself. */
+const pageAccess = navGroups.flatMap((group) =>
+  group.items.map((item) => ({
+    page: item.label,
+    group: group.heading,
+    roles: roles.filter((role) => mayOpen(item, (permission) => roleHasPermission(role, permission))).map((role) => roleLabels[role]).join(", "),
+  })),
+);
 
 export default async function AdminSettingsPage() {
-  const ctx = await requireAdminPagePermission("settings.manage");
-  if (!can(ctx, "settings.manage")) return <AdminUnavailable forbidden />;
+  const ctx = await requireAdminPagePermission("settings.read");
 
   return (
     <>
       <AdminPageHeader
-        title="Settings & roles"
-        description="Organisation details, membership policy, and the role-permission matrix."
+        title="Settings"
+        description={can(ctx, "roles.manage") ? "Contact details of the community, and what each administrator role may do." : "Contact details of the community, and what you may do in the admin area."}
         isDemo={ctx.mode === "preview"}
       />
 
       <div className="flex flex-col gap-6">
         <section className="flex flex-col gap-4 rounded-2xl bg-brand-white p-6 ring-1 ring-brand-border">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-brand-ink">Organisation & Ecosystem Details</h2>
-            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
-              Live Production Hub
-            </span>
+            <h2 className="text-sm font-semibold text-brand-ink">Organisation Details</h2>
           </div>
           <dl className="grid gap-3 sm:grid-cols-2 text-sm">
-            <Field label="Community Legal Name" value={siteConfig.legalName} />
+            <Field label="Name" value={siteConfig.legalName} />
             <Field label="Established" value={String(siteConfig.established)} />
-            <Field label="General & Membership Desk" value="coimbatorestartup.csc@gmail.com (24h SLA)" mono />
-            <Field label="Event Passes & Check-In Desk" value="coimbatorestartupcommunity@gmail.com (12-24h SLA)" mono />
-            <Field label="Engineering & Platform Architecture" value="hello@logicintelligencetechnologies.in (48h SLA)" mono />
+            <Field label="General & Membership" value={siteConfig.social.email} mono />
+            <Field label="Events, Passes & Support" value={siteConfig.social.adminEmail} mono />
+            <Field label="Website & Technology" value={siteConfig.technologyPartner.email} mono />
             <Field label="Official Technology Partner" value="Logic Intelligence Technologies" />
-            <Field label="Regional Ecosystem Hub" value={`${siteConfig.city}, ${siteConfig.region}, India`} />
-            <Field label="Member ID Format" value="CSC-2026-000000" mono />
-            <Field label="Platform Timezone" value={`${siteConfig.timezone} (India Standard Time)`} />
+            <Field label="Location" value={`${siteConfig.city}, ${siteConfig.region}, India`} />
+            <Field label="Member ID Format" value="CSC-2026-000001" mono />
+            <Field label="Time Zone" value="India Standard Time (Asia/Kolkata)" />
           </dl>
         </section>
 
-        <section className="flex flex-col gap-3 rounded-2xl bg-brand-white p-6 ring-1 ring-brand-border">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-brand-ink">Role & permission matrix</h2>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-brand-border text-left">
-                  <th className="px-3 py-2 text-xs font-semibold tracking-wide text-brand-muted uppercase">Permission</th>
-                  {roles.map((r) => (
-                    <th key={r} className="px-3 py-2 text-center text-[10px] font-semibold tracking-wide text-brand-muted uppercase">
-                      {roleLabels[r].replace(" ", "\n")}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {ALL_PERMISSIONS.map((p) => (
-                  <tr key={p} className="border-b border-brand-border/60 last:border-0">
-                    <td className="px-3 py-2 text-brand-ink">{permissionLabels[p]}</td>
-                    {roles.map((r) => (
-                      <td key={r} className="px-3 py-2 text-center">
-                        {roleHasPermission(r, p) ? (
-                          <Check className="mx-auto size-4 text-green-600" aria-label="granted" />
-                        ) : (
-                          <span className="text-brand-border" aria-label="not granted">—</span>
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="text-xs text-brand-muted">
-            The backend independently enforces every permission via Supabase RLS
-            and privileged operations. A matching email is never authority.
-          </p>
-        </section>
-
-        <section className="flex flex-col gap-3 rounded-2xl bg-brand-white p-6 ring-1 ring-brand-border">
-          <h2 className="text-sm font-semibold text-brand-ink">Workspace access by section</h2>
-          <p className="text-sm leading-relaxed text-brand-secondary">
-            Each admin workspace is governed by one permission. The public{" "}
-            <strong className="font-semibold text-brand-ink">Updates &amp; Highlights</strong>,{" "}
-            <strong className="font-semibold text-brand-ink">Resources</strong>, and{" "}
-            <strong className="font-semibold text-brand-ink">Opportunities</strong> sections are all
-            governed by the single <span className="font-mono text-xs">content.manage</span> permission —
-            roles that hold it can create, edit, publish, and unpublish those items, and publishing is what
-            makes content appear on the public site.
-          </p>
-          {/* Mobile card view */}
-          <div className="flex flex-col gap-2.5 md:hidden">
-            {workspaceAccess.map((row) => (
-              <div key={row.permission} className="flex flex-col gap-1.5 rounded-xl border border-brand-border bg-white p-3.5 text-xs shadow-2xs">
-                <span className="font-semibold text-brand-ink">{row.sections.join(", ")}</span>
-                <div className="flex items-center justify-between border-t border-brand-border/60 pt-1.5">
-                  <span className="font-mono text-[11px] text-brand-muted">{row.permission}</span>
-                  <span className="text-brand-secondary font-medium">{rolesWith(row.permission)}</span>
-                </div>
+        {can(ctx, "roles.manage") ? (
+          <>
+            <section className="flex flex-col gap-3 rounded-2xl bg-brand-white p-6 ring-1 ring-brand-border">
+              <h2 className="text-sm font-semibold text-brand-ink">What each role may do</h2>
+              <p className="max-w-prose text-sm leading-relaxed text-brand-secondary">
+                Full access belongs to one account: {SUPER_ADMIN.name}, {SUPER_ADMIN.title}. The last six rows are reserved for him. {roleLabels.admin} is the role for team members.
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[860px] border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-brand-border align-bottom">
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-brand-muted">Permission</th>
+                      {roles.map((r) => (
+                        <th key={r} title={roleDescriptions[r]} className="w-20 px-1.5 py-2 text-center text-[11px] leading-tight font-semibold text-brand-muted">{roleLabels[r]}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ALL_PERMISSIONS.map((p) => {
+                      const reserved = (RESERVED_PERMISSIONS as string[]).includes(p);
+                      return (
+                        <tr key={p} className={`border-b border-brand-border/60 last:border-0 ${reserved ? "bg-brand-cloud/60" : ""}`}>
+                          <td className="px-3 py-2 text-brand-ink"><span className="flex items-start gap-2">{reserved ? <LockKeyhole className="mt-0.5 size-3.5 shrink-0 text-brand-muted" aria-hidden /> : null}{permissionLabels[p]}</span></td>
+                          {roles.map((r) => (
+                            <td key={r} className="px-1.5 py-2 text-center">
+                              {roleHasPermission(r, p) ? <Check className="mx-auto size-4 text-green-600" aria-label="Yes" /> : <span className="text-brand-border" aria-label="No">–</span>}
+                            </td>
+                          ))}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
-            ))}
-          </div>
+              <p className="text-xs text-brand-muted">
+                The server and the database check every permission themselves, whatever the page shows.
+              </p>
+            </section>
 
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full min-w-[640px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-brand-border text-left">
-                  <th className="px-3 py-2 text-xs font-semibold tracking-wide text-brand-muted uppercase">Admin section</th>
-                  <th className="px-3 py-2 text-xs font-semibold tracking-wide text-brand-muted uppercase">Governing permission</th>
-                  <th className="px-3 py-2 text-xs font-semibold tracking-wide text-brand-muted uppercase">Roles with access</th>
-                </tr>
-              </thead>
-              <tbody>
-                {workspaceAccess.map((row) => (
-                  <tr key={row.permission} className="border-b border-brand-border/60 align-top last:border-0">
-                    <td className="px-3 py-2 text-brand-ink">{row.sections.join(", ")}</td>
-                    <td className="px-3 py-2"><span className="font-mono text-xs text-brand-muted">{row.permission}</span></td>
-                    <td className="px-3 py-2 text-brand-secondary">{rolesWith(row.permission)}</td>
-                  </tr>
+            <section className="flex flex-col gap-3 rounded-2xl bg-brand-white p-6 ring-1 ring-brand-border">
+              <h2 className="text-sm font-semibold text-brand-ink">Who can open which page</h2>
+              <p className="text-sm leading-relaxed text-brand-secondary">The Super Admin can open everything. Roles are given on the Roles &amp; Permissions page.</p>
+              <dl className="grid gap-x-8 md:grid-cols-2">
+                {pageAccess.map((row) => (
+                  <div key={row.page} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 border-b border-brand-border/60 py-2.5 text-sm">
+                    <dt className="font-medium text-brand-ink">{row.page}<span className="block text-xs font-normal text-brand-muted">{row.group}</span></dt>
+                    <dd className="text-brand-secondary">{row.roles}</dd>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="text-xs text-brand-muted">
-            Super Admin holds every permission. Content sections (Updates, Resources, Opportunities,
-            Website Content, Collaborations) are reachable by Super Admin and Content Manager.
-          </p>
-        </section>
+              </dl>
+            </section>
+          </>
+        ) : (
+          <section className="flex flex-col gap-5 rounded-2xl bg-brand-white p-6 ring-1 ring-brand-border">
+            <div>
+              <h2 className="text-sm font-semibold text-brand-ink">Your access</h2>
+              <p className="mt-1 text-sm leading-relaxed text-brand-secondary">Your role: <strong className="font-semibold text-brand-ink">{ctx.roles.map((role) => roleLabels[role]).join(", ")}</strong></p>
+            </div>
+            <ul className="grid gap-x-8 gap-y-2.5 sm:grid-cols-2 xl:grid-cols-3">
+              {ALL_PERMISSIONS.filter((p) => can(ctx, p)).map((p) => <li key={p} className="flex items-start gap-2 text-sm text-brand-ink"><Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />{permissionLabels[p]}</li>)}
+            </ul>
+            <div className="border-t border-brand-border pt-5">
+              <h3 className="text-sm font-semibold text-brand-ink">Reserved for {SUPER_ADMIN.name}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-brand-secondary">{SUPER_ADMIN.title} of the Coimbatore Startup Community. Please ask him when you need one of these.</p>
+              <ul className="mt-3 grid gap-x-8 gap-y-2.5 sm:grid-cols-2 xl:grid-cols-3">
+                {RESERVED_PERMISSIONS.map((p) => <li key={p} className="flex items-start gap-2 text-sm text-brand-secondary"><LockKeyhole className="mt-0.5 size-4 shrink-0 text-brand-muted" aria-hidden />{permissionLabels[p]}</li>)}
+              </ul>
+            </div>
+          </section>
+        )}
       </div>
     </>
   );

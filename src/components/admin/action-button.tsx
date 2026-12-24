@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";
 import { Check, CircleAlert, LoaderCircle } from "lucide-react";
 import { cn } from "cn";
@@ -23,6 +24,7 @@ export function ActionButton({
   disabled,
   operation,
   details,
+  reserved,
 }: {
   label: string;
   message?: string;
@@ -32,6 +34,8 @@ export function ActionButton({
   disabled?: boolean;
   operation?: { kind: string; target: string; decision: string };
   details?: Record<string, unknown>;
+  /** For a permanent deletion: the start of the sentence that tells other administrators who can do it. */
+  reserved?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
@@ -101,9 +105,10 @@ export function ActionButton({
     } catch { const error = "Could not connect. Verify the record before retrying."; setFailureMessage(error); setResult("error"); toast.error(error); }
     finally { setSaving(false); }
   }
+  const trigger = <Button type="button" variant={variant} size={size} onClick={openDialog} disabled={disabled || saving}>{label}</Button>;
   return (
     <>
-      <Button type="button" variant={variant} size={size} onClick={openDialog} disabled={disabled || saving}>{label}</Button>
+      {reserved ? <Reserved permission="records.delete" what={reserved}>{trigger}</Reserved> : trigger}
       <Dialog open={open} onOpenChange={(next) => !saving && setOpen(next)}>
         <DialogContent
           className={cn(

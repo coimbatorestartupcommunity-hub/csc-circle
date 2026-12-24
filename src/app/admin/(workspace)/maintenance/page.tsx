@@ -7,12 +7,13 @@ import {
   getScheduledDowntimeConfig,
   getMaintenanceAuditLogs,
 } from "@/lib/services/system-settings";
+import { ReservedNotice } from "@/components/admin/reserved";
 import { MaintenanceCommandCenter } from "@/components/admin/maintenance/maintenance-command-center";
 
-export const metadata = { title: "Operations & Maintenance Command Center" };
+export const metadata = { title: "Maintenance Controls" };
 
 export default async function AdminMaintenancePage() {
-  const ctx = await requireAdminPagePermission("settings.manage");
+  const ctx = await requireAdminPagePermission("settings.read");
 
   const [websiteConfig, waConfig, subsystemsConfig, downtimeConfig, auditLogs] = await Promise.all([
     getWebsiteMaintenanceConfig(),
@@ -25,10 +26,11 @@ export default async function AdminMaintenancePage() {
   return (
     <div className="space-y-6 sm:space-y-8 pb-12 w-full max-w-full overflow-x-hidden min-w-0">
       <AdminPageHeader
-        title="Operations &amp; Maintenance Command Center"
-        description="Comprehensive operations suite: Manage global downtime screens, toggle granular subsystem kill-switches, audit live infrastructure health, plan scheduled downtime windows, and inspect immutable audit logs."
+        title="Maintenance Controls"
+        description="Close the website for maintenance, pause single services, plan maintenance, and see whether every service is working."
         isDemo={ctx.mode === "preview"}
       />
+      <ReservedNotice permission="settings.manage" />
 
       <MaintenanceCommandCenter
         websiteConfig={websiteConfig}

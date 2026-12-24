@@ -22,9 +22,12 @@ import { clipMembershipCardPng, createMembershipCardExportNode, createMembership
 export function MemberIdCard({
   card,
   isDemo,
+  pausedReason = null,
 }: {
   card: MemberCard;
   isDemo: boolean;
+  /** Set while an administrator has paused card downloads. */
+  pausedReason?: string | null;
 }) {
   const cardRef = React.useRef<HTMLDivElement>(null);
   const [qr, setQr] = React.useState<string | null>(null);
@@ -245,8 +248,9 @@ export function MemberIdCard({
       </div>
 
       {/* Controls (excluded from export) */}
+      {pausedReason ? <p role="status" className="w-full max-w-sm rounded-xl border border-amber-300 bg-amber-50 p-3 text-center text-xs text-amber-950">{pausedReason}</p> : null}
       <div className="grid w-full max-w-sm grid-cols-2 gap-2">
-        <Button onClick={() => download("png")} disabled={isLocked || downloading !== null || !qr} className="h-11 w-full gap-1.5 px-2 text-xs sm:gap-2 sm:px-3 sm:text-sm">
+        <Button onClick={() => download("png")} disabled={isLocked || Boolean(pausedReason) || downloading !== null || !qr} className="h-11 w-full gap-1.5 px-2 text-xs sm:gap-2 sm:px-3 sm:text-sm">
           {downloading === "png" ? (
             <Loader2 className="size-4 animate-spin" />
           ) : (
@@ -254,7 +258,7 @@ export function MemberIdCard({
           )}
           Download as PNG
         </Button>
-        <Button onClick={() => download("pdf")} disabled={isLocked || downloading !== null || !qr} variant="outline" className="h-11 w-full gap-1.5 px-2 text-xs sm:gap-2 sm:px-3 sm:text-sm">
+        <Button onClick={() => download("pdf")} disabled={isLocked || Boolean(pausedReason) || downloading !== null || !qr} variant="outline" className="h-11 w-full gap-1.5 px-2 text-xs sm:gap-2 sm:px-3 sm:text-sm">
           {downloading === "pdf" ? (
             <Loader2 className="size-4 animate-spin" />
           ) : (

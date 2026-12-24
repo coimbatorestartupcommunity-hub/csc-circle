@@ -1,17 +1,17 @@
-import { getAdminContext, can } from "@/lib/admin/gate";
+import { recordActivity, reservedAccess } from "@/lib/admin/reserved-access";
 import { communityDataCsv } from "@/lib/community-data/csv-export";
-import { createCommunityDataPdf, CommunityDataPdfFontError } from "@/lib/community-data/pdf-export";
+import { createCommunityDataPdf } from "@/lib/community-data/pdf-export";
 import { communityDataFilterSchema } from "@/lib/community-data/schema";
 import {
   CommunityDataAccessError,
   CommunityDataExportLimitError,
   getCommunityExportRows,
 } from "@/lib/community-data/service";
+import { fileDate } from "@/lib/csv";
 import { clientIp, distributedRateLimit } from "@/lib/rate-limit";
 import { createSubmissionClient } from "@/lib/supabase/submissions";
 
 const MAX_EXPORT_BYTES = 4 * 1024 * 1024;
-const MAX_PDF_TEXT_CHARACTERS = 250_000;
 
 const privateHeaders = {
   "Cache-Control": "private, no-store, max-age=0",
@@ -22,10 +22,8 @@ const privateHeaders = {
 };
 
 export async function GET(request: Request): Promise<Response> {
-  const context = await getAdminContext();
-  if (context.mode !== "live" || !can(context, "members.read")) {
-    return new Response(null, { status: 404, headers: privateHeaders });
-  }
+  const { admin, refusal } = await reservedAccess("data.export");
+  if (refusal) return refusal;
 
   const rateLimitClient = createSubmissionClient();
   if (!rateLimitClient) {
@@ -34,7 +32,7 @@ export async function GET(request: Request): Promise<Response> {
   const limited = await distributedRateLimit(
     rateLimitClient,
     "community-data-export",
-    `${context.userId}:${clientIp(request)}`,
+    `${admin.userId}:${clientIp(request)}`,
     10,
     5 * 60_000,
   );
@@ -68,7 +66,9 @@ export async function GET(request: Request): Promise<Response> {
     return Response.json({ error: "The export filters are invalid." }, { status: 400, headers: privateHeaders });
   }
 
-  const date = new Date().toISOString().slice(0, 10);
+  const date = fileDate();
+  const filters = Object.fromEntries(Object.entries(parsed.data).filter(([key, value]) => value && !["page", "pageSize", "sort"].includes(key)));
+  const record = (records: number) => recordActivity(admin, "export.community_data", { type: "export", id: format }, { records, ...(Object.keys(filters).length ? { filters } : {}) });
   try {
     const maximum = format === "pdf" ? 500 : 10_000;
     const result = await getCommunityExportRows(parsed.data, maximum);
@@ -80,6 +80,7 @@ export async function GET(request: Request): Promise<Response> {
           { status: 413, headers: privateHeaders },
         );
       }
+      await record(result.rows.length);
       return new Response(csv, {
         headers: {
           ...privateHeaders,
@@ -89,44 +90,6 @@ export async function GET(request: Request): Promise<Response> {
       });
     }
 
-    const textCharacters = result.rows.reduce((total, row) => total
-      + row.full_name.length
-      + row.contact_number.length
-      + row.email.length
-      + (row.city?.length ?? 0)
-      + row.member_category.length
-      + row.business_or_idea_name.length
-      + (row.industry_sector?.length ?? 0)
-      + (row.industry_other?.length ?? 0)
-      + (row.current_stage?.length ?? 0)
-      + row.description.length
-      + (row.support_needed?.join("; ").length ?? 0)
-      + (row.support_needed_other?.length ?? 0)
-      + (row.biggest_challenge?.length ?? 0)
-      + (row.website_url?.length ?? 0)
-      + (row.linkedin_url?.length ?? 0)
-      + (row.portfolio_url?.length ?? 0)
-      + (row.discovery_source?.length ?? 0)
-      + (row.discovery_source_other?.length ?? 0)
-      + (row.preferred_contact_method?.length ?? 0)
-      + String(row.established_year ?? "").length
-      + (row.business_team_size?.length ?? 0)
-      + (row.business_connections?.join("; ").length ?? 0)
-      + (row.business_connections_other?.length ?? 0)
-      + (row.startup_team_structure?.length ?? 0)
-      + (row.startup_support?.join("; ").length ?? 0)
-      + (row.startup_support_other?.length ?? 0)
-      + (row.startup_current_focus?.length ?? 0)
-      + (row.seeking_cofounder?.length ?? 0)
-      + (row.idea_support?.join("; ").length ?? 0)
-      + (row.idea_support_other?.length ?? 0)
-      + (row.idea_problem_statement?.length ?? 0), 0);
-    if (textCharacters > MAX_PDF_TEXT_CHARACTERS) {
-      return Response.json(
-        { error: "This PDF contains too much text for a direct report. Narrow the active filters and try again." },
-        { status: 413, headers: privateHeaders },
-      );
-    }
     const bytes = await createCommunityDataPdf(result.rows, parsed.data, result.total);
     if (bytes.byteLength > MAX_EXPORT_BYTES) {
       return Response.json(
@@ -134,6 +97,7 @@ export async function GET(request: Request): Promise<Response> {
         { status: 413, headers: privateHeaders },
       );
     }
+    await record(result.rows.length);
     return new Response(new Uint8Array(bytes), {
       headers: {
         ...privateHeaders,
@@ -151,13 +115,7 @@ export async function GET(request: Request): Promise<Response> {
         { status: 413, headers: privateHeaders },
       );
     }
-    if (error instanceof CommunityDataPdfFontError) {
-      return Response.json(
-        { error: "The PDF font cannot render one or more submitted characters. Use CSV to preserve the complete Unicode text." },
-        { status: 422, headers: privateHeaders },
-      );
-    }
-    console.error("CSC_COMMUNITY_DATA_EXPORT_FAILED");
+    console.error("CSC_COMMUNITY_DATA_EXPORT_FAILED", error instanceof Error ? error.message : "unknown error");
     return Response.json({ error: "The report could not be generated. Please try again." }, { status: 503, headers: privateHeaders });
   }
 }

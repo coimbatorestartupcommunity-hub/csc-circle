@@ -33,7 +33,7 @@ describe("admin sample documents", () => {
     }
     expect(pages.receipt).toBe(1);
     expect(pages.invoice).toBe(1);
-    // The receipts variant adds the payment details and one page per attached receipt (3 of the 4 expenses; an adjustment has no receipt).
-    expect(pages["report-receipts"]).toBe(pages.report + 1 + 3);
+    // The receipts variant adds two pages with all 31 sample attendees and one page per attached receipt (3 of the 4 expenses; an adjustment has no receipt).
+    expect(pages["report-receipts"]).toBe(pages.report + 2 + 3);
   }, 60_000);
 });

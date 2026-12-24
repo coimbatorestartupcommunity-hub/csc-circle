@@ -8,22 +8,24 @@ type FixtureFile = { accounts: Record<string, Account> };
 const fixturePath = process.env.CSC_E2E_USERS_FILE;
 const fixtures: FixtureFile | null = fixturePath ? JSON.parse(readFileSync(fixturePath, "utf8")) as FixtureFile : null;
 const expectedNavigation: Record<string, { visible: string[]; hidden: string[] }> = {
-  super_admin: { visible: ["Dashboard", "Members", "Claims", "Startups", "Events", "Registrations", "Check-in", "Payments", "Reviews", "Content", "Audit logs", "Settings", "Administrator Invitations", "Roles & Permissions"], hidden: ["Media"] },
-  community_admin: { visible: ["Dashboard", "Members", "Claims", "Startups", "Registrations", "Consultations", "Reviews"], hidden: ["Events", "Check-in", "Payments", "Audit logs", "Settings", "Administrator Invitations", "Roles & Permissions"] },
-  event_manager: { visible: ["Dashboard", "Events", "Registrations", "Check-in", "Attendance"], hidden: ["Members", "Claims", "Payments", "Reviews", "Audit logs", "Settings", "Administrator Invitations", "Roles & Permissions"] },
-  checkin_staff: { visible: ["Dashboard", "Check-in"], hidden: ["Members", "Claims", "Events", "Registrations", "Attendance", "Payments", "Reviews", "Audit logs", "Settings", "Administrator Invitations", "Roles & Permissions"] },
-  finance_reviewer: { visible: ["Dashboard", "Registrations", "Payments"], hidden: ["Members", "Claims", "Events", "Check-in", "Reviews", "Audit logs", "Settings", "Administrator Invitations", "Roles & Permissions"] },
-  content_manager: { visible: ["Dashboard", "Reviews", "Content", "Collaborations"], hidden: ["Members", "Claims", "Events", "Registrations", "Check-in", "Payments", "Media", "Audit logs", "Settings", "Administrator Invitations", "Roles & Permissions"] },
-  tech_admin: { visible: ["Dashboard", "Audit logs", "Settings"], hidden: ["Members", "Claims", "Events", "Registrations", "Check-in", "Payments", "Reviews", "Content", "Media", "Administrator Invitations", "Roles & Permissions"] },
+  super_admin: { visible: ["Dashboard", "Members", "Claims", "Startups", "Events", "Registrations", "Check-in", "Payments", "Reviews", "Updates & Highlights", "Email & PDF Studio", "Activity Log", "Settings", "Administrator Invitations", "Roles & Permissions"], hidden: ["Media", "Content"] },
+  admin: { visible: ["Dashboard", "Members", "Community Data", "Claims", "Startups", "Events", "Registrations", "Check-in", "Payments", "Reviews", "Updates & Highlights", "Digital Agreements", "Email & PDF Studio", "Maintenance Controls", "Activity Log", "Settings"], hidden: ["Administrator Invitations", "Roles & Permissions"] },
+  community_admin: { visible: ["Dashboard", "Members", "Claims", "Startups", "Registrations", "Consultations", "Reviews"], hidden: ["Events", "Check-in", "Payments", "Activity Log", "Settings", "Administrator Invitations", "Roles & Permissions"] },
+  event_manager: { visible: ["Dashboard", "Events", "Registrations", "Check-in", "Attendance"], hidden: ["Members", "Claims", "Payments", "Reviews", "Activity Log", "Settings", "Administrator Invitations", "Roles & Permissions"] },
+  checkin_staff: { visible: ["Dashboard", "Check-in"], hidden: ["Members", "Claims", "Events", "Registrations", "Attendance", "Payments", "Reviews", "Activity Log", "Settings", "Administrator Invitations", "Roles & Permissions"] },
+  finance_reviewer: { visible: ["Dashboard", "Registrations", "Payments", "Email & PDF Studio"], hidden: ["Members", "Claims", "Events", "Check-in", "Reviews", "Activity Log", "Settings", "Administrator Invitations", "Roles & Permissions"] },
+  content_manager: { visible: ["Dashboard", "Reviews", "Updates & Highlights", "Collaborations"], hidden: ["Email & PDF Studio", "Members", "Claims", "Events", "Registrations", "Check-in", "Payments", "Media", "Activity Log", "Settings", "Administrator Invitations", "Roles & Permissions"] },
+  tech_admin: { visible: ["Dashboard", "Email & PDF Studio", "Activity Log", "Settings"], hidden: ["Members", "Claims", "Events", "Registrations", "Check-in", "Payments", "Reviews", "Updates & Highlights", "Media", "Administrator Invitations", "Roles & Permissions"] },
 };
 
 const directRouteChecks: Record<string, { allowed: string; denied?: string; secondAllowed?: string }> = {
   super_admin: { allowed: "/admin/payments", secondAllowed: "/admin/roles" },
+  admin: { allowed: "/admin/maintenance", secondAllowed: "/admin/audit-logs", denied: "/admin/roles" },
   community_admin: { allowed: "/admin/members", denied: "/admin/payments" },
   event_manager: { allowed: "/admin/events", denied: "/admin/members" },
   checkin_staff: { allowed: "/admin/check-in", denied: "/admin/payments" },
   finance_reviewer: { allowed: "/admin/payments", denied: "/admin/events/new" },
-  content_manager: { allowed: "/admin/content", denied: "/admin/members" },
+  content_manager: { allowed: "/admin/updates?view=texts", denied: "/admin/members" },
   tech_admin: { allowed: "/admin/settings", denied: "/admin/roles" },
 };
 

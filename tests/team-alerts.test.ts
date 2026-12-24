@@ -1,10 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import {
-  formatTeamAlertMessage,
-  dispatchTeamWhatsAppAlert,
-  TEAM_WHATSAPP_GROUP_URL,
-  TEAM_WHATSAPP_GROUP_CHAT_ID,
-} from "../src/lib/services/team-alerts";
+import { formatTeamAlertMessage, dispatchTeamWhatsAppAlert } from "../src/lib/services/team-alerts";
 import { CSC_WHATSAPP_FOOTER } from "../src/lib/notifications/whatsapp-outbox";
 
 // Mock server-only and dependent services
@@ -14,6 +9,7 @@ vi.mock("@/lib/notifications/whatsapp-outbox", () => ({
   CSC_WHATSAPP_FOOTER: "*Coimbatore Startup Community*",
   enqueueWhatsAppNotification: vi.fn().mockResolvedValue({
     success: true,
+    delivered: true,
     outboxId: "outbox-test-123",
   }),
 }));
@@ -28,21 +24,9 @@ vi.mock("@/lib/services/system-settings", () => ({
   }),
 }));
 
-describe("Core Leadership Team WhatsApp Group Automated Alerts", () => {
+describe("WhatsApp alerts to the administrators", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  describe("Group Metadata & Target Addressing", () => {
-    it("targets the official 7-member leadership group invite URL", () => {
-      expect(TEAM_WHATSAPP_GROUP_URL).toBe(
-        "https://chat.whatsapp.com/H3Nbi9oKWBcEmPQop0B5X3?s=cl&p=i&iam=2"
-      );
-    });
-
-    it("addresses the group JID formatted for WhatsApp Web/Multi-Device protocol", () => {
-      expect(TEAM_WHATSAPP_GROUP_CHAT_ID).toBe("H3Nbi9oKWBcEmPQop0B5X3@g.us");
-    });
   });
 
   describe("Message Formatting & Brand Footer Standards", () => {
@@ -137,6 +121,23 @@ describe("Core Leadership Team WhatsApp Group Automated Alerts", () => {
       expect(waArgs.templateName).toBe("csc_admin_alert");
       expect(waArgs.text).toContain("🔔 *CSC Admin Alert: Telemetry Ping*");
       expect(waArgs.text).toContain(CSC_WHATSAPP_FOOTER);
+    });
+
+    it("never reports success when WhatsApp did not accept the alert", async () => {
+      const { enqueueWhatsAppNotification } = await import("@/lib/notifications/whatsapp-outbox");
+      vi.mocked(enqueueWhatsAppNotification).mockResolvedValueOnce({
+        success: true,
+        delivered: false,
+        outboxId: "outbox-test-124",
+        reason: "Not sent: this person has not messaged us in the last 24 hours.",
+        code: "NO_OPEN_CHAT",
+      });
+      const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const result = await dispatchTeamWhatsAppAlert({ type: "test_broadcast", title: "Test", fields: { Sender: "Sample" } });
+      quiet.mockRestore();
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("has not messaged us");
     });
 
     it("respects the messagingAutomations kill-switch when paused", async () => {

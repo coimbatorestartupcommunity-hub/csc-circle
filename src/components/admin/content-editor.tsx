@@ -8,19 +8,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import type { ContentBlock } from "@/types/admin";
 import { apiFetch } from "@/lib/client/request";
+import { WEBSITE_TEXTS, type WebsiteTextKey } from "@/lib/content/website-texts";
 
-const contentOptions = [
-  { key: "homepage.announcement", label: "Homepage announcement" },
-  { key: "community.introduction", label: "Community introduction" },
-  { key: "about.mission", label: "About · Mission" },
-  { key: "about.vision", label: "About · Vision" },
-] as const;
-type ContentKey = (typeof contentOptions)[number]["key"];
 type ContentAction = "save" | "publish" | "unpublish" | "delete";
 
 export function ContentEditor({ isDemo, initialContent = [] }: { isDemo: boolean; initialContent?: ContentBlock[] }) {
   const router = useRouter();
-  const [key, setKey] = React.useState<ContentKey>("homepage.announcement");
+  const [key, setKey] = React.useState<WebsiteTextKey>("homepage.announcement");
   const selected = initialContent.find((item) => item.key === key);
   const [value, setValue] = React.useState(selected?.value ?? "");
   const [savedValue, setSavedValue] = React.useState(selected?.value ?? "");
@@ -33,13 +27,14 @@ export function ContentEditor({ isDemo, initialContent = [] }: { isDemo: boolean
   const [message, setMessage] = React.useState("");
   const [error, setError] = React.useState(false);
   const dirty = value !== savedValue || visibleFrom !== savedVisibleFrom || visibleUntil !== savedVisibleUntil;
+  const label = WEBSITE_TEXTS.find((item) => item.key === key)?.label ?? key;
   const isLive = selected?.status === "published" || selected?.status === "scheduled" || selected?.status === "expired";
 
   async function persist(action: ContentAction) {
     if (isDemo) { setError(false); setMessage("Preview mode cannot change saved website content."); return; }
     if ((action === "save" || action === "publish") && !value.trim()) { setError(true); setMessage("Add content before saving or publishing."); return; }
     if (visibleFrom && visibleUntil && toKolkataIso(visibleFrom) >= toKolkataIso(visibleUntil)) { setError(true); setMessage("Visibility end must be later than the start."); return; }
-    if (action === "delete" && !window.confirm(`Delete ${contentOptions.find((item) => item.key === key)?.label}? It will be removed from the website immediately.`)) return;
+    if (action === "delete" && !window.confirm(`Delete the text "${label}"? It will be removed from the website immediately.`)) return;
 
     setSaving(true); setSavingAction(action); setError(false); setMessage(actionMessage(action));
     try {
@@ -72,7 +67,7 @@ export function ContentEditor({ isDemo, initialContent = [] }: { isDemo: boolean
     } finally { setSaving(false); setSavingAction(null); }
   }
 
-  function selectContent(nextKey: ContentKey) {
+  function selectContent(nextKey: WebsiteTextKey) {
     const next = initialContent.find((item) => item.key === nextKey);
     setKey(nextKey); setValue(next?.value ?? ""); setSavedValue(next?.value ?? "");
     setVisibleFrom(formatKolkataInput(next?.visibleFrom)); setVisibleUntil(formatKolkataInput(next?.visibleUntil));
@@ -80,36 +75,33 @@ export function ContentEditor({ isDemo, initialContent = [] }: { isDemo: boolean
     setMessage(""); setError(false);
   }
 
-  const label = contentOptions.find((item) => item.key === key)?.label ?? key;
-
   return (
     <section className="mt-6 grid min-w-0 gap-5 rounded-2xl bg-brand-white p-5 ring-1 ring-brand-border sm:p-6" aria-labelledby="content-editor-heading">
       <div className="grid gap-1">
-        <h2 id="content-editor-heading" className="font-semibold text-brand-ink">Edit website content</h2>
-        <p className="text-sm text-brand-secondary">Save a draft, publish now, schedule a visibility window, unpublish, or remove content.</p>
+        <h2 id="content-editor-heading" className="font-semibold text-brand-ink">Edit a Website Text</h2>
+        <p className="text-sm text-brand-secondary">Save a draft, publish it now, or choose from when until when it is shown.</p>
       </div>
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <div className="grid min-w-0 content-start gap-3">
-          <Label htmlFor="content-key">Content section</Label>
-          <select id="content-key" className="min-h-11 w-full rounded-xl border border-brand-border bg-white px-3 text-sm text-brand-ink outline-none focus-visible:ring-2 focus-visible:ring-brand-purple" value={key} onChange={(event) => selectContent(event.target.value as ContentKey)} disabled={saving}>
-            {contentOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+          <Label htmlFor="content-key">Which text</Label>
+          <select id="content-key" className="min-h-11 w-full rounded-xl border border-brand-border bg-white px-3 text-sm text-brand-ink outline-none focus-visible:ring-2 focus-visible:ring-brand-purple" value={key} onChange={(event) => selectContent(event.target.value as WebsiteTextKey)} disabled={saving}>
+            {WEBSITE_TEXTS.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
           </select>
           <Label htmlFor="content-value">Text</Label>
           <Textarea id="content-value" value={value} onChange={(event) => setValue(event.target.value)} maxLength={4000} rows={5} disabled={saving} />
           <p className="text-right text-xs text-brand-muted">{value.length}/4000</p>
           <div className="grid gap-3 rounded-xl border border-brand-border bg-brand-cloud/50 p-4 sm:grid-cols-2">
-            <div className="grid gap-1.5"><Label htmlFor="content-visible-from">Visibility start · Asia/Kolkata</Label><input id="content-visible-from" type="datetime-local" value={visibleFrom} onChange={(e) => setVisibleFrom(e.target.value)} disabled={saving} className="min-h-10 w-full min-w-0 rounded-lg border border-brand-border bg-white px-2.5 text-sm" /></div>
-            <div className="grid gap-1.5"><Label htmlFor="content-visible-until">Visibility end · Asia/Kolkata</Label><input id="content-visible-until" type="datetime-local" value={visibleUntil} onChange={(e) => setVisibleUntil(e.target.value)} disabled={saving} className="min-h-10 w-full min-w-0 rounded-lg border border-brand-border bg-white px-2.5 text-sm" /></div>
-            <p className="text-xs leading-5 text-brand-muted sm:col-span-2">Leave either field blank for an open-ended window. Scheduled content stays hidden before its start and expires automatically at its end.</p>
+            <div className="grid gap-1.5"><Label htmlFor="content-visible-from">Shown from</Label><input id="content-visible-from" type="datetime-local" value={visibleFrom} onChange={(e) => setVisibleFrom(e.target.value)} disabled={saving} className="min-h-10 w-full min-w-0 rounded-lg border border-brand-border bg-white px-2.5 text-sm" /></div>
+            <div className="grid gap-1.5"><Label htmlFor="content-visible-until">Shown until</Label><input id="content-visible-until" type="datetime-local" value={visibleUntil} onChange={(e) => setVisibleUntil(e.target.value)} disabled={saving} className="min-h-10 w-full min-w-0 rounded-lg border border-brand-border bg-white px-2.5 text-sm" /></div>
+            <p className="text-xs leading-5 text-brand-muted sm:col-span-2">Indian time. Leave both empty to show the text as soon as it is published, with no end date.</p>
           </div>
         </div>
 
-        <div className="grid min-w-0 content-start gap-2 rounded-2xl border border-brand-border bg-white p-4" aria-label="Live content preview">
-          <div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold uppercase tracking-wide text-brand-muted">Live preview</p><span className="rounded-full bg-brand-purple px-2.5 py-1 text-xs font-medium text-brand-ink">{label}</span></div>
-          <p className="break-words whitespace-pre-wrap rounded-xl bg-brand-cloud p-4 text-sm leading-6 text-brand-secondary">{value || "Preview appears here as you type."}</p>
-          {(visibleFrom || visibleUntil) && <p className="text-xs text-brand-muted">Shown {visibleFrom ? `from ${visibleFrom.replace("T", " ")}` : "immediately"}{visibleUntil ? ` until ${visibleUntil.replace("T", " ")}` : " with no end date"} (Asia/Kolkata)</p>}
-          {selected ? <p className="text-xs text-brand-muted">Saved state: {selected.status}</p> : null}
+        <div className="grid min-w-0 content-start gap-2 rounded-2xl border border-brand-border bg-white p-4" aria-label="Preview">
+          <div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold text-brand-muted">Preview</p><span className="rounded-full bg-brand-purple px-2.5 py-1 text-xs font-medium text-brand-ink">{label}</span></div>
+          <p className="break-words whitespace-pre-wrap rounded-xl bg-brand-cloud p-4 text-sm leading-6 text-brand-secondary">{value || "The preview appears here as you type."}</p>
+          {(visibleFrom || visibleUntil) && <p className="text-xs text-brand-muted">Shown {visibleFrom ? `from ${visibleFrom.replace("T", " ")}` : "immediately"}{visibleUntil ? ` until ${visibleUntil.replace("T", " ")}` : ", no end date"}</p>}
         </div>
       </div>
 

@@ -2,25 +2,12 @@ import { NextResponse } from "next/server";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { normalizePhoneNumber, maskPhoneNumber } from "@/lib/phone/normalize";
 import { contactFormSchema } from "@/lib/validations/contact.schema";
-import { createSubmissionClient } from "@/lib/supabase/submissions";
+import { saveContactMessage } from "@/lib/services/contact-messages";
 import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
 
-interface SubmitContactInquiryResult {
-  contact_id: string;
-  outbox_id: string | null;
-  whatsapp_status: "queued" | "skipped_no_consent" | "pending" | "processing";
-  existing?: boolean;
-}
-
 /**
- * Public Contact API Endpoint.
- *
- * Architecture:
- * 1. IP-backed rate limiting (5 req / min per IP)
- * 2. Zod validation & honeypot bot trap detection
- * 3. Strict E.164 phone normalization via libphonenumber-js
- * 4. Atomic PostgreSQL transactional outbox insertion via `submit_contact_inquiry` RPC
- * 5. Returns HTTP 202 Accepted asynchronously without holding request open for gateway delivery
+ * The form on the contact page: limits repeated requests, checks the input, saves the message for the administrators
+ * and tells them on WhatsApp.
  */
 export async function POST(req: Request) {
   // 1. IP Rate Limiting
@@ -69,7 +56,6 @@ export async function POST(req: Request) {
         success: true,
         message: "Your inquiry has been received.",
         contactId: "bot-discarded",
-        whatsappStatus: "skipped_no_consent",
       },
       { status: 202 }
     );
@@ -99,58 +85,11 @@ export async function POST(req: Request) {
     );
   }
 
-  // 5. Idempotency Key Handling
-  const idempotencyKey =
-    req.headers.get("Idempotency-Key")?.trim() ||
-    req.headers.get("idempotency-key")?.trim() ||
-    null;
-
-  // 6. Connect to Supabase via server-side elevated client
-  const supabase = createSubmissionClient();
-  if (!supabase) {
-    return NextResponse.json(
-      { success: false, error: "Submission service temporarily unavailable." },
-      { status: 503, headers: { "Cache-Control": "no-store" } }
-    );
-  }
-
-  // Message template payload stored with outbox for worker formatting
-  const messagePayload = {
-    name,
-    phone: phoneResult.e164,
-    chatId: phoneResult.chatId,
-    inquiry: inquiry || null,
-    submittedAt: new Date().toISOString(),
-  };
-
+  // 5. Save the message. Administrators read it on the Consultations page.
   try {
-    const { data, error } = await supabase.rpc("submit_contact_inquiry", {
-      p_name: name,
-      p_phone: phoneResult.e164,
-      p_phone_chat_id: phoneResult.chatId,
-      p_inquiry: inquiry || null,
-      p_whatsapp_consent: Boolean(whatsappConsent),
-      p_consent_notice_version: "1.0",
-      p_source: "website_contact_form",
-      p_idempotency_key: idempotencyKey,
-      p_message_payload: messagePayload,
-    });
+    const id = await saveContactMessage({ name, phone: phoneResult.e164, chatId: phoneResult.chatId, message: inquiry || null, whatsappConsent });
 
-    if (error || !data) {
-      console.error("[POST /api/contact] Database error:", {
-        code: error?.code,
-        message: error?.message,
-        phone: maskPhoneNumber(phoneResult.e164),
-      });
-      return NextResponse.json(
-        { success: false, error: "Submission service temporarily unavailable." },
-        { status: 503, headers: { "Cache-Control": "no-store" } }
-      );
-    }
-
-    const outcome = data as unknown as SubmitContactInquiryResult;
-
-    // Dispatch real-time alert to Leadership Team WhatsApp Group & Admin phone
+    // Tell the administrators on WhatsApp
     void dispatchTeamWhatsAppAlert({
       type: "contact_inquiry",
       title: "New Website Contact Inquiry",
@@ -160,15 +99,14 @@ export async function POST(req: Request) {
         "Inquiry": inquiry ? inquiry.slice(0, 200) : "General Inquiry",
         "WhatsApp Consent": whatsappConsent ? "Yes" : "No",
       },
-      actionUrl: "https://csc.logicintelligencetechnologies.in/admin",
+      actionUrl: "https://csc.logicintelligencetechnologies.in/admin/consultations?view=messages",
     }).catch((alertErr) => console.warn("[POST /api/contact] Team alert note:", alertErr));
 
     return NextResponse.json(
       {
         success: true,
         message: "Your inquiry has been received.",
-        contactId: outcome.contact_id,
-        whatsappStatus: outcome.whatsapp_status,
+        contactId: id,
       },
       {
         status: 202,
@@ -181,7 +119,7 @@ export async function POST(req: Request) {
       phone: maskPhoneNumber(phoneResult.e164),
     });
     return NextResponse.json(
-      { success: false, error: "Submission service temporarily unavailable." },
+      { success: false, error: "Your message could not be saved. Please try again, or write to coimbatorestartupcommunity@gmail.com." },
       { status: 503, headers: { "Cache-Control": "no-store" } }
     );
   }

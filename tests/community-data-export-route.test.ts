@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/admin/gate", () => ({ getAdminContext: vi.fn(), can: vi.fn() }));
+const activity: Record<string, unknown>[] = [];
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: () => ({ insert: async (entry: Record<string, unknown>) => { activity.push(entry); return { error: null }; } }) }) }));
 vi.mock("@/lib/rate-limit", () => ({ distributedRateLimit: vi.fn(), clientIp: () => "127.0.0.1" }));
 vi.mock("@/lib/supabase/submissions", () => ({ createSubmissionClient: vi.fn() }));
 vi.mock("@/lib/community-data/service", async (importOriginal) => {
@@ -65,7 +68,8 @@ beforeEach(() => {
   vi.mocked(distributedRateLimit).mockReset();
   vi.mocked(createSubmissionClient).mockReset();
   vi.mocked(getCommunityExportRows).mockReset();
-  vi.mocked(getAdminContext).mockResolvedValue({ mode: "live", userId: "admin-1" } as never);
+  activity.length = 0;
+  vi.mocked(getAdminContext).mockResolvedValue({ mode: "live", userId: "admin-1", roles: ["super_admin"] } as never);
   vi.mocked(can).mockReturnValue(true);
   vi.mocked(createSubmissionClient).mockReturnValue({} as never);
   vi.mocked(distributedRateLimit).mockResolvedValue({ allowed: true, retryAfter: 0 } as never);
@@ -73,14 +77,15 @@ beforeEach(() => {
 });
 
 describe("community data export route", () => {
-  it("requires live admin access with the members.read permission", async () => {
+  it("is only for the person with full access", async () => {
     vi.mocked(getAdminContext).mockResolvedValue({ mode: "preview", userId: "admin-1" } as never);
     const preview = await GET(new Request(requestUrl({ format: "csv" })));
-    expect(preview.status).toBe(404);
-    vi.mocked(getAdminContext).mockResolvedValue({ mode: "live", userId: "admin-1" } as never);
+    expect(preview.status).toBe(403);
+    vi.mocked(getAdminContext).mockResolvedValue({ mode: "live", userId: "admin-1", roles: ["admin"] } as never);
     vi.mocked(can).mockReturnValue(false);
     const forbidden = await GET(new Request(requestUrl({ format: "csv" })));
-    expect(forbidden.status).toBe(404);
+    expect(forbidden.status).toBe(403);
+    expect(await forbidden.json()).toEqual({ error: "Only Vikash Saravanan, Chief Technology Officer and Technology Partner, can do this.", reserved: true });
     expect(vi.mocked(getCommunityExportRows)).not.toHaveBeenCalled();
   });
 
@@ -125,6 +130,8 @@ describe("community data export route", () => {
       from: "2026-11-01",
       to: "2026-11-09",
     });
+    // The activity log says who downloaded what.
+    expect(activity).toEqual([expect.objectContaining({ action: "export.community_data", actor_id: "admin-1", target_id: "csv", after: expect.objectContaining({ records: 1, filters: expect.objectContaining({ city: "Coimbatore" }) }) })]);
   });
 
   it("streams a no-store PDF report", async () => {

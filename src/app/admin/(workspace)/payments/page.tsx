@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { Button } from "@/components/ui/button";
 import { requireAdminPagePermission, can } from "@/lib/admin/gate";
 import { adminServices } from "@/lib/admin/services";
 import { AdminPaymentsClient } from "@/components/admin/payments/admin-payments-client";
@@ -8,9 +10,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadEventFinance, toFinancePanelEvent } from "@/lib/finance/event-report";
 import { isCashfreeConfigured, isWebhookSecretConfigured } from "@/lib/payments/cashfree";
 import { formatRupees } from "@/lib/finance/event-finance";
-import { SampleDocumentsPanel } from "@/components/admin/payments/sample-documents-panel";
 import { CheckoutSelfTestButton } from "@/components/admin/payments/checkout-selftest-button";
-import { CheckCircle2, ShieldCheck, Webhook } from "lucide-react";
+import { CheckCircle2, FileText, ShieldCheck, Webhook } from "lucide-react";
 
 export const metadata = { title: "Payments" };
 // This page reads the signed-in admin session, so it is rendered per request and always shows fresh payments.
@@ -86,6 +87,11 @@ export default async function AdminPaymentsPage() {
         title="Payments"
         description="Confirmed ticket payments from the CSC Circle platform checkout, the event revenue split and expenses, and the audit trail behind every payment."
         isDemo={ctx.mode === "preview"}
+        action={
+          <Button variant="outline" render={<Link href="/admin/studio?view=payments" />} className="gap-2">
+            <FileText className="size-4" aria-hidden /> Sample Receipts & Reports
+          </Button>
+        }
       />
 
       {/* Platform checkout overview */}
@@ -131,9 +137,6 @@ export default async function AdminPaymentsPage() {
           <p className="text-[11px] text-slate-400 mt-0.5">Signed notifications from the payment provider.</p>
         </div>
       </div>
-
-      {/* Sample receipt and report PDFs, to check the layouts */}
-      <SampleDocumentsPanel />
 
       {/* Event money ledger and equal revenue split */}
       <EventFinancePanel events={financeEvents} canEdit={canVerify} />

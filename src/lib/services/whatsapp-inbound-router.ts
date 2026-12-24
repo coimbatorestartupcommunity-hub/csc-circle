@@ -15,6 +15,7 @@ import { LOGIN_COMMAND, handleWhatsAppLoginRequest } from "@/lib/services/whatsa
 import { findMemberCard, formatMemberCardReply } from "@/lib/services/whatsapp-member-card";
 import { latestHighlights } from "@/lib/services/whatsapp-live-content";
 import { findEventPassForPhone, formatEventPassReply } from "@/lib/services/whatsapp-event-pass";
+import { hasOpenSupportRequest, saveSupportMessage, supportSender } from "@/lib/services/support-requests";
 
 export type SupportedLanguage = "en" | "tanglish";
 
@@ -90,24 +91,64 @@ function resolveCommand(text: string): string {
   return known ?? text.replace(/^(books|bookings?)(?=\s+\d)/i, "book");
 }
 
-const SUPPORT_HEADING = "📞 *CSC Support*";
+const HOUR_MS = 3_600_000;
+const SUPPORT_PAGE = "https://csc.logicintelligencetechnologies.in/admin/whatsapp-agent";
 
-/** True when our last message to this person, within the hour, was the support reply that asks what they need. */
-async function isAnsweringSupport(phone: string): Promise<boolean> {
+/**
+ * Tells whether the person's next message belongs to their support request.
+ * "details": we asked within the last hour what they need. "conversation": an organiser answered them in the last 24 hours
+ * and the request is still open.
+ */
+async function supportChat(phone: string): Promise<"details" | "conversation" | null> {
   try {
     const { data, error } = await createAdminClient()
       .from("whatsapp_message_outbox")
-      .select("message_payload")
+      .select("message_type, status, created_at")
       .eq("recipient_phone", phone)
-      .eq("message_type", "inbound_ai_reply")
-      .gte("created_at", new Date(Date.now() - 3_600_000).toISOString())
+      .in("message_type", ["inbound_ai_reply", "support_prompt", "support_confirmation", "support_reply"])
+      .gte("created_at", new Date(Date.now() - 24 * HOUR_MS).toISOString())
       .order("created_at", { ascending: false })
-      .limit(1);
-    const text = (data?.[0]?.message_payload as { text?: unknown } | null | undefined)?.text;
-    return !error && typeof text === "string" && text.startsWith(SUPPORT_HEADING);
+      .limit(10);
+    if (error || !data?.length) return null;
+    if (data[0].message_type === "support_prompt") return Date.now() - Date.parse(data[0].created_at) < HOUR_MS ? "details" : null;
+    const last = data.find((m) => m.message_type !== "support_confirmation");
+    const answered = last?.message_type === "support_reply" && (last.status === "accepted_by_gateway" || last.status === "delivered");
+    return answered && (await hasOpenSupportRequest(phone)) ? "conversation" : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** Saves the message in the person's support request, alerts the organisers and confirms it. Says so when neither worked. */
+async function passToOrganisers(phone: string, text: string, chat: "details" | "conversation", tanglish: boolean): Promise<InboundRouterResult> {
+  const saved = await saveSupportMessage(phone, text);
+  // Every message is saved. Only the alerts to the organisers' phones are limited.
+  const alert = rateLimit(`whatsapp:support-details:${phone}`, 5, HOUR_MS).allowed
+    ? await dispatchTeamWhatsAppAlert({
+        type: "support_escalated",
+        title: chat === "details" ? "Support Request Details" : "New Message in a Support Request",
+        fields: { "Sender": supportSender(phone), "Message": text.slice(0, 700) },
+        actionUrl: SUPPORT_PAGE,
+      }).catch(() => ({ success: false }))
+    : { success: false };
+  const passedOn = saved || alert.success;
+  const next = chat === "details"
+    ? tanglish ? "Avanga seekiram unga kooda pesuvaanga. Innum details sollanumna, */support* nu thirumba anuppunga." : "They will get back to you as soon as they can. To add more details, send */support* again."
+    : tanglish ? "Avanga inga unga kooda pesuvaanga." : "They will answer you here.";
+  const replyText = passedOn
+    ? [tanglish ? "✅ *Unga message-a namma organising team-ku anuppittom*" : "✅ *Your message has been sent to our organising team*", "", next].join("\n")
+    : supportFailure(tanglish);
+  await sendReplySafely(phone, replyText, passedOn ? "support_confirmation" : undefined);
+  return { handled: true, replyText, command: passedOn ? "SUPPORT_DETAILS" : "SUPPORT_FAILED" };
+}
+
+/** Shown when a request reached neither the admin pages nor an administrator's phone. */
+function supportFailure(tanglish: boolean): string {
+  return [
+    tanglish ? "⚠️ *Unga message-a ippo anuppa mudiyala*" : "⚠️ *We could not pass on your message just now*",
+    "",
+    `${tanglish ? "Email pannunga" : "Please email us"}: coimbatorestartupcommunity@gmail.com`,
+  ].join("\n");
 }
 
 /** True unless WHATSAPP_AGENT_REPLIES is set to off / false / 0 (case-insensitive). */
@@ -121,7 +162,7 @@ export async function routeInboundWhatsAppMessage(
 ): Promise<InboundRouterResult> {
   // A phone number in digits, or a WhatsApp user ID when the person hides the number.
   const cleanPhone = whatsAppAddress(input.phone);
-  const senderLabel = isWhatsAppUserId(cleanPhone) ? "Number hidden (WhatsApp username)" : `+${cleanPhone}`;
+  const senderLabel = supportSender(cleanPhone);
   const trimmed = (input.text || "").trim();
   // Strip optional leading slash or hash (e.g. /menu -> menu, /events -> events, #events -> events)
   const cmdRaw = trimmed.replace(/^[/#!]\s*/, "").trim();
@@ -171,6 +212,19 @@ export async function routeInboundWhatsAppMessage(
     (/^(hi|hello|hey|vanakkam|hai|hoi)\b/i.test(cmd) || /^(வணக்கம்)/u.test(cmd)) &&
     cmd.split(/\s+/).length <= 3;
   const isMenu = /^(menu|start|options|select)$/i.test(cmd) || lower === "0";
+
+  if (isGreeting) {
+    // A "hello" in a support chat must not end it.
+    const chat = await supportChat(cleanPhone);
+    if (chat === "conversation") return passToOrganisers(cleanPhone, trimmed, chat, lang === "tanglish");
+    if (chat === "details") {
+      const replyText = lang === "tanglish"
+        ? "✍️ Unga *peyar* and *enna help venum* nu inga type pannunga. Namma *organising team*-ku anuppurom."
+        : "✍️ Please type your *name* and *what you need help with*. We will pass it to our *organising team*.";
+      await sendReplySafely(cleanPhone, replyText, "support_prompt");
+      return { handled: true, replyText, command: "SUPPORT" };
+    }
+  }
 
   if (isGreeting || isMenu) {
     const replyText = buildMenuText(lang, isGreeting);
@@ -372,22 +426,28 @@ export async function routeInboundWhatsAppMessage(
 
   // 10. Organizer / Human Support
   if (/^(support|human|admin|helpdesk|contact|6)$/i.test(cmd)) {
+    const saved = await saveSupportMessage(cleanPhone);
     // One alert per person every 10 minutes, so repeated taps do not flood the organisers.
+    let alerted = true;
     if (rateLimit(`whatsapp:support:${cleanPhone}`, 1, 10 * 60_000).allowed) {
-      await dispatchTeamWhatsAppAlert({
+      const alert = await dispatchTeamWhatsAppAlert({
         type: "support_escalated",
-        title: "Member Requested Organizer Support",
-        fields: {
-          "Sender Mobile": senderLabel,
-          "Request": trimmed,
-        },
-      }).catch(() => {});
+        title: "Support Requested on WhatsApp",
+        fields: { "Sender": senderLabel },
+        actionUrl: SUPPORT_PAGE,
+      }).catch(() => ({ success: false }));
+      alerted = alert.success;
+    }
+    if (!saved && !alerted) {
+      const failed = supportFailure(lang === "tanglish");
+      await sendReplySafely(cleanPhone, failed);
+      return { handled: true, replyText: failed, command: "SUPPORT_FAILED" };
     }
 
     const replyText =
       lang === "tanglish"
         ? [
-            SUPPORT_HEADING,
+            "📞 *CSC Support*",
             "",
             "Unga request-a namma *organising team*-ku anuppittom.",
             "",
@@ -397,7 +457,7 @@ export async function routeInboundWhatsAppMessage(
             CSC_WHATSAPP_FOOTER,
           ].join("\n")
         : [
-            SUPPORT_HEADING,
+            "📞 *CSC Support*",
             "",
             "We have sent your request to our *organising team*.",
             "",
@@ -407,7 +467,7 @@ export async function routeInboundWhatsAppMessage(
             CSC_WHATSAPP_FOOTER,
           ].join("\n");
 
-    await sendReplySafely(cleanPhone, replyText);
+    await sendReplySafely(cleanPhone, replyText, "support_prompt");
     return { handled: true, replyText, command: "SUPPORT" };
   }
 
@@ -420,27 +480,10 @@ export async function routeInboundWhatsAppMessage(
     return { handled: true, replyText, command: "GUIDELINES" };
   }
 
-  // 11a. The message after "SUPPORT" is the person's request, so it goes to the organisers and not to the assistant.
-  if (trimmed.length > 1 && (await isAnsweringSupport(cleanPhone)) && rateLimit(`whatsapp:support-details:${cleanPhone}`, 5, 60 * 60_000).allowed) {
-    const sent = await dispatchTeamWhatsAppAlert({
-      type: "support_escalated",
-      title: "Support Request Details",
-      fields: { "Sender Mobile": senderLabel, "Request": trimmed.slice(0, 700) },
-    }).catch(() => ({ success: false }));
-    const tanglish = lang === "tanglish";
-    const replyText = sent.success
-      ? [
-          tanglish ? "✅ *Unga message-a namma organising team-ku anuppittom*" : "✅ *Your message has been sent to our organising team*",
-          "",
-          tanglish ? "Avanga seekiram unga kooda pesuvaanga. Innum details sollanumna, */support* nu thirumba anuppunga." : "They will get back to you as soon as they can. To add more details, send */support* again.",
-        ].join("\n")
-      : [
-          tanglish ? "⚠️ *Unga message-a ippo anuppa mudiyala*" : "⚠️ *We could not pass on your message just now*",
-          "",
-          `${tanglish ? "Email pannunga" : "Please email us"}: coimbatorestartupcommunity@gmail.com`,
-        ].join("\n");
-    await sendReplySafely(cleanPhone, replyText);
-    return { handled: true, replyText, command: "SUPPORT_DETAILS" };
+  // 11a. What a person writes after "SUPPORT", or after an organiser's answer, goes to the organisers and not to the assistant.
+  if (trimmed.length > 1) {
+    const chat = await supportChat(cleanPhone);
+    if (chat) return passToOrganisers(cleanPhone, trimmed, chat, lang === "tanglish");
   }
 
   // 11b. Natural-language booking ("I want to register for the women's event", "ticket venum").
@@ -534,7 +577,7 @@ function withoutFooter(text: string): string {
   return text.endsWith(CSC_WHATSAPP_FOOTER) ? text.slice(0, -CSC_WHATSAPP_FOOTER.length).trimEnd() : text;
 }
 
-async function sendReplySafely(phone: string, text: string): Promise<void> {
+async function sendReplySafely(phone: string, text: string, messageType = "inbound_ai_reply"): Promise<void> {
   const cleanPhone = whatsAppAddress(phone);
   const isMenuText = /^(👋|📋 \*CSC Circle Menu)/u.test(text);
   const formattedText = formatForWhatsApp(isMenuText ? text : withoutFooter(text));
@@ -545,7 +588,7 @@ async function sendReplySafely(phone: string, text: string): Promise<void> {
       contact_id: "00000000-0000-0000-0000-000000000000",
       recipient_phone: cleanPhone,
       recipient_chat_id: `${cleanPhone}@c.us`,
-      message_type: "inbound_ai_reply",
+      message_type: messageType,
       message_payload: { text: formattedText },
       // "Accepted" means Meta took the message. Its delivery update then changes this to delivered or failed.
       status: res.success ? "accepted_by_gateway" : "failed",

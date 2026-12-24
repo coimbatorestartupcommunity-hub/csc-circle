@@ -17,7 +17,7 @@ const schema = z
 /** Payment gateway taxes, the date printed on the report, and whether a partner has been reimbursed. */
 export async function PATCH(request: Request, { params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const access = await financeAccess(request, eventId);
+  const access = await financeAccess(request, eventId, { reserved: "finance.close" });
   if (access.response) return access.response;
   const parsed = schema.safeParse(await readAuthBody(request));
   if (!parsed.success) return authResponse({ error: "Please check the values and try again." }, 422);
@@ -38,6 +38,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ev
   if (Object.keys(values).length === 0) return authResponse({ error: "Nothing to change." }, 422);
 
   if (!(await saveFinanceSettings(access.db, eventId, values))) return authResponse({ error: "Could not save the change. Please try again." }, 503);
-  await auditFinance(access.db, access.userId, "event.finance.settings_updated", eventId, values);
+  await auditFinance(access, "event.finance.settings_updated", eventId, values);
   return NextResponse.json({ ok: true });
 }

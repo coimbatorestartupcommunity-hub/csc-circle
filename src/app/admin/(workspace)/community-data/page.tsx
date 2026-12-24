@@ -14,7 +14,7 @@ import {
 import { CommunityDataDashboard } from "./dashboard";
 
 export const metadata: Metadata = {
-  title: "Community Member Data",
+  title: "Community Data",
   robots: { index: false, follow: false, noarchive: true },
 };
 
@@ -66,8 +66,8 @@ export default async function CommunityDataPage({
   return (
     <>
       <AdminPageHeader
-        title="Community Member Data"
-        description="View, search, filter, and export information collected through the CSC Circle member onboarding survey."
+        title="Community Data"
+        description="Everything people answered in the community survey. Choose a person to see all answers on a full page."
         isDemo={context.mode === "preview"}
       />
       {unavailable ? (
@@ -75,7 +75,7 @@ export default async function CommunityDataPage({
           <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden />
           <div>
             <p className="font-semibold">Community data is temporarily unavailable.</p>
-            <p className="mt-1 text-sm">No survey records were returned. Please retry or contact the CSC technical administrator.</p>
+            <p className="mt-1 text-sm">Please reload the page in a moment.</p>
           </div>
         </div>
       ) : (

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2, Loader2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
+import { Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { apiFetch } from "@/lib/client/request";
@@ -15,15 +16,11 @@ export interface DeleteContentButtonProps {
     | "update"
     | "collaboration"
     | "opportunity"
-    | "resource"
-    | "content"
-    | "announcement"
-    | "home_announcement";
+    | "resource";
   id: string;
   slug?: string;
   title?: string;
   redirectTo?: string;
-  isSuperAdmin?: boolean;
   className?: string;
   label?: string;
 }
@@ -34,17 +31,12 @@ export function DeleteContentButton({
   slug,
   title,
   redirectTo,
-  isSuperAdmin = true,
   className,
   label = "Delete",
 }: DeleteContentButtonProps) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const router = useRouter();
-
-  if (!isSuperAdmin) {
-    return null;
-  }
 
   async function handleDelete() {
     setBusy(true);
@@ -111,13 +103,14 @@ export function DeleteContentButton({
   }
 
   return (
+    <Reserved permission="records.delete" what="Deleting something for good">
     <Button
       type="button"
       variant="outline"
       size="sm"
       disabled={busy}
       onClick={() => setConfirming(true)}
-      title="Super Admin: Permanently delete this item from the website"
+      title="Delete this for good"
       className={cn(
         "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 text-xs font-semibold text-rose-700 shadow-2xs transition hover:border-rose-400 hover:bg-rose-50 hover:text-rose-800 focus-visible:ring-2 focus-visible:ring-rose-500/20",
         className,
@@ -126,5 +119,6 @@ export function DeleteContentButton({
       <Trash2 className="size-3.5 text-rose-600" />
       {label}
     </Button>
+    </Reserved>
   );
 }

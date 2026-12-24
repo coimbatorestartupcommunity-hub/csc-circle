@@ -40,6 +40,7 @@ export async function GET(request: Request) {
     }
     return NextResponse.json({
       authenticated: true,
+      email: user?.email ?? null,
       invitation: { role: data.role, roleLabel: roleLabels[data.role as AdminRole], expiresAt: data.expires_at, invitationId, acceptanceMethod: "in_app" },
     }, { headers: { "Cache-Control": "private, no-store" } });
   }
@@ -54,8 +55,10 @@ export async function GET(request: Request) {
   if (error || !data || data.status !== "pending" || data.delivery_status !== "smtp_accepted" || new Date(data.expires_at) <= new Date()) {
     return NextResponse.json({ invitation: null, authenticated: !!(await getAuthUser()) });
   }
+  const user = await getAuthUser();
   return NextResponse.json({
-    authenticated: !!(await getAuthUser()),
+    authenticated: !!user,
+    email: user?.email ?? null,
     invitation: { role: data.role, roleLabel: roleLabels[data.role as AdminRole], expiresAt: data.expires_at, acceptanceMethod: "email" },
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
@@ -76,13 +79,13 @@ export async function POST(request: Request) {
   } else if (hash) {
     result = await supabase.rpc("csc_accept_admin_role_invitation", { p_token_hash: hash });
   } else {
-    return NextResponse.json({ error: "Reopen the invitation email or notification to continue." }, { status: 410 });
+    return NextResponse.json({ error: "Please open the link in the invitation email again." }, { status: 410 });
   }
   const { data, error } = result;
   if (error || !data || (typeof data === "object" && data !== null && "ok" in data && (data as { ok?: unknown }).ok !== true)) {
     // Keep the short-lived cookie so the invitee can switch to the intended account.
     const expired = typeof data === "object" && data !== null && "reason" in data && (data as { reason?: unknown }).reason === "expired";
-    return NextResponse.json({ error: expired ? "This invitation has expired." : "This invitation could not be accepted. Confirm you are signed in to the invited, verified email account and try again." }, { status: expired ? 410 : error?.code === "42501" ? 403 : 409 });
+    return NextResponse.json({ error: expired ? "This invitation has expired." : "This invitation belongs to another email address, or it was already used. Please check the account you are signed in with." }, { status: expired ? 410 : error?.code === "42501" ? 403 : 409 });
   }
   const response = NextResponse.json({ ok: true, role: (data as { role?: string }).role });
   response.cookies.set(TOKEN_COOKIE, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/api/admin/invitations/accept", maxAge: 0 });

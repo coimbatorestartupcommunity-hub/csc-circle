@@ -14,7 +14,7 @@ const schema = z.object({
 export async function POST(request: Request) {
   try {
     const ctx = await getAdminContext();
-    if (ctx.mode !== "live" || !ctx.permissions.has("roles.manage")) {
+    if (ctx.mode !== "live" || !ctx.permissions.has("notifications.manage")) {
       return authResponse({ error: "Permission denied." }, 403);
     }
 

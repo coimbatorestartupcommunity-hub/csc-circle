@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { authResponse, isSafeOrigin, readAuthBody } from "@/lib/auth/http";
 import { newWaitlistInviteToken, WAITLIST_INVITE_TTL_MS } from "@/lib/events/waitlist";
 import { sendCommunityEmail } from "@/lib/notifications/email";
-import { escapeHtml } from "@/lib/notifications/email-components";
+import { waitlistSeatMessage } from "@/lib/events/waitlist-email";
 import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
 import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
 import { formatEventRange } from "@/lib/format";
@@ -72,44 +72,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
   const expiryText = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }).format(linkExpiry);
   const first = (String(entry.full_name).trim() || "there");
 
-  const text = [
-    `Hello ${first},`,
-    "",
-    `Good news! A seat is now available for ${event.title}, and you can confirm it from the waitlist.`,
-    "",
-    `Date and time: ${when}`,
-    where ? `Venue: ${where}` : "",
-    price ? `Entry fee: ${price} per person` : "",
-    "",
-    `Complete your registration and payment here: ${link}`,
-    "",
-    `Please sign in with this email address (${entry.email}) when you register. This link is only for you and works until ${expiryText} IST.`,
-    "Your QR entry pass will be emailed to you as soon as the payment is confirmed.",
-    "",
-    `Questions? Reply to this email or write to ${CONTACT_EMAIL}.`,
-    "",
-    "Coimbatore Startup Community",
-  ].filter((line, i, all) => !(line === "" && all[i - 1] === "")).join("\n");
-
-  const html = `<!doctype html><html><body style="margin:0;background:#f6f5fb;font-family:Arial,Helvetica,sans-serif;color:#1d1b2f">
-<div style="max-width:560px;margin:0 auto;padding:28px 20px">
-<div style="background:#ffffff;border-radius:16px;padding:28px;border:1px solid #e6e3f2">
-<p style="margin:0 0 6px;font-size:13px;font-weight:bold;letter-spacing:.04em;color:#6b5cff;text-transform:uppercase">Your seat is available</p>
-<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3">${escapeHtml(String(event.title))}</h1>
-<p style="margin:0 0 16px;font-size:15px;line-height:1.6">Hello ${escapeHtml(first)},<br>Good news! A seat is now available for you from the waitlist. Please complete your registration and payment to confirm it.</p>
-<table style="width:100%;border-collapse:collapse;font-size:14px;margin:0 0 20px">
-<tr><td style="padding:6px 0;color:#6b6880;width:110px">Date and time</td><td style="padding:6px 0;font-weight:bold">${escapeHtml(when)}</td></tr>
-${where ? `<tr><td style="padding:6px 0;color:#6b6880">Venue</td><td style="padding:6px 0;font-weight:bold">${escapeHtml(where)}</td></tr>` : ""}
-${price ? `<tr><td style="padding:6px 0;color:#6b6880">Entry fee</td><td style="padding:6px 0;font-weight:bold">${escapeHtml(price)} per person</td></tr>` : ""}
-</table>
-<p style="margin:0 0 24px;text-align:center"><a href="${escapeHtml(link)}" style="display:inline-block;background:#1d1b2f;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 26px;border-radius:10px">Complete registration and pay</a></p>
-<p style="margin:0 0 10px;font-size:13px;line-height:1.6;color:#4a4760">Please sign in with this email address (<strong>${escapeHtml(String(entry.email))}</strong>) when you register. This link is only for you and works until <strong>${escapeHtml(expiryText)} IST</strong>.</p>
-<p style="margin:0 0 10px;font-size:13px;line-height:1.6;color:#4a4760">Your QR entry pass will be emailed to you as soon as the payment is confirmed.</p>
-<p style="margin:16px 0 0;font-size:12px;line-height:1.6;color:#8a879c">If the button does not work, copy this link into your browser:<br><span style="word-break:break-all">${escapeHtml(link)}</span></p>
-</div>
-<p style="margin:16px 0 0;text-align:center;font-size:12px;color:#8a879c">Coimbatore Startup Community · ${escapeHtml(CONTACT_EMAIL)}</p>
-</div></body></html>`;
-
   const whatsappText = [
     "🎉 *Your seat is available!*",
     "",
@@ -129,8 +91,12 @@ ${price ? `<tr><td style="padding:6px 0;color:#6b6880">Entry fee</td><td style="
     CSC_WHATSAPP_FOOTER,
   ].filter((line, i, all) => !(line === "" && all[i - 1] === "")).join("\n");
 
+  const sendWaitlistEmail = async () => {
+    const message = waitlistSeatMessage({ eventTitle: String(event.title), name: first, email: String(entry.email), when, where, price, link, expires: expiryText });
+    return sendCommunityEmail({ to: String(entry.email), ...message, notificationId: `waitlist-${entry.id}-${Date.now()}`, viaResend: true });
+  };
   const [emailResult, whatsappResult] = await Promise.allSettled([
-    sendCommunityEmail({ to: String(entry.email), subject: `Your seat is available: ${String(event.title).slice(0, 120)}`, text, html, notificationId: `waitlist-${entry.id}-${Date.now()}`, viaResend: true }),
+    sendWaitlistEmail(),
     enqueueWhatsAppNotification({ recipientPhone: String(entry.whatsapp), text: whatsappText, name: String(entry.full_name), messageType: "waitlist_payment_link", idempotencyKey: `waitlist-${entry.id}-${hash.slice(0, 12)}` }),
   ]);
   const emailSent = emailResult.status === "fulfilled";

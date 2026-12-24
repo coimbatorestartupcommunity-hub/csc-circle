@@ -1,6 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getRedisClient, withRedisTimeout } from "@/lib/redis/client";
-import { WHATSAPP_MAINTENANCE_LOCK } from "@/lib/whatsapp/maintenance-config";
 
 export interface WhatsAppLockConfig {
   locked: boolean;
@@ -78,10 +77,10 @@ const CONTENT_KEY_SUBSYSTEMS = "system.subsystems_maintenance";
 const CONTENT_KEY_DOWNTIME = "system.scheduled_downtime";
 const CONTENT_KEY_AUDIT_LOGS = "system.maintenance_audit_logs";
 
-// Default WhatsApp lock: paused until the date in WHATSAPP_MAINTENANCE_LOCK
+// Default WhatsApp lock: off. An administrator pauses WhatsApp in Maintenance Controls.
 const DEFAULT_WA_LOCK: WhatsAppLockConfig = {
-  locked: true,
-  unlockEpochMs: WHATSAPP_MAINTENANCE_LOCK.FIXED_UNLOCK_EPOCH_MS,
+  locked: false,
+  unlockEpochMs: 0,
   reason: "WhatsApp services are paused for scheduled maintenance.",
   tamilReason: "WhatsApp சேவைகள் பராமரிப்பில் உள்ளன",
   updatedAt: new Date().toISOString(),
@@ -104,32 +103,32 @@ const DEFAULT_MAINTENANCE: WebsiteMaintenanceConfig = {
 const DEFAULT_SUBSYSTEMS: SubsystemMaintenanceConfig = {
   payments: {
     paused: false,
-    reason: "Ticket payments paused for scheduled maintenance.",
+    reason: "Ticket payments are paused right now. Please try again later.",
     updatedAt: new Date().toISOString(),
   },
   eventRegistrations: {
     paused: false,
-    reason: "Event registrations & RSVPs paused while organizers adjust venue seat quotas.",
+    reason: "Event registrations are paused right now. Please try again later.",
     updatedAt: new Date().toISOString(),
   },
   idCardGeneration: {
     paused: false,
-    reason: "Digital ID Card wallet generation paused for batch credential renewal.",
+    reason: "Membership card downloads are paused right now. Your membership is not affected.",
     updatedAt: new Date().toISOString(),
   },
   whatsappBot: {
     paused: false,
-    reason: "Inbound AI Assistant paused during live event check-in peak.",
+    reason: "The WhatsApp assistant is paused right now.",
     updatedAt: new Date().toISOString(),
   },
   whatsappOutbound: {
     paused: false,
-    reason: "Outbound AI Assistant & Lifecycle Router paused for routine maintenance.",
+    reason: "WhatsApp messages from CSC are paused right now.",
     updatedAt: new Date().toISOString(),
   },
   messagingAutomations: {
     paused: false,
-    reason: "Automated WhatsApp notifications & Team Group alerts temporarily paused.",
+    reason: "Alerts to the administrators are paused right now.",
     updatedAt: new Date().toISOString(),
   },
 };
@@ -515,4 +514,15 @@ export async function recordMaintenanceAuditLog(
   memoryAuditLogs = updated;
 
   return newEntry;
+}
+
+/**
+ * Why nobody can book right now, or null. "Event registrations" stops every booking, "Ticket payments" stops paid ones.
+ * Used by every way to book: the website, free registrations and WhatsApp.
+ */
+export async function bookingPauseReason(admission: "free" | "paid"): Promise<string | null> {
+  const { eventRegistrations, payments } = await getSubsystemMaintenanceConfig();
+  if (eventRegistrations.paused) return eventRegistrations.reason?.trim() || "Event registrations are paused right now. Please try again later.";
+  if (admission === "paid" && payments.paused) return payments.reason?.trim() || "Ticket payments are paused right now. Please try again later.";
+  return null;
 }

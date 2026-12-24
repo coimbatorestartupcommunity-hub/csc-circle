@@ -16,10 +16,12 @@ import {
   Layers,
   Radio,
 } from "lucide-react";
+import { Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import type { MaintenanceAuditLogEntry } from "@/lib/services/system-settings";
-import { apiFetch, errorText } from "@/lib/client/request";
+import { downloadFile } from "@/lib/client/download";
+import { apiFetch, errorText, jsonInit } from "@/lib/client/request";
 
 export interface MaintenanceAuditAndCacheOpsProps {
   initialLogs: MaintenanceAuditLogEntry[];
@@ -106,26 +108,11 @@ export function MaintenanceAuditAndCacheOps({ initialLogs }: MaintenanceAuditAnd
 
   async function handleExportCsv() {
     setExportingCsv(true);
+    const failed = "The history could not be downloaded. Please try again.";
     try {
-      // A file, not JSON, so this one uses fetch directly.
-      const res = await fetch("/api/admin/maintenance", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "export_audit_csv" }),
-      }).catch(() => null);
-      if (!res?.ok || !res.headers.get("content-type")?.includes("csv")) throw new Error("The audit log could not be exported. Please try again.");
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `csc-maintenance-audit-trail-${Date.now()}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-      toast.success("Audit log CSV exported successfully.");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Export failed");
+      await downloadFile("/api/admin/maintenance", failed, jsonInit("POST", { action: "export_audit_csv" }));
+    } catch (error) {
+      toast.error(errorText(error, failed));
     } finally {
       setExportingCsv(false);
     }
@@ -160,15 +147,17 @@ export function MaintenanceAuditAndCacheOps({ initialLogs }: MaintenanceAuditAnd
                 Immediately clears cached HTML/JSON for static pages (<code className="px-1 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-800 font-mono text-[10px]">/</code>, <code className="px-1 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-800 font-mono text-[10px]">/events</code>, <code className="px-1 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-800 font-mono text-[10px]">/directory</code>).
               </p>
             </div>
-            <Button
-              size="sm"
-              onClick={handlePurgeCache}
-              disabled={purgingCache}
-              className="h-8 text-xs font-bold bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 gap-1.5 rounded-lg w-full justify-center"
-            >
-              {purgingCache ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
-              <span>Purge All Edge Caches</span>
-            </Button>
+            <Reserved permission="settings.manage" what="This maintenance action">
+              <Button
+                size="sm"
+                onClick={handlePurgeCache}
+                disabled={purgingCache}
+                className="h-8 text-xs font-bold bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 gap-1.5 rounded-lg w-full justify-center"
+              >
+                {purgingCache ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+                <span>Purge All Edge Caches</span>
+              </Button>
+            </Reserved>
           </div>
 
           {/* Action Card 2: Flush Rate Limits */}
@@ -181,16 +170,18 @@ export function MaintenanceAuditAndCacheOps({ initialLogs }: MaintenanceAuditAnd
                 Clears the stored rate limit counters so people who were blocked by mistake can try again.
               </p>
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleFlushRateLimits}
-              disabled={flushingLimits}
-              className="h-8 text-xs font-bold text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 gap-1.5 rounded-lg w-full justify-center"
-            >
-              {flushingLimits ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
-              <span>Flush Active Rate Limits</span>
-            </Button>
+            <Reserved permission="settings.manage" what="This maintenance action">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleFlushRateLimits}
+                disabled={flushingLimits}
+                className="h-8 text-xs font-bold text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 gap-1.5 rounded-lg w-full justify-center"
+              >
+                {flushingLimits ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+                <span>Flush Active Rate Limits</span>
+              </Button>
+            </Reserved>
           </div>
 
           {/* Action Card 3: Ping Leadership WhatsApp Group */}
@@ -203,16 +194,18 @@ export function MaintenanceAuditAndCacheOps({ initialLogs }: MaintenanceAuditAnd
                 Sends a test alert to the administrators on WhatsApp.
               </p>
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleTestTeamAlert}
-              disabled={pingingTeam}
-              className="h-8 text-xs font-bold text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 gap-1.5 rounded-lg w-full justify-center"
-            >
-              {pingingTeam ? <Loader2 className="size-3.5 animate-spin" /> : <Radio className="size-3.5" />}
-              <span>Send Test Team Ping</span>
-            </Button>
+            <Reserved permission="settings.manage" what="This maintenance action">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleTestTeamAlert}
+                disabled={pingingTeam}
+                className="h-8 text-xs font-bold text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 gap-1.5 rounded-lg w-full justify-center"
+              >
+                {pingingTeam ? <Loader2 className="size-3.5 animate-spin" /> : <Radio className="size-3.5" />}
+                <span>Send Test Team Ping</span>
+              </Button>
+            </Reserved>
           </div>
         </div>
       </div>
@@ -246,7 +239,7 @@ export function MaintenanceAuditAndCacheOps({ initialLogs }: MaintenanceAuditAnd
               <span>Refresh</span>
             </Button>
 
-            <Button
+            <Reserved permission="data.export" what="Downloading the maintenance history"><Button
               size="sm"
               onClick={handleExportCsv}
               disabled={exportingCsv}
@@ -254,7 +247,7 @@ export function MaintenanceAuditAndCacheOps({ initialLogs }: MaintenanceAuditAnd
             >
               {exportingCsv ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
               <span>Export Audit CSV</span>
-            </Button>
+            </Button></Reserved>
           </div>
         </div>
 

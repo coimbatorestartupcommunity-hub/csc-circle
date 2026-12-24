@@ -80,7 +80,7 @@ export async function POST(request: Request) {
         console.error("[admin/events] price and settings update failed:", syncError.message);
         return authResponse({ error: "The event was saved, but its price and settings were not. Open the event and save it again.", id: targetId }, 503);
       }
-      if (organizers && !(await saveOrganizers(targetId, ctx.userId, organizers.plan))) {
+      if (organizers && !(await saveOrganizers({ id: targetId, title: event.title }, { ...ctx, userId: ctx.userId }, organizers.plan))) {
         return authResponse({ error: "The event was saved, but its organizers were not. Open the event and save it again.", id: targetId }, 503);
       }
     }

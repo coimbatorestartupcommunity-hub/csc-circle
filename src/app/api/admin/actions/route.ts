@@ -8,11 +8,12 @@ import { distributedRateLimit, clientIp } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Permission } from "@/lib/admin/permissions";
+import { recordActivity, reservedAccess } from "@/lib/admin/reserved-access";
 import type { Database } from "@/lib/supabase/database.types";
 import { issueImportedRegistrationPasses } from "@/lib/admin/imported-registration-pass";
 import { ensureEventPassEmail } from "@/lib/admin/event-pass-email";
 const schema = z.object({ kind: z.enum(["claim", "member", "registration", "imported_registration", "paid_registration", "manual_check_in", "resend_event_pass", "delete_registration", "payment", "review", "startup", "consultation"]), target: z.string().uuid(), decision: z.string().min(1).max(40), reason: z.string().max(1000).default("") });
-const permissions: Record<string, Permission> = { claim: "members.approve", member: "members.suspend", registration: "registrations.approve", imported_registration: "registrations.approve", paid_registration: "registrations.approve", manual_check_in: "attendance.scan", resend_event_pass: "registrations.approve", delete_registration: "registrations.approve", payment: "payments.verify", review: "reviews.moderate", startup: "directory.manage", consultation: "consultations.manage" };
+const permissions: Record<string, Permission> = { claim: "members.approve", member: "members.suspend", registration: "registrations.approve", imported_registration: "registrations.approve", paid_registration: "registrations.approve", manual_check_in: "attendance.scan", resend_event_pass: "registrations.approve", delete_registration: "records.delete", payment: "payments.verify", review: "reviews.moderate", startup: "directory.manage", consultation: "consultations.manage" };
 export async function POST(request: Request) {
   try {
     const ctx = await getAdminContext();
@@ -21,7 +22,10 @@ export async function POST(request: Request) {
     if (!(await distributedRateLimit(rateLimitAdmin, "admin-actions", `${ctx.userId}:${clientIp(request)}`, 30, 60_000)).allowed) return authResponse({ error: "Too many requests." }, 429);
     const parsed = schema.safeParse(await readAuthBody(request));
     if (!parsed.success) return authResponse({ error: "Invalid action." }, 422);
-    if (!ctx.permissions.has(permissions[parsed.data.kind])) return authResponse({ error: "Permission denied." }, 403);
+    if (parsed.data.kind === "delete_registration") {
+      const { refusal } = await reservedAccess("records.delete");
+      if (refusal) return refusal;
+    } else if (!ctx.permissions.has(permissions[parsed.data.kind])) return authResponse({ error: "Permission denied." }, 403);
     if (parsed.data.kind === "manual_check_in") {
       if (parsed.data.decision !== "checked_in") return authResponse({ error: "Invalid attendance action." }, 422);
       const session = await createClient();
@@ -86,16 +90,11 @@ export async function POST(request: Request) {
           .eq("id", targetId);
 
         if (delPaidError) {
-          return authResponse({ error: `Could not delete registration: ${delPaidError.message}` }, 500);
+          console.error("[admin-actions] registration not deleted:", delPaidError.message);
+          return authResponse({ error: "The registration could not be deleted. Please try again." }, 500);
         }
 
-        await admin.from("audit_logs").insert({
-          action: "event.registration.deleted",
-          actor_id: ctx.userId,
-          target_type: "paid_event_registrations",
-          target_id: targetId,
-          before: paidReg,
-        });
+        await recordActivity({ ...ctx, userId: ctx.userId! }, "event.registration.deleted", { type: "paid_event_registrations", id: targetId }, { name: paidReg.full_name, reference: paidReg.reference, event_id: paidReg.event_id });
 
         revalidateTag("registrations", "max");
         return authResponse({ ok: true, message: "Registration deleted successfully." });
@@ -119,7 +118,8 @@ export async function POST(request: Request) {
           .eq("id", targetId);
 
         if (delEventRegError) {
-          return authResponse({ error: `Could not delete registration: ${delEventRegError.message}` }, 500);
+          console.error("[admin-actions] registration not deleted:", delEventRegError.message);
+          return authResponse({ error: "The registration could not be deleted. Please try again." }, 500);
         }
 
         if (eventReg.paid_registration_id) {
@@ -132,13 +132,7 @@ export async function POST(request: Request) {
           }
         }
 
-        await admin.from("audit_logs").insert({
-          action: "event.pass.deleted",
-          actor_id: ctx.userId,
-          target_type: "event_registrations",
-          target_id: targetId,
-          before: eventReg,
-        });
+        await recordActivity({ ...ctx, userId: ctx.userId! }, "event.pass.deleted", { type: "event_registrations", id: targetId }, { name: eventReg.attendee_name, reference: eventReg.reference, event_id: eventReg.event_id });
 
         revalidateTag("registrations", "max");
         return authResponse({ ok: true, message: "Registration deleted successfully." });
@@ -282,8 +276,8 @@ export async function POST(request: Request) {
     }
     if (parsed.data.kind === "payment") {
       if (!ctx.userId || !["verified", "rejected"].includes(parsed.data.decision)) return authResponse({ error: "Invalid payment review action." }, 422);
-      if (!ctx.roles.some((role) => role === "super_admin" || role === "finance_reviewer")) {
-        return authResponse({ error: "Payment settlement requires the finance reviewer role." }, 403);
+      if (!ctx.permissions.has("payments.verify")) {
+        return authResponse({ error: "You do not have access to payments." }, 403);
       }
       const admin = createAdminClient();
       const { data: order, error: orderError } = await admin

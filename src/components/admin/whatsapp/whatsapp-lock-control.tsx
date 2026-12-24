@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   RefreshCw,
 } from "lucide-react";
+import { Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -231,17 +232,19 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
         </div>
 
         {isCurrentlyLocked && (
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            onClick={handleUnlock}
-            disabled={loading}
-            className="w-full sm:w-auto text-xs font-semibold gap-1.5 shrink-0"
-          >
-            {loading ? <Loader2 className="size-3.5 animate-spin" /> : <Unlock className="size-3.5" />}
-            Turn WhatsApp on now
-          </Button>
+          <Reserved permission="settings.manage" what="Switching WhatsApp on or off">
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={handleUnlock}
+              disabled={loading}
+              className="w-full sm:w-auto text-xs font-semibold gap-1.5 shrink-0"
+            >
+              {loading ? <Loader2 className="size-3.5 animate-spin" /> : <Unlock className="size-3.5" />}
+              Turn WhatsApp on now
+            </Button>
+          </Reserved>
         )}
       </div>
 
@@ -251,41 +254,49 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
           Pause for
         </Label>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={loading}
-            onClick={() => handleLock(1)}
-            className="w-full h-auto py-2.5 px-2 text-center text-[11px] sm:text-xs font-semibold hover:border-amber-500 hover:text-amber-600 whitespace-normal leading-tight"
-          >
-            1 hour
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={loading}
-            onClick={() => handleLock(6)}
-            className="w-full h-auto py-2.5 px-2 text-center text-[11px] sm:text-xs font-semibold hover:border-amber-500 hover:text-amber-600 whitespace-normal leading-tight"
-          >
-            6 hours
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={loading}
-            onClick={() => handleLock(12)}
-            className="w-full h-auto py-2.5 px-2 text-center text-[11px] sm:text-xs font-semibold hover:border-amber-500 hover:text-amber-600 whitespace-normal leading-tight"
-          >
-            12 hours
-          </Button>
-          <Button
-            type="button"
-            disabled={loading}
-            onClick={() => handleLock(24)}
-            className="w-full h-auto py-2.5 px-2 text-center text-[11px] sm:text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-xs whitespace-normal leading-tight"
-          >
-            24 hours
-          </Button>
+          <Reserved permission="settings.manage" what="Switching WhatsApp on or off">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loading}
+              onClick={() => handleLock(1)}
+              className="w-full h-auto py-2.5 px-2 text-center text-[11px] sm:text-xs font-semibold hover:border-amber-500 hover:text-amber-600 whitespace-normal leading-tight"
+            >
+              1 hour
+            </Button>
+          </Reserved>
+          <Reserved permission="settings.manage" what="Switching WhatsApp on or off">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loading}
+              onClick={() => handleLock(6)}
+              className="w-full h-auto py-2.5 px-2 text-center text-[11px] sm:text-xs font-semibold hover:border-amber-500 hover:text-amber-600 whitespace-normal leading-tight"
+            >
+              6 hours
+            </Button>
+          </Reserved>
+          <Reserved permission="settings.manage" what="Switching WhatsApp on or off">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loading}
+              onClick={() => handleLock(12)}
+              className="w-full h-auto py-2.5 px-2 text-center text-[11px] sm:text-xs font-semibold hover:border-amber-500 hover:text-amber-600 whitespace-normal leading-tight"
+            >
+              12 hours
+            </Button>
+          </Reserved>
+          <Reserved permission="settings.manage" what="Switching WhatsApp on or off">
+            <Button
+              type="button"
+              disabled={loading}
+              onClick={() => handleLock(24)}
+              className="w-full h-auto py-2.5 px-2 text-center text-[11px] sm:text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-xs whitespace-normal leading-tight"
+            >
+              24 hours
+            </Button>
+          </Reserved>
         </div>
       </div>
 
@@ -303,15 +314,17 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
             className="h-10 text-xs w-full sm:max-w-xs min-w-0 flex-1"
             disabled={loading}
           />
-          <Button
-            type="submit"
-            disabled={loading || !customDateTime}
-            variant="secondary"
-            className="h-10 text-xs font-semibold gap-1.5 w-full sm:w-auto shrink-0"
-          >
-            {loading ? <Loader2 className="size-3.5 animate-spin" /> : <Calendar className="size-3.5" />}
-            Pause until this time
-          </Button>
+          <Reserved permission="settings.manage" what="Switching WhatsApp on or off">
+            <Button
+              type="submit"
+              disabled={loading || !customDateTime}
+              variant="secondary"
+              className="h-10 text-xs font-semibold gap-1.5 w-full sm:w-auto shrink-0"
+            >
+              {loading ? <Loader2 className="size-3.5 animate-spin" /> : <Calendar className="size-3.5" />}
+              Pause until this time
+            </Button>
+          </Reserved>
         </div>
       </form>
     </div>

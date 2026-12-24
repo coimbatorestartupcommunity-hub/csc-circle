@@ -84,7 +84,7 @@ export default function ContactPage() {
       label: "CSC Circle on WhatsApp",
       value: siteConfig.social.whatsappAgentPhone,
       href: siteConfig.social.whatsappAgent,
-      note: "The official CSC Circle WhatsApp number. Our automated assistant answers here from 29 December 2026. For anything urgent, please email us.",
+      note: "The official CSC Circle WhatsApp number. Our assistant answers here at any time. Send SUPPORT to reach a person.",
     },
     {
       network: "linkedin" as const,
@@ -238,7 +238,7 @@ export default function ContactPage() {
                   Official WhatsApp number: {siteConfig.social.whatsappAgentPhone}
                 </h3>
                 <p className="mt-1 text-xs sm:text-sm text-brand-secondary max-w-xl">
-                  Automatic replies are not switched on yet. For a quicker answer, email us or use the inquiry form below.
+                  Our assistant answers questions about events, membership and your passes at any time. Send SUPPORT to reach a person.
                 </p>
               </div>
             </div>

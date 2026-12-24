@@ -1,117 +1,88 @@
-import { createAdminClient } from "@/lib/supabase/admin";
-import { scheduleNotificationDelivery } from "@/lib/notifications/schedule";
+import { after } from "next/server";
 import { randomBytes } from "node:crypto";
+import { scheduleNotificationDelivery } from "@/lib/notifications/schedule";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
 
+type Status = Database["public"]["Enums"]["membership_status"];
+
 /**
- * Automatically approves membership claims that have reached 5 minutes since submission.
- * Updates both `membership_claims` and `memberships` tables atomically and dispatches
- * the `MembershipApproved` email and in-app inbox notification.
+ * An application is approved this long after it was sent. The website promises "about 5 minutes", and Vercel ends
+ * every request after 300 seconds, so the approval has to happen a little earlier than that.
+ */
+export const APPROVAL_DELAY_MS = 270_000;
+
+/**
+ * Approves every application that has waited long enough and sends the "membership approved" messages.
+ * Returns how many memberships were activated.
  */
 export async function autoApproveDueMembershipClaims(): Promise<number> {
   try {
     const admin = createAdminClient();
-    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-
-    // Find all submitted or pending claims that were submitted at least 5 minutes ago
     const { data: claims, error: claimsError } = await admin
       .from("membership_claims")
       .select("id, user_id, submitted_at, status")
       .in("status", ["claim_submitted", "pending_verification"])
-      .lte("submitted_at", fiveMinutesAgo);
-
-    if (claimsError || !claims || claims.length === 0) {
-      return 0;
-    }
+      .lte("submitted_at", new Date(Date.now() - APPROVAL_DELAY_MS).toISOString());
+    if (claimsError || !claims || claims.length === 0) return 0;
 
     let approvedCount = 0;
-
     for (const claim of claims) {
-      // Find the corresponding membership record
       const { data: member, error: memberError } = await admin
         .from("memberships")
         .select("id, member_number, status")
         .eq("user_id", claim.user_id)
         .maybeSingle();
-
       if (memberError || !member) continue;
-      // Do not reactivate suspended or revoked accounts
+      // Suspended and revoked accounts stay as they are.
       if (["suspended", "revoked"].includes(member.status)) continue;
 
-      let memberNum = member.member_number;
-      if (!memberNum) {
-        // Query highest member number to assign the next sequence
-        const { data: highestRows } = await admin
-          .from("memberships")
-          .select("member_number")
-          .not("member_number", "is", null)
-          .order("member_number", { ascending: false })
-          .limit(1);
-
-        let nextSeq = 1;
-        if (highestRows && highestRows.length > 0 && highestRows[0].member_number) {
-          const match = highestRows[0].member_number.match(/CSC-2026-(\d+)/);
-          if (match) {
-            nextSeq = parseInt(match[1], 10) + 1;
-          }
+      let memberNumber = member.member_number;
+      if (!memberNumber) {
+        const { data: next, error: numberError } = await admin.rpc("next_member_number");
+        if (numberError || !next) {
+          console.error("[auto-approve] No member number was available:", numberError?.message ?? "empty answer");
+          continue;
         }
-        memberNum = `CSC-2026-${String(nextSeq).padStart(6, "0")}`;
+        memberNumber = next;
       }
 
-      const verificationToken = randomBytes(32).toString("hex");
-
-      // 1. Update claim status to active
-      await admin
-        .from("membership_claims")
-        .update({ status: "active" as Database["public"]["Enums"]["membership_status"] })
-        .eq("id", claim.id);
-
-      // 2. Update membership status to active (triggers MembershipApproved notification job)
+      await admin.from("membership_claims").update({ status: "active" as Status }).eq("id", claim.id);
+      // Setting the membership to active also queues the email and the WhatsApp message.
       const { error: saveError } = await admin
         .from("memberships")
         .update({
-          status: "active" as Database["public"]["Enums"]["membership_status"],
-          member_number: memberNum,
+          status: "active" as Status,
+          member_number: memberNumber,
           issued_at: new Date().toISOString(),
-          verification_token: verificationToken,
+          verification_token: randomBytes(32).toString("hex"),
         })
         .eq("user_id", claim.user_id);
       if (saveError) {
         // For example, two approvals took the same member number. Put the claim back so the next run tries again.
         await admin.from("membership_claims").update({ status: claim.status }).eq("id", claim.id);
-        console.error("[autoApproveDueMembershipClaims] A membership could not be activated:", saveError.message);
+        console.error("[auto-approve] A membership could not be activated:", saveError.message);
         continue;
       }
-
-      // The queued MembershipApproved job sends the email and the WhatsApp message, so nothing else is sent here.
       approvedCount++;
     }
 
-    if (approvedCount > 0) {
-      scheduleNotificationDelivery();
-    }
-
+    if (approvedCount > 0) scheduleNotificationDelivery();
     return approvedCount;
   } catch (err) {
-    console.error("[autoApproveDueMembershipClaims] Error approving claims:", err);
+    console.error("[auto-approve] Approving applications failed:", err);
     return 0;
   }
 }
 
 /**
- * Fast-forward auto approval for a specific user ID if 5 minutes have elapsed,
- * or immediately schedule it.
+ * Call this when an application is sent. The request stays open in the background until the application is due and then
+ * approves it, so nobody has to open the website again first. If the server stops earlier, the next visit or the daily
+ * job approves it instead.
  */
-export async function checkOrScheduleAutoApproval(userId: string): Promise<void> {
-  // First run any due claims
-  await autoApproveDueMembershipClaims();
-
-  // If this environment keeps setTimeout alive (long running), schedule approval in 5m
-  setTimeout(async () => {
-    try {
-      await autoApproveDueMembershipClaims();
-    } catch {
-      // Ignored
-    }
-  }, 5 * 60 * 1000);
+export function scheduleAutoApproval(): void {
+  after(async () => {
+    await new Promise((resolve) => setTimeout(resolve, APPROVAL_DELAY_MS + 2_000));
+    await autoApproveDueMembershipClaims();
+  });
 }

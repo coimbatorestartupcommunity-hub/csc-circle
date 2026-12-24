@@ -6,6 +6,7 @@ import { LoginForm } from "@/components/auth/login-form";
 import { safeNext } from "@/lib/auth/redirects";
 import { getAuthUser } from "@/lib/supabase/server";
 import { getWebsiteMaintenanceConfig } from "@/lib/services/system-settings";
+import { areWhatsAppCodesAvailable } from "@/lib/whatsapp/pause";
 import { ShieldAlert } from "lucide-react";
 
 export const metadata: Metadata = {
@@ -25,10 +26,11 @@ export default async function LoginPage({
   searchParams: Promise<{ error?: string; next?: string }>;
 }) {
   await connection();
-  const [params, user, maintenance] = await Promise.all([
+  const [params, user, maintenance, whatsappReady] = await Promise.all([
     searchParams,
     getAuthUser(),
     getWebsiteMaintenanceConfig(),
+    areWhatsAppCodesAvailable(),
   ]);
   const { next } = params;
   if (user) redirect(`/auth/complete?next=${encodeURIComponent(safeNext(next))}`);
@@ -56,7 +58,7 @@ export default async function LoginPage({
               : "Sign in to connect with the community, manage your profile, discover founders, and participate in CSC events."
           }
         >
-          <LoginForm />
+          <LoginForm whatsappReady={whatsappReady} />
         </AuthCard>
       </div>
     </section>

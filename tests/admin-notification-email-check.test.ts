@@ -20,7 +20,7 @@ import { POST } from "@/app/api/admin/notifications/verify/route";
 describe("admin notification email check", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getAdminContext.mockResolvedValue({ mode: "live", userId: "admin-1", permissions: new Set(["settings.manage", "roles.manage"]) });
+    mocks.getAdminContext.mockResolvedValue({ mode: "live", userId: "admin-1", permissions: new Set(["settings.manage", "notifications.manage"]) });
     mocks.emailConfiguration.mockReturnValue({ enabled: true });
     mocks.verifyEmailTransport.mockResolvedValue(undefined);
     mocks.rateLimit.mockReturnValue({ allowed: true });

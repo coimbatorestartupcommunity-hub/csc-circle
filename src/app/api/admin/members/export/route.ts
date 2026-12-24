@@ -1,52 +1,28 @@
-import { NextResponse } from "next/server";
-import { getAdminContext, can } from "@/lib/admin/gate";
+import { recordActivity, reservedAccess } from "@/lib/admin/reserved-access";
 import { adminServices } from "@/lib/admin/services";
-import { formatEventDate } from "@/lib/format";
+import { authResponse } from "@/lib/auth/http";
+import { membershipStatusMeta } from "@/lib/content/member-taxonomy";
+import { csvDateTime, csvPhone, csvResponse, fileDate } from "@/lib/csv";
 
+/** Every member with contact details and status. */
 export async function GET() {
-  const ctx = await getAdminContext();
-  if (ctx.mode !== "live" || !can(ctx, "members.read")) {
-    return new NextResponse("Unauthorized", { status: 403 });
-  }
+  const { admin, refusal } = await reservedAccess("data.export");
+  if (refusal) return refusal;
+  const result = await adminServices.listMembers();
+  if (!result.ok) return authResponse({ error: "The member list could not be loaded. Please try again." }, 503);
 
-  const res = await adminServices.listMembers();
-  const members = res.ok ? res.data : [];
-
-  const headers = [
-    "Member Number",
-    "Full Name",
-    "Email",
-    "WhatsApp",
-    "Designation",
-    "Startup",
-    "Status",
-    "Joined Date",
-  ];
-
-  const escapeCsv = (val: unknown) => {
-    const s = String(val ?? "").replace(/"/g, '""');
-    return `"${s}"`;
-  };
-
-  const rows = members.map((m) => [
-    escapeCsv(m.memberNumber || "Not Issued"),
-    escapeCsv(m.fullName),
-    escapeCsv(m.email),
-    escapeCsv(m.whatsapp || ""),
-    escapeCsv(m.designation || ""),
-    escapeCsv(m.startup || ""),
-    escapeCsv(m.status),
-    escapeCsv(m.joinedAt ? formatEventDate(m.joinedAt) : ""),
+  await recordActivity(admin, "export.members", { type: "export", id: "csv" }, { records: result.data.length });
+  return csvResponse(`CSC_Members_${fileDate()}.csv`, [
+    ["Member Number", "Full Name", "Email", "WhatsApp", "Designation", "Startup", "Status", "Joined On (India Time)"],
+    ...result.data.map((m) => [
+      m.memberNumber || "Not issued",
+      m.fullName,
+      m.email,
+      csvPhone(m.whatsapp),
+      m.designation,
+      m.startup,
+      membershipStatusMeta[m.status]?.label ?? m.status,
+      csvDateTime(m.joinedAt),
+    ]),
   ]);
-
-  const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-  const filename = `CSC_Members_${new Date().toISOString().slice(0, 10)}.csv`;
-
-  return new NextResponse(csv, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${filename}"`,
-      "Cache-Control": "private, no-store",
-    },
-  });
 }

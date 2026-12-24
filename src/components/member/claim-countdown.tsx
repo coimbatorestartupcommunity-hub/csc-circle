@@ -10,28 +10,24 @@ export function ClaimCountdown({ submittedAt }: { submittedAt?: string | null })
   const [isApproving, setIsApproving] = React.useState(false);
 
   React.useEffect(() => {
-    const submittedTime = submittedAt ? new Date(submittedAt).getTime() : Date.now();
-    const targetTime = submittedTime + 5 * 60 * 1000;
-
-    const updateTimer = () => {
-      const now = Date.now();
-      const remaining = Math.max(0, Math.floor((targetTime - now) / 1000));
+    const target = (submittedAt ? new Date(submittedAt).getTime() : Date.now()) + 5 * 60 * 1000;
+    const tick = () => {
+      const remaining = Math.max(0, Math.floor((target - Date.now()) / 1000));
       setTimeLeft(remaining);
-
-      if (remaining <= 0) {
-        setIsApproving(true);
-        // Refresh page after a brief moment to pick up the auto-approved status
-        const timeout = setTimeout(() => {
-          router.refresh();
-        }, 3000);
-        return () => clearTimeout(timeout);
-      }
+      if (remaining === 0) setIsApproving(true);
     };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [submittedAt]);
 
-    updateTimer();
-    const interval = setInterval(updateTimer, 1000);
-    return () => clearInterval(interval);
-  }, [submittedAt, router]);
+  // The time is up: ask for the new status every few seconds until the page shows the active membership.
+  React.useEffect(() => {
+    if (!isApproving) return;
+    router.refresh();
+    const timer = setInterval(() => router.refresh(), 5_000);
+    return () => clearInterval(timer);
+  }, [isApproving, router]);
 
   const minutes = timeLeft !== null ? Math.floor(timeLeft / 60) : 5;
   const seconds = timeLeft !== null ? timeLeft % 60 : 0;

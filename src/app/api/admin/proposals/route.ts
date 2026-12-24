@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getAdminContext, can } from "@/lib/admin/gate";
+import { recordActivity, reservedAccess } from "@/lib/admin/reserved-access";
 import { cleanProposalTitle, stripProposalContact } from "@/lib/proposals";
 import { invalidatePublicContent } from "@/lib/redis/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -114,8 +115,11 @@ export async function POST(request: Request) {
     if (action === "delete") {
       // Only drafts and archived proposals: a page that is live has to be taken offline first.
       if (row[statusColumn] === "published") return NextResponse.json({ error: "Unpublish this item before deleting it." }, { status: 409 });
+      const { admin: owner, refusal } = await reservedAccess("records.delete");
+      if (refusal) return refusal;
       const { error } = await adminSb.from(table).delete().eq("id", id);
       if (error) throw new Error(error.message);
+      await recordActivity(owner, `admin.${kind}.permanently_deleted`, { type: kind, id }, { title: row.title ?? null });
       await refresh();
       return NextResponse.json({ ok: true, action, message: "Proposal removed." });
     }

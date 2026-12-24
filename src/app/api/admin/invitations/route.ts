@@ -2,23 +2,23 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAdminContext, can } from "@/lib/admin/gate";
+import { recordActivity, reservedAccess } from "@/lib/admin/reserved-access";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 import { authResponse, readAuthBody } from "@/lib/auth/http";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
-import { roleLabels, rolePermissions, permissionLabels, type AdminRole } from "@/lib/admin/permissions";
+import { ASSIGNABLE_ROLES, roleDescriptions, roleLabels, rolePermissions, permissionLabels, type AdminRole } from "@/lib/admin/permissions";
 import { buildAdminInvitationEmail } from "@/lib/admin/invitation-email";
 import { sendCommunityEmail } from "@/lib/notifications/email";
 import { classifyEmailFailure } from "@/lib/notifications/failures";
 
 export const instant = false;
-const roleSchema = z.enum(["super_admin", "community_admin", "event_manager", "checkin_staff", "finance_reviewer", "content_manager", "tech_admin"]);
+// Full access belongs to one account, so nobody can be invited as Super Admin.
+const roleSchema = z.enum(ASSIGNABLE_ROLES);
 const schema = z.object({
   email: z.string().trim().email().max(254),
   role: roleSchema,
   fullName: z.string().trim().max(80).optional().default(""),
   message: z.string().trim().max(500).optional().default(""),
-  confirmSuperAdmin: z.boolean().optional().default(false),
 });
 const dbClient = () => createAdminClient() as unknown as SupabaseClient;
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -64,7 +64,7 @@ async function findVerifiedAccount(admin: SupabaseClient, email: string) {
 
 export async function GET() {
   const context = await getAdminContext();
-  if (context.mode !== "live" || !can(context, "roles.manage")) return authResponse({ error: "Administrator role management access required." }, 403);
+  if (context.mode !== "live" || !can(context, "roles.manage")) return authResponse({ error: "You do not have access to the administrator invitations." }, 403);
   if (!rateLimit(`admin-invitations:list:${context.userId}`, 30, 60_000).allowed) return authResponse({ error: "Too many requests." }, 429);
 
   const db = dbClient();
@@ -96,6 +96,7 @@ export async function GET() {
     roles: roleSchema.options.map((role) => ({
       id: role,
       label: roleLabels[role],
+      description: roleDescriptions[role],
       permissions: rolePermissions[role].map((permission) => ({ id: permission, label: permissionLabels[permission] })),
     })),
     invitations: (invitations ?? []).map((row) => ({
@@ -121,32 +122,13 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const context = await getAdminContext();
-  if (context.mode !== "live" || !context.userId || !can(context, "roles.manage")) return authResponse({ error: "Administrator role management access required." }, 403);
-  if (!rateLimit(`admin-invitations:create:${context.userId}:${clientIp(request)}`, 10, 60 * 60_000).allowed) return authResponse({ error: "Invitation limit reached. Try again later." }, 429);
+  const { admin: owner, refusal } = await reservedAccess("roles.manage");
+  if (refusal) return refusal;
+  if (!rateLimit(`admin-invitations:create:${owner.userId}:${clientIp(request)}`, 10, 60 * 60_000).allowed) return authResponse({ error: "Invitation limit reached. Try again later." }, 429);
   const body = await readAuthBody(request);
   const parsed = schema.safeParse(body);
   if (!parsed.success) return authResponse({ error: "Enter a valid email address and administrator role." }, 422);
   const input = parsed.data;
-  if (input.role === "super_admin" && !input.confirmSuperAdmin) return authResponse({ error: "Confirm the high-privilege Super Admin invitation before continuing." }, 422);
-  if (input.role === "super_admin") {
-    const sessionClient = await createClient();
-    const { data: claims } = await sessionClient.auth.getClaims();
-    const rawClaims = (claims?.claims ?? {}) as Record<string, unknown>;
-    // Supabase does not issue an `auth_time` claim. The real last-authentication
-    // time is the latest `amr` timestamp (set at sign-in and preserved across
-    // token refreshes); fall back to the token `iat` if amr is unavailable.
-    const amr = rawClaims.amr;
-    const amrTimes = Array.isArray(amr)
-      ? amr.map((entry) => Number((entry as { timestamp?: unknown })?.timestamp ?? 0)).filter((value) => Number.isFinite(value) && value > 0)
-      : [];
-    const lastAuthTime = amrTimes.length ? Math.max(...amrTimes) : Number(rawClaims.iat ?? 0);
-    const aal = rawClaims.aal;
-    if (aal !== "aal2" && (!lastAuthTime || Date.now() / 1000 - lastAuthTime > 10 * 60)) {
-      return authResponse({ error: "For Super Admin invitations, sign in again and send within 10 minutes, or complete MFA." }, 403);
-    }
-  }
-
   const now = new Date();
   const expiresAt = new Date(now.getTime() + 72 * 60 * 60 * 1000);
   const email = input.email.trim().toLowerCase();
@@ -162,7 +144,7 @@ export async function POST(request: Request) {
     normalized_email: email,
     role: input.role,
     token_hash: hashToken(token),
-    invited_by: context.userId,
+    invited_by: owner.userId,
     status: "pending",
     delivery_status: "sending",
     delivery_attempts: 1,
@@ -193,11 +175,7 @@ export async function POST(request: Request) {
       delivered_at: new Date().toISOString(),
     });
     if (inboxError) {
-      await db.from("audit_logs").insert({
-        action: "admin.invitation.in_app_notification_failed", actor_id: context.userId,
-        actor_role: "super_admin", target_type: "admin_role_invitation", target_id: id,
-        after: { role: input.role, recipientAccountMatched: true }, correlation_id: randomUUID(),
-      });
+      console.error("[invitations] the in-app message was not saved:", inboxError.message);
     }
   }
 
@@ -206,16 +184,10 @@ export async function POST(request: Request) {
     ? { delivery_status: "smtp_accepted", last_delivery_error: null, sent_at: new Date().toISOString() }
     : { delivery_status: "failed", last_delivery_error: delivery.category };
   const { error: updateError } = await db.from("admin_role_invitations").update({ ...deliveryState, updated_at: new Date().toISOString() }).eq("id", id);
-  await db.from("audit_logs").insert({
-    action: delivery.accepted ? "admin.invitation.created" : "admin.invitation.delivery_failed",
-    actor_id: context.userId,
-    actor_role: "super_admin",
-    target_type: "admin_role_invitation",
-    target_id: id,
-    after: { email, role: input.role, status: "pending", deliveryStatus: delivery.accepted ? "smtp_accepted" : "failed" },
-    correlation_id: randomUUID(),
+  await recordActivity(owner, delivery.accepted ? "admin.invitation.created" : "admin.invitation.delivery_failed", { type: "admin_role_invitation", id }, {
+    name: input.fullName || email, email, role: input.role, status: "pending", deliveryStatus: delivery.accepted ? "smtp_accepted" : "failed",
   });
-  if (updateError) return authResponse({ error: "The invitation was created, but its delivery state could not be recorded. Refresh the invitation list before retrying." }, 503);
-  if (!delivery.accepted) return authResponse({ ok: false, invitationId: id, invitationUrl: delivery.invitationUrl, error: "The invitation is saved, but SMTP did not accept the email. You can still copy the link below and share it manually, or use Retry from the invitation list." }, 503);
+  if (updateError) return authResponse({ error: "The invitation was created, but its status could not be saved. Refresh the list before trying again." }, 503);
+  if (!delivery.accepted) return authResponse({ ok: false, invitationId: id, error: "The invitation is saved, but the email could not be sent. Please press Resend in the list to try again." }, 503);
   return authResponse({ ok: true, invitationId: id, deliveryStatus: "smtp_accepted", invitationUrl: delivery.invitationUrl }, 201);
 }

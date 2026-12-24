@@ -20,6 +20,7 @@ import {
   User,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/client/request";
 
@@ -419,24 +420,26 @@ export function InboundProposalsManager({
                           </Button>
                         )}
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => {
-                            if (window.confirm("Are you sure you want to permanently delete this proposal?")) {
-                              handleAction(item.id, "delete");
-                            }
-                          }}
-                          disabled={Boolean(processingId)}
-                          className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
-                        >
-                          {isBusy("delete") ? (
-                            <Loader2 className="size-3.5 animate-spin" />
-                          ) : (
-                            <Trash2 className="size-3.5" />
-                          )}
-                          <span>Delete</span>
-                        </Button>
+                        <Reserved permission="records.delete" what="Deleting a proposal">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => {
+                              if (window.confirm("Are you sure you want to permanently delete this proposal?")) {
+                                handleAction(item.id, "delete");
+                              }
+                            }}
+                            disabled={Boolean(processingId)}
+                            className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          >
+                            {isBusy("delete") ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="size-3.5" />
+                            )}
+                            <span>Delete</span>
+                          </Button>
+                        </Reserved>
                       </div>
                     </div>
                   </div>

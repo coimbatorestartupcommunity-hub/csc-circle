@@ -2,11 +2,13 @@ import { NextResponse } from "next/server";
 import { getAdminContext, can } from "@/lib/admin/gate";
 import {
   AGREEMENT_TYPE_META,
+  CSC_SIGNATORY,
   buildAgreementSections,
   LEADERSHIP_PROFILES,
   type AgreementType,
   type LeadershipRoleKey,
 } from "@/lib/agreements/templates";
+import { getTodayIstDate } from "@/lib/agreements/dates";
 import { computeAgreementHash } from "@/lib/agreements/hash";
 import { generateAgreementPdf } from "@/lib/agreements/pdf";
 
@@ -15,7 +17,7 @@ export async function GET(request: Request) {
   const allowed =
     ctx.mode === "preview" ||
     (ctx.mode === "live" &&
-      (can(ctx, "settings.manage") || can(ctx, "members.read") || can(ctx, "content.manage")));
+      (can(ctx, "settings.read") || can(ctx, "content.manage")));
   if (!allowed) return new NextResponse("Unauthorized", { status: 403 });
 
   const url = new URL(request.url);
@@ -40,12 +42,12 @@ export async function GET(request: Request) {
         : "Coimbatore Innovation Hub";
   const sampleRole =
     type === "tech_partner"
-      ? "Founder & CEO, LIT / CTO, CSC"
+      ? "Founder & CEO"
       : type === "leadership_charter"
         ? leader.roleTitle
         : "Managing Partner";
   const sampleEmail = "partner@example.com";
-  const effectiveDate = new Date().toISOString().slice(0, 10);
+  const effectiveDate = getTodayIstDate();
 
   const sections = buildAgreementSections({
     agreementType: type,
@@ -82,8 +84,8 @@ export async function GET(request: Request) {
     recipientRole: sampleRole,
     recipientOrg: sampleOrg,
     recipientEmail: sampleEmail,
-    cscSignatoryName: "K. N. Reyash",
-    cscSignatoryRole: "Founder & President, Coimbatore Startup Community",
+    cscSignatoryName: CSC_SIGNATORY.name,
+    cscSignatoryRole: CSC_SIGNATORY.role,
     sections,
     status: "signed",
     signedName: sampleName,
@@ -91,8 +93,8 @@ export async function GET(request: Request) {
     signedRole: sampleRole,
     signedOrg: sampleOrg,
     signedAt,
-    signedIp: "103.21.44.10 (Sample Preview)",
-    signedUserAgent: "CSC Admin Agreement PDF Studio",
+    issuedAt: signedAt,
+    acceptedSections: sections.length,
     documentHash,
   });
 

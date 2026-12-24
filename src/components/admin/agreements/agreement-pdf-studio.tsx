@@ -46,7 +46,7 @@ export function AgreementPdfStudio() {
 
   const sampleRole =
     selectedType === "tech_partner"
-      ? "Founder & CEO, LIT / CTO, CSC"
+      ? "Founder & CEO"
       : selectedType === "leadership_charter"
         ? leader.roleTitle
         : "Managing Partner";

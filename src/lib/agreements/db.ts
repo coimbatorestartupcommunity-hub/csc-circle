@@ -35,9 +35,32 @@ export interface DigitalAgreementRow {
   signed_user_agent: string | null;
   signed_user_id: string | null;
   document_hash: string | null;
+  /** Changes made after signing, oldest first. */
+  amendments: AgreementAmendment[];
+  /** When CSC sent the agreement for signing. */
+  issued_at: string | null;
+  /** How many sections the signer accepted one by one. Empty for older agreements. */
+  accepted_sections: number | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/** What an amendment replaced: the complete earlier text with its seal. */
+export type AgreementText = Pick<
+  DigitalAgreementRow,
+  | "title" | "eyebrow" | "subtitle" | "effective_date" | "duration_label" | "recipient_name" | "recipient_role" | "recipient_org"
+  | "csc_signatory_name" | "csc_signatory_role" | "form_data" | "sections" | "document_hash"
+>;
+
+export interface AgreementAmendment {
+  number: number;
+  amended_at: string;
+  /** Who confirmed to CSC that the other party agreed to the change. */
+  confirmed_by: string;
+  /** What changed, in plain sentences. */
+  changes: string[];
+  previous: AgreementText;
 }
 
 export function agreementsTable() {

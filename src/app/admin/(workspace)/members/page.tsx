@@ -1,5 +1,5 @@
-import { Download } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { DownloadButton } from "@/components/admin/reserved";
 import { DataTable, type Column, type Facet } from "@/components/admin/data-table";
 import { can, requireAdminPagePermission } from "@/lib/admin/gate";
 import { adminServices } from "@/lib/admin/services";
@@ -60,15 +60,7 @@ export default async function AdminMembersPage() {
         description="Search, filter and manage CSC community members."
         isDemo={ctx.mode === "preview"}
         action={
-          can(ctx, "members.read") ? (
-            <a
-              href="/api/admin/members/export"
-              download
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-brand-ink px-4 text-sm font-semibold text-white hover:bg-brand-secondary transition"
-            >
-              <Download className="size-4" /> Export CSV
-            </a>
-          ) : undefined
+          ctx.mode === "live" ? <DownloadButton href="/api/admin/members/export" what="Downloading the member list" variant="default" className="h-10 gap-2 px-4">Download CSV</DownloadButton> : undefined
         }
       />
       {can(ctx, "members.approve") ? <InviteMemberForm disabled={ctx.mode !== "live"} /> : null}

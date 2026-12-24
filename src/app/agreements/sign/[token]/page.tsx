@@ -9,6 +9,7 @@ import {
   type PublicAgreementView,
 } from "@/components/agreements/agreement-signing-client";
 import { SigningFooter } from "@/components/agreements/signing-footer";
+import { otherOrganisers } from "@/lib/agreements/record";
 import { nowMs } from "@/lib/time";
 
 export const metadata: Metadata = {
@@ -35,8 +36,9 @@ export default async function SignAgreementPage({
   const row = data as DigitalAgreementRow | null;
   if (error || !row) notFound();
 
-  // If status is "sent", record that the recipient has opened and viewed the agreement
-  if (row.status === "sent") {
+  // Remember that the link was opened. Another signed-in account, such as an administrator checking it, does not count.
+  const isRecipient = !user?.email || user.email.toLowerCase().trim() === row.recipient_email.toLowerCase().trim();
+  if (row.status === "sent" && isRecipient) {
     const nowIso = new Date().toISOString();
     await agreementsTable()
       .update({
@@ -77,11 +79,12 @@ export default async function SignAgreementPage({
     cscSignatoryRole: row.csc_signatory_role,
     sections: row.sections,
     status: isExpired ? "expired" : row.status,
-    hasPartnerLogo: Boolean(row.partner_logo_path),
     partnerLogoUrl,
     signedName: row.signed_name,
     signedAt: row.signed_at,
     documentHash: row.document_hash,
+    amendments: (row.amendments ?? []).map((a) => ({ number: a.number, amendedAt: a.amended_at, confirmedBy: a.confirmed_by, changes: a.changes })),
+    names: [row.recipient_org, row.recipient_name, row.csc_signatory_name, row.form_data?.eventName ?? "", ...otherOrganisers(row)],
   };
 
   return (

@@ -3,17 +3,18 @@ import { buildAgreementSections } from "../src/lib/agreements/templates";
 
 const sections = buildAgreementSections({
   agreementType: "event_collaboration",
-  recipientName: "Prabhajani",
+  recipientName: "Sample President",
   recipientRole: "President",
   recipientOrg: "Rotaract Club of Coimbatore Texcity",
-  recipientEmail: "rotaractctbetexcity@gmail.com",
-  effectiveDate: "4 Dec 2026",
+  recipientEmail: "partner@example.com",
+  effectiveDate: "2026-12-04",
   durationLabel: "Event Term",
   formData: {
     eventName: "Women Entrepreneurs Networking Meet",
     eventDate: "19 December 2026 (Saturday), 4:00 PM to 7:00 PM IST",
     eventVenue: "Living Room, Coimbatore",
-    financialTerms: "Entry fee is INR 799 per attendee. Net revenue is shared equally, one-third (33.3%) each.",
+    entryFee: "INR 799, food included,",
+    otherOrganisers: "She Builds Coimbatore",
     partnerResponsibilities: "Co-promotion and volunteers.",
   },
 });
@@ -42,6 +43,24 @@ describe("event collaboration agreement", () => {
     expect(text).toMatch(/No Side Promises/);
   });
 
+  it("names all organisers and states the shares and the order of the calculation", () => {
+    expect(text).toContain("Net event revenue is shared equally, one-third (33.33%) each, between Coimbatore Startup Community, Rotaract Club of Coimbatore Texcity and She Builds Coimbatore.");
+    expect(text).toMatch(/total ticket receipts, less refunds, less the payment gateway and platform processing fee of 4\.0%.*less taxes and charges of the payment gateway.*less the net event expenses/);
+    expect(text).toContain("the three organising parties, namely");
+    expect(text).not.toContain("remaining co-organiser");
+  });
+
+  it("fits two, four and unnamed organisers, another split and a free event", () => {
+    const terms = (formData: Record<string, string>) =>
+      buildAgreementSections({ agreementType: "event_collaboration", recipientName: "P", recipientRole: "Head", recipientOrg: "Partner One", recipientEmail: "p@example.com", effectiveDate: "2026-12-04", durationLabel: "Event Term", formData }).flatMap((s) => s.clauses).join("\n");
+    expect(terms({ revenueSplit: "equal_half" })).toContain("shared equally, one-half (50%) each, between Coimbatore Startup Community and Partner One.");
+    expect(terms({ revenueSplit: "equal_thirds", otherOrganisers: "Partner Two, Partner Three" })).toContain("one part in four (25.00%) each, between Coimbatore Startup Community, Partner One, Partner Two and Partner Three.");
+    expect(terms({})).toContain("between Coimbatore Startup Community, Partner One and the remaining co-organiser.");
+    expect(terms({ revenueSplit: "custom" })).toContain("as they have agreed in writing");
+    const free = terms({ financialMode: "zero_cost", financialTerms: "Each party pays its own costs" });
+    expect(free).toContain("there is no ticket revenue to share. Each party pays its own costs. If the organisers later");
+  });
+
   it("includes the legal protections a professional agreement needs", () => {
     for (const phrase of [
       "Authority to Sign", "Limited Logo Licence", "Photography & Recording", "Confidential Information",
@@ -58,7 +77,7 @@ describe("event collaboration agreement", () => {
   it("fills in the partner and the event, and leaves no template placeholders or Tamil script", () => {
     expect(text).toContain("Rotaract Club of Coimbatore Texcity");
     expect(text).toContain("Women Entrepreneurs Networking Meet");
-    expect(text).toContain("rotaractctbetexcity@gmail.com");
+    expect(text).toContain("partner@example.com");
     expect(text).not.toMatch(/undefined|\[object|\$\{/);
     expect(text).not.toMatch(/[஀-௿]/);
   });

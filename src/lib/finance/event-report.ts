@@ -10,6 +10,7 @@ import {
 } from "@/lib/finance/event-finance";
 import type { FinancePanelEvent } from "@/lib/finance/panel-types";
 import { loadFinanceSettings } from "@/lib/finance/finance-settings";
+import { listAttendees, type Attendee, type BookingPeople } from "@/lib/finance/attendees";
 
 import { ISSUER } from "@/lib/finance/issuer";
 export { ISSUER };
@@ -32,16 +33,11 @@ export interface ExpenseRow {
   entryType?: EntryType;
 }
 
-/** One confirmed payment, for the payment details in the report with receipts. */
+/** One confirmed payment and the people it paid for, for the report with receipts. */
 export interface PaymentRow {
   orderReference: string;
-  name: string;
-  email: string;
-  phone: string | null;
-  organization: string | null;
-  attendeeCount: number;
-  /** Names of the others on the same payment, as typed when booking. */
-  additionalAttendees: string | null;
+  /** One person per ticket. The first one made the booking. */
+  attendees: Attendee[];
   amountPaise: number;
   refundedPaise: number;
   paidAt: string | null;
@@ -83,22 +79,16 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
 
   const { data: orders, error: orderError } = await db
     .from("event_payment_orders")
-    .select("order_reference,amount_paise,attendee_count,cashfree_payment_id,full_name,email,whatsapp,organization,additional_attendee_names,cashfree_captured_at,matched_at")
+    .select("order_reference,amount_paise,attendee_count,cashfree_payment_id,full_name,email,whatsapp,organization,additional_attendee_names,dietary_accessibility_notes,cashfree_captured_at,matched_at")
     .eq("event_id", eventId)
     .eq("payment_gateway", "cashfree")
     .in("status", ["reconciled", "verified"]);
   if (orderError) throw new Error(`Could not load orders: ${orderError.message}`);
 
-  const settled = (orders ?? []) as Array<{
+  const settled = (orders ?? []) as Array<BookingPeople & {
     order_reference: string;
     amount_paise: number;
-    attendee_count: number;
     cashfree_payment_id: string | null;
-    full_name: string | null;
-    email: string | null;
-    whatsapp: string | null;
-    organization: string | null;
-    additional_attendee_names: string | null;
     cashfree_captured_at: string | null;
     matched_at: string | null;
   }>;
@@ -140,12 +130,7 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
   const payments: PaymentRow[] = settled
     .map((o) => ({
       orderReference: o.order_reference,
-      name: o.full_name?.trim() || "Name not given",
-      email: o.email?.trim() ?? "",
-      phone: o.whatsapp?.trim() || null,
-      organization: o.organization?.trim() || null,
-      attendeeCount: Number(o.attendee_count),
-      additionalAttendees: (o.additional_attendee_names ?? "").split(/[\n,;]+/).map((n) => n.trim()).filter(Boolean).join(", ") || null,
+      attendees: listAttendees(o),
       amountPaise: Number(o.amount_paise),
       refundedPaise: refundedByOrder.get(o.order_reference) ?? 0,
       paidAt: o.cashfree_captured_at ?? o.matched_at,

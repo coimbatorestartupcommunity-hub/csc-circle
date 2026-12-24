@@ -4,35 +4,10 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard,
-  Users,
-  FileCheck,
-  Building2,
-  CalendarDays,
-  ClipboardList,
-  ScanLine,
-  CheckSquare,
-  MessagesSquare,
-  CreditCard,
-  Star,
-  FileText,
-  Bell,
-  ScrollText,
-  Settings,
-  Handshake,
-  UserPlus,
-  ShieldCheck,
   Menu,
   LogOut,
   Home,
   UserRound,
-  BookOpen,
-  Target,
-  Newspaper,
-  Bot,
-  ShieldAlert,
-  Mail,
-  FileSignature,
 } from "lucide-react";
 import { cn } from "cn";
 import {
@@ -44,70 +19,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { AccountAvatar } from "@/components/layout/account-avatar";
-import type { Permission } from "@/lib/admin/permissions";
+import { mayOpen, navGroups } from "@/components/admin/admin-nav";
+import { ReservedProvider } from "@/components/admin/reserved";
 import { isAdminRouteActive } from "@/lib/admin/navigation";
-
-interface NavItem {
-  href: string;
-  label: string;
-  icon: React.ElementType;
-  perm?: Permission;
-  anyPerm?: Permission[];
-}
-
-const navGroups: { heading: string; items: NavItem[] }[] = [
-  {
-    heading: "Overview",
-    items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }],
-  },
-  {
-    heading: "Community",
-    items: [
-      { href: "/admin/members", label: "Members", icon: Users, perm: "members.read" },
-      { href: "/admin/community-data", label: "Community Data", icon: ClipboardList, perm: "members.read" },
-      { href: "/admin/membership-claims", label: "Claims", icon: FileCheck, perm: "members.approve" },
-      { href: "/admin/startups", label: "Startups", icon: Building2, perm: "directory.manage" },
-      { href: "/admin/collaborations", label: "Collaborations", icon: Handshake, perm: "content.manage" },
-    ],
-  },
-  {
-    heading: "Events",
-    items: [
-      { href: "/admin/events", label: "Events", icon: CalendarDays, perm: "events.update" },
-      { href: "/admin/registrations", label: "Registrations", icon: ClipboardList, perm: "registrations.read" },
-      { href: "/admin/check-in", label: "Check-in", icon: ScanLine, perm: "attendance.scan" },
-      { href: "/admin/attendance", label: "Attendance", icon: CheckSquare, perm: "registrations.read" },
-    ],
-  },
-  {
-    heading: "Operations",
-    items: [
-      { href: "/admin/consultations", label: "Consultations", icon: MessagesSquare, perm: "consultations.manage" },
-      { href: "/admin/payments", label: "Payments", icon: CreditCard, perm: "payments.verify" },
-      { href: "/admin/reviews", label: "Reviews", icon: Star, perm: "reviews.moderate" },
-      { href: "/admin/whatsapp-agent", label: "WhatsApp Agent", icon: Bot, perm: "members.read" },
-      { href: "/admin/whatsapp-agent/knowledge", label: "Agent Knowledge Base", icon: BookOpen, perm: "members.read" },
-    ],
-  },
-  {
-    heading: "Platform",
-    items: [
-      { href: "/admin/content", label: "Content", icon: FileText, perm: "content.manage" },
-      { href: "/admin/updates", label: "Updates & Highlights", icon: Newspaper, perm: "content.manage" },
-      { href: "/admin/resources", label: "Resources", icon: BookOpen, perm: "content.manage" },
-      { href: "/admin/opportunities", label: "Opportunities", icon: Target, perm: "content.manage" },
-      { href: "/admin/notifications", label: "Notifications", icon: Bell, anyPerm: ["roles.manage", "events.publish"] },
-      { href: "/admin/agreements", label: "Digital Agreements", icon: FileSignature, perm: "settings.manage" },
-      { href: "/admin/agreements/preview", label: "Agreement PDF Studio", icon: FileText, perm: "settings.manage" },
-      { href: "/admin/email-preview", label: "Email Studio", icon: Mail, perm: "settings.manage" },
-      { href: "/admin/maintenance", label: "Maintenance Controls", icon: ShieldAlert, perm: "settings.manage" },
-      { href: "/admin/audit-logs", label: "Audit logs", icon: ScrollText, perm: "audit.read" },
-      { href: "/admin/settings", label: "Settings", icon: Settings, perm: "settings.manage" },
-      { href: "/admin/invitations", label: "Administrator Invitations", icon: UserPlus, perm: "roles.manage" },
-      { href: "/admin/roles", label: "Roles & Permissions", icon: ShieldCheck, perm: "roles.manage" },
-    ],
-  },
-];
 
 function NavList({
   permissions,
@@ -121,7 +35,7 @@ function NavList({
   return (
     <nav className="flex flex-col gap-4" aria-label="Admin">
       {navGroups.map((group) => {
-        const items = group.items.filter((i) => (!i.perm || allowed.has(i.perm)) && (!i.anyPerm || i.anyPerm.some((permission) => allowed.has(permission))));
+        const items = group.items.filter((item) => mayOpen(item, (permission) => allowed.has(permission)));
         if (items.length === 0) return null;
         return (
           <div key={group.heading} className="flex flex-col gap-1">
@@ -252,7 +166,7 @@ export function AdminShell({
           </div>
         </header>
 
-        <main className="min-h-0 min-w-0 max-w-full flex-1 overflow-y-auto overflow-x-hidden overscroll-contain p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="min-h-0 min-w-0 max-w-full flex-1 overflow-y-auto overflow-x-hidden overscroll-contain p-4 sm:p-6 lg:p-8"><ReservedProvider permissions={permissions}>{children}</ReservedProvider></main>
       </div>
     </div>
   );

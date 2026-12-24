@@ -3,16 +3,19 @@ import { z } from "zod";
 import { getAuthUser } from "@/lib/supabase/server";
 import { authResponse, isSafeOrigin, readAuthBody } from "@/lib/auth/http";
 import { rateLimit } from "@/lib/rate-limit";
-import { agreementsTable, downloadPartnerLogo, type DigitalAgreementRow } from "@/lib/agreements/db";
+import { agreementsTable, type DigitalAgreementRow } from "@/lib/agreements/db";
 import { computeAgreementHash } from "@/lib/agreements/hash";
-import { generateAgreementPdf } from "@/lib/agreements/pdf";
+import { siteConfig } from "@/lib/content/site";
 import { sendSignedAgreementEmailsAndAlerts } from "@/lib/agreements/notify";
+import { agreementPdf } from "@/lib/agreements/record";
 
 const signSchema = z.object({
   token: z.string().trim().min(32).max(128),
   signedName: z.string().trim().min(2, "Enter your full legal name to sign.").max(140),
   signedRole: z.string().trim().max(160).optional().default(""),
   signedOrg: z.string().trim().max(180).optional().default(""),
+  /** The headings of the sections the signer accepted one by one. */
+  acceptedSections: z.array(z.string().max(300)).max(60),
   accepted: z.literal(true, {
     message: "Please confirm that you have read and accept all terms of this agreement.",
   }),
@@ -42,7 +45,7 @@ export async function POST(request: Request) {
     return authResponse({ error: parsed.error.issues[0]?.message ?? "Invalid signature details." }, 422);
   }
 
-  const { token, signedName, signedRole, signedOrg } = parsed.data;
+  const { token, signedName, signedRole, signedOrg, acceptedSections } = parsed.data;
   const { data, error } = await agreementsTable()
     .select("*")
     .eq("signing_token", token)
@@ -73,6 +76,11 @@ export async function POST(request: Request) {
   }
   if (agreement.expires_at && new Date(agreement.expires_at).getTime() < Date.now()) {
     return authResponse({ error: "This signing link has expired. Request a fresh link from CSC." }, 410);
+  }
+
+  const open = agreement.sections.filter((section) => !acceptedSections.includes(section.heading)).length;
+  if (open > 0) {
+    return authResponse({ error: `Please read and accept every section before signing. ${open} ${open === 1 ? "section is" : "sections are"} not accepted yet.` }, 422);
   }
 
   const signedAt = new Date().toISOString();
@@ -107,6 +115,7 @@ export async function POST(request: Request) {
       signed_user_agent: signedUserAgent,
       signed_user_id: user?.id ?? null,
       document_hash: documentHash,
+      accepted_sections: agreement.sections.length,
       updated_at: signedAt,
     })
     .eq("id", agreement.id)
@@ -119,46 +128,29 @@ export async function POST(request: Request) {
   }
 
   const finalized = updated as DigitalAgreementRow;
-  const partnerLogoBuffer = await downloadPartnerLogo(finalized.partner_logo_path);
-  const pdfBuffer = await generateAgreementPdf({
-    referenceCode: finalized.reference_code,
-    title: finalized.title,
-    eyebrow: finalized.eyebrow,
-    subtitle: finalized.subtitle,
-    effectiveDate: finalized.effective_date,
-    durationLabel: finalized.duration_label,
-    recipientName: finalized.recipient_name,
-    recipientRole: finalized.recipient_role,
-    recipientOrg: finalized.recipient_org,
-    recipientEmail: finalized.recipient_email,
-    cscSignatoryName: finalized.csc_signatory_name,
-    cscSignatoryRole: finalized.csc_signatory_role,
-    sections: finalized.sections,
-    status: finalized.status,
-    signedName: finalized.signed_name,
-    signedEmail: finalized.signed_email,
-    signedRole: finalized.signed_role,
-    signedOrg: finalized.signed_org,
-    signedAt: finalized.signed_at,
-    signedIp: finalized.signed_ip,
-    signedUserAgent: finalized.signed_user_agent,
-    documentHash: finalized.document_hash,
-    partnerLogoBuffer,
-  });
-
-  await sendSignedAgreementEmailsAndAlerts({
-    agreementId: finalized.id,
-    referenceCode: finalized.reference_code,
-    title: finalized.title,
-    recipientEmail: finalized.recipient_email,
-    recipientName: finalized.recipient_name,
-    signedName,
-    signedAt,
-    pdfBuffer,
-  });
+  // The signature is saved from here on. A problem with the PDF or an email must not look like a failed signature.
+  const emailed = await agreementPdf(finalized)
+    .then(({ pdf }) =>
+      sendSignedAgreementEmailsAndAlerts({
+        agreementId: finalized.id,
+        referenceCode: finalized.reference_code,
+        title: finalized.title,
+        recipientEmail: finalized.recipient_email,
+        recipientName: finalized.recipient_name,
+        signedName,
+        signedAt,
+        agreementUrl: `${siteConfig.url}/agreements/sign/${token}`,
+        pdfBuffer: pdf,
+      }),
+    )
+    .catch((err: unknown) => {
+      console.error("[agreements] signed copy could not be sent:", err instanceof Error ? err.message : "unknown error");
+      return false;
+    });
 
   return NextResponse.json({
     ok: true,
+    emailed,
     agreement: {
       id: finalized.id,
       reference_code: finalized.reference_code,

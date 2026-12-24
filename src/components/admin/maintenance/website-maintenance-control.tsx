@@ -16,6 +16,7 @@ import {
   Eye,
   Info,
 } from "lucide-react";
+import { Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -206,25 +207,27 @@ export function WebsiteMaintenanceControl({ initialConfig }: WebsiteMaintenanceC
           </div>
 
           <div className="flex items-center shrink-0 w-full sm:w-auto">
-            <Button
-              type="button"
-              disabled={loading}
-              onClick={() => handleToggle(!isLiveMaintenance)}
-              className={`w-full sm:w-auto gap-2 text-xs font-bold px-5 h-11 rounded-xl shadow-xs transition-all ${
-                isLiveMaintenance
-                  ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                  : "bg-rose-600 hover:bg-rose-700 text-white"
-              }`}
-            >
-              {loading ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : isLiveMaintenance ? (
-                <Power className="size-4" />
-              ) : (
-                <ShieldAlert className="size-4" />
-              )}
-              {isLiveMaintenance ? "Deactivate & Re-Open Website" : "Activate Maintenance Mode"}
-            </Button>
+            <Reserved permission="settings.manage" what="Switching the website or a service on or off">
+              <Button
+                type="button"
+                disabled={loading}
+                onClick={() => handleToggle(!isLiveMaintenance)}
+                className={`w-full sm:w-auto gap-2 text-xs font-bold px-5 h-11 rounded-xl shadow-xs transition-all ${
+                  isLiveMaintenance
+                    ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                    : "bg-rose-600 hover:bg-rose-700 text-white"
+                }`}
+              >
+                {loading ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : isLiveMaintenance ? (
+                  <Power className="size-4" />
+                ) : (
+                  <ShieldAlert className="size-4" />
+                )}
+                {isLiveMaintenance ? "Deactivate & Re-Open Website" : "Activate Maintenance Mode"}
+              </Button>
+            </Reserved>
           </div>
         </div>
 
@@ -274,25 +277,29 @@ export function WebsiteMaintenanceControl({ initialConfig }: WebsiteMaintenanceC
               className="text-xs h-10 w-full"
             />
           </div>
-          <Button
-            type="submit"
-            disabled={loading}
-            className="text-xs font-bold bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:text-zinc-900 px-5 h-10 shrink-0"
-          >
-            {loading ? <Loader2 className="size-3.5 animate-spin mr-1.5" /> : null}
-            Save Auto-Unlock Schedule
-          </Button>
-          {customDateTime && (
+          <Reserved permission="settings.manage" what="Switching the website or a service on or off">
             <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setCustomDateTime("");
-              }}
-              className="text-xs font-semibold h-10 shrink-0"
+              type="submit"
+              disabled={loading}
+              className="text-xs font-bold bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:text-zinc-900 px-5 h-10 shrink-0"
             >
-              Clear Timer
+              {loading ? <Loader2 className="size-3.5 animate-spin mr-1.5" /> : null}
+              Save Auto-Unlock Schedule
             </Button>
+          </Reserved>
+          {customDateTime && (
+            <Reserved permission="settings.manage" what="Switching the website or a service on or off">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setCustomDateTime("");
+                }}
+                className="text-xs font-semibold h-10 shrink-0"
+              >
+                Clear Timer
+              </Button>
+            </Reserved>
           )}
         </div>
       </form>

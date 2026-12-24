@@ -128,7 +128,7 @@ async function recentTurns(phone: string): Promise<Turn[]> {
       .from("whatsapp_message_outbox")
       .select("message_type, message_payload, created_at")
       .eq("recipient_phone", phone)
-      .in("message_type", ["inbound_user_message", "inbound_ai_reply"])
+      .in("message_type", ["inbound_user_message", "inbound_ai_reply", "support_prompt", "support_confirmation", "support_reply"])
       .gte("created_at", new Date(Date.now() - HISTORY_HOURS * 3_600_000).toISOString())
       .order("created_at", { ascending: false })
       .limit(HISTORY_MESSAGES + 1);

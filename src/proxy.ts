@@ -63,6 +63,7 @@ export async function proxy(request: NextRequest) {
     "/events/check-in",
     "/events/meet-access",
     "/agreements/sign",
+    "/agreements/verify",
   ].some((path) => pathname === path || pathname.startsWith(`${path}/`))
     || pathname === "/"
     || /^\/events\/[^/]+$/.test(pathname)

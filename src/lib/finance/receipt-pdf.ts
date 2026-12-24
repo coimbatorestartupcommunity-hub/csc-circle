@@ -1,6 +1,6 @@
 import "server-only";
 import type { PDFFont } from "pdf-lib";
-import { hex, newPdf, embedLogo, Canvas, fit, inr, longDate, shortDate, widthOf, wrap } from "@/lib/finance/pdf-kit";
+import { hex, newPdf, embedLogo, Canvas, fit, inr, longDate, shortDate, wrap } from "@/lib/finance/pdf-kit";
 import { ISSUER } from "@/lib/finance/issuer";
 import type { ReceiptInput } from "@/lib/finance/event-report";
 
@@ -36,7 +36,7 @@ function documentNumbers(orderReference: string) {
 }
 
 async function buildBillingDocument(kind: Kind, r: ReceiptInput): Promise<Uint8Array> {
-  const { doc, fonts } = await newPdf("inter");
+  const { doc, fonts } = await newPdf("inter", r);
   const page = doc.addPage([W, H]);
   const c = new Canvas(page, H);
   // Issued by Logic Intelligence Technologies (technical partner), so its logo sits top right, in greyscale like the rest.
@@ -84,8 +84,6 @@ async function buildBillingDocument(kind: Kind, r: ReceiptInput): Promise<Uint8A
   ["Eachanari, Coimbatore", "Tamil Nadu 641021", "India", "hello@logicintelligencetechnologies.in"].forEach((line, i) => {
     c.text(line, LEFT, 150 + i * 13.5, { font: regular, size: 9, ...ink });
   });
-  c.text("MSME / Udyam", LEFT, 207.8, { font: regular, size: 9, ...ink });
-  c.text(ISSUER.udyam, LEFT + widthOf("MSME / Udyam", regular, 9) + 6, 207.8, { font: regular, size: 9, ...ink });
 
   const billX = 250.8;
   c.text("Bill to", billX, 133.5, { font: strong, size: 9, ...ink });

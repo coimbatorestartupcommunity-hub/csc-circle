@@ -82,7 +82,7 @@ test("unauthorized admin APIs and recovery are denied", async ({ request }) => {
   const attendanceExport = await request.get("/api/admin/attendance/export");
   expect(attendanceExport.status()).toBe(403);
   const communityDataExport = await request.get("/api/admin/community-data/export?format=csv");
-  expect(communityDataExport.status()).toBe(404);
+  expect(communityDataExport.status()).toBe(403);
   const eventSurfaces = await request.post("/api/admin/events/00000000-0000-4000-8000-000000000001/publish-surfaces", { data: { publicationConsent: true } });
   expect(eventSurfaces.status()).toBe(403);
 });

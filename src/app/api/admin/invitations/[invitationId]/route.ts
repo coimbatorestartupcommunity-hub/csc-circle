@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getAdminContext, can } from "@/lib/admin/gate";
+import { recordActivity, reservedAccess } from "@/lib/admin/reserved-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authResponse, readAuthBody } from "@/lib/auth/http";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
@@ -16,9 +16,9 @@ const dbClient = () => createAdminClient() as unknown as SupabaseClient;
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export async function POST(request: Request, context: { params: Promise<{ invitationId: string }> }) {
-  const adminContext = await getAdminContext();
-  if (adminContext.mode !== "live" || !adminContext.userId || !can(adminContext, "roles.manage")) return authResponse({ error: "Administrator role management access required." }, 403);
-  if (!rateLimit(`admin-invitations:action:${adminContext.userId}:${clientIp(request)}`, 10, 60 * 60_000).allowed) return authResponse({ error: "Invitation action limit reached. Try again later." }, 429);
+  const { admin, refusal } = await reservedAccess("roles.manage");
+  if (refusal) return refusal;
+  if (!rateLimit(`admin-invitations:action:${admin.userId}:${clientIp(request)}`, 10, 60 * 60_000).allowed) return authResponse({ error: "Invitation action limit reached. Try again later." }, 429);
   const { invitationId } = await context.params;
   if (!z.string().uuid().safeParse(invitationId).success) return authResponse({ error: "Invitation not found." }, 404);
   const body = await readAuthBody(request);
@@ -31,9 +31,9 @@ export async function POST(request: Request, context: { params: Promise<{ invita
   if (parsed.data.action === "revoke") {
     if (invitation.status !== "pending") return authResponse({ error: "Only pending invitations can be revoked." }, 409);
     const now = new Date().toISOString();
-    const { data: revoked, error: revokeError } = await db.from("admin_role_invitations").update({ status: "revoked", revoked_at: now, revoked_by: adminContext.userId, updated_at: now }).eq("id", invitationId).eq("status", "pending").select("id").maybeSingle();
+    const { data: revoked, error: revokeError } = await db.from("admin_role_invitations").update({ status: "revoked", revoked_at: now, revoked_by: admin.userId, updated_at: now }).eq("id", invitationId).eq("status", "pending").select("id").maybeSingle();
     if (revokeError || !revoked) return authResponse({ error: "This invitation changed while you were working. Refresh its status before trying again." }, 409);
-    await db.from("audit_logs").insert({ action: "admin.invitation.revoked", actor_id: adminContext.userId, actor_role: "super_admin", target_type: "admin_role_invitation", target_id: invitationId, before: { status: "pending", role: invitation.role }, after: { status: "revoked" }, correlation_id: randomUUID() });
+    await recordActivity(admin, "admin.invitation.revoked", { type: "admin_role_invitation", id: invitationId }, { name: invitation.invitee_name || invitation.invitee_email, role: invitation.role });
     return authResponse({ ok: true, status: "revoked" });
   }
 
@@ -69,9 +69,11 @@ export async function POST(request: Request, context: { params: Promise<{ invita
     sent_at: delivery.accepted ? new Date().toISOString() : null,
     updated_at: new Date().toISOString(),
   }).eq("id", invitationId).eq("delivery_status", "sending").eq("updated_at", now.toISOString()).select("id,status").maybeSingle();
-  await db.from("audit_logs").insert({ action: delivery.accepted ? "admin.invitation.resent" : "admin.invitation.delivery_failed", actor_id: adminContext.userId, actor_role: "super_admin", target_type: "admin_role_invitation", target_id: invitationId, after: { role: invitation.role, deliveryStatus: delivery.accepted ? "smtp_accepted" : "failed", attempt: nextAttempts }, correlation_id: randomUUID() });
-  if (deliveryError || !delivered) return authResponse({ error: "The email was processed, but its delivery result could not be recorded. Refresh status before retrying." }, 503);
+  await recordActivity(admin, delivery.accepted ? "admin.invitation.resent" : "admin.invitation.delivery_failed", { type: "admin_role_invitation", id: invitationId }, {
+    name: invitation.invitee_name || invitation.invitee_email, role: invitation.role, deliveryStatus: delivery.accepted ? "smtp_accepted" : "failed", attempt: nextAttempts,
+  });
+  if (deliveryError || !delivered) return authResponse({ error: "The email was sent, but the result could not be saved. Refresh the list before trying again." }, 503);
   return delivery.accepted
     ? authResponse({ ok: true, deliveryStatus: "smtp_accepted" })
-    : authResponse({ ok: false, error: "SMTP did not accept the invitation email. The invitation remains inactive until delivery succeeds." }, 503);
+    : authResponse({ ok: false, error: "The email could not be sent. Please try again in a moment." }, 503);
 }

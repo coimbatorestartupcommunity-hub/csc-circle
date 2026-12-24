@@ -1,33 +1,24 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, ChevronRight, Clipboard, Download, Search, X } from "lucide-react";
-import { toast } from "sonner";
+import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { DownloadButton } from "@/components/admin/reserved";
 import { StatCard } from "@/components/admin/stat-card";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { CommunityDataFilter } from "@/lib/community-data/schema";
 import {
   allCurrentStages,
   industrySectors,
   memberCategories,
   supportNeededOptions,
+  type CommunityDataFilter,
 } from "@/lib/community-data/schema";
-import type {
-  CommunityDataSummary,
-  CommunityMember,
-  CommunityMemberPage,
-} from "@/lib/community-data/service";
+import type { CommunityDataSummary, CommunityMember, CommunityMemberPage } from "@/lib/community-data/service";
+import { tidyName } from "@/lib/finance/attendees";
+import { displayPhone } from "@/lib/phone/key";
 
 const sortOptions = [
   { value: "newest", label: "Newest first" },
@@ -36,161 +27,45 @@ const sortOptions = [
   { value: "name_desc", label: "Name Z–A" },
 ] as const;
 
-const NOT_PROVIDED = "Not provided";
-
-function queryString(filter: CommunityDataFilter, overrides: Partial<CommunityDataFilter> = {}) {
+/** The filters as an address, so the list, the page of one person and the downloads all show the same selection. */
+function queryString(filter: CommunityDataFilter, overrides: Partial<CommunityDataFilter> = {}): URLSearchParams {
   const next = { ...filter, ...overrides };
   const params = new URLSearchParams();
-  if (next.category) params.set("category", next.category);
-  if (next.search) params.set("search", next.search.trim());
-  if (next.city) params.set("city", next.city.trim());
-  if (next.industry) params.set("industry", next.industry);
-  if (next.stage) params.set("stage", next.stage);
-  if (next.support) params.set("support", next.support);
-  if (next.from) params.set("from", next.from);
-  if (next.to) params.set("to", next.to);
+  for (const key of ["category", "search", "city", "industry", "stage", "support", "from", "to"] as const) {
+    const value = next[key]?.trim();
+    if (value) params.set(key, value);
+  }
   if (next.sort !== "newest") params.set("sort", next.sort);
   if (next.page > 1) params.set("page", String(next.page));
   if (next.pageSize !== 25) params.set("pageSize", String(next.pageSize));
-  return params.toString();
-}
-function exportQuery(filter: CommunityDataFilter, format: "csv" | "pdf") {
-  const params = new URLSearchParams();
-  params.set("format", format);
-  if (filter.category) params.set("category", filter.category);
-  if (filter.search) params.set("search", filter.search);
-  if (filter.city) params.set("city", filter.city);
-  if (filter.industry) params.set("industry", filter.industry);
-  if (filter.stage) params.set("stage", filter.stage);
-  if (filter.support) params.set("support", filter.support);
-  if (filter.from) params.set("from", filter.from);
-  if (filter.to) params.set("to", filter.to);
-  if (filter.sort !== "newest") params.set("sort", filter.sort);
-  return params.toString();
+  return params;
 }
 
-function displayDate(value: string) {
-  return new Intl.DateTimeFormat("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Asia/Kolkata",
-  }).format(new Date(value));
+function submitted(value: string): string {
+  return new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 }
 
-function text(value: string | number | null | undefined): string {
-  if (value === null || value === undefined) return NOT_PROVIDED;
-  const trimmed = String(value).trim();
-  return trimmed ? String(value) : NOT_PROVIDED;
-}
+const industryOf = (row: CommunityMember) => (row.industry_sector === "Other" && row.industry_other?.trim() ? row.industry_other.trim() : row.industry_sector) || "Not given";
+const cityOf = (row: CommunityMember) => tidyName(row.city ?? "");
+const phoneOf = (row: CommunityMember) => displayPhone(row.contact_number) || row.contact_number;
 
-function list(value: readonly string[] | null | undefined): string {
-  return value && value.length > 0 ? value.join("; ") : NOT_PROVIDED;
-}
-
-function withOther(value: string | null | undefined, other: string | null | undefined): string {
-  if (!value) return NOT_PROVIDED;
-  if (value === "Other") return other?.trim() ? `Other — ${other.trim()}` : "Other";
-  return value;
-}
-
-function listWithOther(value: readonly string[] | null | undefined, other: string | null | undefined): string {
-  if (!value || value.length === 0) return NOT_PROVIDED;
-  const shown = value.includes("Other") && other?.trim()
-    ? value.map((item) => (item === "Other" ? `Other (${other.trim()})` : item))
-    : value;
-  return shown.join("; ");
-}
-
-function DetailField({ label, value, href }: { label: string; value: string; href?: string }) {
-  const missing = value === NOT_PROVIDED;
-  return (
-    <div className="min-w-0 rounded-xl bg-brand-cloud/70 p-3">
-      <dt className="text-xs font-semibold tracking-wide text-brand-muted uppercase">{label}</dt>
-      <dd className={`mt-1 break-words text-sm ${missing ? "text-brand-muted italic" : "text-brand-ink"}`}>
-        {href && !missing ? <a href={href} className="font-medium underline underline-offset-4">{value}</a> : value}
-      </dd>
-    </div>
-  );
-}
-
-function DetailSection({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="space-y-2">
-      <h3 className="text-xs font-bold tracking-[0.08em] text-brand-accent uppercase">{title}</h3>
-      <dl className="grid gap-2 sm:grid-cols-2">{children}</dl>
-    </section>
-  );
-}
-
-function CategorySpecificFields({ row }: { row: CommunityMember }) {
-  if (row.member_category === "Established Business") {
-    return (
-      <>
-        <DetailField label="Established Year" value={text(row.established_year)} />
-        <DetailField label="Business Team Size" value={text(row.business_team_size)} />
-        <div className="sm:col-span-2">
-          <DetailField label="Business Connections" value={listWithOther(row.business_connections, row.business_connections_other)} />
-        </div>
-      </>
-    );
-  }
-  if (row.member_category === "Startup Founder") {
-    return (
-      <>
-        <DetailField label="Startup Team Structure" value={text(row.startup_team_structure)} />
-        <div className="sm:col-span-2">
-          <DetailField label="Startup Support" value={listWithOther(row.startup_support, row.startup_support_other)} />
-        </div>
-        <div className="sm:col-span-2">
-          <DetailField label="Startup Current Focus" value={text(row.startup_current_focus)} />
-        </div>
-      </>
-    );
-  }
-  return (
-    <>
-      <DetailField label="Seeking Co-founder" value={text(row.seeking_cofounder)} />
-      <div className="sm:col-span-2">
-        <DetailField label="Idea Support" value={listWithOther(row.idea_support, row.idea_support_other)} />
-      </div>
-      <div className="sm:col-span-2">
-        <DetailField label="Idea Problem Statement" value={text(row.idea_problem_statement)} />
-      </div>
-    </>
-  );
-}
-
+const CATEGORY_CHIP = "inline-flex rounded-full bg-brand-purple/50 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-brand-ink";
 const selectClass = "h-10 w-full min-w-0 rounded-lg border border-brand-border bg-white px-3 text-sm text-brand-ink focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
-/**
- * Vertical card for small screens: every column of the desktop table stacked
- * so the page scrolls vertically and no information hides behind a
- * horizontal scroll. Long values wrap; the full record opens in the drawer.
- */
-function MemberCard({ row, onSelect }: { row: CommunityMember; onSelect: (row: CommunityMember) => void }) {
+/** One person on a phone: the most important answers, and the whole card opens the full page. */
+function MemberCard({ row, href }: { row: CommunityMember; href: string }) {
   return (
-    <button
-      type="button"
-      onClick={() => onSelect(row)}
-      aria-label={`View details for ${row.full_name}`}
-      className="flex w-full min-w-0 flex-col gap-1.5 rounded-2xl border border-brand-border bg-white p-4 text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
-    >
-      <span className="flex items-start justify-between gap-2">
-        <span className="min-w-0 text-base font-bold break-words text-brand-ink">{row.full_name}</span>
-        <span className="inline-flex shrink-0 rounded-full bg-brand-purple/50 px-2.5 py-1 text-xs font-medium text-brand-ink">{row.member_category}</span>
+    <Link href={href} className="flex min-w-0 flex-col gap-2 rounded-2xl border border-brand-border bg-white p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent">
+      <span className="flex"><span className={CATEGORY_CHIP}>{row.member_category}</span></span>
+      <span className="text-base leading-6 font-bold break-words text-brand-ink">{tidyName(row.full_name)}</span>
+      <span className="text-sm leading-5 font-medium break-words text-brand-ink">{row.business_or_idea_name}</span>
+      <span className="text-sm leading-5 break-words text-brand-secondary">{[industryOf(row), row.current_stage, cityOf(row)].filter(Boolean).join(" · ")}</span>
+      <span className="text-sm leading-5 break-all text-brand-secondary">{phoneOf(row)}<br />{row.email}</span>
+      <span className="mt-1 flex items-center justify-between gap-2 border-t border-brand-border/70 pt-3 text-xs text-brand-muted">
+        <span>{submitted(row.created_at)}</span>
+        <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-ink">Open all answers<ChevronRight className="size-4" aria-hidden /></span>
       </span>
-      <span className="text-sm break-all text-brand-secondary">{row.email}</span>
-      <span className="text-sm break-words text-brand-secondary">{[row.contact_number, text(row.city)].filter((part) => part !== NOT_PROVIDED).join(" · ") || NOT_PROVIDED}</span>
-      <span className="text-sm break-words text-brand-ink"><span className="font-semibold">Business / Idea: </span>{row.business_or_idea_name}</span>
-      <span className="text-sm break-words text-brand-secondary"><span className="font-semibold text-brand-ink">Industry: </span>{text(row.industry_sector)}</span>
-      <span className="text-sm break-words text-brand-secondary"><span className="font-semibold text-brand-ink">Stage: </span>{text(row.current_stage)}</span>
-      <span className="text-sm break-words text-brand-secondary"><span className="font-semibold text-brand-ink">Support: </span>{list(row.support_needed)}</span>
-      <span className="line-clamp-3 text-sm leading-5 break-words text-brand-secondary">{row.description}</span>
-      <span className="flex items-center justify-between gap-2 pt-1 text-xs text-brand-muted">
-        <span>Submitted {displayDate(row.created_at)}</span>
-        <span className="inline-flex items-center gap-1 font-semibold text-brand-accent">View full details<ChevronRight className="size-4" aria-hidden /></span>
-      </span>
-    </button>
+    </Link>
   );
 }
 
@@ -216,12 +91,18 @@ export function CommunityDataDashboard({
   const [to, setTo] = useState(initialFilter.to ?? "");
   const [sort, setSort] = useState(initialFilter.sort);
   const [pageSize, setPageSize] = useState(initialFilter.pageSize);
-  const [selected, setSelected] = useState<CommunityMember | null>(null);
   const totalPages = Math.max(1, Math.ceil(page.total / page.pageSize));
 
+  const withFilters = (path: string, params: URLSearchParams) => `${path}${params.size ? `?${params}` : ""}`;
+  const hrefOf = (row: CommunityMember) => withFilters(`/admin/community-data/${row.id}`, queryString(initialFilter));
+  const exportHref = (format: "csv" | "pdf") => {
+    const params = queryString(initialFilter, { page: 1, pageSize: 25 });
+    params.set("format", format);
+    return `/api/admin/community-data/export?${params}`;
+  };
+
   function navigate(overrides: Partial<CommunityDataFilter>) {
-    const query = queryString(initialFilter, overrides);
-    router.push(`/admin/community-data${query ? `?${query}` : ""}`);
+    router.push(withFilters("/admin/community-data", queryString(initialFilter, overrides)));
   }
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
@@ -255,29 +136,13 @@ export function CommunityDataDashboard({
     router.push("/admin/community-data");
   }
 
-  async function copy(value: string, label: string) {
-    try {
-      await navigator.clipboard.writeText(value);
-      toast.success(`${label} copied.`);
-    } catch {
-      toast.error(`${label} could not be copied.`);
-    }
-  }
-
   return (
     <section className="space-y-5">
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatCard label="Total Submissions" value={summary.total} />
-        <StatCard label="Established Businesses" value={summary.establishedBusiness} />
+        <StatCard label="All Answers" value={summary.total} />
         <StatCard label="Startup Founders" value={summary.startupFounder} />
-        <StatCard label="Idea Stage Members" value={summary.ideaStage} />
-      </div>
-
-      <div className="flex items-center justify-between rounded-xl border border-sky-200 bg-sky-50/60 px-4 py-2.5 text-xs text-sky-900">
-        <span className="font-medium">
-          DPDP Act 2023 Compliance Notice: All member survey data is restricted to authorized community administration under strict purpose limitation.
-        </span>
-        <span className="hidden sm:inline font-mono text-[11px] text-sky-700">Internal Audit Monitored</span>
+        <StatCard label="Idea Stage" value={summary.ideaStage} />
+        <StatCard label="Established Businesses" value={summary.establishedBusiness} />
       </div>
 
       <form onSubmit={applyFilters} className="rounded-2xl border border-brand-border bg-white p-4 shadow-sm">
@@ -350,119 +215,63 @@ export function CommunityDataDashboard({
       </form>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-brand-secondary"><span className="font-semibold text-brand-ink">{page.total}</span> matching submission{page.total === 1 ? "" : "s"}</p>
+        <p className="text-sm text-brand-secondary"><span className="font-semibold text-brand-ink">{page.total}</span> {page.total === 1 ? "answer matches" : "answers match"} these filters</p>
         {canExport ? (
-          <div className="flex flex-wrap gap-2">
-            <Button render={<a href={`/api/admin/community-data/export?${exportQuery(initialFilter, "csv")}`} />} variant="outline" className="h-10 flex-1 gap-2 sm:flex-none"><Download className="size-4" aria-hidden />Export CSV</Button>
-            <Button render={<a href={`/api/admin/community-data/export?${exportQuery(initialFilter, "pdf")}`} />} variant="outline" className="h-10 flex-1 gap-2 sm:flex-none"><Download className="size-4" aria-hidden />Export PDF</Button>
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            <DownloadButton href={exportHref("pdf")} what="Downloading the community data" className="h-10 gap-2">Download PDF</DownloadButton>
+            <DownloadButton href={exportHref("csv")} what="Downloading the community data" className="h-10 gap-2">Download CSV</DownloadButton>
           </div>
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-3 md:hidden">
-        {page.rows.map((row) => (
-          <MemberCard key={row.id} row={row} onSelect={setSelected} />
-        ))}
-        {page.rows.length === 0 ? <p className="rounded-2xl border border-brand-border bg-white px-4 py-14 text-center text-sm text-brand-muted">No survey submissions match the selected filters.</p> : null}
-      </div>
-
-      <div className="hidden overflow-hidden rounded-2xl border border-brand-border bg-white shadow-sm md:block">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1500px] border-collapse text-left text-sm">
-            <caption className="sr-only">Private CSC Circle member onboarding survey submissions</caption>
-            <thead className="bg-brand-cloud text-brand-secondary">
-              <tr>
-                {["Full Name", "City", "Contact Number", "Email Address", "Member Category", "Industry", "Stage", "Business / Idea Name", "Support Needed", "Description", "Submitted On"].map((label) => (
-                  <th key={label} scope="col" className="border-b border-brand-border px-4 py-3 font-semibold">{label}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {page.rows.map((row) => (
-                <tr key={row.id} className="border-b border-brand-border/70 align-top last:border-0 hover:bg-brand-cloud/50">
-                  <td className="px-4 py-3 font-semibold text-brand-ink"><button type="button" onClick={() => setSelected(row)} className="text-left underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent">{row.full_name}</button></td>
-                  <td className="max-w-36 truncate px-4 py-3">{text(row.city)}</td>
-                  <td className="whitespace-nowrap px-4 py-3">{row.contact_number}</td>
-                  <td className="max-w-52 break-all px-4 py-3">{row.email}</td>
-                  <td className="px-4 py-3"><span className="inline-flex whitespace-nowrap rounded-full bg-brand-purple/50 px-2.5 py-1 text-xs font-medium text-brand-ink">{row.member_category}</span></td>
-                  <td className="max-w-44 truncate px-4 py-3" title={text(row.industry_sector)}>{text(row.industry_sector)}</td>
-                  <td className="max-w-44 truncate px-4 py-3" title={text(row.current_stage)}>{text(row.current_stage)}</td>
-                  <td className="max-w-48 break-words px-4 py-3">{row.business_or_idea_name}</td>
-                  <td className="max-w-56 px-4 py-3"><span className="line-clamp-2 leading-5">{list(row.support_needed)}</span></td>
-                  <td className="max-w-72 px-4 py-3"><button type="button" onClick={() => setSelected(row)} className="line-clamp-3 text-left leading-5 text-brand-secondary hover:text-brand-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent">{row.description}</button></td>
-                  <td className="whitespace-nowrap px-4 py-3 text-brand-secondary">{displayDate(row.created_at)}</td>
+      {page.rows.length === 0 ? (
+        <p className="rounded-2xl border border-brand-border bg-white px-4 py-14 text-center text-sm text-brand-muted">No answers match these filters.</p>
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 min-[1400px]:hidden">
+            {page.rows.map((row) => <MemberCard key={row.id} row={row} href={hrefOf(row)} />)}
+          </div>
+          <div className="hidden overflow-hidden rounded-2xl border border-brand-border bg-white min-[1400px]:block">
+            <table className="w-full table-fixed border-collapse text-left text-sm">
+              <caption className="sr-only">Answers to the member survey</caption>
+              <thead className="bg-brand-cloud text-brand-secondary">
+                <tr>
+                  {([["Name and Business", "w-[22%]"], ["Category", "w-[15%]"], ["Industry and Stage", "w-[18%]"], ["City", "w-[11%]"], ["Contact", "w-[22%]"], ["Submitted", "w-[12%]"]] as const).map(([label, width]) => (
+                    <th key={label} scope="col" className={`border-b border-brand-border px-3 py-3 font-semibold first:pl-4 ${width}`}>{label}</th>
+                  ))}
                 </tr>
-              ))}
-              {page.rows.length === 0 ? <tr><td colSpan={11} className="px-4 py-14 text-center text-brand-muted">No survey submissions match the selected filters.</td></tr> : null}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {page.rows.map((row) => (
+                  <tr key={row.id} className="relative border-b border-brand-border/70 align-top last:border-0 hover:bg-brand-cloud/50">
+                    <td className="px-3 py-3.5 first:pl-4">
+                      <Link href={hrefOf(row)} className="font-semibold break-words text-brand-ink underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand-accent">{tidyName(row.full_name)}</Link>
+                      <span className="block leading-5 break-words text-brand-secondary">{row.business_or_idea_name}</span>
+                    </td>
+                    <td className="px-3 py-3.5 first:pl-4"><span className={CATEGORY_CHIP}>{row.member_category}</span></td>
+                    <td className="px-3 py-3.5 first:pl-4 leading-5 break-words text-brand-ink">{industryOf(row)}<span className="block text-brand-secondary">{row.current_stage || "Not given"}</span></td>
+                    <td className="px-3 py-3.5 first:pl-4 leading-5 break-words text-brand-ink">{cityOf(row) || "Not given"}</td>
+                    <td className="px-3 py-3.5 first:pl-4 leading-5 text-brand-ink">{phoneOf(row)}<span className="block break-all text-brand-secondary">{row.email}</span></td>
+                    <td className="px-3 py-3.5 first:pl-4 leading-5 text-brand-secondary"><span className="flex items-center justify-between gap-1 whitespace-nowrap">{submitted(row.created_at)}<ChevronRight className="size-4 shrink-0" aria-hidden /></span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {totalPages > 1 ? (
+        <div className="flex flex-col gap-3 text-sm text-brand-secondary sm:flex-row sm:items-center sm:justify-between">
+          <span>Page <strong className="text-brand-ink">{page.page}</strong> of <strong className="text-brand-ink">{totalPages}</strong></span>
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" disabled={page.page <= 1} onClick={() => navigate({ page: page.page - 1 })} className="h-10 flex-1 gap-2 sm:flex-none"><ChevronLeft className="size-4" aria-hidden />Previous</Button>
+            <Button type="button" variant="outline" disabled={page.page >= totalPages} onClick={() => navigate({ page: page.page + 1 })} className="h-10 flex-1 gap-2 sm:flex-none">Next<ChevronRight className="size-4" aria-hidden /></Button>
+          </div>
         </div>
-      </div>
+      ) : null}
 
-      <div className="flex flex-col gap-3 text-sm text-brand-secondary sm:flex-row sm:items-center sm:justify-between">
-        <span>Page <strong className="text-brand-ink">{page.page}</strong> of <strong className="text-brand-ink">{totalPages}</strong></span>
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" disabled={page.page <= 1} onClick={() => navigate({ page: page.page - 1 })} className="h-10 flex-1 gap-2 sm:flex-none"><ChevronLeft className="size-4" aria-hidden />Previous</Button>
-          <Button type="button" variant="outline" disabled={page.page >= totalPages} onClick={() => navigate({ page: page.page + 1 })} className="h-10 flex-1 gap-2 sm:flex-none">Next<ChevronRight className="size-4" aria-hidden /></Button>
-        </div>
-      </div>
-
-      <p className="rounded-xl bg-brand-cloud px-4 py-3 text-xs leading-5 text-brand-muted">This page contains private contact information. Keep downloaded reports access-controlled and delete local copies when they are no longer needed.</p>
-
-      <Sheet open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }}>
-        {selected ? (
-          <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
-            <SheetHeader className="text-left">
-              <SheetTitle className="pr-10 text-xl text-brand-ink">{selected.full_name}</SheetTitle>
-              <SheetDescription>Survey submission received {displayDate(selected.created_at)}</SheetDescription>
-            </SheetHeader>
-            <div className="space-y-5 px-4 pb-4">
-              <DetailSection title="Personal Information">
-                <DetailField label="Full Name" value={text(selected.full_name)} />
-                <DetailField label="City" value={text(selected.city)} />
-                <DetailField label="Contact Number" value={text(selected.contact_number)} href={`tel:${selected.contact_number}`} />
-                <DetailField label="Email Address" value={text(selected.email)} href={`mailto:${selected.email}`} />
-              </DetailSection>
-              <DetailSection title="Business Information">
-                <DetailField label="Member Category" value={text(selected.member_category)} />
-                <DetailField label="Business / Idea Name" value={text(selected.business_or_idea_name)} />
-                <DetailField label="Industry Sector" value={withOther(selected.industry_sector, selected.industry_other)} />
-                <DetailField label="Current Stage" value={text(selected.current_stage)} />
-                <div className="sm:col-span-2">
-                  <div className="rounded-xl bg-brand-cloud/70 p-3"><dt className="text-xs font-semibold tracking-wide text-brand-muted uppercase">Description</dt><dd className="mt-2 whitespace-pre-wrap text-sm leading-6 text-brand-ink">{selected.description}</dd></div>
-                </div>
-              </DetailSection>
-              <DetailSection title="Category-Specific Information">
-                <CategorySpecificFields row={selected} />
-              </DetailSection>
-              <DetailSection title="Community Interests">
-                <div className="sm:col-span-2">
-                  <DetailField label="Support Needed" value={listWithOther(selected.support_needed, selected.support_needed_other)} />
-                </div>
-                <div className="sm:col-span-2">
-                  <DetailField label="Biggest Challenge" value={text(selected.biggest_challenge)} />
-                </div>
-              </DetailSection>
-              <DetailSection title="Additional Information">
-                <DetailField label="Website" value={text(selected.website_url)} href={selected.website_url ?? undefined} />
-                <DetailField label="LinkedIn" value={text(selected.linkedin_url)} href={selected.linkedin_url ?? undefined} />
-                <DetailField label="Portfolio" value={text(selected.portfolio_url)} href={selected.portfolio_url ?? undefined} />
-                <DetailField label="Discovery Source" value={withOther(selected.discovery_source, selected.discovery_source_other)} />
-                <DetailField label="Preferred Contact Method" value={text(selected.preferred_contact_method)} />
-              </DetailSection>
-              <DetailSection title="Submission Information">
-                <DetailField label="Submitted On" value={displayDate(selected.created_at)} />
-                <DetailField label="Privacy Consent Recorded" value={displayDate(selected.consent_at)} />
-              </DetailSection>
-            </div>
-            <SheetFooter className="flex-row flex-wrap justify-end">
-              <Button type="button" variant="outline" onClick={() => copy(selected.email, "Email")} className="gap-2"><Clipboard className="size-4" aria-hidden />Copy Email</Button>
-              <Button type="button" variant="outline" onClick={() => copy(selected.contact_number, "Phone number")} className="gap-2"><Clipboard className="size-4" aria-hidden />Copy Phone</Button>
-              <Button type="button" onClick={() => setSelected(null)} className="gap-2"><Check className="size-4" aria-hidden />Done</Button>
-            </SheetFooter>
-          </SheetContent>
-        ) : null}
-      </Sheet>
+      <p className="text-sm leading-6 text-brand-muted">These are private contact details. Use them only for community work, and delete downloaded files when they are no longer needed. Every download appears in the Activity Log.</p>
     </section>
   );
 }

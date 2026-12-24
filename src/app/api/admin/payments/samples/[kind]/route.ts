@@ -10,7 +10,7 @@ export const maxDuration = 60;
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ kind: string }> }) {
   const ctx = await getAdminContext();
-  if (ctx.mode !== "live" || !can(ctx, "payments.verify")) return authResponse({ error: "Unauthorized" }, 403);
+  if (ctx.mode !== "live" || !(can(ctx, "payments.verify") || can(ctx, "settings.read"))) return authResponse({ error: "Unauthorized" }, 403);
 
   const { kind } = await params;
   if (!isSampleKind(kind)) return authResponse({ error: "Not found" }, 404);

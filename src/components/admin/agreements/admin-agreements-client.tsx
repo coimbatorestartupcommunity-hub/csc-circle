@@ -8,7 +8,6 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  Download,
   ExternalLink,
   Eye,
   FileSignature,
@@ -18,6 +17,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { DownloadButton, Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -29,7 +29,7 @@ import {
   type LeadershipRoleKey,
 } from "@/lib/agreements/templates";
 import type { DigitalAgreementRow } from "@/lib/agreements/db";
-import { getTodayIstDate } from "@/lib/agreements/dates";
+import { formatEventSchedule, getTodayIstDate } from "@/lib/agreements/dates";
 import { apiFetch, errorText } from "@/lib/client/request";
 import { fitForUpload } from "@/lib/client/upload";
 
@@ -51,7 +51,7 @@ export function AdminAgreementsClient({
 
   const [recipientName, setRecipientName] = React.useState("Vikash Saravanan");
   const [recipientEmail, setRecipientEmail] = React.useState("");
-  const [recipientRole, setRecipientRole] = React.useState("Founder & CEO, LIT / CTO, CSC");
+  const [recipientRole, setRecipientRole] = React.useState("Founder & CEO");
   const [recipientOrg, setRecipientOrg] = React.useState("Logic Intelligence Technologies");
   const [recipientWhatsapp, setRecipientWhatsapp] = React.useState("");
   const [effectiveDate, setEffectiveDate] = React.useState(() =>
@@ -76,7 +76,7 @@ export function AdminAgreementsClient({
     setPartnerLogoFile(null);
     if (type === "tech_partner") {
       setRecipientName("Vikash Saravanan");
-      setRecipientRole("Founder & CEO, LIT / CTO, CSC");
+      setRecipientRole("Founder & CEO");
       setRecipientOrg("Logic Intelligence Technologies");
     } else if (type === "leadership_charter") {
       const p = LEADERSHIP_PROFILES[leadershipRole];
@@ -88,6 +88,10 @@ export function AdminAgreementsClient({
       setRecipientName("");
       setRecipientRole("");
       setRecipientOrg("");
+      // The choices shown in the form are saved with the agreement, also when nobody changes them.
+      if (type === "event_collaboration") {
+        setFormData({ financialMode: "paid_revenue_share", revenueSplit: "equal_thirds", receiptsRequired: "where_available", finalReport: "yes" });
+      }
     }
   }
 
@@ -106,13 +110,7 @@ export function AdminAgreementsClient({
     try {
       const agreementFormData = { ...formData };
       if (selectedType === "event_collaboration") {
-        const date = agreementFormData.eventDateOnly ?? "";
-        const start = agreementFormData.eventStartTime ?? "";
-        const end = agreementFormData.eventEndTime ?? "";
-        agreementFormData.eventDate = [
-          date,
-          start && end ? `${start} to ${end} IST` : "",
-        ].filter(Boolean).join(", ");
+        agreementFormData.eventDate = formatEventSchedule(agreementFormData.eventDateOnly ?? "", agreementFormData.eventStartTime, agreementFormData.eventEndTime);
       }
       const payload: Record<string, unknown> = {
         agreementType: selectedType,
@@ -169,11 +167,9 @@ export function AdminAgreementsClient({
       setAgreements((prev) => [data.agreement as DigitalAgreementRow, ...prev]);
       setShowBuilder(false);
       setPartnerLogoFile(null);
-      toast.success(
-        sendEmail
-          ? "Agreement created and signing link emailed!"
-          : "Draft saved. Nothing has been sent. Review it, then use Send on the agreement page.",
-      );
+      if (!sendEmail) toast.success("Draft saved. Nothing has been sent. Review it, then use Send for Signing on the agreement page.");
+      else if (data.emailed) toast.success("Agreement created and the signing link was sent by email.");
+      else toast.error("The agreement was created, but the email could not be sent. Open it and use Resend Email, or copy the signing link.");
       router.refresh();
     } catch (error) {
       toast.error(errorText(error, "The agreement could not be created. Please try again."));
@@ -220,11 +216,13 @@ export function AdminAgreementsClient({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setShowBuilder((v) => !v)} className="gap-2">
-            <Plus className="size-4" />
-            {showBuilder ? "Close Agreement Builder" : "New Digital Agreement"}
-          </Button>
-          <Button variant="outline" render={<Link href="/admin/agreements/preview" />} className="gap-2">
+          <Reserved permission="agreements.manage" what="Creating and sending agreements">
+            <Button onClick={() => setShowBuilder((v) => !v)} className="gap-2">
+              <Plus className="size-4" />
+              {showBuilder ? "Close Agreement Builder" : "New Digital Agreement"}
+            </Button>
+          </Reserved>
+          <Button variant="outline" render={<Link href="/admin/studio?view=agreements" />} className="gap-2">
             <FileSignature className="size-4" />
             Open Agreement PDF Studio
           </Button>
@@ -242,7 +240,7 @@ export function AdminAgreementsClient({
           <div>
             <h2 className="text-base font-bold text-brand-ink">1. Select Agreement Type</h2>
             <p className="mt-1 text-xs text-brand-muted">
-              Each template generates a dedicated 3–4 page legal agreement and editorial white PDF.
+              Each type has its own text and its own PDF.
             </p>
             <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {AGREEMENT_TYPES.map((meta) => {
@@ -483,6 +481,30 @@ export function AdminAgreementsClient({
                     onChange={(e) => setFormData((p) => ({ ...p, eventEndTime: e.target.value }))}
                   />
                 </label>
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Entry Fee per Attendee
+                  <Input
+                    value={formData.entryFee ?? ""}
+                    onChange={(e) => setFormData((p) => ({ ...p, entryFee: e.target.value }))}
+                    placeholder="e.g. INR 799, food included"
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Other Organisers of This Event
+                  <Input
+                    value={formData.otherOrganisers ?? ""}
+                    onChange={(e) => setFormData((p) => ({ ...p, otherOrganisers: e.target.value }))}
+                    placeholder="Names besides CSC and this partner, separated by commas"
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
+                  Audience
+                  <Input
+                    value={formData.eventAudience ?? ""}
+                    onChange={(e) => setFormData((p) => ({ ...p, eventAudience: e.target.value }))}
+                    placeholder="e.g. Women founders, entrepreneurs and changemakers"
+                  />
+                </label>
                 <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
                   Venue
                   <Input
@@ -520,9 +542,8 @@ export function AdminAgreementsClient({
                     onChange={(e) => setFormData((p) => ({ ...p, financialMode: e.target.value }))}
                     className="h-9 rounded-lg border border-brand-border bg-white px-3 text-xs"
                   >
-                    <option value="paid_revenue_share">Paid Event - Revenue Share &amp; Platform Fee</option>
-                    <option value="zero_cost">Zero-Cost / No Revenue Sharing</option>
-                    <option value="sponsorship">Sponsorship / Custom</option>
+                    <option value="paid_revenue_share">Paid event: revenue is shared, 4.0% platform fee applies</option>
+                    <option value="zero_cost">Free event: no entry fee, no revenue to share</option>
                   </select>
                   <Textarea
                     className="mt-2"
@@ -531,33 +552,33 @@ export function AdminAgreementsClient({
                     onChange={(e) =>
                       setFormData((p) => ({ ...p, financialTerms: e.target.value }))
                     }
-                    placeholder="Summarize ticketing, sponsorship, and revenue terms..."
+                    placeholder="Optional: anything else you agreed about money, in full sentences"
                   />
                 </label>
                 <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Revenue Split Stated
+                  Revenue Split
                   <select
                     value={formData.revenueSplit ?? "equal_thirds"}
                     onChange={(e) => setFormData((p) => ({ ...p, revenueSplit: e.target.value }))}
                     className="h-9 rounded-lg border border-brand-border bg-white px-3 text-xs"
                   >
-                    <option value="equal_thirds">Equal 3-way split (33.33% each)</option>
-                    <option value="equal_half">Equal 2-way split (50% / 50%)</option>
-                    <option value="custom">Custom organisation-by-organisation split</option>
+                    <option value="equal_thirds">Equal split between three or more organisers</option>
+                    <option value="equal_half">Equal split between two organisers (50% each)</option>
+                    <option value="custom">Another split, agreed in writing</option>
                   </select>
                 </label>
                 <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Receipts Required
+                  Receipts for Expenses
                   <select
-                    value={formData.receiptsRequired ?? "yes"}
+                    value={formData.receiptsRequired ?? "where_available"}
                     onChange={(e) => setFormData((p) => ({ ...p, receiptsRequired: e.target.value }))}
                     className="h-9 rounded-lg border border-brand-border bg-white px-3 text-xs"
                   >
-                    <option value="yes">Yes - valid bills/receipts mandatory</option>
-                    <option value="no">No</option>
-                    <option value="custom">Custom</option>
+                    <option value="where_available">Added wherever there is one</option>
+                    <option value="yes">Needed for every expense</option>
+                    <option value="custom">Other rule (describe it below)</option>
                   </select>
-                  <Textarea className="mt-2" rows={2} value={formData.receiptsNotes ?? ""} onChange={(e) => setFormData((p) => ({ ...p, receiptsNotes: e.target.value }))} placeholder="Receipt exceptions or instructions..." />
+                  <Textarea className="mt-2" rows={2} value={formData.receiptsNotes ?? ""} onChange={(e) => setFormData((p) => ({ ...p, receiptsNotes: e.target.value }))} placeholder="Only for Other rule" />
                 </label>
                 <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
                   Final Financial Report
@@ -566,25 +587,27 @@ export function AdminAgreementsClient({
                     onChange={(e) => setFormData((p) => ({ ...p, finalReport: e.target.value }))}
                     className="h-9 rounded-lg border border-brand-border bg-white px-3 text-xs"
                   >
-                    <option value="yes">Yes - consolidated report and ledger</option>
-                    <option value="opted_out">Opted out - net transfer after 4.0% fee only</option>
-                    <option value="custom">Custom</option>
+                    <option value="yes">Yes, within seven business days</option>
+                    <option value="opted_out">No report, only the net amount in writing</option>
+                    <option value="custom">Other arrangement (describe it below)</option>
                   </select>
-                  <Textarea className="mt-2" rows={2} value={formData.finalReportNotes ?? ""} onChange={(e) => setFormData((p) => ({ ...p, finalReportNotes: e.target.value }))} placeholder="Reporting scope or package details..." />
+                  <Textarea className="mt-2" rows={2} value={formData.finalReportNotes ?? ""} onChange={(e) => setFormData((p) => ({ ...p, finalReportNotes: e.target.value }))} placeholder="Only for Other arrangement" />
                 </label>
                 <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
                   Settlement Timeline
                   <Input
-                    value={formData.settlementTimeline ?? "Following the T+2 gateway settlement cycle; final net payout within 7 business days after event completion"}
+                    value={formData.settlementTimeline ?? ""}
                     onChange={(e) => setFormData((p) => ({ ...p, settlementTimeline: e.target.value }))}
+                    placeholder="Empty: T+2 settlement, payout within seven business days after the event"
                   />
                 </label>
                 <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
                   Tax Position
                   <Textarea
                     rows={2}
-                    value={formData.taxPosition ?? "Applicable payment gateway GST is included within the mandatory 4.0% processing fee; each organisation is responsible for its own applicable taxes and statutory compliance"}
+                    value={formData.taxPosition ?? ""}
                     onChange={(e) => setFormData((p) => ({ ...p, taxPosition: e.target.value }))}
+                    placeholder="Empty: each organisation is responsible for its own taxes on the share it receives"
                   />
                 </label>
               </div>
@@ -717,7 +740,7 @@ export function AdminAgreementsClient({
                     {agr.status === "signed" ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-emerald-600/30">
                         <CheckCircle2 className="size-3 text-emerald-600" />
-                        Signed &amp; Verified
+                        {agr.amendments?.length ? "Signed, amended" : "Signed"}
                       </span>
                     ) : agr.status === "opened" ? (
                       <span
@@ -725,43 +748,37 @@ export function AdminAgreementsClient({
                         title={agr.opened_at ? `Opened at ${new Date(agr.opened_at).toLocaleString()}` : "Opened by recipient"}
                       >
                         <Eye className="size-3 text-sky-600" />
-                        Opened / Viewed
+                        Opened, not signed
                       </span>
                     ) : agr.status === "sent" ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900 ring-1 ring-amber-600/30">
-                        Sent — Awaiting Open
+                        Sent, not opened yet
                       </span>
                     ) : agr.status === "voided" ? (
                       <span className="inline-flex rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-800 ring-1 ring-red-600/30">
-                        Voided
+                        Cancelled
                       </span>
                     ) : (
                       <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
-                        {agr.status.toUpperCase()}
+                        {agr.status === "draft" ? "Draft" : "Link expired"}
                       </span>
                     )}
                   </td>
                   <td className="p-3.5 text-right">
                     <div className="inline-flex items-center gap-1.5">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => copyLink(agr.id, agr.signing_token)}
-                        className="h-8 gap-1 px-2.5 text-[11px]"
-                      >
-                        {copiedId === agr.id ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-                        Link
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        render={<a href={`/api/admin/agreements/${agr.id}/pdf`} target="_blank" rel="noreferrer" />}
-                        className="h-8 gap-1 px-2.5 text-[11px]"
-                      >
-                        <Download className="size-3.5" />
-                        PDF
-                      </Button>
+                      <Reserved permission="agreements.manage" what="Sharing a signing link">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => copyLink(agr.id, agr.signing_token)}
+                          className="h-8 gap-1 px-2.5 text-[11px]"
+                        >
+                          {copiedId === agr.id ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                          Link
+                        </Button>
+                      </Reserved>
+                      <DownloadButton size="sm" href={`/api/admin/agreements/${agr.id}/pdf`} what="Downloading an agreement" className="h-8 gap-1 px-2.5 text-[11px]">PDF</DownloadButton>
                       <Button
                         size="sm"
                         variant="outline"
@@ -769,9 +786,9 @@ export function AdminAgreementsClient({
                         className="h-8 gap-1 px-2.5 text-[11px]"
                       >
                         <ExternalLink className="size-3.5" />
-                        Manage
+                        Open
                       </Button>
-                      <Button
+                      {agr.status !== "signed" ? <Reserved permission="agreements.manage" what="Deleting an agreement"><Button
                         type="button"
                         size="sm"
                         variant="outline"
@@ -786,7 +803,7 @@ export function AdminAgreementsClient({
                           <Trash2 className="size-3.5" />
                         )}
                         Delete
-                      </Button>
+                      </Button></Reserved> : null}
                     </div>
                   </td>
                 </tr>

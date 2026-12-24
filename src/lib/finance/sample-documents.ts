@@ -1,7 +1,7 @@
 import "server-only";
 import sharp from "sharp";
 import { buildFinancialReportPdf, buildInvoicePdf, buildReceiptPdf, type EventFinance, type ExpenseRow, type PaymentRow } from "@/lib/finance/event-report";
-import { computeFinancials, CSC_PARTNER, type Partner } from "@/lib/finance/event-finance";
+import { calculatePlatformFeePaise, computeFinancials, CSC_PARTNER, type Partner } from "@/lib/finance/event-finance";
 
 /**
  * Sample payment documents for the admin "preview" buttons.
@@ -53,43 +53,50 @@ const SAMPLE_PARTNERS: Partner[] = [
   { key: "she_builds", name: "She Builds Coimbatore", logo: "builtin:she-builds-coimbatore" },
 ];
 
+const TICKET_PAISE = 79_900;
+/** Tickets per payment: most people book for themselves, some for a team. */
+const SAMPLE_BOOKINGS = [1, 1, 2, 1, 1, 1, 4, 1, 1, 1, 1, 3, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1];
+
+function samplePayments(): PaymentRow[] {
+  let person = 0;
+  return SAMPLE_BOOKINGS.map((tickets, i) => ({
+    orderReference: `CSC-ORD-SAMPLE${String(i + 1).padStart(6, "0")}`,
+    attendees: Array.from({ length: tickets }, () => {
+      person += 1;
+      return { name: `Sample Attendee ${person}`, email: `sample.attendee${person}@example.com`, phone: "+919876543210", organization: `Sample Startup ${i + 1}` };
+    }),
+    amountPaise: tickets * TICKET_PAISE,
+    refundedPaise: 0,
+    paidAt: new Date(Date.UTC(2026, 11, 5 + Math.floor(i / 3), 4 + (i % 10), 15)).toISOString(),
+  }));
+}
+
 function sampleFinance(): EventFinance {
   const base = { receiptMime: null, receiptPath: null, notes: null };
   const expenses: ExpenseRow[] = [
-    { ...base, id: "s1", description: "Venue booking", category: "venue", amountPaise: 2_000_000, paidBy: "csc", fundingSource: "event_collections", incurredOn: "2026-12-10", receiptPath: "sample-1", receiptMime: "image/png" },
-    { ...base, id: "s2", description: "Lunch and refreshments", category: "food", amountPaise: 3_000_000, paidBy: "csc", fundingSource: "event_collections", incurredOn: "2026-12-19", receiptPath: "sample-2", receiptMime: "application/pdf" },
-    { ...base, id: "s3", description: "Welcome hampers", category: "hampers", amountPaise: 450_000, paidBy: "she_builds", fundingSource: "out_of_pocket_advance", incurredOn: "2026-12-15", receiptPath: "sample-3", receiptMime: "image/png" },
-    { ...base, id: "s4", description: "Printed banners and badges", category: "printing", amountPaise: 250_000, paidBy: "csc", fundingSource: "event_collections", incurredOn: "2026-12-17" },
+    { ...base, id: "s1", description: "Venue booking", category: "venue", amountPaise: 500_000, paidBy: "csc", fundingSource: "event_collections", incurredOn: "2026-12-10", receiptPath: "sample-1", receiptMime: "image/png" },
+    { ...base, id: "s2", description: "Welcome hampers", category: "hampers", amountPaise: 350_000, paidBy: "she_builds", fundingSource: "out_of_pocket_advance", incurredOn: "2026-12-15", receiptPath: "sample-3", receiptMime: "image/png" },
+    { ...base, id: "s3", description: "Printed banners and badges", category: "printing", amountPaise: 150_000, paidBy: "csc", fundingSource: "event_collections", incurredOn: "2026-12-17" },
+    { ...base, id: "s4", description: "Lunch and refreshments", category: "food", amountPaise: 750_000, paidBy: "csc", fundingSource: "event_collections", incurredOn: "2026-12-19", receiptPath: "sample-2", receiptMime: "application/pdf" },
     { ...base, id: "s5", description: "She Builds Coimbatore team food adjustment", category: "food", amountPaise: 120_000, paidBy: "she_builds", entryType: "adjustment", incurredOn: "2026-12-19", notes: "4 team members × ₹300.00" },
   ];
-  const summary = computeFinancials({
-    grossPaise: 7_990_000,
-    refundedPaise: 0,
-    gatewayFeePaise: 319_600,
-    pgTaxPaise: 36_900,
-    partners: SAMPLE_PARTNERS,
-    reimbursedPartners: ["she_builds"],
-    expenses,
-  });
-  const payments: PaymentRow[] = Array.from({ length: 10 }, (_, i) => ({
-    orderReference: `CSC-ORD-SAMPLE${String(i + 1).padStart(6, "0")}`,
-    name: `Sample Attendee ${i + 1}`,
-    email: `sample.attendee${i + 1}@example.com`,
-    phone: "+919876543210",
-    organization: "Sample Startup Pvt Ltd",
-    attendeeCount: 10,
-    additionalAttendees: "nine sample guests",
-    amountPaise: 799_000,
-    refundedPaise: 0,
-    paidAt: new Date(Date.UTC(2026, 11, 5 + Math.floor(i / 10), 4 + (i % 10), 15)).toISOString(),
-  }));
+  const payments = samplePayments();
+  const amounts = payments.map((p) => p.amountPaise);
   return {
     event: { id: "sample0000", title: EVENT_TITLE, startsAt: EVENT_STARTS, venue: VENUE },
-    paymentCount: 10,
-    attendeeCount: 100,
+    paymentCount: payments.length,
+    attendeeCount: payments.reduce((sum, p) => sum + p.attendees.length, 0),
     payments,
     expenses,
-    summary,
+    summary: computeFinancials({
+      grossPaise: amounts.reduce((sum, amount) => sum + amount, 0),
+      refundedPaise: 0,
+      gatewayFeePaise: calculatePlatformFeePaise(amounts),
+      pgTaxPaise: 11_070,
+      partners: SAMPLE_PARTNERS,
+      reimbursedPartners: ["she_builds"],
+      expenses,
+    }),
     feesComplete: true,
     warnings: [],
     sample: true,

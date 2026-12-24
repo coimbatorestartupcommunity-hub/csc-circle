@@ -52,8 +52,8 @@ const facets: Facet[] = [
 
 export default async function AdminNotificationsPage({ searchParams }: { searchParams: Promise<{ eventId?: string }> }) {
   const { eventId } = await searchParams;
-  const ctx = await requireAdminPagePermission(["roles.manage", "events.publish"]);
-  const canDeliveryMonitor = ctx.permissions.has("roles.manage");
+  const ctx = await requireAdminPagePermission(["notifications.manage", "events.publish"]);
+  const canDeliveryMonitor = ctx.permissions.has("notifications.manage");
   const canPublishNotices = ctx.permissions.has("events.publish");
   if (!canDeliveryMonitor && !canPublishNotices) return <AdminUnavailable forbidden />;
   const res = canDeliveryMonitor ? await adminServices.listNotifications() : null;
@@ -68,8 +68,8 @@ export default async function AdminNotificationsPage({ searchParams }: { searchP
         action={ctx.mode === "live" && canDeliveryMonitor ? <DispatchAllNotificationsButton /> : undefined}
       />
       {canPublishNotices ? <EventNoticeEditor isDemo={ctx.mode !== "live"} canPublish={canPublishNotices} canEditEvents={can(ctx, "events.update")} initialEventId={eventId} /> : null}
-      {ctx.mode === "live" && can(ctx, "roles.manage") && <NotificationEmailCheck />}
-      {ctx.mode === "live" && can(ctx, "roles.manage") && <NotificationRetry jobs={rows.filter(r=>["failed_retryable","failed_permanent"].includes(r.status)).map(r=>({id:r.id,type:r.type}))} />}
+      {ctx.mode === "live" && can(ctx, "notifications.manage") && <NotificationEmailCheck />}
+      {ctx.mode === "live" && can(ctx, "notifications.manage") && <NotificationRetry jobs={rows.filter(r=>["failed_retryable","failed_permanent"].includes(r.status)).map(r=>({id:r.id,type:r.type}))} />}
       {canDeliveryMonitor ? <DataTable
         rows={rows}
         columns={columns}

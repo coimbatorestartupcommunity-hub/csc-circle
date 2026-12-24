@@ -4,7 +4,6 @@ import { createOneTimeCode, redeemOneTimeCode } from "@/lib/auth/one-time-codes"
 import { sendCommunityEmail } from "@/lib/notifications/email";
 import { emailConfiguration } from "@/lib/notifications/config";
 import { renderMerakiEditorialEmail } from "@/lib/notifications/template-meraki";
-import { escapeHtml } from "@/lib/notifications/email-components";
 
 /** Creates a 6-digit code that lets this member change the password. Valid for 10 minutes, works once. */
 export function generateSecurityCode(userId: string): Promise<string> {
@@ -32,12 +31,11 @@ function codeBox(code: string, note: string): string {
 }
 
 /** The code that proves an address belongs to the person who is adding it. The person may be a stranger, so no name is used. */
-async function sendEmailConfirmationCode({ email, code }: { email: string; code: string }): Promise<void> {
+export function emailConfirmationCodeMessage(code: string) {
   const config = emailConfiguration();
   const warning =
     "Never share this code. Whoever has it can use this email address with their own CSC Circle account. If you did not ask for it, you can ignore this email and nothing will change.";
-  await sendCommunityEmail({
-    to: email,
+  return {
     subject: `Confirm Your Email Address: ${code} — CSC Circle`,
     html: renderMerakiEditorialEmail({
       base: config.base,
@@ -64,19 +62,17 @@ async function sendEmailConfirmationCode({ email, code }: { email: string; code:
       "",
       "— Coimbatore Startup Community",
     ].join("\n"),
-    notificationId: `mail-code-${randomUUID()}`,
-  });
+  };
 }
 
 /** Tells the previous address that the account now uses another one, so a change nobody asked for is noticed at once. */
-export async function sendEmailChangedNotice({ previousEmail, newEmail, name }: { previousEmail: string; newEmail: string; name?: string | null }): Promise<void> {
+export function emailChangedMessage({ newEmail, name }: { newEmail: string; name?: string | null }) {
   const config = emailConfiguration();
   const recipientName = name?.trim() || "CSC Circle Member";
   const [local, domain] = newEmail.split("@");
   const masked = `${local.slice(0, 2)}${"•".repeat(4)}@${domain}`;
   const changedAt = new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date());
-  await sendCommunityEmail({
-    to: previousEmail,
+  return {
     subject: "Your CSC Circle Email Address Was Changed — CSC Circle",
     html: renderMerakiEditorialEmail({
       base: config.base,
@@ -85,7 +81,7 @@ export async function sendEmailChangedNotice({ previousEmail, newEmail, name }: 
       headline: "Your Email Address Was Changed",
       headlineItalic: "Account Security Notice",
       greeting: `Hello ${recipientName},`,
-      body: `The sign-in email address of your Coimbatore Startup Community (CSC Circle) account was changed to <strong>${escapeHtml(masked)}</strong> on ${changedAt} (IST). If you made this change, you do not need to do anything.`,
+      body: `The sign-in email address of your Coimbatore Startup Community (CSC Circle) account was changed to ${masked} on ${changedAt} (IST). If you made this change, you do not need to do anything.`,
       customMarkup: `<p style="font-size: 13px; line-height: 1.6; color: #0F172A; margin: 0 0 16px 0;"><strong>If you did not make this change</strong>, write to <a href="mailto:${config.support}">${config.support}</a> immediately so that we can secure your account.</p>`,
       buttonText: "Open CSC Circle",
       buttonUrl: `${config.base}/login`,
@@ -101,28 +97,18 @@ export async function sendEmailChangedNotice({ previousEmail, newEmail, name }: 
       "",
       "— Coimbatore Startup Community",
     ].join("\n"),
-    notificationId: `mail-changed-${randomUUID()}`,
-  });
+  };
 }
 
-/**
- * Sends a branded security code verification email formatted with Master Template A (Meraki Editor).
- */
-export async function sendSecurityCodeEmail({
-  email,
-  code,
-  name,
-  purpose = "password_change",
-}: {
-  email: string;
-  code: string;
-  name?: string | null;
-  purpose?: "login" | "password_change" | "email_change";
-}): Promise<void> {
+export async function sendEmailChangedNotice({ previousEmail, newEmail, name }: { previousEmail: string; newEmail: string; name?: string | null }): Promise<void> {
+  await sendCommunityEmail({ to: previousEmail, ...emailChangedMessage({ newEmail, name }), notificationId: `mail-changed-${randomUUID()}` });
+}
+
+/** The code for signing in, or for changing the password, formatted with Master Template A (Meraki Editor). */
+export function securityCodeMessage({ code, name, purpose }: { code: string; name?: string | null; purpose: "login" | "password_change" }) {
   const config = emailConfiguration();
   const recipientName = name?.trim() || "CSC Circle Member";
   const isLogin = purpose === "login";
-  if (purpose === "email_change") return sendEmailConfirmationCode({ email, code });
 
   const subject = isLogin
     ? `Your CSC Circle Login Verification Code: ${code} — CSC Circle`
@@ -183,21 +169,29 @@ If you did not request this code, please ignore this email or review your accoun
 — Coimbatore Startup Community
     `.trim();
 
-  await sendCommunityEmail({
-    to: email,
-    subject,
-    text,
-    html,
-    notificationId: `sec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-  });
+  return { subject, text, html };
+}
+
+export async function sendSecurityCodeEmail({
+  email,
+  code,
+  name,
+  purpose = "password_change",
+}: {
+  email: string;
+  code: string;
+  name?: string | null;
+  purpose?: "login" | "password_change" | "email_change";
+}): Promise<void> {
+  const message = purpose === "email_change" ? emailConfirmationCodeMessage(code) : securityCodeMessage({ code, name, purpose });
+  await sendCommunityEmail({ to: email, ...message, notificationId: `sec-${randomUUID()}` });
 }
 
 /** The confirmation link for a new account, used when the sign-in service could not send its own email. */
-export async function sendSignupConfirmationEmail({ email, confirmUrl, name }: { email: string; confirmUrl: string; name?: string | null }): Promise<void> {
+export function signupConfirmationMessage({ confirmUrl, name }: { confirmUrl: string; name?: string | null }) {
   const config = emailConfiguration();
   const recipientName = name?.trim() || "CSC Circle Member";
-  await sendCommunityEmail({
-    to: email,
+  return {
     subject: "Confirm Your CSC Circle Account",
     html: renderMerakiEditorialEmail({
       base: config.base,
@@ -221,22 +215,15 @@ export async function sendSignupConfirmationEmail({ email, confirmUrl, name }: {
       "",
       "— Coimbatore Startup Community",
     ].join("\n"),
-    notificationId: `mail-confirm-${randomUUID()}`,
-  });
+  };
 }
 
-/**
- * Sends a password recovery email formatted with Master Template A (Meraki Editor).
- */
-export async function sendPasswordRecoveryEmail({
-  email,
-  actionLink,
-  name,
-}: {
-  email: string;
-  actionLink: string;
-  name?: string | null;
-}): Promise<void> {
+export async function sendSignupConfirmationEmail({ email, confirmUrl, name }: { email: string; confirmUrl: string; name?: string | null }): Promise<void> {
+  await sendCommunityEmail({ to: email, ...signupConfirmationMessage({ confirmUrl, name }), notificationId: `mail-confirm-${randomUUID()}` });
+}
+
+/** The link for choosing a new password, formatted with Master Template A (Meraki Editor). */
+export function passwordRecoveryMessage({ actionLink, name }: { actionLink: string; name?: string | null }) {
   const config = emailConfiguration();
   const recipientName = name?.trim() || "CSC Circle Member";
   const subject = "Reset your CSC Circle password";
@@ -278,11 +265,9 @@ This link is valid for 1 hour. If you did not request this, you can safely ignor
 — Coimbatore Startup Community
   `.trim();
 
-  await sendCommunityEmail({
-    to: email,
-    subject,
-    text,
-    html,
-    notificationId: `pw-reset-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-  });
+  return { subject, text, html };
+}
+
+export async function sendPasswordRecoveryEmail({ email, actionLink, name }: { email: string; actionLink: string; name?: string | null }): Promise<void> {
+  await sendCommunityEmail({ to: email, ...passwordRecoveryMessage({ actionLink, name }), notificationId: `pw-reset-${randomUUID()}` });
 }

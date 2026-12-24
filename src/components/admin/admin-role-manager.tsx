@@ -1,117 +1,129 @@
 "use client";
 
 import * as React from "react";
-import { Loader2 } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Check, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { apiFetch } from "@/lib/client/request";
+import type { ActivityEntry } from "@/lib/admin/activity";
+import type { Administrator } from "@/lib/admin/administrators";
+import { ASSIGNABLE_ROLES, permissionLabels, RESERVED_PERMISSIONS, roleDescriptions, roleLabels, rolePermissions, SUPER_ADMIN, type AdminRole } from "@/lib/admin/permissions";
+import { errorText, jsonInit, requestJson } from "@/lib/client/request";
 
-type Assignment = { id: string; userId: string; role: string; roleLabel: string; email: string; name: string; createdAt: string };
-type Role = { id: string; label: string; permissions: { id: string; label: string }[] };
-type AuditEvent = { id: string; action: string; actorRole: string | null; targetType: string | null; targetId: string | null; after: unknown; createdAt: string };
+const day = (iso: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(iso));
+const CARD = "rounded-2xl bg-white p-5 ring-1 ring-brand-border sm:p-7";
 
-export function AdminRoleManager({ isDemo }: { isDemo: boolean }) {
-  const [assignments, setAssignments] = React.useState<Assignment[]>([]);
-  const [roles, setRoles] = React.useState<Role[]>([]);
-  const [history, setHistory] = React.useState<AuditEvent[]>([]);
-  const [loading, setLoading] = React.useState(true);
-  const [busy, setBusy] = React.useState<string | null>(null);
-  const [notice, setNotice] = React.useState<{ error: boolean; message: string } | null>(null);
-  const load = React.useCallback(async () => {
-    if (isDemo) { setLoading(false); return; }
-    setLoading(true);
-    try { const response = await apiFetch("/api/admin/roles", { cache: "no-store" }); const payload = await response.json(); if (!response.ok) throw new Error(payload.error ?? "Roles could not be loaded."); setAssignments(payload.assignments ?? []); setRoles(payload.roles ?? []); setHistory(payload.history ?? []); }
-    catch (error) { setNotice({ error: true, message: error instanceof Error ? error.message : "Roles could not be loaded." }); }
-    finally { setLoading(false); }
-  }, [isDemo]);
-  React.useEffect(() => { void Promise.resolve().then(load); }, [load]);
-  async function revoke(assignment: Assignment) {
-    if (!window.confirm(`Revoke ${assignment.roleLabel} access for ${assignment.email}?`)) return;
-    setBusy(assignment.id); setNotice(null);
-    try { const response = await apiFetch("/api/admin/roles", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId: assignment.userId, role: assignment.role }) }); const payload = await response.json(); if (!response.ok) throw new Error(payload.error ?? "Role could not be revoked."); setNotice({ error: false, message: `${assignment.roleLabel} access was revoked. Subsequent privileged requests will be checked against the updated role.` }); await load(); }
-    catch (error) { setNotice({ error: true, message: error instanceof Error ? error.message : "Role could not be revoked." }); }
-    finally { setBusy(null); }
+function Person({ person }: { person: Administrator }) {
+  const router = useRouter();
+  const isOwner = person.roles.includes("super_admin");
+  const current = person.roles.length === 1 ? person.roles[0] : "";
+  const [role, setRole] = React.useState<string>(current);
+  const [busy, setBusy] = React.useState<"change" | "remove" | null>(null);
+
+  async function save(action: "change" | "remove") {
+    if (action === "remove" && !window.confirm(`Take the administrator access away from ${person.name}? They keep their normal member account.`)) return;
+    setBusy(action);
+    const failed = "The change could not be saved. Please try again.";
+    try {
+      await requestJson("/api/admin/roles", jsonInit("POST", action === "change" ? { action, userId: person.userId, role } : { action, userId: person.userId }), failed);
+      toast.success(action === "change" ? `${person.name} is now ${roleLabels[role as AdminRole]}.` : `${person.name} no longer has administrator access.`);
+      router.refresh();
+    } catch (error) {
+      toast.error(errorText(error, failed));
+    } finally {
+      setBusy(null);
+    }
   }
-  const grouped = new Map<string, Assignment[]>(); for (const item of assignments) grouped.set(item.userId, [...(grouped.get(item.userId) ?? []), item]);
-  return <div className="flex flex-col gap-6">
-    {isDemo ? <p className="rounded-xl bg-brand-gold/50 p-4 text-sm text-brand-ink">Live role assignments are visible only to an authenticated Super Admin. No changes are available in demo preview.</p> : null}
-    {notice ? <p role={notice.error ? "alert" : "status"} className={`rounded-xl p-3 text-sm ${notice.error ? "bg-red-50 text-red-800" : "bg-green-50 text-green-800"}`}>{notice.message}</p> : null}
-    <section className="rounded-2xl bg-white p-5 ring-1 ring-brand-border sm:p-7"><div className="mb-4 flex items-center justify-between gap-2"><div><h2 className="text-lg font-semibold text-brand-ink">Active administrators</h2><p className="text-sm text-brand-muted">An account may hold more than one role; effective permissions are the union of current assignments.</p></div><Button variant="outline" onClick={() => void load()} disabled={loading}>Refresh</Button></div>
-      {loading ? (
-        <p className="py-6 text-sm text-brand-muted">Loading administrator assignments…</p>
-      ) : assignments.length ? (
-        <>
-          <div className="flex flex-col gap-3 md:hidden">
-            {assignments.map((item) => {
-              const userRoles = grouped.get(item.userId) ?? [];
-              const isLastSuperAdmin = item.role === "super_admin" && assignments.filter((candidate) => candidate.role === "super_admin").length <= 1;
-              return (
-                <div key={item.id} className="flex flex-col gap-2 rounded-xl border border-brand-border bg-white p-4 shadow-2xs">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-brand-ink">{item.name}</p>
-                      <p className="break-all text-xs text-brand-muted">{item.email}</p>
-                    </div>
-                    <span className="rounded-full bg-brand-cloud px-2.5 py-0.5 text-xs font-semibold text-brand-secondary shrink-0">
-                      {item.roleLabel}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between border-t border-brand-border/60 pt-2 text-xs text-brand-muted">
-                    <span>{userRoles.length} role assignment{userRoles.length === 1 ? "" : "s"}</span>
-                    <span>{new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(item.createdAt))}</span>
-                  </div>
-                  <div className="pt-1">
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      className="w-full h-9 rounded-xl"
-                      disabled={isDemo || isLastSuperAdmin || busy === item.id}
-                      onClick={() => void revoke(item)}
-                    >
-                      {busy === item.id ? <Loader2 className="size-4 animate-spin" /> : null}
-                      {isLastSuperAdmin ? "Protected last Super Admin" : "Revoke role"}
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead><tr className="border-b border-brand-border text-xs uppercase tracking-wide text-brand-muted"><th className="px-3 py-3">Administrator</th><th className="px-3 py-3">Email</th><th className="px-3 py-3">Assigned role</th><th className="px-3 py-3">Assigned</th><th className="px-3 py-3">Action</th></tr></thead>
-              <tbody>{assignments.map((item) => { const userRoles = grouped.get(item.userId) ?? []; const isLastSuperAdmin = item.role === "super_admin" && assignments.filter((candidate) => candidate.role === "super_admin").length <= 1; return <tr key={item.id} className="border-b border-brand-border/60 last:border-0"><td className="px-3 py-3 font-medium text-brand-ink">{item.name}</td><td className="px-3 py-3">{item.email}</td><td className="px-3 py-3"><span>{item.roleLabel}</span><div className="text-xs text-brand-muted">{userRoles.length} role assignment{userRoles.length === 1 ? "" : "s"}</div></td><td className="px-3 py-3">{new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(item.createdAt))}</td><td className="px-3 py-3"><Button size="sm" variant="destructive" disabled={isDemo || isLastSuperAdmin || busy === item.id} onClick={() => void revoke(item)}>{busy === item.id ? <Loader2 className="size-4 animate-spin" /> : null}{isLastSuperAdmin ? "Protected last Super Admin" : "Revoke role"}</Button></td></tr>; })}</tbody>
-            </table>
-          </div>
-        </>
-      ) : <p className="py-6 text-sm text-brand-muted">No active administrator roles found.</p>}
-    </section>
-    <section className="rounded-2xl bg-white p-5 ring-1 ring-brand-border sm:p-7"><h2 className="text-lg font-semibold text-brand-ink">Approved role permissions</h2><div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{roles.map((item) => <article key={item.id} className="rounded-xl bg-brand-cloud p-4"><h3 className="font-semibold text-brand-ink">{item.label}</h3><ul className="mt-2 flex flex-col gap-1 text-sm text-brand-secondary">{item.permissions.map((permission) => <li key={permission.id}>{permission.label}<span className="ml-1 font-mono text-xs text-brand-muted">({permission.id})</span></li>)}</ul></article>)}</div><p className="mt-4 text-xs text-brand-muted">The permission matrix is fixed to the CSC-approved role matrix. Role changes are audited and enforced again on each privileged request.</p></section>
-    <section className="rounded-2xl bg-white p-5 ring-1 ring-brand-border sm:p-7">
-      <h2 className="text-lg font-semibold text-brand-ink">Recent role and invitation history</h2>
+
+  return (
+    <li className="grid gap-x-6 gap-y-3 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:items-center">
+      <div className="min-w-0">
+        <p className="flex flex-wrap items-center gap-2 font-semibold break-words text-brand-ink">
+          {person.name}
+          <span className={isOwner ? "inline-flex items-center gap-1 rounded-full bg-brand-ink px-2.5 py-0.5 text-xs font-semibold text-brand-white" : "rounded-full bg-brand-cloud px-2.5 py-0.5 text-xs font-semibold text-brand-secondary"}>
+            {isOwner ? <ShieldCheck className="size-3" aria-hidden /> : null}{person.roles.map((r) => roleLabels[r]).join(", ")}
+          </span>
+        </p>
+        <p className="text-sm break-all text-brand-secondary">{person.email}</p>
+        <p className="text-xs text-brand-muted">Access since {day(person.since)}{person.lastSignIn ? `, last sign-in ${day(person.lastSignIn)}` : ""}</p>
+      </div>
+      {isOwner ? (
+        <p className="flex items-start gap-2 text-sm text-brand-secondary"><LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden />Full access. Only one account can have it, and it cannot be changed or removed here.</p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 md:justify-end">
+          <label className="sr-only" htmlFor={`role-${person.userId}`}>Role of {person.name}</label>
+          <select
+            id={`role-${person.userId}`}
+            value={role}
+            disabled={busy !== null}
+            onChange={(event) => setRole(event.target.value)}
+            className="h-10 min-w-0 flex-1 basis-full rounded-lg border border-brand-border bg-white px-3 text-sm text-brand-ink focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60 md:max-w-56 md:basis-auto"
+          >
+            {current ? null : <option value="" disabled>Several roles</option>}
+            {ASSIGNABLE_ROLES.map((id) => <option key={id} value={id}>{roleLabels[id]}</option>)}
+          </select>
+          <Button type="button" className="h-10" disabled={busy !== null || !role || role === current} onClick={() => void save("change")}>{busy === "change" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}Save</Button>
+          <Button type="button" variant="outline" className="h-10 border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800" disabled={busy !== null} onClick={() => void save("remove")}>{busy === "remove" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}Remove access</Button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function AdminRoleManager({ people, history }: { people: Administrator[] | null; history: ActivityEntry[] }) {
+  return (
+    <div className="flex flex-col gap-6">
+      <section className={CARD}>
+        <h2 className="text-lg font-semibold text-brand-ink">People with administrator access</h2>
+        {people === null ? (
+          <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">The list could not be loaded. Please reload the page.</p>
+        ) : people.length ? (
+          <ul className="mt-2 divide-y divide-brand-border/70">{people.map((person) => <Person key={`${person.userId}:${person.roles.join()}`} person={person} />)}</ul>
+        ) : (
+          <p className="py-6 text-sm text-brand-muted">Nobody has administrator access yet.</p>
+        )}
+      </section>
+
+      <section className={CARD}>
+        <h2 className="text-lg font-semibold text-brand-ink">Reserved for the Super Admin</h2>
+        <p className="mt-1 max-w-prose text-sm leading-6 text-brand-secondary">Only {SUPER_ADMIN.name}, {SUPER_ADMIN.title}, can do the following and open this page. Everyone else sees who can do it when they try.</p>
+        <ul className="mt-4 grid gap-x-8 gap-y-2 sm:grid-cols-2">
+          {RESERVED_PERMISSIONS.map((permission) => <li key={permission} className="flex items-start gap-2 text-sm text-brand-ink"><LockKeyhole className="mt-0.5 size-4 shrink-0 text-brand-muted" aria-hidden />{permissionLabels[permission]}</li>)}
+        </ul>
+      </section>
+
+      <section className={CARD}>
+        <h2 className="text-lg font-semibold text-brand-ink">What each role may do</h2>
+        <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {ASSIGNABLE_ROLES.map((id) => (
+            <article key={id} className="rounded-xl bg-brand-cloud p-4">
+              <h3 className="font-semibold text-brand-ink">{roleLabels[id]}</h3>
+              <p className="mt-0.5 text-sm leading-6 text-brand-secondary">{roleDescriptions[id]}</p>
+              <ul className="mt-3 flex flex-col gap-1.5 text-sm text-brand-ink">
+                {rolePermissions[id].map((permission) => <li key={permission} className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />{permissionLabels[permission]}</li>)}
+              </ul>
+            </article>
+          ))}
+        </div>
+      </section>
+
       {history.length ? (
-        <>
-          <div className="mt-3 flex flex-col gap-2.5 md:hidden">
-            {history.map((event) => (
-              <div key={event.id} className="rounded-xl border border-brand-border bg-white p-3 text-xs shadow-2xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-semibold text-brand-ink">{event.action}</span>
-                  <span className="text-brand-muted">{new Intl.DateTimeFormat("en-IN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(event.createdAt))}</span>
-                </div>
-                <div className="mt-1 flex items-center gap-2 text-brand-secondary">
-                  <span>Actor: {event.actorRole ?? "system"}</span>
-                  <span>·</span>
-                  <span className="truncate">{event.targetType} · {event.targetId}</span>
-                </div>
-              </div>
+        <section className={CARD}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold text-brand-ink">Latest access changes</h2>
+            <Link href="/admin/audit-logs?show=access" className="text-sm font-semibold text-brand-ink underline underline-offset-4">Open the Activity Log</Link>
+          </div>
+          <ul className="mt-2 divide-y divide-brand-border/70">
+            {history.map((entry) => (
+              <li key={entry.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 py-2.5 text-sm">
+                <span className="min-w-0 break-words text-brand-ink"><strong className="font-semibold">{entry.who}</strong>: {entry.what}{entry.about ? `, ${entry.about}` : ""}{entry.details ? ` (${entry.details})` : ""}</span>
+                <span className="text-xs text-brand-muted">{day(entry.at)}</span>
+              </li>
             ))}
-          </div>
-          <div className="hidden md:block mt-3 overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left text-sm">
-              <thead><tr className="border-b border-brand-border text-xs uppercase tracking-wide text-brand-muted"><th className="px-3 py-2">Action</th><th className="px-3 py-2">Actor role</th><th className="px-3 py-2">Target</th><th className="px-3 py-2">When</th></tr></thead>
-              <tbody>{history.map((event) => <tr key={event.id} className="border-b border-brand-border/60 last:border-0"><td className="px-3 py-2 font-mono text-xs">{event.action}</td><td className="px-3 py-2">{event.actorRole ?? "system"}</td><td className="px-3 py-2 font-mono text-xs">{event.targetType} · {event.targetId}</td><td className="px-3 py-2">{new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(event.createdAt))}</td></tr>)}</tbody>
-            </table>
-          </div>
-        </>
-      ) : <p className="py-5 text-sm text-brand-muted">No administrator role history recorded.</p>}
-    </section>
-  </div>;
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
 }

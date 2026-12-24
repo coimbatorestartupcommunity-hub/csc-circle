@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Search, History, ShieldCheck, ChevronDown, ChevronUp, RefreshCw, Trash2, AlertTriangle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PaymentAuditTimeline } from "./payment-audit-timeline";
@@ -199,15 +200,17 @@ export function AdminPaymentsClient({ initialRows, canVerify }: { initialRows: E
                               {isExpanded ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
                             </Button>
                             {canVerify && !confirmed ? (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setDeleteOrder(row)}
-                                className="h-7 px-2 text-[11px] text-rose-500 hover:bg-rose-50 hover:text-rose-700"
-                                title="Delete this unpaid order"
-                              >
-                                <Trash2 className="size-3.5" />
-                              </Button>
+                              <Reserved permission="records.delete" what="Deleting a payment record">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setDeleteOrder(row)}
+                                  className="h-7 px-2 text-[11px] text-rose-500 hover:bg-rose-50 hover:text-rose-700"
+                                  title="Delete this unpaid order"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </Button>
+                              </Reserved>
                             ) : null}
                           </div>
                         </td>

@@ -48,7 +48,6 @@ const facets: Facet[] = [
 
 export default async function AdminEventsPage() {
   const ctx = await requireAdminPagePermission(["events.create", "events.update", "events.publish"]);
-  const isSuperAdmin = ctx.mode === "preview" || ctx.roles.includes("super_admin");
   const res = await adminServices.listEvents();
   const rows = res.ok ? res.data : [];
 
@@ -196,14 +195,12 @@ export default async function AdminEventsPage() {
                       isCompleted={row.isCompleted}
                     />
                   ) : null}
-                  {isSuperAdmin ? (
-                    <DeleteContentButton
-                      kind="event"
-                      id={row.id}
-                      slug={row.slug}
-                      title={row.title}
-                    />
-                  ) : null}
+                  <DeleteContentButton
+                    kind="event"
+                    id={row.id}
+                    slug={row.slug}
+                    title={row.title}
+                  />
                 </div>
               </div>
             ))}

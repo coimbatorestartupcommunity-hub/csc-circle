@@ -1,4 +1,5 @@
 import "server-only";
+import "regenerator-runtime/runtime"; // fontkit needs it to shape Tamil letters
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import fontkit from "@pdf-lib/fontkit";
@@ -6,7 +7,7 @@ import sharp from "sharp";
 import { PDFDocument, rgb, type Color, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 
 /**
- * Shared drawing kit for the finance documents (payer receipt, invoice, financial reports).
+ * Shared drawing kit for every CSC document.
  *
  * - Real Inter and Poppins fonts are embedded, so the rupee sign and punctuation print exactly as designed.
  * - Coordinates are measured from the TOP-left of the page, like a design file, and converted for pdf-lib.
@@ -43,7 +44,14 @@ function readFontFile(name: string): Promise<Uint8Array> {
   return cached;
 }
 
-export async function newPdf(family: FontFamily): Promise<{ doc: PDFDocument; fonts: DocFonts }> {
+/** The Tamil fonts, only when someone in `content` wrote in Tamil. */
+export async function tamilFonts(doc: PDFDocument, content: unknown): Promise<{ regular: PDFFont[]; bold: PDFFont[] }> {
+  if (!/[\u0b80-\u0bff]/.test(JSON.stringify(content) ?? "")) return { regular: [], bold: [] };
+  const [regular, bold] = await Promise.all(["NotoSansTamil-Regular.ttf", "NotoSansTamil-Bold.ttf"].map(async (file) => doc.embedFont(await readFontFile(file), { subset: true })));
+  return { regular: [regular], bold: [bold] };
+}
+
+export async function newPdf(family: FontFamily, content: unknown): Promise<{ doc: PDFDocument; fonts: DocFonts }> {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   const files = FONT_FILES[family];
@@ -52,6 +60,9 @@ export async function newPdf(family: FontFamily): Promise<{ doc: PDFDocument; fo
       embedDocFont(doc, files[key]),
     ),
   );
+  const tamil = await tamilFonts(doc, content);
+  setFallbacks(regular, tamil.regular);
+  for (const font of [medium, strong]) setFallbacks(font, tamil.bold);
   return { doc, fonts: { regular, medium, strong } };
 }
 
@@ -78,46 +89,104 @@ export function hex(value: string): Color {
   return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 }
 
-const supported = new WeakMap<PDFFont, Set<number>>();
-/** Replaces characters a font cannot draw (for example another script in a name) so output never breaks. */
+interface FontData {
+  letters: Set<number>;
+  /** Widths of words at size 1. Kerning is off, so the width of a line is the sum of its words. */
+  widths: Map<string, number>;
+  /** Fonts for the letters this one does not have, for example Tamil. */
+  others: PDFFont[];
+}
+
+const fontData = new WeakMap<PDFFont, FontData>();
+
+function dataOf(font: PDFFont): FontData {
+  let data = fontData.get(font);
+  if (!data) fontData.set(font, (data = { letters: new Set(font.getCharacterSet()), widths: new Map(), others: [] }));
+  return data;
+}
+
+export function setFallbacks(font: PDFFont, others: PDFFont[]): void {
+  dataOf(font).others = others;
+}
+
+/** The font that draws a letter: the wanted one, or the first of its substitutes that has it. */
+function fontFor(letter: string, font: PDFFont): PDFFont | undefined {
+  const code = letter.codePointAt(0) as number;
+  const { letters, others } = dataOf(font);
+  return letters.has(code) ? font : others.find((other) => dataOf(other).letters.has(code));
+}
+
+export function canPrint(letter: string, font: PDFFont): boolean {
+  return fontFor(letter, font) !== undefined;
+}
+
+/** Emojis are pictures, not letters, and some characters are invisible. */
+export const NOT_A_LETTER = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\p{Cc}\p{Cf}\p{Me}\ufe0f]/u;
+
+/** The text as it can be printed: without emojis, and with "?" for a letter that none of the fonts has. */
 export function clean(text: string, font: PDFFont): string {
-  let set = supported.get(font);
-  if (!set) {
-    set = new Set(font.getCharacterSet());
-    supported.set(font, set);
-  }
   let out = "";
-  for (const ch of text.normalize("NFC").replace(/[\r\n\t ]+/g, " ")) {
-    const cp = ch.codePointAt(0) as number;
-    out += set.has(cp) ? ch : "?";
+  for (const letter of text.normalize("NFC").replace(/[\r\n\t\u00a0\u2028\u2029]+/g, " ")) {
+    if (canPrint(letter, font)) out += letter;
+    else if (!NOT_A_LETTER.test(letter)) out += "?";
   }
   return out;
 }
 
-export function widthOf(text: string, font: PDFFont, size: number): number {
-  return font.widthOfTextAtSize(clean(text, font), size);
+/** Clean text in pieces, each with the font that draws it. */
+export function fontRuns(text: string, font: PDFFont): { text: string; font: PDFFont }[] {
+  const runs: { text: string; font: PDFFont }[] = [];
+  for (const letter of text) {
+    const used = fontFor(letter, font) ?? font;
+    const last = runs[runs.length - 1];
+    if (last?.font === used) last.text += letter;
+    else runs.push({ text: letter, font: used });
+  }
+  return runs;
 }
 
-/** Word-wrap to a maximum width. A single word wider than the line is broken by characters. */
+export function widthOf(text: string, font: PDFFont, size: number): number {
+  const { widths } = dataOf(font);
+  let total = 0;
+  for (const part of clean(text, font).split(/( )/)) {
+    let width = widths.get(part);
+    if (width === undefined) widths.set(part, (width = fontRuns(part, font).reduce((sum, run) => sum + run.font.widthOfTextAtSize(run.text, 1), 0)));
+    total += width;
+  }
+  return total * size;
+}
+
+/** Word-wrap to a maximum width. A word wider than the line, such as a web address, is broken, if possible after a mark like "@" or "/". */
 export function wrap(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
   const lines: string[] = [];
+  const space = widthOf(" ", font, size);
   for (const paragraph of text.split(/\n/)) {
     let line = "";
+    let used = 0;
     for (const word of paragraph.split(/\s+/).filter(Boolean)) {
-      const candidate = line ? `${line} ${word}` : word;
-      if (widthOf(candidate, font, size) <= maxWidth) {
-        line = candidate;
+      const width = widthOf(word, font, size);
+      if (used + (line ? space : 0) + width <= maxWidth) {
+        used += (line ? space : 0) + width;
+        line = line ? `${line} ${word}` : word;
         continue;
       }
       if (line) lines.push(line);
-      let rest = word;
-      while (widthOf(rest, font, size) > maxWidth && rest.length > 1) {
-        let cut = rest.length - 1;
-        while (cut > 1 && widthOf(rest.slice(0, cut), font, size) > maxWidth) cut -= 1;
-        lines.push(rest.slice(0, cut));
-        rest = rest.slice(cut);
+      line = word;
+      used = width;
+      while (used > maxWidth) {
+        const letters = [...line];
+        let part = "";
+        while (letters.length && widthOf(part + letters[0], font, size) <= maxWidth) part += letters.shift();
+        if (!part) break;
+        const stop = Math.max(...["@", ".", "/", "-", "_", "?", "&"].map((mark) => part.lastIndexOf(mark)));
+        if (stop > part.length * 0.4) {
+          letters.unshift(...part.slice(stop + 1));
+          part = part.slice(0, stop + 1);
+        }
+        lines.push(part);
+        line = letters.join("");
+        used = widthOf(line, font, size);
       }
-      line = rest;
     }
     lines.push(line);
   }
@@ -140,7 +209,11 @@ export class Canvas {
   ) {}
 
   text(str: string, x: number, y: number, o: { font: PDFFont; size: number; color: Color }) {
-    this.page.drawText(clean(str, o.font), { x, y: this.height - y, size: o.size, font: o.font, color: o.color });
+    let cx = x;
+    for (const run of fontRuns(clean(str, o.font), o.font)) {
+      this.page.drawText(run.text, { x: cx, y: this.height - y, size: o.size, font: run.font, color: o.color });
+      cx += widthOf(run.text, run.font, o.size);
+    }
   }
 
   textRight(str: string, xRight: number, y: number, o: { font: PDFFont; size: number; color: Color }) {

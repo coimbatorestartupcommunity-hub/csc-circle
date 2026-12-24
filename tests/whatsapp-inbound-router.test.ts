@@ -4,11 +4,21 @@ vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-10T06:00:00Z") });
 import { routeInboundWhatsAppMessage } from "../src/lib/services/whatsapp-inbound-router";
 import { sendWhatsAppTextMessage } from "../src/lib/services/whatsapp-gateway";
 import { createAdminClient } from "../src/lib/supabase/admin";
+import { hasOpenSupportRequest, saveSupportMessage } from "../src/lib/services/support-requests";
+import { dispatchTeamWhatsAppAlert } from "../src/lib/services/team-alerts";
 
 vi.mock("../src/lib/services/whatsapp-login-code", async (orig) => ({
   ...(await orig<typeof import("../src/lib/services/whatsapp-login-code")>()),
   handleWhatsAppLoginRequest: vi.fn().mockResolvedValue({ replyText: "code sent", sendReply: false }),
 }));
+
+vi.mock("../src/lib/services/support-requests", async (orig) => ({
+  ...(await orig<typeof import("../src/lib/services/support-requests")>()),
+  saveSupportMessage: vi.fn().mockResolvedValue(true),
+  hasOpenSupportRequest: vi.fn().mockResolvedValue(true),
+}));
+
+vi.mock("../src/lib/services/team-alerts", () => ({ dispatchTeamWhatsAppAlert: vi.fn().mockResolvedValue({ success: true }) }));
 
 vi.mock("../src/lib/services/whatsapp-booking", async (orig) => ({
   ...(await orig<typeof import("../src/lib/services/whatsapp-booking")>()),
@@ -231,5 +241,57 @@ describe("Event pass on WhatsApp and ice breaker phrases", () => {
       expect((await routeInboundWhatsAppMessage({ phone: "919000000003", text })).command, text).toBe(command);
     }
     expect(["PASS", "EVENT_PASS"]).toContain((await routeInboundWhatsAppMessage({ phone: "919000000003", text: "Get my event pass" })).command);
+  });
+});
+
+describe("support chat", () => {
+  /** The newest messages of this chat, newest first. */
+  const chatWith = (...messages: { message_type: string; minutesAgo: number; status?: string }[]) => {
+    const data = messages.map((m) => ({ message_type: m.message_type, status: m.status ?? "delivered", created_at: new Date(Date.now() - m.minutesAgo * 60_000).toISOString() }));
+    const query: Record<string, unknown> = {};
+    for (const step of ["select", "eq", "in", "gte", "order", "neq", "not", "ilike", "or"]) query[step] = () => query;
+    query.limit = async () => ({ data, error: null });
+    query.insert = async () => ({ data: null, error: null });
+    vi.mocked(createAdminClient).mockReturnValue({ from: () => query } as unknown as ReturnType<typeof createAdminClient>);
+  };
+  afterEach(() => {
+    sendMock.mockClear();
+    vi.mocked(saveSupportMessage).mockReset().mockResolvedValue(true);
+    vi.mocked(hasOpenSupportRequest).mockReset().mockResolvedValue(true);
+    vi.mocked(dispatchTeamWhatsAppAlert).mockReset().mockResolvedValue({ success: true });
+  });
+
+  it("saves what the person writes after /support and confirms it", async () => {
+    chatWith({ message_type: "support_prompt", minutesAgo: 3 });
+    const res = await routeInboundWhatsAppMessage({ phone: "919000000021", text: "I am Sample Member. My ticket has not arrived." });
+    expect(res.command).toBe("SUPPORT_DETAILS");
+    expect(saveSupportMessage).toHaveBeenCalledWith("919000000021", "I am Sample Member. My ticket has not arrived.");
+    expect(res.replyText).toContain("Your message has been sent to our organising team");
+  });
+
+  it("passes on an answer to the team while the request is open", async () => {
+    chatWith({ message_type: "support_confirmation", minutesAgo: 2 }, { message_type: "support_reply", minutesAgo: 90 });
+    expect((await routeInboundWhatsAppMessage({ phone: "919000000022", text: "Thank you, it works now" })).command).toBe("SUPPORT_DETAILS");
+    vi.mocked(hasOpenSupportRequest).mockResolvedValue(false);
+    expect((await routeInboundWhatsAppMessage({ phone: "919000000022", text: "/events" })).command).toBe("EVENTS");
+  });
+
+  it("keeps commands working in a support chat", async () => {
+    chatWith({ message_type: "support_prompt", minutesAgo: 3 });
+    expect((await routeInboundWhatsAppMessage({ phone: "919000000023", text: "/help" })).command).toBe("HELP");
+    expect(saveSupportMessage).not.toHaveBeenCalled();
+  });
+
+  it("never confirms a request that reached nobody", async () => {
+    vi.mocked(saveSupportMessage).mockResolvedValue(false);
+    vi.mocked(dispatchTeamWhatsAppAlert).mockResolvedValue({ success: false, error: "not sent" });
+    chatWith({ message_type: "support_prompt", minutesAgo: 3 });
+    for (const text of ["/support", "My ticket has not arrived"]) {
+      const res = await routeInboundWhatsAppMessage({ phone: "919000000024", text });
+      expect(res.command, text).toBe("SUPPORT_FAILED");
+      expect(res.replyText).toContain("We could not pass on your message");
+      expect(res.replyText).toContain("coimbatorestartupcommunity@gmail.com");
+      expect(res.replyText).not.toContain("We have sent");
+    }
   });
 });

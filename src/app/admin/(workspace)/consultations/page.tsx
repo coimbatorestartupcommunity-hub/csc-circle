@@ -1,7 +1,10 @@
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { ContactMessages } from "@/components/admin/consultations/contact-messages";
 import { DataTable, type Column, type Facet } from "@/components/admin/data-table";
+import { PageTabs } from "@/components/admin/page-tabs";
 import { requireAdminPagePermission } from "@/lib/admin/gate";
 import { adminServices } from "@/lib/admin/services";
+import { countOpenContactMessages, loadContactMessages } from "@/lib/services/contact-messages";
 
 export const metadata = { title: "Consultations" };
 
@@ -31,26 +34,56 @@ const facets: Facet[] = [
   },
 ];
 
-export default async function AdminConsultationsPage() {
+/** Requests for a consultation, and the messages sent with the form on the contact page. */
+export default async function AdminConsultationsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  const { view } = await searchParams;
   const ctx = await requireAdminPagePermission("consultations.manage");
-  const res = await adminServices.listConsultations();
-  const rows = res.ok ? res.data : [];
+  const active = view === "messages" ? "messages" : "consultations";
+  const open = ctx.mode === "live" ? await countOpenContactMessages() : 0;
 
   return (
     <>
       <AdminPageHeader
-        title="1:1 Founder Guidance & Consultations"
-        description="Review incoming startup consultation requests, assign mentors, and schedule private advisory sessions via coimbatorestartup.csc@gmail.com."
+        title="Consultations"
+        description={active === "messages"
+          ? "Messages sent with the form on the contact page. Answer them, then mark them as answered."
+          : "Requests from founders for a consultation. Open one to approve it, ask for details or set the meeting time."}
         isDemo={ctx.mode === "preview"}
       />
-      <DataTable
-        rows={rows}
-        columns={columns}
-        facets={facets}
-        searchKeys={["fullName", "reference", "startup", "requested"]}
-        rowHrefBase="/admin/consultations"
-        emptyMessage={res.ok ? "No consultation requests." : res.error.message}
+      <PageTabs
+        label="Consultations and contact messages"
+        active={active}
+        tabs={[
+          { id: "consultations", label: "Consultations", href: "/admin/consultations" },
+          { id: "messages", label: open > 0 ? `Contact Messages (${open})` : "Contact Messages", href: "/admin/consultations?view=messages" },
+        ]}
       />
+      {active === "messages" ? <Messages live={ctx.mode === "live"} /> : <Consultations />}
     </>
   );
+}
+
+async function Consultations() {
+  const res = await adminServices.listConsultations();
+  return (
+    <DataTable
+      rows={res.ok ? res.data : []}
+      columns={columns}
+      facets={facets}
+      searchKeys={["fullName", "reference", "startup", "requested"]}
+      rowHrefBase="/admin/consultations"
+      emptyMessage={res.ok ? "No consultation requests." : res.error.message}
+    />
+  );
+}
+
+async function Messages({ live }: { live: boolean }) {
+  const messages = live
+    ? await loadContactMessages().catch((error: unknown) => {
+        console.error("[admin/consultations]", error instanceof Error ? error.message : "unknown error");
+        return null;
+      })
+    : [];
+  if (!messages) return <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">The messages could not be loaded. Please reload the page.</p>;
+  return <ContactMessages messages={messages} />;
 }

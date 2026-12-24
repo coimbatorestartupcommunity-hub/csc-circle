@@ -11,12 +11,11 @@ import {
   AlertTriangle,
   CheckCircle2,
   Loader2,
-  Shield,
   Layers,
-  HelpCircle,
   BellRing,
   Send,
 } from "lucide-react";
+import { Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,51 +44,51 @@ const notConnected = (key: SubsystemKey) => !WHATSAPP_SENDING_ENABLED && WHATSAP
 const SUBSYSTEMS_META: SubsystemMeta[] = [
   {
     key: "payments",
-    name: "Ticket Payments (Platform Checkout)",
-    category: "Financial Infrastructure",
-    description: "Controls ticket purchasing on the CSC Circle platform checkout, payment confirmation and entry pass issue. Pausing it stops new bookings; confirmed passes are unaffected.",
+    name: "Ticket Payments",
+    category: "Events",
+    description: "Stops new paid bookings on the website and on WhatsApp. Payments already made are still confirmed and passes stay valid.",
     icon: CreditCard,
-    defaultPauseReason: "Ticket payments are temporarily paused for routine maintenance. Please try again shortly.",
+    defaultPauseReason: "Ticket payments are paused right now. Please try again later.",
   },
   {
     key: "eventRegistrations",
-    name: "Event Registrations & RSVP Engine",
-    category: "Community Events",
-    description: "Controls public attendee sign-ups, ticket bookings, Google Meet invites, and attendee roster sync.",
+    name: "Event Registrations",
+    category: "Events",
+    description: "Stops every new booking, free and paid, on the website and on WhatsApp. Existing bookings are not affected.",
     icon: CalendarCheck,
-    defaultPauseReason: "Event bookings temporarily paused while organizers finalize venue seating quotas.",
+    defaultPauseReason: "Event registrations are paused right now. Please try again later.",
   },
   {
     key: "idCardGeneration",
-    name: "Member Digital ID Card Generator",
-    category: "Credentialing",
-    description: "Controls the creation and download of digital membership cards.",
+    name: "Membership Card Downloads",
+    category: "Members",
+    description: "Stops members from downloading their card as a picture or PDF. The card stays visible and its QR code keeps working.",
     icon: BadgeCheck,
-    defaultPauseReason: "Digital credential generation temporarily paused for scheduled cryptographic certificate update.",
+    defaultPauseReason: "Membership card downloads are paused right now. Your membership is not affected.",
   },
   {
     key: "whatsappBot",
-    name: "Inbound AI WhatsApp Assistant",
-    category: "Conversational AI",
-    description: "Controls the automated WhatsApp AI agent, knowledge queries, and inbound message responses.",
+    name: "WhatsApp Assistant",
+    category: "WhatsApp",
+    description: "Stops the automatic answers on the CSC WhatsApp number. Messages from people are still saved.",
     icon: Bot,
-    defaultPauseReason: "Inbound AI agent temporarily sleeping during live event check-in peak to prioritize pass delivery.",
+    defaultPauseReason: "The WhatsApp assistant is paused right now.",
   },
   {
     key: "whatsappOutbound",
-    name: "Outbound AI WhatsApp Assistant & Lifecycle Router",
-    category: "Conversational AI & Delivery",
-    description: "Controls dedicated outbound router, LIT request callbacks, recursive loop breaker, and delivery telemetry.",
+    name: "Messages from CSC on WhatsApp",
+    category: "WhatsApp",
+    description: "Stops event passes, reminders and other messages that CSC sends on WhatsApp. Emails, sign-in codes and answers to support requests are still sent.",
     icon: Send,
-    defaultPauseReason: "Outbound WhatsApp router temporarily paused for message delivery maintenance.",
+    defaultPauseReason: "WhatsApp messages from CSC are paused right now.",
   },
   {
     key: "messagingAutomations",
-    name: "Automated WhatsApp & Team Group Dispatch",
-    category: "Messaging Infrastructure",
-    description: "Controls the WhatsApp copies of emails and the WhatsApp alerts to administrators.",
+    name: "WhatsApp Copies and Team Alerts",
+    category: "WhatsApp",
+    description: "Stops the WhatsApp copies of emails, messages about new collaborations and the alerts to the administrators.",
     icon: BellRing,
-    defaultPauseReason: "Automated WhatsApp notifications & Team Group alerts temporarily paused during maintenance.",
+    defaultPauseReason: "Alerts to the administrators are paused right now.",
   },
 ];
 
@@ -264,6 +263,7 @@ export function SubsystemsKillSwitchControl({ initialConfig }: SubsystemsKillSwi
                 </span>
 
                 <div className="flex items-center gap-2">
+                  <Reserved permission="settings.manage" what="Switching a service on or off">
                   {isPaused ? (
                     <Button
                       size="sm"
@@ -289,6 +289,7 @@ export function SubsystemsKillSwitchControl({ initialConfig }: SubsystemsKillSwi
                       <span>Pause Subsystem</span>
                     </Button>
                   )}
+                  </Reserved>
                 </div>
               </div>
 

@@ -24,7 +24,6 @@ import type {
   AdminPaymentRow,
   AdminReviewRow,
   AdminStartupRow,
-  AuditLog,
   ContentBlock,
   MediaAsset,
   NotificationRecord,
@@ -42,7 +41,6 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { notificationIssueLabel } from "@/lib/admin/status-meta";
 import {
-  demoAudit,
   demoClaims,
   demoConsultations,
   demoContent,
@@ -90,6 +88,12 @@ export const adminServices = {
         admin.from("profiles").select("id, full_name, display_name, email, whatsapp, designations, startup, created_at, updated_at").order("created_at", { ascending: false }),
       ]);
 
+      // Half a list would look like a complete one, so any missing part is an error.
+      const failed = claimsRes.error ?? membershipsRes.error ?? profilesRes.error;
+      if (failed) {
+        console.error("[admin] members could not be loaded:", failed.message);
+        return fail("unknown", "Could not load the members. Please try again.");
+      }
       const claims = claimsRes.data ?? [];
       const memberships = membershipsRes.data ?? [];
       const profiles = profilesRes.data ?? [];
@@ -140,11 +144,8 @@ export const adminServices = {
           "active"
         );
 
-        const memberNumber = (
-          (m?.member_number as string) ??
-          (r.reference as string) ??
-          (status === "active" ? `CSC-2026-${String(r.id).slice(0, 6).toUpperCase()}` : undefined)
-        );
+        // Only a number that was really issued. What an applicant typed is shown with the claim.
+        const memberNumber = (m?.member_number as string) ?? undefined;
 
         membersMap.set(userId, {
           id: userId,
@@ -948,29 +949,8 @@ export const adminServices = {
     });
   },
 
-  listAudit(): Promise<ServiceResult<AuditLog[]>> {
-    return guard("audit.read", demoAudit, async () => {
-      const sb = await createClient();
-      const { data } = await sb.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(100);
-      const rows: AuditLog[] = (data ?? []).map((v) => {
-        const r = v as Row;
-        return {
-          id: String(r.id),
-          action: (r.action as string) ?? "",
-          actorId: String(r.actor_id ?? ""),
-          actorRole: (r.actor_role as string) ?? "",
-          targetType: (r.target_type as string) ?? "",
-          targetId: String(r.target_id ?? ""),
-          createdAt: (r.created_at as string) ?? "",
-          correlationId: (r.correlation_id as string) ?? undefined,
-        };
-      });
-      return ok(rows);
-    });
-  },
-
   listNotifications(): Promise<ServiceResult<NotificationRecord[]>> {
-    return guard("roles.manage", demoNotifications, async () => {
+    return guard("notifications.manage", demoNotifications, async () => {
       const sb = await createClient(); const { data, error } = await sb.from("notifications").select("*").order("created_at", { ascending: false }).limit(200);
       if (error) return fail("unknown", "Could not load notifications.");
       return ok((data ?? []).map(r => {

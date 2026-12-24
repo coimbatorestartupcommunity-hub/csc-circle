@@ -103,17 +103,17 @@ export function buildAgreementReview(a: ReviewInput): ReviewGroup[] {
 
   if (a.agreement_type === "event_collaboration") {
     const fin = fd.financialTerms ?? "";
-    const splitStated = present(fd.revenueSplit);
-    const gstStated = present(fd.taxPosition);
-    const receiptsStated = present(fd.receiptsRequired);
-    const reportStated = present(fd.finalReport);
-    const settlementStated = present(fd.settlementTimeline);
+    const isFree = fd.financialMode === "zero_cost";
+    const isCustomSplit = fd.revenueSplit === "custom";
+    const others = fd.otherOrganisers?.trim();
+    const thirdNamed = isCustomSplit || fd.revenueSplit === "equal_half" || present(others);
 
     groups.push({
       title: "Event",
       items: [
         { id: "event-name", label: "Event name", value: fd.eventName || "Not set", status: present(fd.eventName) ? "confirm" : "missing", note: "Check it matches the poster and the event page exactly." },
-        { id: "event-date", label: "Date & time", value: fd.eventDate || "Not set", status: present(fd.eventDate) ? "ok" : "missing" },
+        { id: "event-date", label: "Date & time", value: fd.eventDate || "Not set: the effective date would be printed", status: present(fd.eventDate) ? "ok" : "missing" },
+        { id: "event-organisers", label: "Organisers", value: ["Coimbatore Startup Community", a.recipient_org || a.recipient_name, others].filter(Boolean).join(", "), status: thirdNamed ? "ok" : "missing", note: thirdNamed ? undefined : "The split is for three organisers, but the third one is not named." },
         { id: "event-venue", label: "Venue", value: fd.eventVenue || "Not set", status: present(fd.eventVenue) ? "ok" : "missing" },
       ],
     });
@@ -140,12 +140,13 @@ export function buildAgreementReview(a: ReviewInput): ReviewGroup[] {
     groups.push({
       title: "Money",
       items: [
-        { id: "terms", label: "Financial terms", value: present(fin) ? clip(fin, 320) : "Template default: zero-cost, no revenue sharing", status: present(fin) ? "confirm" : "missing" },
-        { id: "split", label: "Revenue split stated", value: fd.revenueSplit === "equal_thirds" ? "Equal thirds (33.33% each)" : fd.revenueSplit === "equal_half" ? "Equal halves (50% / 50%)" : fd.revenueSplit === "custom" ? "Custom organisation-by-organisation split" : "Not stated", status: splitStated ? "ok" : "missing" },
-        { id: "receipts", label: "Receipts required for expenses", value: fd.receiptsRequired === "yes" ? "Yes - valid bills/receipts mandatory" : fd.receiptsRequired === "no" ? "No" : fd.receiptsNotes || "Custom", status: receiptsStated ? "ok" : "missing" },
-        { id: "report", label: "Final financial report after the event", value: fd.finalReport === "yes" ? "Yes - consolidated report and ledger" : fd.finalReport === "opted_out" ? "Opted out - net transfer after 4.0% fee only" : fd.finalReportNotes || "Custom", status: reportStated ? "ok" : "missing" },
-        { id: "settlement", label: "Settlement timeline", value: fd.settlementTimeline || "Not stated", status: settlementStated ? "confirm" : "missing", note: "Confirm the stated T+2 and post-event payout timing is achievable." },
-        { id: "tax", label: "Tax position", value: fd.taxPosition || "Not stated", status: gstStated ? "ok" : "missing" },
+        { id: "terms", label: "Kind of event", value: isFree ? "Free event, no revenue to share" : `Paid event, entry fee ${fd.entryFee || "not stated"}`, status: isFree || present(fd.entryFee) ? "confirm" : "missing" },
+        { id: "split", label: "Revenue split (Clauses 3.1 and 3.2)", value: isFree ? "Nothing to share" : isCustomSplit ? "As agreed in writing" : fd.revenueSplit === "equal_half" ? "Equal halves (50% each)" : "Equal shares for all organisers", status: isCustomSplit && !isFree ? "confirm" : "ok", note: isFree ? undefined : "After refunds, the 4.0% platform fee, gateway taxes and charges, and net event expenses." },
+        { id: "notes", label: "Other agreements about money", value: present(fin) ? clip(fin, 320) : "None", status: present(fin) ? "confirm" : "ok" },
+        { id: "receipts", label: "Receipts for expenses (Clause 3.3)", value: fd.receiptsRequired === "yes" ? "Needed for every expense" : fd.receiptsRequired === "custom" ? fd.receiptsNotes || "Other rule, not described" : "Added wherever there is one", status: fd.receiptsRequired === "custom" && !present(fd.receiptsNotes) ? "missing" : "ok" },
+        { id: "report", label: "Final financial report (Clause 3.5)", value: fd.finalReport === "opted_out" ? "No report, only the net amount in writing" : fd.finalReport === "custom" ? fd.finalReportNotes || "Other arrangement, not described" : "Within seven business days after the event", status: fd.finalReport === "custom" && !present(fd.finalReportNotes) ? "missing" : "ok" },
+        { id: "settlement", label: "Payout", value: fd.settlementTimeline || "T+2 settlement, payout within seven business days after the event", status: "confirm", note: "Check that this timing is possible." },
+        { id: "tax", label: "Taxes", value: fd.taxPosition || "Each organisation is responsible for its own taxes on its share", status: "ok" },
       ],
     });
 

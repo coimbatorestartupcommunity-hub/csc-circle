@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { createSubmissionClient } from "@/lib/supabase/submissions";
 import { publicRsvpSchema } from "@/lib/validations/forms";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
+import { bookingPauseReason } from "@/lib/services/system-settings";
 
 /**
  * Public event RSVP submission. Server-validated, rate-limited, persisted to
@@ -20,6 +21,9 @@ export async function POST(req: Request) {
       { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
     );
   }
+
+  const paused = await bookingPauseReason("free");
+  if (paused) return NextResponse.json({ ok: false, error: paused }, { status: 503 });
 
   let body: unknown;
   try {

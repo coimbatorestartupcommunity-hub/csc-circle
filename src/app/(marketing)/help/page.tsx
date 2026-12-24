@@ -46,7 +46,7 @@ const faq: FAQCategory[] = [
         a: (
           <>
             The official number is <strong>+1 555-823-1801</strong>. Our automated assistant answers
-            questions there from 29 December 2026; send SUPPORT to reach a person. WhatsApp link:{" "}
+            questions there at any time; send SUPPORT to reach a person. WhatsApp link:{" "}
             <a
               href={siteConfig.social.whatsappAgent}
               target="_blank"
@@ -312,7 +312,7 @@ export default function HelpPage() {
                   Official CSC Circle WhatsApp Number
                 </h3>
                 <p className="text-xs text-brand-secondary">
-                  {siteConfig.social.whatsappAgentPhone}. The assistant answers here from 29 December 2026. Send SUPPORT to reach a person.
+                  {siteConfig.social.whatsappAgentPhone}. The assistant answers here at any time. Send SUPPORT to reach a person.
                 </p>
               </div>
             </div>

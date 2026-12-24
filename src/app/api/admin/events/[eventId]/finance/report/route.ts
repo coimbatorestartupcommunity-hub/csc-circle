@@ -1,4 +1,4 @@
-import { getAdminContext, can } from "@/lib/admin/gate";
+import { recordActivity, reservedAccess } from "@/lib/admin/reserved-access";
 import { authResponse } from "@/lib/auth/http";
 import { buildFinancialReportPdf, loadEventFinance } from "@/lib/finance/event-report";
 
@@ -6,8 +6,8 @@ export const maxDuration = 60;
 
 /** Final financial report PDF. ?receipts=1 appends the expense receipts as pages. */
 export async function GET(request: Request, { params }: { params: Promise<{ eventId: string }> }) {
-  const ctx = await getAdminContext();
-  if (ctx.mode !== "live" || !can(ctx, "payments.verify")) return authResponse({ error: "Unauthorized" }, 403);
+  const { admin, refusal } = await reservedAccess("data.export");
+  if (refusal) return refusal;
 
   const { eventId } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(eventId)) return authResponse({ error: "Not found" }, 404);
@@ -27,6 +27,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ even
     console.error("[finance] report build failed:", err);
     return authResponse({ error: "The report could not be created. Please try again." }, 500);
   }
+  await recordActivity(admin, includeReceipts ? "export.financial_report_with_receipts" : "export.financial_report", { type: "event", id: eventId }, { title: finance.event.title });
   const name = finance.event.title.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 80) || "Event";
   return new Response(Buffer.from(pdf), {
     headers: {

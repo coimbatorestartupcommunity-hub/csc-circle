@@ -11,6 +11,7 @@ import { LinkEmailModal } from "@/components/auth/link-email-modal";
 import { membershipStatusMeta } from "@/lib/content/member-taxonomy";
 import { hasConfirmedPhone } from "@/lib/phone/confirmed";
 import { isPhoneOnlyEmail } from "@/lib/auth/phone-auth";
+import { areWhatsAppCodesAvailable } from "@/lib/whatsapp/pause";
 
 export const metadata: Metadata = {
   title: { default: "Profile", template: "%s · CSC Circle Profile" },
@@ -31,11 +32,12 @@ export default async function MemberLayout({
     return <MemberUnavailable />;
   }
 
-  const [profileRes, ownAdminRole] = await Promise.all([
+  const [profileRes, ownAdminRole, whatsappReady] = await Promise.all([
     memberServices.getProfile(),
     ctx.mode === "live"
       ? createClient().then((supabase) => supabase.from("admin_roles").select("role").eq("user_id", ctx.user!.id).limit(1).maybeSingle())
       : Promise.resolve(null),
+    areWhatsAppCodesAvailable(),
   ]);
   const profile = profileRes.ok ? profileRes.data : null;
   // This is only a convenience link. The self-read policy limits the query to
@@ -58,6 +60,7 @@ export default async function MemberLayout({
         <PhoneVerificationModal
           isVerified={hasConfirmedPhone(profile)}
           initialPhone={profile?.whatsapp || ""}
+          whatsappReady={whatsappReady}
         />
       ) : null}
       <MemberShell

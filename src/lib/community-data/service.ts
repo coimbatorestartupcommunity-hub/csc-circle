@@ -167,6 +167,36 @@ export async function getCommunityDashboardData(filter: CommunityDataFilter): Pr
   };
 }
 
+export interface CommunityMemberDetails {
+  member: CommunityMember;
+  /** The neighbours in the list the person came from. */
+  previous: string | null;
+  next: string | null;
+  /** Other answers given with the same email address, newest first. */
+  sameEmail: { id: string; created_at: string }[];
+}
+
+/** Everything one person answered. The neighbours follow the filters and the order of the list. */
+export async function getCommunityMember(id: string, filter: CommunityDataFilter | null): Promise<CommunityMemberDetails | null> {
+  await requireLiveReadAccess();
+  const client = trustedClient();
+  const { data, error } = await client.from("csc_members").select("*").eq("id", id).maybeSingle();
+  if (error) throw new Error("The survey answers could not be loaded.");
+  if (!data) return null;
+  const member = withoutCount({ ...data, total_count: 1 } as SurveyRpcRow);
+  const [same, rows] = await Promise.all([
+    client.from("csc_members").select("id,created_at").eq("email", member.email).neq("id", id).order("created_at", { ascending: false }),
+    fetchRows(client, filter ?? { sort: "newest", page: 1, pageSize: 25 }, 0, 500),
+  ]);
+  const position = rows.findIndex((row) => row.id === id);
+  return {
+    member,
+    previous: position > 0 ? rows[position - 1].id : null,
+    next: position >= 0 && position < rows.length - 1 ? rows[position + 1].id : null,
+    sameEmail: same.data ?? [],
+  };
+}
+
 export async function getCommunityExportRows(
   filter: CommunityDataFilter,
   maximum: number,

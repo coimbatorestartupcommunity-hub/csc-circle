@@ -6,6 +6,7 @@ import { assertLocalSupabaseStatus, parseSupabaseStatus } from "./e2e-staging-sa
 
 const roleNames = [
   "super_admin",
+  "admin",
   "community_admin",
   "event_manager",
   "checkin_staff",

@@ -1867,45 +1867,6 @@ export type Database = {
         }
         Relationships: []
       }
-      csc_agent_change_outbox: {
-        Row: {
-          id: string
-          entity_type: string
-          entity_id: string
-          change_type: string
-          payload: Json
-          status: string
-          attempts: number
-          error_message: string | null
-          processed_at: string | null
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          entity_type: string
-          entity_id: string
-          change_type: string
-          payload?: Json
-          status?: string
-          attempts?: number
-          error_message?: string | null
-          processed_at?: string | null
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          entity_type?: string
-          entity_id?: string
-          change_type?: string
-          payload?: Json
-          status?: string
-          attempts?: number
-          error_message?: string | null
-          processed_at?: string | null
-          created_at?: string
-        }
-        Relationships: []
-      }
       csc_agent_knowledge_documents: {
         Row: {
           id: string
@@ -1954,51 +1915,6 @@ export type Database = {
         }
         Relationships: []
       }
-      csc_agent_verified_sessions: {
-        Row: {
-          id: string
-          sender_phone: string
-          user_id: string | null
-          member_number: string | null
-          email: string
-          otp_code_hash: string
-          otp_expires_at: string
-          session_token: string | null
-          verified_at: string | null
-          session_expires_at: string | null
-          attempts_count: number
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          sender_phone: string
-          user_id?: string | null
-          member_number?: string | null
-          email: string
-          otp_code_hash: string
-          otp_expires_at: string
-          session_token?: string | null
-          verified_at?: string | null
-          session_expires_at?: string | null
-          attempts_count?: number
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          sender_phone?: string
-          user_id?: string | null
-          member_number?: string | null
-          email?: string
-          otp_code_hash?: string
-          otp_expires_at?: string
-          session_token?: string | null
-          verified_at?: string | null
-          session_expires_at?: string | null
-          attempts_count?: number
-          created_at?: string
-        }
-        Relationships: []
-      }
       csc_agent_support_tickets: {
         Row: {
           id: string
@@ -2044,51 +1960,6 @@ export type Database = {
         }
         Relationships: []
       }
-      csc_agent_deployment_history: {
-        Row: {
-          id: string
-          source: string
-          commit_sha: string
-          commit_message: string | null
-          author: string | null
-          branch: string | null
-          deployment_id: string | null
-          deployment_url: string | null
-          is_production: boolean
-          status: string
-          files_changed: Json
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          source: string
-          commit_sha: string
-          commit_message?: string | null
-          author?: string | null
-          branch?: string | null
-          deployment_id?: string | null
-          deployment_url?: string | null
-          is_production?: boolean
-          status?: string
-          files_changed?: Json
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          source?: string
-          commit_sha?: string
-          commit_message?: string | null
-          author?: string | null
-          branch?: string | null
-          deployment_id?: string | null
-          deployment_url?: string | null
-          is_production?: boolean
-          status?: string
-          files_changed?: Json
-          created_at?: string
-        }
-        Relationships: []
-      }
     }
     Views: {
       public_testimonials: {
@@ -2113,6 +1984,8 @@ export type Database = {
       csc_account_id_by_email: { Args: { p_email: string }; Returns: string | null }
       csc_join_phone_account: { Args: { p_phone_account: string; p_email_account: string }; Returns: undefined }
       csc_confirm_phone: { Args: { p_account: string; p_phone: string }; Returns: string }
+      csc_save_support_message: { Args: { p_phone: string; p_text?: string | null }; Returns: string }
+      csc_save_support_reply: { Args: { p_request: string; p_text: string; p_by: string; p_message?: string | null }; Returns: boolean }
       csc_list_member_survey_responses: {
         Args: {
           p_category?: string
@@ -2332,53 +2205,6 @@ export type Database = {
           p_message_payload?: Json
         }
         Returns: Json
-      }
-      claim_whatsapp_outbox_batch: {
-        Args: {
-          p_batch_size?: number
-          p_lease_seconds?: number
-        }
-        Returns: Database["public"]["Tables"]["whatsapp_message_outbox"]["Row"][]
-      }
-      update_whatsapp_outbox_status: {
-        Args: {
-          p_id: string
-          p_status: string
-          p_openwa_message_id?: string | null
-          p_error_code?: string | null
-          p_error_message?: string | null
-          p_retry_delay_seconds?: number
-        }
-        Returns: undefined
-      }
-      csc_process_due_membership_claims: {
-        Args: Record<PropertyKey, never>
-        Returns: number
-      }
-      claim_agent_change_outbox_batch: {
-        Args: {
-          p_batch_size?: number
-        }
-        Returns: Database["public"]["Tables"]["csc_agent_change_outbox"]["Row"][]
-      }
-      update_agent_change_outbox_status: {
-        Args: {
-          p_change_id: string
-          p_status: string
-          p_error_message?: string | null
-        }
-        Returns: undefined
-      }
-      create_agent_support_ticket: {
-        Args: {
-          p_sender_phone: string
-          p_subject: string
-          p_summary: string
-          p_priority?: string
-          p_conversation_history?: Json
-          p_user_id?: string | null
-        }
-        Returns: string
       }
     }
     Enums: {

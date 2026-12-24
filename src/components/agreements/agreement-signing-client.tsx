@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import localFont from "next/font/local";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,7 +13,6 @@ import {
   Loader2,
   Lock,
   LogIn,
-  Printer,
   ShieldCheck,
   Upload,
 } from "lucide-react";
@@ -25,6 +25,10 @@ import { FormattedLegalSection } from "@/components/agreements/formatted-legal-s
 import { CommunityShowcaseDeck } from "@/components/agreements/community-showcase-deck";
 import { apiFetch, errorText } from "@/lib/client/request";
 import { fitForUpload } from "@/lib/client/upload";
+import { formatIndianDate, formatLongDate, formatSignedTime } from "@/lib/agreements/dates";
+
+/** The handwriting used for signatures on the PDF. */
+const signatureFont = localFont({ src: "../../../public/fonts/agreements/Caveat.ttf", display: "swap", preload: false });
 
 export interface PublicAgreementView {
   id: string;
@@ -42,11 +46,14 @@ export interface PublicAgreementView {
   cscSignatoryRole: string;
   sections: AgreementSection[];
   status: "draft" | "sent" | "opened" | "signed" | "voided" | "expired";
-  hasPartnerLogo: boolean;
   partnerLogoUrl?: string | null;
   signedName: string | null;
   signedAt: string | null;
   documentHash: string | null;
+  /** Changes made after signing, oldest first. */
+  amendments: { number: number; amendedAt: string; confirmedBy: string; changes: string[] }[];
+  /** People, organisations and the event, shown in bold in the text. */
+  names: string[];
 }
 
 export function AgreementSigningClient({
@@ -73,9 +80,12 @@ export function AgreementSigningClient({
   const [signedRole, setSignedRole] = React.useState(agreement.recipientRole);
   const [signedOrg, setSignedOrg] = React.useState(agreement.recipientOrg);
   const [accepted, setAccepted] = React.useState(false);
+  const [acceptedSections, setAcceptedSections] = React.useState<string[]>([]);
+  const waiting = agreement.status === "sent" || agreement.status === "opened";
+  const openSections = agreement.sections.filter((section) => !acceptedSections.includes(section.heading));
+  const lastAmendment = agreement.amendments.at(-1);
   const [submitting, setSubmitting] = React.useState(false);
   const [uploadingLogo, setUploadingLogo] = React.useState(false);
-  const [hasPartnerLogo, setHasPartnerLogo] = React.useState(agreement.hasPartnerLogo);
   const [partnerLogoUrl, setPartnerLogoUrl] = React.useState<string | null>(
     agreement.partnerLogoUrl ?? null,
   );
@@ -93,7 +103,6 @@ export function AgreementSigningClient({
         toast.error(data.error ?? "Logo upload failed.");
         return;
       }
-      setHasPartnerLogo(true);
       if (data.previewUrl) {
         setPartnerLogoUrl(data.previewUrl);
       }
@@ -115,7 +124,6 @@ export function AgreementSigningClient({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "The logo could not be removed. Please try again.");
-      setHasPartnerLogo(false);
       setPartnerLogoUrl(null);
       toast.success("Partner logo removed.");
     } catch (error) {
@@ -127,9 +135,19 @@ export function AgreementSigningClient({
 
   const loginHref = `/login?next=${encodeURIComponent(`/agreements/sign/${token}`)}`;
 
+  function showNextOpenSection() {
+    const next = agreement.sections.findIndex((section) => !acceptedSections.includes(section.heading));
+    if (next >= 0) document.getElementById(`section-${next + 1}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   async function handleSign(e: React.FormEvent) {
     e.preventDefault();
     if (!canSign) return;
+    if (openSections.length > 0) {
+      toast.error("Please read and accept every section before signing.");
+      showNextOpenSection();
+      return;
+    }
     if (!accepted) {
       toast.error("Please check the acceptance box before signing.");
       return;
@@ -144,6 +162,7 @@ export function AgreementSigningClient({
           signedName: signedName.trim(),
           signedRole: signedRole.trim(),
           signedOrg: signedOrg.trim(),
+          acceptedSections,
           accepted: true,
         }),
       });
@@ -152,7 +171,9 @@ export function AgreementSigningClient({
         toast.error(data.error ?? "Could not sign agreement.");
         return;
       }
-      toast.success("Agreement digitally signed! A PDF copy has been sent to your email.");
+      toast.success(data.emailed
+        ? "The agreement is signed. The signed PDF was sent to your email."
+        : "The agreement is signed. The email with the PDF could not be sent, so please download it here.");
       router.refresh();
     } catch (error) {
       toast.error(errorText(error, "Could not sign the agreement. Please try again."));
@@ -184,15 +205,9 @@ export function AgreementSigningClient({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => window.print()}
-              className="gap-1.5 text-xs text-brand-secondary hover:text-brand-ink print:hidden"
-            >
-              <Printer className="size-3.5" />
-              Print / Save PDF
+            <Button variant="outline" size="sm" render={<a href={`/api/agreements/${token}/pdf`} />} className="gap-1.5 text-xs print:hidden">
+              <Download className="size-3.5" />
+              Download PDF
             </Button>
             <span
               className={`rounded-full px-3 py-1 text-xs font-semibold ${
@@ -204,9 +219,9 @@ export function AgreementSigningClient({
               }`}
             >
               {agreement.status === "signed"
-                ? "Digitally Signed"
+                ? lastAmendment ? "Signed and Amended" : "Digitally Signed"
                 : agreement.status === "voided"
-                  ? "Voided"
+                  ? "Cancelled"
                   : agreement.status === "expired"
                     ? "Expired"
                     : "Awaiting Signature"}
@@ -219,7 +234,7 @@ export function AgreementSigningClient({
             <p className="font-semibold text-brand-ink">Reference &amp; Effective Date</p>
             <p className="mt-0.5 font-mono text-[11px]">{agreement.referenceCode}</p>
             <p className="mt-0.5">
-              Effective: {agreement.effectiveDate} · Term: {agreement.durationLabel}
+              Effective: {formatLongDate(agreement.effectiveDate)} · Term: {agreement.durationLabel}
             </p>
           </div>
           <div>
@@ -233,8 +248,8 @@ export function AgreementSigningClient({
         </div>
       </div>
 
-      {/* Verified Signing Session Trust Banner / Email Login Gate */}
-      {!isEmailMatched ? (
+      {/* Who is signed in, while the agreement waits for a signature */}
+      {!waiting ? null : !isEmailMatched ? (
         <div
           role="alert"
           className="flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50/95 p-4 sm:p-5 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between shadow-2xs print:hidden"
@@ -243,12 +258,12 @@ export function AgreementSigningClient({
             <Lock className="mt-0.5 size-5 shrink-0 text-amber-700" />
             <div>
               <p className="font-bold text-amber-950 text-sm">
-                Email Login Required to Execute Agreement
+                Sign In to Sign This Agreement
               </p>
               <p className="mt-1 leading-relaxed text-amber-900">
                 {currentUserEmail
-                  ? `You are currently signed in as ${currentUserEmail}. To execute this agreement, you must sign in with ${agreement.recipientEmail}.`
-                  : `To execute and submit this agreement, you must sign in with your verified email: ${agreement.recipientEmail}.`}
+                  ? `You are signed in as ${currentUserEmail}. Only ${agreement.recipientEmail} can sign this agreement.`
+                  : `Please sign in with ${agreement.recipientEmail}. Only this email address can sign.`}
               </p>
             </div>
           </div>
@@ -273,26 +288,38 @@ export function AgreementSigningClient({
       ) : (
         <div
           role="region"
-          aria-label="Verified Signing Session"
+          aria-label="Your account"
           className="flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-950 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="size-4 shrink-0 text-emerald-700" />
             <p className="leading-relaxed">
-              <strong>Cryptographically Verified Signing Session:</strong> Signed in as{" "}
+              <strong>Your account matches this agreement.</strong> Signed in as{" "}
               <span className="font-semibold underline decoration-emerald-400 underline-offset-2">
                 {currentUserEmail}
               </span>
-              . Execution is legally binding under Section 10A of the IT Act, 2000.
+              . Read and accept each section, then sign at the end.
             </p>
           </div>
-          <span className="shrink-0 rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-semibold text-emerald-900">
+          <span className="w-fit shrink-0 rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-semibold text-emerald-900">
             Verified Signer
           </span>
         </div>
       )}
 
-      {/* Full 3-4 Page Legal Clauses (Compact smaller legal typography as requested) */}
+      {agreement.amendments.map((amendment) => (
+        <details key={amendment.number} className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 text-xs text-slate-800 sm:p-5" open={agreement.amendments.length === 1}>
+          <summary className="cursor-pointer text-sm font-bold text-brand-ink">Amended on {formatIndianDate(amendment.amendedAt)}</summary>
+          <p className="mt-2 leading-relaxed">
+            The agreement was signed on {formatIndianDate(agreement.signedAt)} with an earlier text. That signed original is kept unchanged with its own seal. The other party&apos;s agreement to the changes was confirmed to CSC by {amendment.confirmedBy}.
+          </p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 leading-relaxed">
+            {amendment.changes.map((change) => <li key={change}>{change}</li>)}
+          </ul>
+        </details>
+      ))}
+
+      {/* The full text of the agreement */}
       <div className="rounded-2xl border border-brand-border bg-brand-white p-5 shadow-2xs sm:p-7">
         <div className="mb-4 flex items-center justify-between border-b border-brand-border pb-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-muted">
@@ -302,8 +329,27 @@ export function AgreementSigningClient({
         </div>
 
         <div className="flex flex-col gap-6 text-xs leading-relaxed text-brand-secondary sm:text-[13px]">
-          {agreement.sections.map((section) => (
-            <FormattedLegalSection key={section.heading} section={section} />
+          {agreement.sections.map((section, index) => (
+            <div key={section.heading} className="flex flex-col gap-2.5">
+              <FormattedLegalSection section={section} names={agreement.names} />
+              {waiting ? (
+                <label
+                  id={`section-${index + 1}`}
+                  className={`flex scroll-mt-28 items-center gap-3 rounded-xl border px-3.5 py-3 text-xs font-semibold transition print:hidden ${
+                    acceptedSections.includes(section.heading) ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-brand-border bg-brand-cloud/60 text-brand-ink"
+                  } ${canSign ? "cursor-pointer" : "opacity-60"}`}
+                >
+                  <Checkbox
+                    checked={acceptedSections.includes(section.heading)}
+                    disabled={!canSign || submitting}
+                    onCheckedChange={(checked) =>
+                      setAcceptedSections((current) => (checked === true ? [...current.filter((heading) => heading !== section.heading), section.heading] : current.filter((heading) => heading !== section.heading)))
+                    }
+                  />
+                  <span>I have read section {index + 1} and accept it.</span>
+                </label>
+              ) : null}
+            </div>
           ))}
         </div>
       </div>
@@ -316,37 +362,39 @@ export function AgreementSigningClient({
               <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-700" />
               <div>
                 <h2 className="text-sm font-bold text-emerald-950">
-                  Agreement Digitally Signed &amp; Sealed
+                  {lastAmendment ? "Agreement Signed and Amended" : "Agreement Signed"}
                 </h2>
                 <p className="mt-1 text-emerald-900">
                   Signed by <strong>{agreement.signedName}</strong> on{" "}
-                  {agreement.signedAt ? new Date(agreement.signedAt).toLocaleString("en-IN") : "record"}.
-                  A signed PDF copy has been emailed to {agreement.recipientEmail}.
+                  {formatSignedTime(agreement.signedAt)}.
+                  {lastAmendment ? ` The text was amended on ${formatIndianDate(lastAmendment.amendedAt)}.` : ""}
                 </p>
                 {agreement.documentHash ? (
-                  <p className="mt-1.5 font-mono text-[10px] text-emerald-800 break-all">
-                    SHA-256: {agreement.documentHash}
+                  <p className="mt-1.5 text-[11px] text-emerald-800">
+                    Seal (SHA-256): <span className="break-all font-mono text-[10px]">{agreement.documentHash}</span>{" "}
+                    <Link href={`/agreements/verify?code=${agreement.documentHash}`} className="font-semibold underline underline-offset-2 print:hidden">Check this seal</Link>
                   </p>
                 ) : null}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button
-                type="button"
-                variant="outline"
-                onClick={() => window.print()}
-                className="shrink-0 gap-2 border-emerald-300 text-emerald-800 hover:bg-emerald-100/70 print:hidden"
-              >
-                <Printer className="size-4" />
-                Print / Save PDF
-              </Button>
-              <Button
                 render={<a href={`/api/agreements/${token}/pdf`} />}
                 className="shrink-0 gap-2 bg-emerald-700 hover:bg-emerald-800 text-white print:hidden"
               >
                 <Download className="size-4" />
-                Download Signed PDF
+                Download PDF
               </Button>
+              {lastAmendment ? (
+                <Button
+                  variant="outline"
+                  render={<a href={`/api/agreements/${token}/pdf?version=original`} />}
+                  className="shrink-0 gap-2 border-emerald-300 text-emerald-800 hover:bg-emerald-100/70 print:hidden"
+                >
+                  <Download className="size-4" />
+                  Download Signed Original
+                </Button>
+              ) : null}
             </div>
           </div>
         </div>
@@ -359,7 +407,7 @@ export function AgreementSigningClient({
             <div className="flex items-center gap-2">
               <ShieldCheck className="size-4 text-brand-accent" />
               <h2 className="text-sm font-bold text-brand-ink">
-                Digital Execution &amp; Signature
+                Your Signature
               </h2>
             </div>
             {isEmailMatched ? (
@@ -505,9 +553,7 @@ export function AgreementSigningClient({
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border/60 pb-2.5">
                 <div className="flex items-center gap-2">
                   <span className="flex size-2 rounded-full bg-emerald-600 animate-pulse" />
-                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-ink">
-                    Official Digital Execution Preview (Rendered on PDF)
-                  </p>
+                  <p className="text-[11px] font-bold text-brand-ink">Preview of your signature on the PDF</p>
                 </div>
                 <span className="rounded-full bg-blue-50 px-2.5 py-0.5 font-mono text-[9.5px] font-medium text-blue-900 border border-blue-200">
                   Section 10A · IT Act 2000
@@ -516,10 +562,8 @@ export function AgreementSigningClient({
 
               <div className="py-4 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
                 <div className="flex-1">
-                  <p className="text-[10px] uppercase tracking-wider text-brand-muted">Counterparty Signatory Signature</p>
                   <p
-                    className="mt-1 text-3xl sm:text-4xl italic text-[#0F2C59] tracking-wide select-none drop-shadow-2xs leading-snug"
-                    style={{ fontFamily: "'Caveat', cursive, Georgia, serif" }}
+                    className={`${signatureFont.className} mt-1 break-words text-4xl leading-snug text-[#1E3A8A] select-none sm:text-5xl`}
                   >
                     {signedName}
                   </p>
@@ -530,18 +574,9 @@ export function AgreementSigningClient({
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-emerald-200 bg-white/95 p-3 text-[10px] text-emerald-950 backdrop-blur-xs shadow-2xs sm:max-w-xs">
-                  <div className="flex items-center gap-1.5 font-bold text-emerald-900">
-                    <ShieldCheck className="size-3.5 text-emerald-700" />
-                    <span>Cryptographic Audit Stamp</span>
-                  </div>
-                  <p className="mt-1 leading-snug text-emerald-800">
-                    Timestamp: {new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} · Token Verified
-                  </p>
-                  <p className="mt-0.5 font-mono text-[9px] text-emerald-700">
-                    Ref: {agreement.referenceCode}
-                  </p>
-                </div>
+                <p className="rounded-xl border border-brand-border bg-white/95 p-3 text-[11px] leading-snug text-brand-secondary sm:max-w-xs">
+                  When you sign, the time, your IP address and your device are saved, the text is sealed with a SHA-256 code, and you receive the signed PDF by email.
+                </p>
               </div>
             </div>
           ) : null}
@@ -559,10 +594,22 @@ export function AgreementSigningClient({
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <p className="text-[11px] text-brand-muted">
-              CSC Authorized Signatory: <strong>{agreement.cscSignatoryName}</strong>
+              Issued for CSC by <strong>{agreement.cscSignatoryName}</strong>, {agreement.cscSignatoryRole}
+              {canSign ? (
+                <span className="mt-1 block">
+                  <strong className={openSections.length ? "text-amber-800" : "text-emerald-700"}>
+                    {agreement.sections.length - openSections.length} of {agreement.sections.length} sections accepted
+                  </strong>
+                  {openSections.length ? (
+                    <button type="button" onClick={showNextOpenSection} className="ml-2 font-semibold text-brand-accent underline underline-offset-2">
+                      Show the next open section
+                    </button>
+                  ) : null}
+                </span>
+              ) : null}
             </p>
             {isEmailMatched ? (
-              <Button type="submit" disabled={!canSign || submitting || !accepted} className="h-11 gap-2 px-6">
+              <Button type="submit" disabled={!canSign || submitting || !accepted || openSections.length > 0} className="h-11 gap-2 px-6">
                 {submitting ? <Loader2 className="size-4 animate-spin" /> : <FileCheck2 className="size-4" />}
                 Submit &amp; Sign Agreement
               </Button>

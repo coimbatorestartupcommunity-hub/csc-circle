@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { can, getAdminContext } from "@/lib/admin/gate";
+import { reservedAccess } from "@/lib/admin/reserved-access";
 import { cmsActionSchema } from "@/lib/validations/cms";
 import { setResourceStatus } from "@/lib/admin/cms";
 import { invalidatePublicContent } from "@/lib/redis/cache";
@@ -17,6 +18,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Invalid resource." }, { status: 404 });
   const parsed = cmsActionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Unknown action." }, { status: 422 });
+  if (parsed.data.action === "delete") {
+    const { refusal } = await reservedAccess("records.delete");
+    if (refusal) return refusal;
+  }
   const result = await setResourceStatus(id, parsed.data.action, context.userId);
   if ("error" in result) return NextResponse.json({ error: result.error }, { status: 422 });
   revalidatePath("/resources");

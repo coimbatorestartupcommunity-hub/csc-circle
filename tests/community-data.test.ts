@@ -4,8 +4,8 @@ import { resolve } from "node:path";
 import { PDFDocument } from "pdf-lib";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { COMMUNITY_DATA_CSV_HEADERS, communityDataCsv, csvCell } from "@/lib/community-data/csv-export";
-import { createCommunityDataPdf, CommunityDataPdfFontError } from "@/lib/community-data/pdf-export";
+import { COMMUNITY_DATA_CSV_HEADERS, communityDataCsv } from "@/lib/community-data/csv-export";
+import { createCommunityDataPdf, wholePercents } from "@/lib/community-data/pdf-export";
 import {
   allCurrentStages,
   businessConnectionOptions,
@@ -272,11 +272,13 @@ describe("community data exports", () => {
     expect(csv).toContain("Élodie Иванова");
     expect(csv).toContain("\"'=Unsafe Spreadsheet Name\"");
     expect(csv).toContain('multiple lines.\"');
-    expect(csvCell("\t-HYPERLINK(\"x\")")).toBe('"\'\t-HYPERLINK(""x"")"');
+    // Dates in India time that a spreadsheet can sort, and phone numbers without an apostrophe in front.
+    expect(csv).toContain('"2026-11-09 15:30"');
+    expect(csv).toContain('"(+91) 98765 43210"');
   });
 
   it("exports every survey column with semicolon-joined arrays and blank legacy cells", () => {
-    expect(COMMUNITY_DATA_CSV_HEADERS).toHaveLength(32);
+    expect(COMMUNITY_DATA_CSV_HEADERS).toHaveLength(33);
     expect(COMMUNITY_DATA_CSV_HEADERS).toContain("City");
     expect(COMMUNITY_DATA_CSV_HEADERS).toContain("Current Stage");
     expect(COMMUNITY_DATA_CSV_HEADERS).toContain("LinkedIn URL");
@@ -289,10 +291,10 @@ describe("community data exports", () => {
     expect(csv).toContain("Warm introductions");
     const lines = csv.split("\r\n");
     expect(lines).toHaveLength(3);
-    expect(lines[0].split('","')).toHaveLength(32);
+    expect(lines[0].split('","')).toHaveLength(33);
   });
 
-  it("creates a readable multi-page portrait PDF report with page numbering and wrapped long text", async () => {
+  it("creates an A4 report with one card per person and room for long answers", async () => {
     const rows = Array.from({ length: 8 }, (_, index) => ({
       ...row,
       id: `11111111-1111-4111-8111-${String(index).padStart(12, "0")}`,
@@ -301,21 +303,31 @@ describe("community data exports", () => {
     const bytes = await createCommunityDataPdf(rows, { sort: "newest", page: 1, pageSize: 25 }, rows.length);
     const pdf = await PDFDocument.load(bytes);
     expect(pdf.getPageCount()).toBeGreaterThan(1);
-    expect(pdf.getTitle()).toBe("CSC Circle Community Member Information Report");
+    expect(pdf.getTitle()).toBe("Community Member Report");
     for (const page of pdf.getPages()) {
-      expect(page.getWidth()).toBeCloseTo(595.28, 1);
-      expect(page.getHeight()).toBeCloseTo(841.89, 1);
+      expect(page.getWidth()).toBeCloseTo(594.96, 1);
+      expect(page.getHeight()).toBeCloseTo(841.92, 1);
     }
   }, 20_000);
 
-  it("renders legacy rows without invention and keeps Tamil/Unicode support with safe font failures", async () => {
-    const legacyBytes = await createCommunityDataPdf([legacyRow], { sort: "newest", page: 1, pageSize: 25 }, 1);
-    expect((await PDFDocument.load(legacyBytes)).getPageCount()).toBeGreaterThanOrEqual(1);
-    const tamilBytes = await createCommunityDataPdf([{ ...row, full_name: "தமிழ் Founder", description: "கோயம்புத்தூர் startup idea" }], { search: "தமிழ்", sort: "newest", page: 1, pageSize: 25 }, 1);
-    expect((await PDFDocument.load(tamilBytes)).getPageCount()).toBeGreaterThanOrEqual(1);
-    await expect(createCommunityDataPdf([{ ...row, full_name: "Unsupported emoji 🫠" }], { sort: "newest", page: 1, pageSize: 25 }, 1))
-      .rejects.toBeInstanceOf(CommunityDataPdfFontError);
-  }, 20_000);
+  it("never fails because of what someone typed: Tamil, emojis, other scripts, very long answers, or nothing at all", async () => {
+    const filter = { sort: "newest", page: 1, pageSize: 25 } as const;
+    const long = { ...row, description: "கோயம்புத்தூரில் சிறு தொழில்களுக்கான மென்பொருள். ".repeat(20).slice(0, 1000), biggest_challenge: "हमें सही सलाह चाहिए. ".repeat(48).slice(0, 1000), startup_current_focus: "x".repeat(1000), website_url: `https://example.test/${"path/".repeat(400)}` };
+    for (const rows of [[], [legacyRow], [{ ...row, full_name: "தமிழ் Founder" }], [{ ...row, full_name: "Emoji 🫠🚀", business_or_idea_name: "🫠" }], [long], [long, legacyRow, row, { ...row, member_category: "Idea Stage" }]] as CommunityMember[][]) {
+      const pdf = await PDFDocument.load(await createCommunityDataPdf(rows, { ...filter, search: "தமிழ்" }, rows.length));
+      expect(pdf.getPageCount()).toBeGreaterThanOrEqual(1);
+    }
+  }, 30_000);
+
+  it("refuses to make a report that would leave someone out", async () => {
+    await expect(createCommunityDataPdf([row], { sort: "newest", page: 1, pageSize: 25 }, 2)).rejects.toThrow();
+  });
+
+  it("shares always add up to 100 percent", () => {
+    expect(wholePercents([11, 11, 5])).toEqual([41, 41, 18]);
+    expect(wholePercents([1, 1, 1])).toEqual([34, 33, 33]);
+    expect(wholePercents([0, 0, 0])).toEqual([0, 0, 0]);
+  });
 });
 
 describe("csc_members migration security and invariants", () => {

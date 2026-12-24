@@ -1,15 +1,36 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { UserPlus } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
-import { AdminUnavailable } from "@/components/admin/admin-unavailable";
 import { AdminRoleManager } from "@/components/admin/admin-role-manager";
-import { can, requireAdminPagePermission } from "@/lib/admin/gate";
+import { Button } from "@/components/ui/button";
+import { loadActivity } from "@/lib/admin/activity";
+import { listAdministrators } from "@/lib/admin/administrators";
+import { requireAdminPagePermission } from "@/lib/admin/gate";
 
-export const metadata: Metadata = { title: "Administrator Roles & Permissions" };
+export const metadata: Metadata = { title: "Roles & Permissions" };
+
 export default async function AdminRolesPage() {
   const context = await requireAdminPagePermission("roles.manage");
-  if (!can(context, "roles.manage")) return <AdminUnavailable forbidden />;
-  return <><AdminPageHeader title="Administrator Roles & Permissions" description="Review active administrator assignments, permissions and access history." action={<Button render={<Link href="/admin/invitations" />} nativeButton={false}><ArrowRight className="size-4" />Administrator invitations</Button>} isDemo={context.mode === "preview"} /><AdminRoleManager isDemo={context.mode !== "live"} /></>;
+  const [people, activity] = context.mode === "live"
+    ? await Promise.all([
+        listAdministrators().catch((error) => {
+          console.error("[roles] administrators not loaded:", error instanceof Error ? error.message : "unknown error");
+          return null;
+        }),
+        loadActivity({ group: "access", pageSize: 8 }).catch(() => null),
+      ])
+    : [[], null];
+
+  return (
+    <>
+      <AdminPageHeader
+        title="Roles & Permissions"
+        description="Who can open the admin area, and what each role may do."
+        action={<Button render={<Link href="/admin/invitations" />} nativeButton={false}><UserPlus className="size-4" />Invite a Team Member</Button>}
+        isDemo={context.mode === "preview"}
+      />
+      <AdminRoleManager people={people} history={activity?.entries ?? []} />
+    </>
+  );
 }

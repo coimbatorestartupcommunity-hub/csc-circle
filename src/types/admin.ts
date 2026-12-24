@@ -142,17 +142,6 @@ export interface AdminConsultationRow {
   scheduledAt?: string;
 }
 
-export interface AuditLog {
-  id: string;
-  action: string;
-  actorId: string;
-  actorRole: string;
-  targetType: string;
-  targetId: string;
-  createdAt: string;
-  correlationId?: string;
-}
-
 export type MediaCategory =
   | "branding"
   | "team"

@@ -12,7 +12,7 @@ import { computeFinancials } from "../src/lib/finance/event-finance";
 const OUT = process.env.PDF_OUT_DIR;
 
 describe("receipt and report PDFs", () => {
-  it("builds a one page receipt with the Udyam number and no GST", async () => {
+  it("builds a one page receipt without GST", async () => {
     const bytes = await buildReceiptPdf({
       orderReference: "CSC-ORD-TEST12345678",
       eventTitle: "Women Entrepreneurs Networking Meet",
@@ -28,7 +28,6 @@ describe("receipt and report PDFs", () => {
     });
     expect(Buffer.from(bytes).subarray(0, 5).toString()).toBe("%PDF-");
     expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
-    expect(ISSUER.udyam).toBe("UDYAM-TN-03-0345274");
     expect(ISSUER.taxNote).toMatch(/Not registered under GST/);
     if (OUT) writeFileSync(`${OUT}/receipt.pdf`, bytes);
   });
@@ -81,30 +80,31 @@ describe("receipt and report PDFs", () => {
     { ...base, id: "3", description: "Living Room food", category: "food", amountPaise: 647_000, paidBy: "csc", fundingSource: "event_collections" },
     { ...base, id: "4", description: "Transport (auto)", category: "transport", amountPaise: 33_000, paidBy: "csc", fundingSource: "event_collections" },
     { ...base, id: "5", description: "Hamper balance payment", category: "hampers", amountPaise: 375_000, paidBy: "she_builds", fundingSource: "out_of_pocket_advance", notes: "Total hamper cost: ₹1,250.00 (event collection) + ₹3,750.00 (advanced by She Builds Coimbatore) = ₹5,000.00." },
-    { ...base, id: "6", description: "She Builds Coimbatore team food adjustment", category: "food", amountPaise: 148_000, paidBy: "she_builds", entryType: "adjustment", notes: "4 team members × ₹370.00" },
+    { ...base, id: "6", description: "She Builds Coimbatore team food adjustment", category: "food", amountPaise: 148_000, paidBy: "she_builds", entryType: "adjustment", notes: "4 team members × ₹370.00, deducted from the hamper balance payable to She Builds Coimbatore" },
   ];
   // 19 payments for 23 attendees: 17 single tickets, one for two people and one for four.
   const payments: EventFinance["payments"] = Array.from({ length: 19 }, (_, i) => {
-    const attendeeCount = i === 5 ? 2 : i === 11 ? 4 : 1;
+    const tickets = i === 5 ? 2 : i === 11 ? 4 : 1;
+    const day = String(5 + (i % 12)).padStart(2, "0");
     return {
       orderReference: `CSC-ORD-TEST${String(i + 1).padStart(8, "0")}`,
-      name: i === 3 ? "Test Attendee With A Fairly Long Full Name" : `Test Attendee ${i + 1}`,
-      email: i === 7 ? "a.very.long.test.address.for.wrapping@subdomain.example.com" : `test${i + 1}@example.com`,
-      phone: i % 2 ? "9876543210" : "+919876543210",
-      organization: i === 9 ? null : `Test Startup ${i + 1}`,
-      attendeeCount,
-      additionalAttendees: attendeeCount === 4 ? "Guest One, Guest Two, Guest Three" : null,
-      amountPaise: 79_900 * attendeeCount,
+      attendees: Array.from({ length: tickets }, (_, n) => ({
+        name: i === 3 ? "Test Attendee With A Fairly Long Full Name" : `Test Attendee ${i + 1}${n ? ` Guest ${n}` : ""}`,
+        email: i === 7 ? "a.very.long.test.address.for.wrapping@subdomain.example.com" : n === 3 ? null : `test${i + 1}.${n}@example.com`,
+        phone: i % 2 ? "9876543210" : "+919876543210",
+        organization: i === 9 ? null : `Test Startup ${i + 1}`,
+      })),
+      amountPaise: 79_900 * tickets,
       refundedPaise: 0,
-      paidAt: `2026-12-${String(5 + (i % 12)).padStart(2, "0")}T06:35:00Z`,
+      paidAt: `2026-12-${day}T06:35:00Z`,
     };
   });
-  function approvedReport(expenses = approvedExpenses): EventFinance {
+  function approvedReport(expenses = approvedExpenses, organisers = partners): EventFinance {
     return {
       event: { id: "e1", title: "Women Entrepreneurs Networking Meet", startsAt: "2026-12-19T10:30:00Z", venue: "Living Room, Coimbatore" },
       paymentCount: 19, attendeeCount: 23, payments, expenses, feesComplete: true, warnings: [], reportDate: "2026-12-20",
       summary: computeFinancials({
-        partners, grossPaise: 1_837_700, refundedPaise: 0, gatewayFeePaise: 73_508, pgTaxPaise: 8_485, reimbursedPartners: ["she_builds"], expenses,
+        partners: organisers, grossPaise: 1_837_700, refundedPaise: 0, gatewayFeePaise: 73_508, pgTaxPaise: 8_485, reimbursedPartners: ["she_builds"], expenses,
       }),
     };
   }
@@ -117,7 +117,8 @@ describe("receipt and report PDFs", () => {
     expect((await PDFDocument.load(plain)).getTitle()).toMatch(/^Financial Report: Women/);
   });
 
-  it("adds the payment details, and no receipt pages when no receipts were uploaded", async () => {
+  // One line too many once pushed the signatures onto a page of their own. Three pages means they are still on the second.
+  it("adds one page of attendees and payments, and keeps the signatures on page two", async () => {
     const report = await buildFinancialReportPdf(approvedReport(), { includeReceipts: true });
     if (OUT) writeFileSync(`${OUT}/report-payments.pdf`, report);
     expect(await pagesOf(report)).toBe(3);
@@ -135,6 +136,23 @@ describe("receipt and report PDFs", () => {
     if (OUT) writeFileSync(`${OUT}/report-receipts.pdf`, report);
     expect(receiptSource).toHaveBeenCalledTimes(1);
     expect(await pagesOf(report)).toBe(4);
+  });
+
+  it("leaves no empty page, whatever the number of organisations", async () => {
+    const simple = approvedExpenses.slice(0, 2);
+    const organisers = Array.from({ length: 6 }, (_, i) => ({ key: i ? `org_${i}` : "csc", name: i ? `Test Organisation ${i}` : "Coimbatore Startup Community", logo: null }));
+    const pages = [];
+    for (let count = 1; count <= 6; count += 1) {
+      pages.push(await pagesOf(await buildFinancialReportPdf(approvedReport(simple, organisers.slice(0, count)), { includeReceipts: false })));
+    }
+    expect(pages).toEqual([2, 2, 2, 2, 3, 3]);
+  });
+
+  it("splits a long list of attendees over full pages", async () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({ ...payments[0], orderReference: `CSC-ORD-MANY${String(i).padStart(8, "0")}` }));
+    const report = { ...approvedReport(), payments: many, paymentCount: 60, attendeeCount: 60 };
+    if (OUT) writeFileSync(`${OUT}/report-many.pdf`, await buildFinancialReportPdf(report, { includeReceipts: true }));
+    expect(await pagesOf(await buildFinancialReportPdf(report, { includeReceipts: true }))).toBe(5);
   });
 
   it("still finishes, with a clear page, when a stored receipt cannot be read", async () => {

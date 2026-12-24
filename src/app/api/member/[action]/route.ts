@@ -1,5 +1,5 @@
 import { scheduleNotificationDelivery } from "@/lib/notifications/schedule";
-import { checkOrScheduleAutoApproval, autoApproveDueMembershipClaims } from "@/lib/services/member/auto-approve";
+import { scheduleAutoApproval } from "@/lib/services/member/auto-approve";
 import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
 import { revalidateTag } from "next/cache";
 import { z } from "zod";
@@ -47,7 +47,7 @@ export async function POST(request: Request, context: { params: Promise<{ action
       const { data, error } = await sb.from("membership_claims").insert({ user_id: user.id, full_name: v.fullName, linked_account_email: user.email!, applicant_type: v.applicantType, reference: v.reference || null, whatsapp: v.whatsapp.replace(/[ -]/g, ""), designation: v.designation as Database["public"]["Enums"]["member_designation"], designation_other: v.designation === "other" ? v.designationOther?.trim() || null : null, startup_affiliation: v.startupAffiliation || null, declaration_accurate: true }).select("id").single();
       if (!error) {
         scheduleNotificationDelivery();
-        checkOrScheduleAutoApproval(user.id).catch(() => {});
+        scheduleAutoApproval();
         void dispatchTeamWhatsAppAlert({
           type: "member_id_claimed",
           title: "New Member ID Card Application",

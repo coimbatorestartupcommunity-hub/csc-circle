@@ -1,24 +1,8 @@
 import "server-only";
 import { after } from "next/server";
-import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
-import { CSC_WHATSAPP_FOOTER } from "@/lib/notifications/whatsapp-outbox";
+import { CSC_WHATSAPP_FOOTER, enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
 
-/**
- * Administrator alerts. Sent to the administrators' phones on WhatsApp,
- * which can post them to the leadership group:
- * - Member ID Card Claims
- * - Event RSVPs & Ticket Registrations
- * - Payment UTR Claims & Reconciliation
- * - New Collaboration Proposals
- * - High-Priority Support Escalations
- */
-
-export const TEAM_WHATSAPP_GROUP_URL =
-  process.env.CSC_TEAM_WHATSAPP_GROUP_URL ||
-  "https://chat.whatsapp.com/H3Nbi9oKWBcEmPQop0B5X3?s=cl&p=i&iam=2";
-
-export const TEAM_WHATSAPP_GROUP_CHAT_ID =
-  process.env.CSC_TEAM_WHATSAPP_GROUP_CHAT_ID || "H3Nbi9oKWBcEmPQop0B5X3@g.us";
+/** Alerts to the administrators' phones on WhatsApp: claims, registrations, payments, proposals and support requests. */
 
 /** Administrators who receive alerts on WhatsApp (Vikash Saravanan, CTO). */
 const ADMIN_ALERT_PHONES = ["919342877474"];
@@ -114,7 +98,11 @@ async function sendAlert(params: TeamAlertParams): Promise<AlertResult> {
         }),
       ),
     );
-    return { success: true, messageId: results[0]?.outboxId };
+    // An alert counts only when WhatsApp took it for at least one administrator.
+    if (results.some((r) => r.delivered)) return { success: true, messageId: results[0]?.outboxId };
+    const reason = results.map((r) => r.reason ?? r.error).find(Boolean) ?? "WhatsApp did not accept the alert.";
+    console.warn(`[team-alerts] The alert "${params.type}" was not sent: ${reason}`);
+    return { success: false, messageId: results[0]?.outboxId, error: reason };
   } catch (err) {
     const error = err instanceof Error ? err.message : "Unknown error";
     console.error("[team-alerts] Failed to dispatch team alert:", error);

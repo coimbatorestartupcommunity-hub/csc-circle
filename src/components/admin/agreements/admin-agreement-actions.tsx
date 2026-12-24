@@ -3,7 +3,8 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Ban, Check, Copy, Download, Mail, Loader2, Trash2 } from "lucide-react";
+import { Ban, Check, Copy, Mail, Loader2, Trash2 } from "lucide-react";
+import { DownloadButton, Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";
 import { apiFetch, errorText } from "@/lib/client/request";
 
@@ -22,7 +23,7 @@ export function AdminAgreementActions({
   const [busy, setBusy] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
 
-  async function runAction(action: "resend" | "void" | "send") {
+  async function runAction(action: "resend" | "void" | "send" | "email_copy") {
     setBusy(true);
     try {
       const res = await apiFetch(`/api/admin/agreements/${id}`, {
@@ -35,13 +36,10 @@ export function AdminAgreementActions({
         toast.error(data.error ?? "Action failed.");
         return;
       }
-      toast.success(
-        action === "send"
-          ? "Agreement sent to the partner for signing."
-          : action === "resend"
-            ? "Signing link emailed again."
-            : "Agreement voided.",
-      );
+      if (action === "void") toast.success("Agreement cancelled.");
+      else if (action === "email_copy") toast.success(`The PDF was sent to ${recipientEmail ?? "the signer"}.`);
+      else if (data.emailed) toast.success(`Signing link sent to ${recipientEmail ?? "the partner"} by email${data.whatsapp ? " and WhatsApp" : ""}.`);
+      else toast.error(`The agreement is open for signing, but the email could not be sent${data.whatsapp ? " (WhatsApp was sent)" : ""}. Copy the signing link and send it yourself.`);
       router.refresh();
     } catch (error) {
       toast.error(errorText(error, "This action failed. Please try again."));
@@ -52,6 +50,8 @@ export function AdminAgreementActions({
 
   return (
     <div className="flex flex-wrap gap-2">
+      <DownloadButton href={`/api/admin/agreements/${id}/pdf`} what="Downloading an agreement" variant="default" className="gap-2">Download PDF</DownloadButton>
+      <Reserved permission="agreements.manage" what="Sending and changing agreements">
       <Button
         type="button"
         variant="outline"
@@ -66,13 +66,20 @@ export function AdminAgreementActions({
         {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
         Copy Signing Link
       </Button>
-      <Button
-        render={<a href={`/api/admin/agreements/${id}/pdf`} target="_blank" rel="noreferrer" />}
-        className="gap-2"
-      >
-        <Download className="size-4" />
-        Download Editorial PDF
-      </Button>
+      {status === "signed" ? (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={() => {
+            if (window.confirm(`Send the current PDF to ${recipientEmail ?? "the signer"} by email now?`)) void runAction("email_copy");
+          }}
+          className="gap-2"
+        >
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <Mail className="size-4" />}
+          Email PDF to Signer
+        </Button>
+      ) : null}
       {status === "draft" ? (
         <Button
           type="button"
@@ -107,11 +114,11 @@ export function AdminAgreementActions({
             className="gap-2"
           >
             <Ban className="size-4" />
-            Void Agreement
+            Cancel Agreement
           </Button>
         </>
       ) : null}
-      <Button
+      {status !== "signed" ? <Button
         type="button"
         variant="outline"
         disabled={busy}
@@ -137,7 +144,8 @@ export function AdminAgreementActions({
       >
         <Trash2 className="size-4" />
         Delete
-      </Button>
+      </Button> : null}
+      </Reserved>
     </div>
   );
 }

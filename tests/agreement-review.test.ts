@@ -3,7 +3,7 @@ import { buildAgreementReview, summariseReview } from "../src/lib/agreements/rev
 
 const base = {
   agreement_type: "event_collaboration" as const,
-  recipient_name: "Janani",
+  recipient_name: "Sample Partner",
   recipient_email: "partner@example.com",
   recipient_role: "Founder",
   recipient_org: "She Builds Coimbatore",
@@ -27,7 +27,8 @@ describe("buildAgreementReview", () => {
     const items = groups.flatMap((g) => g.items);
     expect(items.find((i) => i.id === "partner-resp")?.status).toBe("missing");
     expect(items.find((i) => i.id === "whatsapp")?.status).toBe("ok");
-    expect(items.find((i) => i.id === "split")?.status).toBe("missing");
+    expect(items.find((i) => i.id === "event-organisers")?.status).toBe("missing");
+    expect(items.find((i) => i.id === "terms")?.status).toBe("missing");
   });
 
   it("recognises split, receipts, report, settlement and tax wording", () => {
@@ -38,6 +39,8 @@ describe("buildAgreementReview", () => {
         eventDate: "19 Dec",
         eventVenue: "Living Room",
         partnerResponsibilities: "Promote",
+        entryFee: "INR 799",
+        otherOrganisers: "Rotaract Club of Coimbatore Texcity",
         financialTerms,
         revenueSplit: "equal_thirds",
         receiptsRequired: "yes",
@@ -48,6 +51,8 @@ describe("buildAgreementReview", () => {
     });
     const byId = Object.fromEntries(groups.flatMap((g) => g.items).map((i) => [i.id, i.status]));
     expect(byId.split).toBe("ok");
+    expect(byId.terms).toBe("confirm");
+    expect(byId["event-organisers"]).toBe("ok");
     expect(byId.receipts).toBe("ok");
     expect(byId.report).toBe("ok");
     expect(byId.tax).toBe("ok");

@@ -1,7 +1,8 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Partner } from "@/lib/finance/event-finance";
-import { auditFinance, saveFinanceSettings } from "@/lib/finance/finance-api";
+import { recordActivity, type SignedInAdmin } from "@/lib/admin/reserved-access";
+import { saveFinanceSettings } from "@/lib/finance/finance-api";
 import { loadFinanceSettings, reportLogo, type FinanceSettings, type LooseClient, type Organization } from "@/lib/finance/finance-settings";
 
 /**
@@ -82,14 +83,14 @@ export async function planOrganizers(
 }
 
 /** Stores a checked plan. False means it was not saved. */
-export async function saveOrganizers(eventId: string, actorId: string, plan: OrganizerPlan): Promise<boolean> {
+export async function saveOrganizers(event: { id: string; title: string }, admin: SignedInAdmin, plan: OrganizerPlan): Promise<boolean> {
   if (plan.settings?.closedAt) return true;
   const db = createAdminClient() as unknown as LooseClient;
-  const saved = await saveFinanceSettings(db, eventId, {
+  const saved = await saveFinanceSettings(db, event.id, {
     partners: plan.partners,
     reimbursed_partners: (plan.settings?.reimbursedPartners ?? []).filter((k) => plan.partners.some((p) => p.key === k)),
   });
-  if (saved && plan.changed) await auditFinance(db, actorId, "event.finance.organizers_updated", eventId, { organizers: plan.partners.map((p) => p.name) });
+  if (saved && plan.changed) await recordActivity(admin, "event.finance.organizers_updated", { type: "event", id: event.id }, { title: event.title, organizers: plan.names });
   return saved;
 }
 

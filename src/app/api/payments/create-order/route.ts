@@ -12,7 +12,7 @@ import {
   verifyGuestVerificationCookie,
 } from "@/lib/payments/orders";
 import { validateGuestEmailVerification } from "@/lib/payments/guest-email-verification";
-import { getSubsystemMaintenanceConfig } from "@/lib/services/system-settings";
+import { bookingPauseReason } from "@/lib/services/system-settings";
 import { isCashfreeConfigured } from "@/lib/payments/cashfree";
 import { ensureCashfreeCheckout } from "@/lib/payments/cashfree-orders";
 import { findValidWaitlistInvite } from "@/lib/events/waitlist";
@@ -86,17 +86,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const subsystems = await getSubsystemMaintenanceConfig();
-    if (subsystems.payments.paused) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: subsystems.payments.reason || "Ticket purchases and payment processing are temporarily paused for scheduled maintenance.",
-          maintenance: true,
-        },
-        { status: 503 }
-      );
-    }
+    const paused = await bookingPauseReason("paid");
+    if (paused) return NextResponse.json({ ok: false, error: paused, maintenance: true }, { status: 503 });
 
     const json = await request.json();
     const parsed = createOrderSchema.safeParse(json);

@@ -8,6 +8,7 @@ import { ensureCashfreeCheckout } from "@/lib/payments/cashfree-orders";
 import { formatINR, isCashfreeConfigured } from "@/lib/payments/cashfree";
 import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
 import { FEATURED_EVENT, featuredEventInvite, isFeaturedEventActive, type AgentLanguage } from "@/lib/services/featured-event";
+import { bookingPauseReason } from "@/lib/services/system-settings";
 import { mentionsFeaturedEvent, parseGuestDetails } from "@/lib/services/whatsapp-booking-intent";
 
 const SITE = process.env.APP_BASE_URL || process.env.NEXT_PUBLIC_SITE_URL || "https://csc.logicintelligencetechnologies.in";
@@ -143,6 +144,9 @@ export async function handleWhatsAppBooking(
       `${CSC_WHATSAPP_FOOTER}`
     );
   }
+
+  const paused = await bookingPauseReason("paid");
+  if (paused) return `⏸️ *${ta ? "Booking ippo pause aagi irukku" : "Booking is paused right now"}*\n\n${paused}\n\n${ta ? "Event details inga" : "Event details"}: ${eventUrl}\n\n${CSC_WHATSAPP_FOOTER}`;
 
   if (!isCashfreeConfigured()) {
     return `Booking over WhatsApp isn't available right now. Please book here: ${eventUrl}`;

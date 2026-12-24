@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { revalidatePath, revalidateTag } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getAdminContext, can } from "@/lib/admin/gate";
+import { recordActivity, reservedAccess } from "@/lib/admin/reserved-access";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { authResponse, readAuthBody } from "@/lib/auth/http";
+import { authResponse, isSafeOrigin, readAuthBody } from "@/lib/auth/http";
 import { distributedRateLimit, clientIp } from "@/lib/rate-limit";
 
 const deletePaymentSchema = z.object({
@@ -12,25 +12,9 @@ const deletePaymentSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    const ctx = await getAdminContext();
-    if (ctx.mode !== "live" || !ctx.userId) {
-      return authResponse({ error: "Administrator session required." }, 403);
-    }
-
-    // Role & Permission Guard: super_admin, finance_reviewer, event_manager
-    const hasPermission =
-      can(ctx, "payments.verify") ||
-      can(ctx, "events.update") ||
-      can(ctx, "registrations.approve");
-    const hasRole = ctx.roles.some((r) =>
-      ["super_admin", "finance_reviewer", "event_manager"].includes(r)
-    );
-    if (!hasPermission && !hasRole) {
-      return authResponse(
-        { error: "Permission denied: Deleting payment records requires administrator authority." },
-        403
-      );
-    }
+    if (!isSafeOrigin(request)) return authResponse({ error: "Permission denied." }, 403);
+    const { admin: owner, refusal } = await reservedAccess("records.delete");
+    if (refusal) return refusal;
 
     const admin = createAdminClient();
     const dynamicDb = admin as unknown as SupabaseClient;
@@ -39,7 +23,7 @@ export async function POST(request: Request) {
     const rateLimit = await distributedRateLimit(
       admin,
       "admin-delete-payment",
-      `${ctx.userId}:${clientIp(request)}`,
+      `${owner.userId}:${clientIp(request)}`,
       30,
       60_000
     );
@@ -133,27 +117,11 @@ export async function POST(request: Request) {
       .eq("id", orderId);
 
     if (deleteErr) {
-      return authResponse(
-        { error: `Could not delete order: ${deleteErr.message}` },
-        500
-      );
+      console.error("[payments] order not deleted:", deleteErr.message);
+      return authResponse({ error: "The payment record could not be deleted. Please try again." }, 500);
     }
 
-    // 6. Record admin audit action
-    try {
-      await dynamicDb.from("admin_audit_logs").insert({
-        actor_id: ctx.userId,
-        action: "payment_order.delete",
-        target_id: orderId,
-        metadata: {
-          orderReference: order.order_reference,
-          amountPaise: order.amount_paise,
-          deletedBy: ctx.userId,
-        },
-      });
-    } catch {
-      // Non-blocking
-    }
+    await recordActivity(owner, "payment.deleted", { type: "payment", id: order.order_reference }, { amount_paise: order.amount_paise });
 
     // Revalidate paths & tags
     revalidatePath("/admin/payments");
@@ -165,9 +133,7 @@ export async function POST(request: Request) {
       deletedOrderId: orderId,
     });
   } catch (err) {
-    return authResponse(
-      { error: err instanceof Error ? err.message : "Internal server error" },
-      500
-    );
+    console.error("[payments] order not deleted:", err instanceof Error ? err.message : "unknown error");
+    return authResponse({ error: "The payment record could not be deleted. Please try again." }, 500);
   }
 }

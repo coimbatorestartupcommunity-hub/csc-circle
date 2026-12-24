@@ -1,10 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn() } }));
 
+import { SurveyAnswersView } from "@/app/admin/(workspace)/community-data/[id]/answers-view";
 import { CommunityDataDashboard } from "@/app/admin/(workspace)/community-data/dashboard";
+import { ReservedProvider } from "@/components/admin/reserved";
+import { rolePermissions, type AdminRole } from "@/lib/admin/permissions";
 import type { CommunityDataFilter } from "@/lib/community-data/schema";
 import type { CommunityMember, CommunityMemberPage } from "@/lib/community-data/service";
 
@@ -88,35 +93,31 @@ const baseFilter: CommunityDataFilter = { sort: "newest", page: 1, pageSize: 25 
 const page: CommunityMemberPage = { rows: [fullRow, legacyRow], total: 2, page: 1, pageSize: 25 };
 const summary = { total: 2, establishedBusiness: 1, startupFounder: 1, ideaStage: 0 };
 
-function renderDashboard(filter: CommunityDataFilter = baseFilter) {
+function renderDashboard(filter: CommunityDataFilter = baseFilter, role: AdminRole = "super_admin") {
   return render(
-    <CommunityDataDashboard initialFilter={filter} page={page} summary={summary} canExport />,
+    <ReservedProvider permissions={rolePermissions[role]}>
+      <CommunityDataDashboard initialFilter={filter} page={page} summary={summary} canExport />
+    </ReservedProvider>,
   );
 }
 
 beforeEach(() => {
   push.mockReset();
+  toastError.mockReset();
+  vi.unstubAllGlobals();
 });
 
-describe("community data admin dashboard", () => {
-  it("keeps the four summary cards and the extended filters and columns", () => {
+describe("community data: the list", () => {
+  it("shows the four totals, every filter and the most important answers of each person", () => {
     renderDashboard();
-    expect(screen.getByText("Total Submissions")).toBeInTheDocument();
-    expect(screen.getByText("Established Businesses")).toBeInTheDocument();
-    expect(screen.getByText("Startup Founders")).toBeInTheDocument();
-    expect(screen.getByText("Idea Stage Members")).toBeInTheDocument();
-    expect(screen.getByLabelText("City")).toBeInTheDocument();
-    expect(screen.getByLabelText("Industry")).toBeInTheDocument();
-    expect(screen.getByLabelText("Stage")).toBeInTheDocument();
-    expect(screen.getByLabelText("Support Needed")).toBeInTheDocument();
-    expect(screen.getByLabelText("Submitted From")).toBeInTheDocument();
-    expect(screen.getByLabelText("Submitted To")).toBeInTheDocument();
+    for (const label of ["All Answers", "Startup Founders", "Established Businesses"]) expect(screen.getByText(label)).toBeInTheDocument();
+    for (const label of ["Search", "Category", "City", "Industry", "Stage", "Support Needed", "Sort", "Submitted From", "Submitted To", "Per page"]) expect(screen.getByLabelText(label)).toBeInTheDocument();
     const table = screen.getByRole("table");
-    for (const header of ["City", "Industry", "Stage", "Support Needed"]) {
+    for (const header of ["Name and Business", "Category", "Industry and Stage", "City", "Contact", "Submitted"]) {
       expect(within(table).getByRole("columnheader", { name: header })).toBeInTheDocument();
     }
     expect(within(table).getByText("Coimbatore")).toBeInTheDocument();
-    expect(within(table).getAllByText("Not provided").length).toBeGreaterThan(0);
+    expect(within(table).getAllByText("Not given").length).toBeGreaterThan(0);
   });
 
   it("navigates with every active filter when applying", () => {
@@ -130,50 +131,61 @@ describe("community data admin dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(push).toHaveBeenCalledTimes(1);
     const target = String(push.mock.calls[0][0]);
-    expect(target).toContain("city=Coimbatore");
-    expect(target).toContain("industry=Technology+%26+Artificial+Intelligence");
-    expect(target).toContain("stage=Prototype+%2F+MVP");
-    expect(target).toContain("support=Startup+Mentorship");
-    expect(target).toContain("from=2026-11-01");
-    expect(target).toContain("to=2026-11-09");
+    for (const part of ["city=Coimbatore", "industry=Technology+%26+Artificial+Intelligence", "stage=Prototype+%2F+MVP", "support=Startup+Mentorship", "from=2026-11-01", "to=2026-11-09"]) expect(target).toContain(part);
   });
 
-  it("renders one vertical card per row that opens the same drawer", async () => {
-    renderDashboard();
-    const card = screen.getByRole("button", { name: "View details for Startup Member" });
-    expect(within(card).getByText("Startup Member")).toBeInTheDocument();
-    expect(within(card).getByText("startup@example.test")).toBeInTheDocument();
-    expect(within(card).getByText(/Coimbatore/)).toBeInTheDocument();
-    fireEvent.click(card);
-    const drawer = await screen.findByRole("dialog");
-    expect(within(drawer).getByText("Personal Information")).toBeInTheDocument();
+  it("opens a full page for each person and keeps the filters in the address", () => {
+    renderDashboard({ ...baseFilter, city: "Coimbatore" });
+    const links = screen.getAllByRole("link", { name: /Startup Member/ });
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) expect(link).toHaveAttribute("href", `/admin/community-data/${fullRow.id}?city=Coimbatore`);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("opens a sectioned detail drawer with history-safe fallbacks", async () => {
-    renderDashboard();
-    fireEvent.click(screen.getByRole("button", { name: "Startup Member" }));
-    const drawer = await screen.findByRole("dialog");
-    expect(within(drawer).getByText("Personal Information")).toBeInTheDocument();
-    expect(within(drawer).getByText("Business Information")).toBeInTheDocument();
-    expect(within(drawer).getByText("Category-Specific Information")).toBeInTheDocument();
-    expect(within(drawer).getByText("Community Interests")).toBeInTheDocument();
-    expect(within(drawer).getByText("Additional Information")).toBeInTheDocument();
-    expect(within(drawer).getByText("Submission Information")).toBeInTheDocument();
-    expect(within(drawer).getByText("Solo Founder")).toBeInTheDocument();
-    expect(within(drawer).getByText("https://linkedin.com/in/example")).toBeInTheDocument();
-    expect(within(drawer).getByText("https://portfolio.example.test")).toBeInTheDocument();
-    fireEvent.click(within(drawer).getByRole("button", { name: "Done" }));
-    fireEvent.click(screen.getByRole("button", { name: "Legacy Member" }));
-    const legacyDrawer = await screen.findByRole("dialog");
-    expect(within(legacyDrawer).getByText("Category-Specific Information")).toBeInTheDocument();
-    expect(within(legacyDrawer).getAllByText("Not provided").length).toBeGreaterThan(5);
+  it("downloads exactly the filtered list, and shows the reason when that fails", async () => {
+    const fetchFile = vi.fn(async () => Response.json({ error: "Too many reports were requested. Please wait and try again." }, { status: 429 }));
+    vi.stubGlobal("fetch", fetchFile);
+    renderDashboard({ ...baseFilter, city: "Coimbatore", page: 2 });
+    fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Too many reports were requested. Please wait and try again."));
+    expect(fetchFile).toHaveBeenCalledWith("/api/admin/community-data/export?city=Coimbatore&format=pdf", expect.anything());
+    fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
+    await waitFor(() => expect(fetchFile).toHaveBeenLastCalledWith("/api/admin/community-data/export?city=Coimbatore&format=csv", expect.anything()));
   });
 
-  it("keeps export links on the active filtered query", () => {
-    renderDashboard({ ...baseFilter, city: "Coimbatore", industry: "Technology & Artificial Intelligence" });
-    const csv = screen.getByRole("link", { name: /export csv/i });
-    expect(csv.getAttribute("href")).toContain("format=csv");
-    expect(csv.getAttribute("href")).toContain("city=Coimbatore");
-    expect(csv.getAttribute("href")).toContain("industry=Technology+%26+Artificial+Intelligence");
+  it("tells every other administrator who can download, and asks the server for nothing", async () => {
+    const fetchFile = vi.fn();
+    vi.stubGlobal("fetch", fetchFile);
+    renderDashboard(baseFilter, "admin");
+    fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Only Vikash Saravanan can do this")).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("Downloading the community data is reserved for Vikash Saravanan, Chief Technology Officer and Technology Partner of the Coimbatore Startup Community.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "OK" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(fetchFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("community data: the page of one person", () => {
+  it("shows every answer with the question from the survey", () => {
+    render(<SurveyAnswersView filters="city=Coimbatore" details={{ member: fullRow, previous: null, next: legacyRow.id, sameEmail: [{ id: legacyRow.id, created_at: legacyRow.created_at }] }} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Startup Member" })).toBeInTheDocument();
+    for (const section of ["Business, startup or idea", "About the startup", "Interests and support", "Additional information"]) expect(screen.getByRole("region", { name: section })).toBeInTheDocument();
+    for (const answer of ["Building an education product.", "Solo Founder", "Finishing the MVP.", "Finding customers.", "CSC Event", "Investor / Funding Connections"]) expect(screen.getByText(answer)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /linkedin.com\/in\/example/ })).toHaveAttribute("href", "https://linkedin.com/in/example");
+    expect(screen.getByText("+91 98765 43210")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Write on WhatsApp" })).toHaveAttribute("href", "https://wa.me/919876543210");
+    expect(screen.getByRole("link", { name: /Next/ })).toHaveAttribute("href", `/admin/community-data/${legacyRow.id}?city=Coimbatore`);
+    expect(screen.queryByRole("link", { name: /Previous/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Back to Community Data/ })).toHaveAttribute("href", "/admin/community-data?city=Coimbatore");
+    expect(screen.getByText(/The same email address was used for another entry/)).toBeInTheDocument();
+  });
+
+  it("says what was not answered instead of leaving gaps, also for old entries", () => {
+    render(<SurveyAnswersView filters="" details={{ member: legacyRow, previous: null, next: null, sameEmail: [] }} />);
+    expect(screen.getByRole("region", { name: "About the established business" })).toBeInTheDocument();
+    expect(screen.getAllByText("Not answered").length).toBeGreaterThan(8);
+    expect(screen.queryByText(/same email address/)).not.toBeInTheDocument();
   });
 });

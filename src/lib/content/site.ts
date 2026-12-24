@@ -53,6 +53,7 @@ export const siteConfig = {
     name: "Logic Intelligence Technologies",
     shortName: "LIT",
     url: "https://www.logicintelligencetechnologies.in",
+    email: "hello@logicintelligencetechnologies.in",
     /** Credit wording agreed in clause 6.3 of the technology partner agreement. Keep it word for word. */
     credit: "Official Technology Partner: Logic Intelligence Technologies (LIT)",
   },

@@ -35,6 +35,7 @@ export function EventDetailsPanel({
   onEventChange,
   canRegister = true,
   loginHref = "/login",
+  titleAs: Title = "h3",
 }: {
   event: EventRecord;
   events: EventRecord[];
@@ -42,6 +43,8 @@ export function EventDetailsPanel({
   /** When false, show a sign-in prompt instead of the registration form. */
   canRegister?: boolean;
   loginHref?: string;
+  /** On the event's own page the title is the main heading. */
+  titleAs?: "h1" | "h3";
 }) {
   const handleEventChange = onEventChange ?? (() => undefined);
   // Same switch the registration form uses to pick online checkout over the manual UPI flow.
@@ -100,9 +103,9 @@ export function EventDetailsPanel({
           </Badge>
           {event.isFixture ? <FixtureNotice /> : null}
         </div>
-        <h3 className="text-xl sm:text-2xl font-bold text-brand-ink text-balance">
+        <Title className="text-xl sm:text-2xl font-bold text-brand-ink text-balance">
           {event.title}
-        </h3>
+        </Title>
         <div className="text-sm leading-relaxed text-brand-secondary">
           <ResourceContentRenderer content={event.description} />
         </div>

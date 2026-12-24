@@ -71,6 +71,8 @@ export interface ActionDef {
   confirm?: string;
   variant?: "default" | "outline" | "ghost" | "destructive" | "secondary";
   visibleForStatuses?: string[];
+  /** See ActionButton. */
+  reserved?: string;
 }
 
 const get = (row: { id: string }, key: string): unknown =>
@@ -307,6 +309,7 @@ export function DataTable<T extends { id: string }>({
                           confirm={a.confirm}
                           details={row as unknown as Record<string, unknown>}
                           variant={a.variant}
+                          reserved={a.reserved}
                           size="sm"
                         />
                       ))}
@@ -388,6 +391,7 @@ export function DataTable<T extends { id: string }>({
                               confirm={a.confirm}
                               details={row as unknown as Record<string, unknown>}
                               variant={a.variant}
+                              reserved={a.reserved}
                               size="xs"
                             />
                           ))}

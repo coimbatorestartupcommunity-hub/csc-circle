@@ -1,8 +1,9 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, rgb, type Color, type PDFFont, type PDFPage } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
+import { clean as printable, fontRuns, setFallbacks, tamilFonts, widthOf, wrap } from "@/lib/finance/pdf-kit";
 import type { ResumeData } from "@/lib/member/resume-schema";
 
 const PAGE_W = 595;
@@ -18,22 +19,7 @@ const REGULAR_SIZE = 8.07;
 const BODY_LINE = 9.8;
 
 function splitLines(value: string, font: PDFFont, size: number, maxWidth: number): string[] {
-  const paragraphs = value.replaceAll("\r", "").split("\n");
-  const lines: string[] = [];
-  for (const paragraph of paragraphs) {
-    const words = paragraph.trim().split(/\s+/).filter(Boolean);
-    if (!words.length) { lines.push(""); continue; }
-    let line = "";
-    for (const word of words) {
-      const candidate = line ? `${line} ${word}` : word;
-      if (line && font.widthOfTextAtSize(candidate, size) > maxWidth) {
-        lines.push(line);
-        line = word;
-      } else line = candidate;
-    }
-    if (line) lines.push(line);
-  }
-  return lines;
+  return value.replaceAll("\r", "").split("\n").flatMap((paragraph) => wrap(paragraph.trim(), font, size, maxWidth));
 }
 
 function clean(value: string | undefined | null) {
@@ -55,22 +41,34 @@ export async function createMemberResumePdf(name: string, data: ResumeData) {
   const regular = await pdf.embedFont(regularBytes, { subset: true });
   const bold = await pdf.embedFont(boldBytes, { subset: true });
   const boldItalic = await pdf.embedFont(italicBytes, { subset: true });
+  const tamil = await tamilFonts(pdf, [name, data]);
+  setFallbacks(regular, tamil.regular);
+  setFallbacks(bold, tamil.bold);
+  setFallbacks(boldItalic, tamil.bold);
   let page: PDFPage = pdf.addPage([PAGE_W, PAGE_H]);
   let y = PAGE_H - 15;
   const newPage = () => { page = pdf.addPage([PAGE_W, PAGE_H]); y = PAGE_H - 15; };
 
+  /** Every letter with a font that has it, so Tamil names are printed as names. */
+  const draw = (text: string, o: { x: number; y: number; size: number; font: PDFFont; color: Color }) => {
+    let x = o.x;
+    for (const run of fontRuns(printable(text, o.font), o.font)) {
+      page.drawText(run.text, { ...o, x, font: run.font });
+      x += widthOf(run.text, run.font, o.size);
+    }
+  };
   const ensure = (height: number) => { if (y - height < BOTTOM) newPage(); };
   const paragraph = (value: string, font = regular, size = REGULAR_SIZE, color = CHARCOAL, x = LEFT, width = CONTENT_W, lineHeight = BODY_LINE) => {
     const lines = splitLines(clean(value), font, size, width);
-    for (const line of lines) { ensure(lineHeight); page.drawText(line, { x, y: y - size, size, font, color, lineHeight }); y -= lineHeight; }
+    for (const line of lines) { ensure(lineHeight); draw(line, { x, y: y - size, size, font, color }); y -= lineHeight; }
     y -= 2;
   };
   const bullet = (value: string) => {
     const lines = splitLines(clean(value), regular, REGULAR_SIZE, CONTENT_W - 15);
     for (const [index, line] of lines.entries()) {
       ensure(BODY_LINE);
-      if (index === 0) page.drawText("•", { x: LEFT + 3, y: y - REGULAR_SIZE, size: REGULAR_SIZE, font: regular, color: CHARCOAL });
-      page.drawText(line, { x: LEFT + 14, y: y - REGULAR_SIZE, size: REGULAR_SIZE, font: regular, color: CHARCOAL });
+      if (index === 0) draw("•", { x: LEFT + 3, y: y - REGULAR_SIZE, size: REGULAR_SIZE, font: regular, color: CHARCOAL });
+      draw(line, { x: LEFT + 14, y: y - REGULAR_SIZE, size: REGULAR_SIZE, font: regular, color: CHARCOAL });
       y -= BODY_LINE;
     }
     y -= 1.5;
@@ -78,7 +76,7 @@ export async function createMemberResumePdf(name: string, data: ResumeData) {
   const heading = (label: string) => {
     ensure(27);
     y -= 3;
-    page.drawText(label.toUpperCase(), { x: LEFT, y: y - 9.8, size: 9.8, font: bold, color: NAVY });
+    draw(label.toUpperCase(), { x: LEFT, y: y - 9.8, size: 9.8, font: bold, color: NAVY });
     y -= 12.2;
     page.drawLine({ start: { x: LEFT, y }, end: { x: PAGE_W - RIGHT, y }, thickness: 0.58, color: NAVY });
     y -= 5;
@@ -92,16 +90,16 @@ export async function createMemberResumePdf(name: string, data: ResumeData) {
     const lines: { text: string; font: PDFFont }[][] = [[]];
     let width = 0;
     for (const token of tokens) {
-      const tokenWidth = token.font.widthOfTextAtSize(token.text, REGULAR_SIZE);
+      const tokenWidth = widthOf(token.text, token.font, REGULAR_SIZE);
       if (width + tokenWidth > CONTENT_W && width > 0) { lines.push([]); width = 0; token.text = token.text.trimStart(); }
       lines[lines.length - 1].push(token);
-      width += token.font.widthOfTextAtSize(token.text, REGULAR_SIZE);
+      width += widthOf(token.text, token.font, REGULAR_SIZE);
     }
     ensure(BODY_LINE);
     for (const line of lines) {
       ensure(BODY_LINE);
       let x = LEFT;
-      for (const run of line) { page.drawText(run.text, { x, y: y - REGULAR_SIZE, size: REGULAR_SIZE, font: run.font, color: CHARCOAL }); x += run.font.widthOfTextAtSize(run.text, REGULAR_SIZE); }
+      for (const run of line) { draw(run.text, { x, y: y - REGULAR_SIZE, size: REGULAR_SIZE, font: run.font, color: CHARCOAL }); x += widthOf(run.text, run.font, REGULAR_SIZE); }
       y -= BODY_LINE;
     }
     y -= 1.5;
@@ -110,10 +108,10 @@ export async function createMemberResumePdf(name: string, data: ResumeData) {
   const headerLine = (text: string, size: number, font: PDFFont, color = BLACK) => {
     const value = clean(text);
     if (!value) return;
-    const width = font.widthOfTextAtSize(value, size);
+    const width = widthOf(value, font, size);
     const fittedSize = width > CONTENT_W ? size * CONTENT_W / width : size;
-    const fittedWidth = font.widthOfTextAtSize(value, fittedSize);
-    page.drawText(value, { x: (PAGE_W - fittedWidth) / 2, y: y - fittedSize, size: fittedSize, font, color });
+    const fittedWidth = widthOf(value, font, fittedSize);
+    draw(value, { x: (PAGE_W - fittedWidth) / 2, y: y - fittedSize, size: fittedSize, font, color });
     y -= fittedSize + 2;
   };
 
@@ -136,13 +134,13 @@ export async function createMemberResumePdf(name: string, data: ResumeData) {
       if (!clean(item.title) && !clean(item.organization)) continue;
       const left = [clean(item.title), clean(item.organization)].filter(Boolean).join(" | ");
       const right = [resumeDate(item.startDate, item.endDate), clean(item.location)].filter(Boolean).join(" | ");
-      const rightWidth = right ? Math.min(190, boldItalic.widthOfTextAtSize(right, REGULAR_SIZE)) : 0;
+      const rightWidth = right ? Math.min(190, widthOf(right, boldItalic, REGULAR_SIZE)) : 0;
       const leftLines = splitLines(left, bold, 8.64, CONTENT_W - rightWidth - 12);
       ensure(10);
-      page.drawText(leftLines[0] ?? "", { x: LEFT, y: y - 8.64, size: 8.64, font: bold, color: CHARCOAL });
-      if (right) page.drawText(right, { x: PAGE_W - RIGHT - rightWidth, y: y - REGULAR_SIZE, size: REGULAR_SIZE, font: boldItalic, color: BLACK });
+      draw(leftLines[0] ?? "", { x: LEFT, y: y - 8.64, size: 8.64, font: bold, color: CHARCOAL });
+      if (right) draw(right, { x: PAGE_W - RIGHT - rightWidth, y: y - REGULAR_SIZE, size: REGULAR_SIZE, font: boldItalic, color: BLACK });
       y -= 10;
-      for (const line of leftLines.slice(1)) { ensure(10); page.drawText(line, { x: LEFT, y: y - 8.64, size: 8.64, font: bold, color: CHARCOAL }); y -= 10; }
+      for (const line of leftLines.slice(1)) { ensure(10); draw(line, { x: LEFT, y: y - 8.64, size: 8.64, font: bold, color: CHARCOAL }); y -= 10; }
       for (const entry of item.bullets) if (clean(entry)) bullet(entry);
       y -= 1;
     }
@@ -161,13 +159,13 @@ export async function createMemberResumePdf(name: string, data: ResumeData) {
       if (!clean(item.qualification) && !clean(item.institution)) continue;
       const left = [clean(item.qualification), clean(item.field)].filter(Boolean).join(" — ");
       const right = resumeDate(item.startYear, item.endYear);
-      const rightWidth = right ? boldItalic.widthOfTextAtSize(right, REGULAR_SIZE) : 0;
+      const rightWidth = right ? widthOf(right, boldItalic, REGULAR_SIZE) : 0;
       const lines = splitLines(left, bold, REGULAR_SIZE, CONTENT_W - rightWidth - 10);
       ensure(BODY_LINE);
-      page.drawText(lines[0] ?? "", { x: LEFT, y: y - REGULAR_SIZE, size: REGULAR_SIZE, font: bold, color: CHARCOAL });
-      if (right) page.drawText(right, { x: PAGE_W - RIGHT - rightWidth, y: y - REGULAR_SIZE, size: REGULAR_SIZE, font: boldItalic, color: BLACK });
+      draw(lines[0] ?? "", { x: LEFT, y: y - REGULAR_SIZE, size: REGULAR_SIZE, font: bold, color: CHARCOAL });
+      if (right) draw(right, { x: PAGE_W - RIGHT - rightWidth, y: y - REGULAR_SIZE, size: REGULAR_SIZE, font: boldItalic, color: BLACK });
       y -= BODY_LINE;
-      for (const line of lines.slice(1)) { ensure(BODY_LINE); page.drawText(line, { x: LEFT, y: y - REGULAR_SIZE, size: REGULAR_SIZE, font: bold, color: CHARCOAL }); y -= BODY_LINE; }
+      for (const line of lines.slice(1)) { ensure(BODY_LINE); draw(line, { x: LEFT, y: y - REGULAR_SIZE, size: REGULAR_SIZE, font: bold, color: CHARCOAL }); y -= BODY_LINE; }
       paragraph([clean(item.institution), clean(item.location)].filter(Boolean).join(" | "));
       for (const entry of item.details) if (clean(entry)) bullet(entry);
     }

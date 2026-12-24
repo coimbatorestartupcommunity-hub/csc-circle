@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getAdminContext, can } from "@/lib/admin/gate";
+import { recordActivity, reservedAccess } from "@/lib/admin/reserved-access";
+import { isSafeOrigin } from "@/lib/auth/http";
 import { getAuthUser } from "@/lib/supabase/server";
+import { csvDateTime, csvResponse, fileDate } from "@/lib/csv";
 import { clientIp } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
@@ -15,14 +18,14 @@ import {
   getScheduledDowntimeConfig,
   setScheduledDowntimeConfig,
   getMaintenanceAuditLogs,
-  recordMaintenanceAuditLog,
+  recordMaintenanceAuditLog as saveMaintenanceHistory,
   type SubsystemKey,
   type SubsystemStatus,
 } from "@/lib/services/system-settings";
 
 export async function GET() {
   const ctx = await getAdminContext();
-  if (ctx.mode !== "preview" && !can(ctx, "settings.manage")) {
+  if (ctx.mode !== "preview" && !can(ctx, "settings.read")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 
@@ -44,14 +47,21 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const ctx = await getAdminContext();
-  if (ctx.mode !== "preview" && !can(ctx, "settings.manage")) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-  }
+  if (!isSafeOrigin(request)) return NextResponse.json({ error: "Permission denied." }, { status: 403 });
+  const { admin, refusal } = await reservedAccess("settings.manage");
+  if (refusal) return refusal;
 
-  const [user, ip] = await Promise.all([getAuthUser(), Promise.resolve(clientIp(request))]);
-  const adminName = ctx.displayName || (user?.user_metadata?.name as string) || "Administrator";
-  const adminEmail = user?.email || "coimbatorestartupcommunity@gmail.com";
+  const user = await getAuthUser();
+  const ip = clientIp(request);
+  const adminName = admin.displayName || (user?.user_metadata?.name as string) || "Administrator";
+  const adminEmail = user?.email ?? "";
+  /** Every change goes into the history on this page and into the activity log. */
+  const recordMaintenanceAuditLog = async (entry: Parameters<typeof saveMaintenanceHistory>[0]) => {
+    await Promise.all([
+      saveMaintenanceHistory(entry),
+      recordActivity(admin, "settings.changed", { type: "setting", id: entry.subsystem ?? entry.action }, { change: entry.action, details: entry.details }),
+    ]);
+  };
 
   try {
     const body = await request.json();
@@ -237,28 +247,11 @@ export async function POST(request: Request) {
     // Action 7: Export Audit Logs CSV (Feature 5)
     if (action === "export_audit_csv") {
       const logs = await getMaintenanceAuditLogs();
-      const csvHeader = "ID,Timestamp,Admin Name,Admin Email,Action,Subsystem,IP,Details\n";
-      const csvRows = logs
-        .map((l) =>
-          [
-            `"${l.id}"`,
-            `"${l.timestamp}"`,
-            `"${l.adminName.replace(/"/g, '""')}"`,
-            `"${(l.adminEmail || "").replace(/"/g, '""')}"`,
-            `"${l.action.replace(/"/g, '""')}"`,
-            `"${(l.subsystem || "").replace(/"/g, '""')}"`,
-            `"${l.ip || ""}"`,
-            `"${l.details.replace(/"/g, '""')}"`,
-          ].join(",")
-        )
-        .join("\n");
-
-      return new NextResponse(csvHeader + csvRows, {
-        headers: {
-          "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": `attachment; filename="csc-maintenance-audit-trail-${Date.now()}.csv"`,
-        },
-      });
+      await recordActivity(admin, "export.maintenance_history", { type: "export", id: "csv" }, { records: logs.length });
+      return csvResponse(`CSC_Maintenance_History_${fileDate()}.csv`, [
+        ["When (India Time)", "Name", "Email", "Action", "Service", "IP Address", "Details"],
+        ...logs.map((l) => [csvDateTime(l.timestamp), l.adminName, l.adminEmail, l.action, l.subsystem, l.ip, l.details]),
+      ]);
     }
 
     // Action 8: Live Test Broadcast to Leadership Team WhatsApp Group
@@ -280,13 +273,14 @@ export async function POST(request: Request) {
       });
 
       await recordMaintenanceAuditLog({
-        action: "Broadcast Team Group Alert",
-        subsystem: "Leadership WhatsApp Group",
+        action: "Test Alert to Administrators",
+        subsystem: "WhatsApp Alerts",
         adminName,
         adminEmail,
         ip,
-        details: `Dispatched live test alert to Leadership WhatsApp Group (7 members). Result: ${alertRes.success ? "Success" : alertRes.error || "Failed"}`,
+        details: alertRes.success ? "WhatsApp accepted the test alert to the administrators." : `The test alert was not sent: ${alertRes.error || "unknown reason"}`,
       });
+      if (!alertRes.success) return NextResponse.json({ error: `The test alert was not sent. ${alertRes.error || ""}`.trim() }, { status: 502 });
 
       return NextResponse.json({
         ok: true,

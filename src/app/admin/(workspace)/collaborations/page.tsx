@@ -55,7 +55,6 @@ const facets: Facet[] = [
 
 export default async function AdminCollaborationsPage() {
   const ctx = await requireAdminPagePermission("content.manage");
-  const isSuperAdmin = ctx.mode === "preview" || ctx.roles.includes("super_admin");
   if (ctx.mode === "closed") return <AdminUnavailable />;
   if (ctx.mode === "forbidden" || !can(ctx, "content.manage")) {
     return <AdminUnavailable forbidden />;
@@ -204,14 +203,12 @@ export default async function AdminCollaborationsPage() {
                   id={row.id}
                   isCompleted={row.status === "completed"}
                 />
-                {isSuperAdmin ? (
-                  <DeleteContentButton
-                    kind="collaboration"
-                    id={row.id}
-                    slug={row.slug}
-                    title={row.title}
-                  />
-                ) : null}
+                <DeleteContentButton
+                  kind="collaboration"
+                  id={row.id}
+                  slug={row.slug}
+                  title={row.title}
+                />
               </div>
             </div>
           ))}

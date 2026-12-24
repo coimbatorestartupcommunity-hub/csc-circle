@@ -4,10 +4,15 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { DataTable, type Column, type Facet } from "@/components/admin/data-table";
 import { CompleteContentButton } from "@/components/admin/complete-content-button";
 import { DeleteContentButton } from "@/components/admin/delete-content-button";
-import { AdminUnavailable } from "@/components/admin/admin-unavailable";
+import { ContentEditor } from "@/components/admin/content-editor";
+import { PageTabs } from "@/components/admin/page-tabs";
 import { CtaLink } from "@/components/common/cta-link";
-import { can, requireAdminPagePermission } from "@/lib/admin/gate";
+import { requireAdminPagePermission, type AdminContext } from "@/lib/admin/gate";
 import { listCommunityUpdatesAdmin } from "@/lib/admin/cms";
+import { adminServices } from "@/lib/admin/services";
+import { WEBSITE_TEXTS } from "@/lib/content/website-texts";
+import { formatDateTime } from "@/lib/format";
+import type { ContentBlock } from "@/types/admin";
 
 export const metadata = { title: "Updates & Highlights" };
 type Row = { id: string; title: string; category: string; publicationStatus: string; featured: string; publishedAt: string; updatedAt: string };
@@ -19,11 +24,67 @@ const columns: Column[] = [
 ];
 const facets: Facet[] = [{ key: "publicationStatus", label: "Status", options: [{ label: "Published", value: "published" }, { label: "Draft", value: "draft" }, { label: "Archived", value: "archived" }] }];
 
-export default async function AdminUpdatesPage() {
+/** The news and highlights on the website, and the few texts that administrators can change themselves. */
+export default async function AdminUpdatesPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  const { view } = await searchParams;
   const context = await requireAdminPagePermission("content.manage");
-  const isSuperAdmin = context.mode === "preview" || context.roles.includes("super_admin");
-  if (context.mode === "closed") return <AdminUnavailable />;
-  if (context.mode === "forbidden" || !can(context, "content.manage")) return <AdminUnavailable forbidden />;
+  const active = view === "texts" ? "texts" : "updates";
+  return (
+    <>
+      <AdminPageHeader
+        title="Updates & Highlights"
+        description={active === "texts"
+          ? "Change the announcement on the homepage and the texts on the About page."
+          : "News, event highlights and announcements. Drafts stay private until you publish them."}
+        isDemo={context.mode === "preview"}
+        action={active === "updates" ? <CtaLink href="/admin/updates/new" size="md">New update</CtaLink> : undefined}
+      />
+      <PageTabs
+        label="Updates and website texts"
+        active={active}
+        tabs={[
+          { id: "updates", label: "Updates & Highlights", href: "/admin/updates" },
+          { id: "texts", label: "Website Texts", href: "/admin/updates?view=texts" },
+        ]}
+      />
+      {active === "texts" ? <WebsiteTexts isDemo={context.mode === "preview"} /> : <Updates context={context} />}
+    </>
+  );
+}
+
+function textStatus(text: ContentBlock | undefined, unused: string): { label: string; live: boolean } {
+  switch (text?.status) {
+    case "published": return { label: text.visibleUntil ? `Live until ${formatDateTime(text.visibleUntil)}` : "Live", live: true };
+    case "scheduled": return { label: `Appears on ${formatDateTime(text.visibleFrom ?? text.updatedAt)}`, live: false };
+    case "draft": return { label: `Draft, not visible yet. ${unused}`, live: false };
+    case "expired": return { label: `Ended on ${formatDateTime(text.visibleUntil ?? text.updatedAt)}. ${unused}`, live: false };
+    default: return { label: unused, live: false };
+  }
+}
+
+async function WebsiteTexts({ isDemo }: { isDemo: boolean }) {
+  const res = await adminServices.listContent();
+  if (!res.ok) return <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">The website texts could not be loaded. Please reload the page.</p>;
+  return (
+    <>
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {WEBSITE_TEXTS.map((text) => {
+          const status = textStatus(res.data.find((block) => block.key === text.key), text.unused);
+          return (
+            <li key={text.key} className="flex h-full flex-col gap-1 rounded-2xl border border-brand-border bg-white p-4">
+              <span className="text-sm font-bold text-brand-ink">{text.label}</span>
+              <span className="text-xs text-brand-muted">{text.place}</span>
+              <span className={`mt-auto pt-2 text-xs font-semibold ${status.live ? "text-emerald-700" : "text-brand-secondary"}`}>{status.label}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <ContentEditor isDemo={isDemo} initialContent={res.data} />
+    </>
+  );
+}
+
+async function Updates({ context }: { context: AdminContext }) {
   const updates = context.mode === "live" ? await listCommunityUpdatesAdmin() : [];
   const rows: Row[] = updates.map((update) => ({
     id: update.id,
@@ -36,12 +97,6 @@ export default async function AdminUpdatesPage() {
   }));
   return (
     <>
-      <AdminPageHeader
-        title="Updates & Highlights"
-        description="Prepare approved CSC stories, event highlights and announcements. Drafts remain private until published."
-        isDemo={context.mode === "preview"}
-        action={<CtaLink href="/admin/updates/new" size="md">New update</CtaLink>}
-      />
       <DataTable
         rows={rows}
         columns={columns}
@@ -97,14 +152,12 @@ export default async function AdminUpdatesPage() {
                     id={update.id}
                     isCompleted={Boolean(update.completedAt)}
                   />
-                  {isSuperAdmin ? (
-                    <DeleteContentButton
-                      kind="update"
-                      id={update.id}
-                      slug={update.slug}
-                      title={update.title}
-                    />
-                  ) : null}
+                  <DeleteContentButton
+                    kind="update"
+                    id={update.id}
+                    slug={update.slug}
+                    title={update.title}
+                  />
                 </div>
               </div>
             ))}

@@ -12,6 +12,7 @@ import {
   Eye,
   Trash2,
 } from "lucide-react";
+import { Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -220,25 +221,29 @@ export function ScheduledDowntimePlanner({ initialConfig }: ScheduledDowntimePla
           </div>
 
           <div className="flex items-center gap-3 pt-2">
-            <Button
-              onClick={() => handleSaveSchedule(true)}
-              disabled={loading}
-              className="h-9 px-4 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white rounded-xl gap-2"
-            >
-              {loading ? <Loader2 className="size-4 animate-spin" /> : <CalendarCheck className="size-4" />}
-              <span>Save &amp; Arm Downtime Schedule</span>
-            </Button>
+            <Reserved permission="settings.manage" what="Planning maintenance">
+              <Button
+                onClick={() => handleSaveSchedule(true)}
+                disabled={loading}
+                className="h-9 px-4 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white rounded-xl gap-2"
+              >
+                {loading ? <Loader2 className="size-4 animate-spin" /> : <CalendarCheck className="size-4" />}
+                <span>Save &amp; Arm Downtime Schedule</span>
+              </Button>
+            </Reserved>
 
             {config.scheduled && (
-              <Button
-                variant="outline"
-                onClick={() => handleSaveSchedule(false)}
-                disabled={loading}
-                className="h-9 px-3 text-xs font-semibold text-rose-600 dark:text-rose-400 border-rose-300 dark:border-rose-900 hover:bg-rose-50 rounded-xl gap-1.5"
-              >
-                <Trash2 className="size-3.5" />
-                <span>Cancel Schedule</span>
-              </Button>
+              <Reserved permission="settings.manage" what="Planning maintenance">
+                <Button
+                  variant="outline"
+                  onClick={() => handleSaveSchedule(false)}
+                  disabled={loading}
+                  className="h-9 px-3 text-xs font-semibold text-rose-600 dark:text-rose-400 border-rose-300 dark:border-rose-900 hover:bg-rose-50 rounded-xl gap-1.5"
+                >
+                  <Trash2 className="size-3.5" />
+                  <span>Cancel Schedule</span>
+                </Button>
+              </Reserved>
             )}
           </div>
         </div>

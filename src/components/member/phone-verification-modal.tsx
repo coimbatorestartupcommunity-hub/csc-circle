@@ -9,8 +9,6 @@ import { CircularSocialIcon } from "@/components/common/brand-icons";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Clock } from "lucide-react";
-import { WHATSAPP_MAINTENANCE_LOCK } from "@/lib/whatsapp/maintenance-config";
-import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 import {
   VerificationSuccessView,
   AnimatedOtpInput,
@@ -21,11 +19,14 @@ import { indianMobileDigits } from "@/lib/phone/key";
 export interface PhoneVerificationModalProps {
   isVerified: boolean;
   initialPhone?: string;
+  /** Codes can be sent on WhatsApp now. Without them the member is not asked. */
+  whatsappReady: boolean;
 }
 
 export function PhoneVerificationModal({
   isVerified,
   initialPhone = "",
+  whatsappReady,
 }: PhoneVerificationModalProps) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
@@ -40,17 +41,11 @@ export function PhoneVerificationModal({
 
   // Check on mount if modal should appear - prompts on every profile navigation until verified
   React.useEffect(() => {
-    // If WhatsApp codes cannot be sent (no provider, or maintenance lock), suppress modal prompt
-    if (!WHATSAPP_SENDING_ENABLED || WHATSAPP_MAINTENANCE_LOCK.isLocked()) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- close the modal when the WhatsApp maintenance lock is active
-      setOpen(false);
-      return;
-    }
-    if (isVerified) return;
+    if (isVerified || !whatsappReady) return;
     // Delay slightly so layout finishes rendering smoothly
     const timer = setTimeout(() => setOpen(true), 1000);
     return () => clearTimeout(timer);
-  }, [isVerified]);
+  }, [isVerified, whatsappReady]);
 
   // Resend countdown
   React.useEffect(() => {

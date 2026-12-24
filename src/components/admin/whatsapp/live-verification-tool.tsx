@@ -1,15 +1,17 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { Loader2, Send, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { errorText, jsonInit, requestJson } from "@/lib/client/request";
 import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
-import { apiFetch } from "@/lib/client/request";
 
 export function LiveVerificationTool() {
+  const router = useRouter();
   const [phone, setPhone] = React.useState("");
   const [text, setText] = React.useState("This is a test message from CSC Circle.");
   const [loading, setLoading] = React.useState(false);
@@ -21,32 +23,26 @@ export function LiveVerificationTool() {
 
     const cleanPhone = phone.replace(/\D/g, "");
     if (!cleanPhone || cleanPhone.length < 10) {
-      toast.error("Please enter a valid 10-digit mobile number");
+      toast.error("Please enter a valid 10-digit mobile number.");
       return;
     }
 
     setLoading(true);
     try {
-      const res = await apiFetch("/api/admin/whatsapp/test-dispatch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: cleanPhone, text }),
-      });
-
-      const data = await res.json();
-      if (!res.ok || data.error) {
-        setResult({ ok: false, message: data.error || "Failed to dispatch test notification." });
-        toast.error(data.error || "Failed to dispatch test notification");
-        return;
-      }
-
-      setResult({ ok: true, message: data.message });
+      const data = await requestJson<{ message?: string }>(
+        "/api/admin/whatsapp/test-dispatch",
+        jsonInit("POST", { phone: cleanPhone, text }),
+        "The message was not sent. Please try again in a moment.",
+      );
+      setResult({ ok: true, message: data.message ?? "WhatsApp accepted the message." });
       toast.success("Test message sent.");
-    } catch {
-      setResult({ ok: false, message: "Network error while triggering test dispatch." });
-      toast.error("Network error while triggering test dispatch");
+    } catch (error) {
+      const message = errorText(error, "The message was not sent. Please try again in a moment.");
+      setResult({ ok: false, message });
+      toast.error(message);
     } finally {
       setLoading(false);
+      router.refresh();
     }
   }
 
@@ -104,10 +100,10 @@ export function LiveVerificationTool() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <Button
             type="submit"
-            disabled={loading || !phone.trim() || !WHATSAPP_SENDING_ENABLED}
+            disabled={loading || !phone.trim() || !text.trim() || !WHATSAPP_SENDING_ENABLED}
             className="gap-2 h-10 px-5 text-sm font-semibold"
           >
             {loading ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
@@ -116,13 +112,14 @@ export function LiveVerificationTool() {
 
           {result && (
             <div
+              role={result.ok ? "status" : "alert"}
               className={`flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg ${
                 result.ok
                   ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                   : "bg-red-50 text-red-800 dark:bg-red-950/60 dark:text-red-300"
               }`}
             >
-              {result.ok ? <CheckCircle2 className="size-4 text-emerald-600" /> : <AlertCircle className="size-4 text-red-600" />}
+              {result.ok ? <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-emerald-600" /> : <AlertCircle aria-hidden="true" className="size-4 shrink-0 text-red-600" />}
               <span>{result.message}</span>
             </div>
           )}

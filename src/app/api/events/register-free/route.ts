@@ -8,7 +8,7 @@ import { clientIp, distributedRateLimit } from "@/lib/rate-limit";
 import { ensureEventPassEmail } from "@/lib/admin/event-pass-email";
 import { scheduleNotificationDelivery } from "@/lib/notifications/schedule";
 import { paidRegistrationRoles, paidRegistrationReferrals, additionalAttendeeSchema } from "@/lib/validations/paid-registration";
-import { getSubsystemMaintenanceConfig } from "@/lib/services/system-settings";
+import { bookingPauseReason } from "@/lib/services/system-settings";
 import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
 
 const freeRegistrationSchema = z.object({
@@ -33,17 +33,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const subsystems = await getSubsystemMaintenanceConfig();
-    if (subsystems.eventRegistrations.paused) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: subsystems.eventRegistrations.reason || "Event registrations and RSVPs are temporarily paused while organizers update seat allocations.",
-          maintenance: true,
-        },
-        { status: 503 }
-      );
-    }
+    const paused = await bookingPauseReason("free");
+    if (paused) return NextResponse.json({ ok: false, error: paused, maintenance: true }, { status: 503 });
 
     const json = await request.json();
     const parsed = freeRegistrationSchema.safeParse(json);

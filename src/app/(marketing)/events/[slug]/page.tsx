@@ -62,6 +62,6 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
         </p>
       </div>
     ) : null}
-    <div className="mx-auto w-full max-w-3xl"><EventDetailsPanel event={event} events={[event]} canRegister={canRegister} loginHref={`/login?next=${encodeURIComponent(`/events/${event.slug}`)}`} /></div>
+    <div className="mx-auto w-full max-w-3xl"><EventDetailsPanel titleAs="h1" event={event} events={[event]} canRegister={canRegister} loginHref={`/login?next=${encodeURIComponent(`/events/${event.slug}`)}`} /></div>
   </Container></section>;
 }
