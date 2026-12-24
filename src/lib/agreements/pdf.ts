@@ -36,6 +36,8 @@ export interface AgreementPdfInput {
   status: string;
   /** Only for event agreements. */
   event?: { name: string; date: string; venue: string } | null;
+  /** The second party is a person who signs for themselves, such as a speaker. */
+  signsAsPerson?: boolean;
   /** The logos beside the CSC logo: the second party first, then the other organisers. */
   partnerLogos?: { name: string; logo: string | Buffer | null }[];
   /** When CSC sent the agreement for signing. */
@@ -227,7 +229,8 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
   const lastAmendment = amendments.at(-1);
   // In a leadership charter the second party is the person, not the community itself.
   const isOwnTeam = input.recipientOrg.trim().toLowerCase() === COMMUNITY.toLowerCase();
-  const secondParty = isOwnTeam ? input.recipientName : input.recipientOrg || input.recipientName;
+  const signsAsPerson = isOwnTeam || Boolean(input.signsAsPerson);
+  const secondParty = signsAsPerson ? input.recipientName : input.recipientOrg || input.recipientName;
   const role = shortRole(input.recipientRole);
 
   const [fonts, script, partnerLogos, lit, qr] = await Promise.all([
@@ -257,7 +260,7 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
   const label: Style = { font: f.semi, size: 5.625, color: MUTED, spacing: 0.975 };
   const parties = [
     { x: 43.1, label: "FIRST PARTY", name: COMMUNITY, lines: [`Represented by ${input.cscSignatoryName}`, shortRole(input.cscSignatoryRole), "Coimbatore, Tamil Nadu, India"] },
-    { x: 306.4, label: "SECOND PARTY", name: secondParty, lines: isOwnTeam ? [role, input.recipientEmail] : [`Represented by ${input.recipientName}`, role, input.recipientEmail] },
+    { x: 306.4, label: "SECOND PARTY", name: secondParty, lines: signsAsPerson ? [role, isOwnTeam ? "" : input.recipientOrg, input.recipientEmail] : [`Represented by ${input.recipientName}`, role, input.recipientEmail] },
   ].map((p) => ({ ...p, title: wrap(p.name, f.bold, 8.25, 227), lines: p.lines.filter(Boolean).flatMap((line) => wrap(line, f.regular, 7.5, 227)) }));
   const partyH = 23.5 + Math.max(...parties.map((p) => p.title.length * 11.6 + p.lines.length * 10.8));
   for (const p of parties) {
@@ -327,7 +330,7 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
         ["Signed in with", input.signedEmail || input.recipientEmail],
         ["Date and time", exactTime(input.signedAt)],
         ...(input.acceptedSections ? [["Acceptance", `All ${input.acceptedSections} sections were accepted one by one before signing`] as [string, string]] : []),
-        [lastAmendment ? "Seal of this text" : "Seal (SHA-256)", input.documentHash ?? ""],
+        [lastAmendment ? "Seal of the current text" : "Seal (SHA-256)", input.documentHash ?? ""],
         ["Check the seal at", VERIFY_PAGE],
       ]
     : [];
@@ -343,7 +346,7 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
     hint: input.issuedAt ? "Issued digitally through CSC Circle" : "Issued when it is sent for signing",
   });
   signatureBox(r, 306.4, {
-    party: isOwnTeam ? input.recipientName : secondParty,
+    party: secondParty,
     name: signer,
     role: shortRole((isSigned && input.signedRole) || input.recipientRole || "Authorised Signatory"),
     date: isSigned ? formatIndianDate(input.signedAt) : "",
@@ -372,9 +375,11 @@ export async function generateAgreementPdf(input: AgreementPdfInput): Promise<Bu
     r.facts([
       ["Amended on", formatIndianDate(amendment.amendedAt)],
       ["Signed text", `The signature of ${formatIndianDate(input.signedAt)} was given to the earlier text, which is kept unchanged`],
-      ["Seal of that text", amendment.replacedHash ?? ""],
+      [amendment.number === 1 ? "Seal of the signed original" : "Seal of the earlier text", amendment.replacedHash ?? ""],
       ["Second party", `Agreement to the changes confirmed to CSC by ${amendment.confirmedBy}`],
     ]);
+    r.y += 4;
+    r.paragraph([{ text: "Every seal belongs to one exact text. The amended text therefore has its own seal in the certificate above, which differs from this one. Both can be checked on the verification page.", strong: false }], 7.125, 10.3, GREY);
     r.y += 5;
     r.ensure(36);
     r.text("WHAT CHANGED", 52.5, r.y + 9.6, { font: f.bold, size: 5.625, color: MUTED, spacing: 0.825 });

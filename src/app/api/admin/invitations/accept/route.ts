@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { randomUUID } from "node:crypto";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { teamGroupLink } from "@/lib/admin/team-group";
 import { roleLabels, type AdminRole } from "@/lib/admin/permissions";
 import { readAuthBody } from "@/lib/auth/http";
 import { rateLimit } from "@/lib/rate-limit";
@@ -87,7 +88,8 @@ export async function POST(request: Request) {
     const expired = typeof data === "object" && data !== null && "reason" in data && (data as { reason?: unknown }).reason === "expired";
     return NextResponse.json({ error: expired ? "This invitation has expired." : "This invitation belongs to another email address, or it was already used. Please check the account you are signed in with." }, { status: expired ? 410 : error?.code === "42501" ? 403 : 409 });
   }
-  const response = NextResponse.json({ ok: true, role: (data as { role?: string }).role });
+  // From here on the person belongs to the team, so the answer carries the link of the team's WhatsApp group.
+  const response = NextResponse.json({ ok: true, role: (data as { role?: string }).role, teamGroup: await teamGroupLink() }, { headers: { "Cache-Control": "private, no-store" } });
   response.cookies.set(TOKEN_COOKIE, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/api/admin/invitations/accept", maxAge: 0 });
   return response;
 }

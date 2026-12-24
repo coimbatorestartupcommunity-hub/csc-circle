@@ -1,7 +1,9 @@
 import { Check, LockKeyhole } from "lucide-react";
 import { mayOpen, navGroups } from "@/components/admin/admin-nav";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { TeamGroupCard } from "@/components/admin/team-group-card";
 import { can, requireAdminPagePermission } from "@/lib/admin/gate";
+import { teamGroupLink } from "@/lib/admin/team-group";
 import {
   ALL_PERMISSIONS,
   RESERVED_PERMISSIONS,
@@ -30,6 +32,7 @@ const pageAccess = navGroups.flatMap((group) =>
 
 export default async function AdminSettingsPage() {
   const ctx = await requireAdminPagePermission("settings.read");
+  const groupLink = ctx.mode === "live" ? await teamGroupLink() : null;
 
   return (
     <>
@@ -56,6 +59,8 @@ export default async function AdminSettingsPage() {
             <Field label="Time Zone" value="India Standard Time (Asia/Kolkata)" />
           </dl>
         </section>
+
+        <TeamGroupCard link={groupLink} canEdit={can(ctx, "settings.manage")} />
 
         {can(ctx, "roles.manage") ? (
           <>

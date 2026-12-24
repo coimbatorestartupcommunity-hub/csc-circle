@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { ArrowLeft } from "lucide-react";
 import { Container } from "@/components/common/container";
 import { QrCheckInClient, type OnlineSession } from "@/components/events/qr-check-in-client";
@@ -43,6 +44,7 @@ function toSession(event: { id: string; title: string; slug: string; starts_at: 
 }
 
 export default async function OnlineCheckInPage({ searchParams }: { searchParams: Promise<{ token?: string; ref?: string }> }) {
+  await connection();
   const { token, ref } = await searchParams;
   const pass = [token, ref].find((value): value is string => typeof value === "string" && passKeyFromText(value) !== null);
   const session = await findSession(pass);

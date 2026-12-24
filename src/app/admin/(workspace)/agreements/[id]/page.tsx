@@ -9,7 +9,7 @@ import { AdminAgreementActions } from "@/components/admin/agreements/admin-agree
 import { AgreementReviewPanel } from "@/components/admin/agreements/agreement-review-panel";
 import { DownloadButton, ReservedNotice } from "@/components/admin/reserved";
 import { FormattedLegalSection } from "@/components/agreements/formatted-legal-section";
-import { withSigningLink } from "@/lib/agreements/record";
+import { agreementLogos, withSigningLink } from "@/lib/agreements/record";
 import { siteConfig } from "@/lib/content/site";
 import { formatIndianDate, formatSignedTime } from "@/lib/agreements/dates";
 
@@ -63,7 +63,7 @@ export default async function AdminAgreementDetailPage({
               <p>Signed by: {agreement.signed_name} ({agreement.signed_email})</p>
               <p>Signed on: {formatSignedTime(agreement.signed_at)}</p>
               <p>IP address: {agreement.signed_ip}</p>
-              <p className="break-all">Seal: <span className="font-mono text-[10px]">{agreement.document_hash}</span></p>
+              <p className="break-all">{agreement.amendments?.length ? "Seal of the current text" : "Seal"}: <span className="font-mono text-[10px]">{agreement.document_hash}</span></p>
             </div>
           ) : (
             <p className="mt-1 text-brand-muted">{agreement.status === "draft" ? "Draft: not sent yet. The signing link works only after you click Send for Signing." : agreement.status === "voided" ? "Cancelled." : agreement.opened_at ? `Not signed yet. The link was opened on ${formatSignedTime(agreement.opened_at)}.` : "Not signed yet. The link has not been opened."}</p>
@@ -80,7 +80,7 @@ export default async function AdminAgreementDetailPage({
             ) : null}
           </div>
           <p className="mt-2">Agreement of the other party confirmed by {amendment.confirmed_by}.</p>
-          <p className="mt-1 break-all">Seal of the earlier text: <span className="font-mono text-[10px]">{amendment.previous.document_hash}</span></p>
+          <p className="mt-1 break-all">{amendment.number === 1 ? "Seal of the signed original" : "Seal of the earlier text"}: <span className="font-mono text-[10px]">{amendment.previous.document_hash}</span></p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             {amendment.changes.map((change) => <li key={change}>{change}</li>)}
           </ul>
@@ -88,7 +88,7 @@ export default async function AdminAgreementDetailPage({
       ))}
 
       {agreement.status === "draft" || agreement.status === "sent" || agreement.status === "opened" ? (
-        <AgreementReviewPanel agreement={agreement} />
+        <AgreementReviewPanel agreement={agreement} logos={(await agreementLogos(agreement)).map((l) => ({ name: l.name, hasLogo: Boolean(l.logo) }))} />
       ) : null}
 
       <div className="overflow-hidden rounded-2xl border border-brand-border bg-white shadow-xs">

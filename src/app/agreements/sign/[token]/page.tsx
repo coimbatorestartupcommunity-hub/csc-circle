@@ -3,13 +3,13 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Container } from "@/components/common/container";
 import { getAuthUser } from "@/lib/supabase/server";
-import { agreementsTable, downloadPartnerLogo, type DigitalAgreementRow } from "@/lib/agreements/db";
+import { agreementsTable, type DigitalAgreementRow } from "@/lib/agreements/db";
 import {
   AgreementSigningClient,
   type PublicAgreementView,
 } from "@/components/agreements/agreement-signing-client";
 import { SigningFooter } from "@/components/agreements/signing-footer";
-import { otherOrganisers } from "@/lib/agreements/record";
+import { agreementLogos, otherOrganisers } from "@/lib/agreements/record";
 import { nowMs } from "@/lib/time";
 
 export const metadata: Metadata = {
@@ -56,12 +56,7 @@ export default async function SignAgreementPage({
     row.expires_at &&
     new Date(row.expires_at).getTime() < nowMs();
 
-  const partnerLogoBuffer = row.partner_logo_path
-    ? await downloadPartnerLogo(row.partner_logo_path)
-    : null;
-  const partnerLogoUrl = partnerLogoBuffer
-    ? `data:image/png;base64,${partnerLogoBuffer.toString("base64")}`
-    : null;
+  const logos = await agreementLogos(row);
 
   const view: PublicAgreementView = {
     id: row.id,
@@ -79,7 +74,9 @@ export default async function SignAgreementPage({
     cscSignatoryRole: row.csc_signatory_role,
     sections: row.sections,
     status: isExpired ? "expired" : row.status,
-    partnerLogoUrl,
+    logos: logos.flatMap((l) => (l.src ? [{ name: l.name, src: l.src }] : [])),
+    agreementType: row.agreement_type,
+    uploadedLogo: Boolean(row.partner_logo_path),
     signedName: row.signed_name,
     signedAt: row.signed_at,
     documentHash: row.document_hash,

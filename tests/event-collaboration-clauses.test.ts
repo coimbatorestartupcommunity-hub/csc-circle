@@ -50,12 +50,11 @@ describe("event collaboration agreement", () => {
     expect(text).not.toContain("remaining co-organiser");
   });
 
-  it("fits two, four and unnamed organisers, another split and a free event", () => {
+  it("fits two and four organisers, another split and a free event", () => {
     const terms = (formData: Record<string, string>) =>
       buildAgreementSections({ agreementType: "event_collaboration", recipientName: "P", recipientRole: "Head", recipientOrg: "Partner One", recipientEmail: "p@example.com", effectiveDate: "2026-12-04", durationLabel: "Event Term", formData }).flatMap((s) => s.clauses).join("\n");
-    expect(terms({ revenueSplit: "equal_half" })).toContain("shared equally, one-half (50%) each, between Coimbatore Startup Community and Partner One.");
-    expect(terms({ revenueSplit: "equal_thirds", otherOrganisers: "Partner Two, Partner Three" })).toContain("one part in four (25.00%) each, between Coimbatore Startup Community, Partner One, Partner Two and Partner Three.");
-    expect(terms({})).toContain("between Coimbatore Startup Community, Partner One and the remaining co-organiser.");
+    expect(terms({})).toContain("shared equally, one-half (50%) each, between Coimbatore Startup Community and Partner One.");
+    expect(terms({ otherOrganisers: "Partner Two, Partner Three" })).toContain("one part in four (25.00%) each, between Coimbatore Startup Community, Partner One, Partner Two and Partner Three.");
     expect(terms({ revenueSplit: "custom" })).toContain("as they have agreed in writing");
     const free = terms({ financialMode: "zero_cost", financialTerms: "Each party pays its own costs" });
     expect(free).toContain("there is no ticket revenue to share. Each party pays its own costs. If the organisers later");
@@ -68,6 +67,13 @@ describe("event collaboration agreement", () => {
     ]) {
       expect(text, phrase).toContain(phrase);
     }
+  });
+
+  it("invents nothing when a detail is not known, and mentions Rotary rules only to a Rotary club", () => {
+    const other = buildAgreementSections({ agreementType: "event_collaboration", recipientName: "P", recipientRole: "Head", recipientOrg: "Partner One", recipientEmail: "p@example.com", effectiveDate: "2026-12-04", durationLabel: "Event Term", formData: {} }).flatMap((s) => s.clauses).join("\n");
+    expect(other).toContain("Date and time: to be confirmed in writing. Venue: to be confirmed in writing.");
+    expect(other).not.toMatch(/Rota|projection screens|4 December 2026\. Venue/);
+    expect(text).toContain("for a Rotaract club, its club board");
   });
 
   it("protects assigned tasks from being cut out", () => {

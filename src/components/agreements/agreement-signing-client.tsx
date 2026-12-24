@@ -46,7 +46,11 @@ export interface PublicAgreementView {
   cscSignatoryRole: string;
   sections: AgreementSection[];
   status: "draft" | "sent" | "opened" | "signed" | "voided" | "expired";
-  partnerLogoUrl?: string | null;
+  /** The logos besides CSC's own, the second party first. */
+  logos: { name: string; src: string }[];
+  agreementType: string;
+  /** The second party uploaded a logo for this agreement. */
+  uploadedLogo: boolean;
   signedName: string | null;
   signedAt: string | null;
   documentHash: string | null;
@@ -86,9 +90,7 @@ export function AgreementSigningClient({
   const lastAmendment = agreement.amendments.at(-1);
   const [submitting, setSubmitting] = React.useState(false);
   const [uploadingLogo, setUploadingLogo] = React.useState(false);
-  const [partnerLogoUrl, setPartnerLogoUrl] = React.useState<string | null>(
-    agreement.partnerLogoUrl ?? null,
-  );
+  const ownLogo = agreement.logos.find((logo) => logo.name === agreement.recipientOrg || logo.name === agreement.recipientName);
 
   async function handleLogoUpload(file?: File) {
     if (!file) return;
@@ -103,10 +105,8 @@ export function AgreementSigningClient({
         toast.error(data.error ?? "Logo upload failed.");
         return;
       }
-      if (data.previewUrl) {
-        setPartnerLogoUrl(data.previewUrl);
-      }
-      toast.success("Your organization logo was uploaded.");
+      toast.success("Your logo was saved. It is now on the agreement.");
+      router.refresh();
     } catch (error) {
       toast.error(errorText(error, "Logo upload failed. Please try again."));
     } finally {
@@ -124,8 +124,8 @@ export function AgreementSigningClient({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "The logo could not be removed. Please try again.");
-      setPartnerLogoUrl(null);
-      toast.success("Partner logo removed.");
+      toast.success("The uploaded logo was removed.");
+      router.refresh();
     } catch (error) {
       toast.error(errorText(error, "The logo could not be removed. Please try again."));
     } finally {
@@ -187,14 +187,14 @@ export function AgreementSigningClient({
       {/* Header Card matching CSC Circle website style */}
       <div className="rounded-2xl border border-brand-border bg-brand-white p-5 shadow-2xs sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-brand-border pb-4">
-          <div className="flex items-center gap-3">
-            <Image
-              src={brandAssets.cscLogo}
-              alt="Coimbatore Startup Community logo"
-              width={44}
-              height={44}
-              className="rounded-full ring-1 ring-brand-border"
-            />
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex shrink-0 items-center gap-1.5">
+              {[{ name: "Coimbatore Startup Community", src: brandAssets.cscLogo }, ...agreement.logos].map((logo) => (
+                <span key={logo.name} className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-brand-border">
+                  <Image src={logo.src} alt={`${logo.name} logo`} width={44} height={44} unoptimized className="size-full object-contain" />
+                </span>
+              ))}
+            </div>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-accent">
                 {agreement.eyebrow || "CSC Circle Official Agreement"}
@@ -371,7 +371,7 @@ export function AgreementSigningClient({
                 </p>
                 {agreement.documentHash ? (
                   <p className="mt-1.5 text-[11px] text-emerald-800">
-                    Seal (SHA-256): <span className="break-all font-mono text-[10px]">{agreement.documentHash}</span>{" "}
+                    {agreement.amendments?.length ? "Seal of the current text" : "Seal (SHA-256)"}: <span className="break-all font-mono text-[10px]">{agreement.documentHash}</span>{" "}
                     <Link href={`/agreements/verify?code=${agreement.documentHash}`} className="font-semibold underline underline-offset-2 print:hidden">Check this seal</Link>
                   </p>
                 ) : null}
@@ -423,72 +423,24 @@ export function AgreementSigningClient({
             )}
           </div>
 
-          {/* Circular Organization / Partner Logo Upload & Visual Preview */}
-          <div className="rounded-2xl border border-brand-border bg-gradient-to-r from-brand-cloud/40 via-white to-brand-cloud/30 p-4 sm:p-5 text-xs shadow-2xs">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="flex items-center gap-4">
-                {/* Circular Logo Preview Box */}
-                <div className="relative size-16 shrink-0 overflow-hidden rounded-full border-2 border-brand-accent/60 bg-white shadow-xs flex items-center justify-center">
-                  {partnerLogoUrl ? (
-                    <Image
-                      src={partnerLogoUrl}
-                      alt="Circular Partner Organization Logo"
-                      fill
-                      className="object-cover rounded-full"
-                      unoptimized
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center justify-center text-center p-1 text-[9px] text-brand-muted">
-                      <Upload className="size-4 text-brand-muted mb-0.5" />
-                      <span>Circle</span>
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="font-bold text-sm text-brand-ink">
-                      Circular Organization Logo
-                    </p>
-                    {partnerLogoUrl ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 ring-1 ring-emerald-200">
-                        <CheckCircle2 className="size-3 text-emerald-600" />
-                        Uploaded &amp; Attached
-                      </span>
-                    ) : (
-                      <span className="text-[10px] text-brand-muted font-normal">(Optional)</span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-xs leading-relaxed text-brand-secondary">
-                    {partnerLogoUrl
-                      ? "Your circular logo is successfully attached and will be displayed alongside CSC's circular emblem on the official signed agreement."
-                      : "Upload your company or institution logo. It will be automatically cropped into a circular shape for the official agreement."}
+          {/* The logo of the second party. The Technology Partner's logo is on every page already. */}
+          {agreement.agreementType === "tech_partner" ? null : (
+            <div className="flex flex-col gap-4 rounded-2xl border border-brand-border bg-brand-cloud/30 p-4 text-xs sm:flex-row sm:items-center sm:justify-between sm:p-5">
+              <div className="flex min-w-0 items-center gap-4">
+                <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-brand-border bg-white">
+                  {ownLogo ? <Image src={ownLogo.src} alt={`${ownLogo.name} logo`} width={64} height={64} unoptimized className="size-full object-contain" /> : <Upload className="size-5 text-brand-muted" aria-hidden="true" />}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-brand-ink">Your Logo {ownLogo ? null : <span className="font-normal text-brand-muted">(Optional)</span>}</p>
+                  <p className="mt-0.5 leading-relaxed text-brand-secondary">
+                    {ownLogo ? "This logo is on every page of the agreement and its PDF." : "A logo you upload appears on every page of the agreement and its PDF. PNG, JPEG or WebP up to 5 MB."}
                   </p>
                 </div>
               </div>
-
-              <div className="flex shrink-0 items-center gap-2">
-                <label
-                  className={`inline-flex items-center gap-2 rounded-xl border border-brand-border bg-white px-4 py-2.5 text-xs font-semibold shadow-2xs transition ${
-                    canUploadLogo && !uploadingLogo
-                      ? "cursor-pointer text-brand-ink hover:bg-brand-cloud hover:border-brand-accent"
-                      : "cursor-not-allowed opacity-50 text-brand-muted"
-                  }`}
-                >
-                  {uploadingLogo ? (
-                    <Loader2 className="size-3.5 animate-spin text-brand-accent" />
-                  ) : partnerLogoUrl ? (
-                    <FileCheck2 className="size-3.5 text-emerald-600" />
-                  ) : (
-                    <Upload className="size-3.5 text-brand-accent" />
-                  )}
-                  <span>
-                    {uploadingLogo
-                      ? "Cropping Circle..."
-                      : partnerLogoUrl
-                        ? "Replace Logo"
-                        : "Upload Circular Logo"}
-                  </span>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <label className={`inline-flex min-h-10 items-center gap-2 rounded-xl border border-brand-border bg-white px-4 text-xs font-semibold focus-within:ring-2 focus-within:ring-brand-accent ${canUploadLogo && !uploadingLogo ? "cursor-pointer text-brand-ink hover:bg-brand-cloud" : "cursor-not-allowed text-brand-muted opacity-50"}`}>
+                  {uploadingLogo ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
+                  {uploadingLogo ? "Saving" : ownLogo ? "Replace Logo" : "Upload Logo"}
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
@@ -500,22 +452,14 @@ export function AgreementSigningClient({
                     }}
                   />
                 </label>
-
-                {partnerLogoUrl ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleLogoRemove}
-                    disabled={uploadingLogo}
-                    className="text-red-600 hover:bg-red-50 hover:text-red-700 text-xs"
-                  >
+                {agreement.uploadedLogo ? (
+                  <Button type="button" variant="ghost" size="sm" onClick={handleLogoRemove} disabled={!canUploadLogo || uploadingLogo}>
                     Remove
                   </Button>
                 ) : null}
               </div>
             </div>
-          </div>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-3">
             <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">

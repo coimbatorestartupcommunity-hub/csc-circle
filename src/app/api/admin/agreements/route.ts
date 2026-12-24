@@ -9,9 +9,11 @@ import {
   AGREEMENT_TYPE_META,
   CSC_SIGNATORY,
   buildAgreementSections,
+  missingDetail,
   type AgreementType,
   type LeadershipRoleKey,
 } from "@/lib/agreements/templates";
+import { loadAgreementEvent, organizationNames } from "@/lib/agreements/choices";
 import { computeAgreementHash } from "@/lib/agreements/hash";
 import { sendAgreementInvitationEmail } from "@/lib/agreements/notify";
 import { agreementPdf, withSigningLink } from "@/lib/agreements/record";
@@ -39,6 +41,12 @@ const createAgreementSchema = z.object({
   recipientEmail: z.string().trim().email().max(254),
   recipientRole: z.string().trim().max(160).optional().default(""),
   recipientOrg: z.string().trim().max(180).optional().default(""),
+  /** The organisation this agreement is with, from the shared list with logos. Its name replaces recipientOrg. */
+  organizationId: z.uuid().optional(),
+  /** The other organisers of an event, besides CSC and the second party. */
+  otherOrganizationIds: z.array(z.uuid()).max(6).optional().default([]),
+  /** An event on the website. Its name, date, venue and fee come from the event itself. */
+  eventId: z.uuid().optional(),
   recipientWhatsapp: z.string().trim().max(24).optional().default(""),
   leadershipRole: z
     .enum(["founder", "co_founder", "ceo", "cto", "cco", "coo", "cbo"])
@@ -88,16 +96,41 @@ export async function POST(request: Request) {
   const subtitle = v.subtitle?.trim() || meta.defaultSubtitle;
   const durationLabel = v.durationLabel?.trim() || meta.defaultDuration;
 
+  // Names and event facts come from the database, so the text, the logos and the event page cannot differ.
+  const formData = { ...v.formData };
+  let recipientOrg = v.recipientOrg;
+  if (v.organizationId) {
+    const others = v.agreementType === "event_collaboration" ? [...new Set(v.otherOrganizationIds)].filter((id) => id !== v.organizationId) : [];
+    const chosen = await organizationNames([v.organizationId, ...others]);
+    if (!chosen) return authResponse({ error: "One of the chosen organizations is no longer available. Refresh the page and choose again." }, 422);
+    const [partner, ...rest] = chosen;
+    if (partner.slug === "csc-circle") return authResponse({ error: "Choose the organization that signs this agreement with Coimbatore Startup Community." }, 422);
+    recipientOrg = partner.name;
+    formData.organizationId = partner.id;
+    const organisers = rest.filter((org) => org.slug !== "csc-circle");
+    if (organisers.length) {
+      formData.otherOrganizationIds = organisers.map((org) => org.id).join(",");
+      formData.otherOrganisers = organisers.map((org) => org.name).join(", ");
+    }
+  }
+  if (v.eventId && v.agreementType === "event_collaboration") {
+    const event = await loadAgreementEvent(v.eventId);
+    if (!event) return authResponse({ error: "This event no longer exists. Refresh the page and choose again." }, 422);
+    Object.assign(formData, { eventId: event.id, eventName: event.name, eventDate: event.date, eventVenue: event.venue, entryFee: event.entryFee, financialMode: event.isFree ? "zero_cost" : "paid_revenue_share" });
+  }
+  const missing = missingDetail({ agreementType: v.agreementType, recipientOrg, formData, customSections: v.customSections });
+  if (missing) return authResponse({ error: missing }, 422);
+
   const sections = buildAgreementSections({
     agreementType: v.agreementType as AgreementType,
     recipientName: v.recipientName,
     recipientRole: v.recipientRole,
-    recipientOrg: v.recipientOrg,
+    recipientOrg,
     recipientEmail: v.recipientEmail,
     effectiveDate: v.effectiveDate,
     durationLabel,
     leadershipRole: v.leadershipRole as LeadershipRoleKey | undefined,
-    formData: v.formData,
+    formData,
     customSections: v.customSections,
   });
 
@@ -126,12 +159,12 @@ export async function POST(request: Request) {
       recipient_name: v.recipientName,
       recipient_email: v.recipientEmail.toLowerCase(),
       recipient_role: v.recipientRole,
-      recipient_org: v.recipientOrg,
+      recipient_org: recipientOrg,
       recipient_whatsapp: v.recipientWhatsapp,
       leadership_role: v.leadershipRole ?? null,
       effective_date: v.effectiveDate,
       duration_label: durationLabel,
-      form_data: v.formData,
+      form_data: formData,
       sections,
       csc_signatory_name: v.cscSignatoryName?.trim() || CSC_SIGNATORY.name,
       csc_signatory_role: v.cscSignatoryRole?.trim() || CSC_SIGNATORY.role,

@@ -11,6 +11,7 @@ import {
 import { getTodayIstDate } from "@/lib/agreements/dates";
 import { computeAgreementHash } from "@/lib/agreements/hash";
 import { generateAgreementPdf } from "@/lib/agreements/pdf";
+import { sampleAgreement } from "@/lib/agreements/samples";
 
 export async function GET(request: Request) {
   const ctx = await getAdminContext();
@@ -27,38 +28,10 @@ export async function GET(request: Request) {
   const leadershipRole: LeadershipRoleKey = rawRole in LEADERSHIP_PROFILES ? rawRole : "cto";
 
   const meta = AGREEMENT_TYPE_META[type];
-  const leader = LEADERSHIP_PROFILES[leadershipRole];
-  const sampleName =
-    type === "tech_partner"
-      ? "Vikash Saravanan"
-      : type === "leadership_charter"
-        ? leader.defaultName
-        : "Arjun Krishnan";
-  const sampleOrg =
-    type === "tech_partner"
-      ? "Logic Intelligence Technologies"
-      : type === "leadership_charter"
-        ? "Coimbatore Startup Community"
-        : "Coimbatore Innovation Hub";
-  const sampleRole =
-    type === "tech_partner"
-      ? "Founder & CEO"
-      : type === "leadership_charter"
-        ? leader.roleTitle
-        : "Managing Partner";
-  const sampleEmail = "partner@example.com";
   const effectiveDate = getTodayIstDate();
-
-  const sections = buildAgreementSections({
-    agreementType: type,
-    recipientName: sampleName,
-    recipientRole: sampleRole,
-    recipientOrg: sampleOrg,
-    recipientEmail: sampleEmail,
-    effectiveDate,
-    durationLabel: meta.defaultDuration,
-    leadershipRole,
-  });
+  const sample = sampleAgreement(type, leadershipRole, effectiveDate);
+  const { recipientName: sampleName, recipientRole: sampleRole, recipientOrg: sampleOrg, recipientEmail: sampleEmail } = sample;
+  const sections = buildAgreementSections(sample);
 
   const referenceCode = `CSC-AGR-${new Date().getFullYear()}-SAMPLE`;
   const signedAt = new Date().toISOString();
@@ -96,6 +69,10 @@ export async function GET(request: Request) {
     issuedAt: signedAt,
     acceptedSections: sections.length,
     documentHash,
+    signsAsPerson: type === "speaker_mentor",
+    event: type === "event_collaboration" ? { name: sample.formData?.eventName ?? "", date: sample.formData?.eventDate ?? "", venue: sample.formData?.eventVenue ?? "" } : null,
+    // Shows where the partner's logo goes.
+    partnerLogos: ["strategic_mou", "event_collaboration", "sponsorship", "custom"].includes(type) ? [{ name: sampleOrg, logo: null }] : [],
   });
 
   return new NextResponse(new Uint8Array(pdfBuffer), {

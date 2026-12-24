@@ -1,5 +1,6 @@
 import "server-only";
 
+import { organizationLogoUrl } from "@/lib/collaborations/logo-url";
 import { stripProposalContact } from "@/lib/proposals";
 import { cacheLife, cacheTag } from "next/cache";
 import { cachedPublic } from "@/lib/redis/cache";
@@ -247,11 +248,9 @@ const COLLAB_SELECT =
   "*, collaboration_partners(participation_role, display_order, collaboration_organizations(*)), collaboration_media(*)";
 
 function publicCollaborationAsset(path: string): string {
-  const logo = path.match(/^collaboration-logos\/([0-9a-f-]{36})\.webp$/i);
-  if (logo) return `/api/collaborations/logo/${logo[1]}`;
   const image = path.match(/^collaboration-featured\/([0-9a-f-]{36})\.webp$/i);
   if (image) return `/api/collaborations/media/${image[1]}`;
-  return path;
+  return organizationLogoUrl(path) ?? path;
 }
 
 function mapCollaboration(r: Row): Collaboration {

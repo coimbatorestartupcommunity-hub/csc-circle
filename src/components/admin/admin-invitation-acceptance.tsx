@@ -44,6 +44,7 @@ export function AdminInvitationAcceptance() {
   const [step, setStep] = React.useState(0);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [teamGroup, setTeamGroup] = React.useState<string | null>(null);
   const heading = React.useRef<HTMLHeadingElement>(null);
 
   React.useEffect(() => {
@@ -90,7 +91,8 @@ export function AdminInvitationAcceptance() {
     setError(null);
     const failed = "Your access could not be activated. Please try again.";
     try {
-      await requestJson("/api/admin/invitations/accept", { method: "POST", cache: "no-store", ...(invitationId ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ invitationId }) } : {}) }, failed);
+      const done = await requestJson<{ teamGroup?: string | null }>("/api/admin/invitations/accept", { method: "POST", cache: "no-store", ...(invitationId ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ invitationId }) } : {}) }, failed);
+      setTeamGroup(done.teamGroup ?? null);
       setState("active");
       router.refresh();
     } catch (cause) {
@@ -219,6 +221,15 @@ export function AdminInvitationAcceptance() {
             <h1 className={title}>Your access is active</h1>
             <p role="status" className="leading-7 text-pretty text-brand-secondary">You now have the role {roleLabels[invitation.role]} in the CSC Circle administration team.</p>
           </div>
+          {teamGroup ? (
+            <div className="flex w-full flex-col gap-4 rounded-2xl bg-brand-cloud p-5">
+              <div>
+                <h2 className="font-semibold text-brand-ink">Join the team on WhatsApp</h2>
+                <p className="mt-1 text-sm leading-6 text-pretty text-brand-secondary">This group is only for the team. Please do not pass the link on.</p>
+              </div>
+              <Button render={<a href={teamGroup} target="_blank" rel="noopener noreferrer" />} className={wide}>Open the Team Group</Button>
+            </div>
+          ) : null}
           <div className="grid w-full gap-3 sm:grid-cols-2">
             <Button variant="outline" render={<Link href="/profile/account" />} className={wide}>Open My Profile</Button>
             <Button render={<Link href="/admin" />} className={wide}>Open the Admin Dashboard</Button>

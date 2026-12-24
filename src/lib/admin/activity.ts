@@ -45,6 +45,8 @@ const SENTENCES: Record<string, string> = {
   "admin.invitation.delivery_failed": "An administrator invitation could not be delivered",
   "settings.changed": "Changed a setting",
   "agreement.created": "Created an agreement",
+  "team.group_link.saved": "Saved the link of the team's WhatsApp group",
+  "team.group_link.removed": "Removed the link of the team's WhatsApp group",
   "agreement.sent": "Sent an agreement for signing",
   "agreement.withdrawn": "Withdrew an agreement",
   "agreement.copy_emailed": "Emailed a signed agreement to its signer",

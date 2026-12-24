@@ -12,7 +12,6 @@ const base = {
   duration_label: "Event Term",
   csc_signatory_name: "K. N. Reyash",
   csc_signatory_role: "Founder, Coimbatore Startup Community",
-  partner_logo_path: null,
   status: "draft" as const,
   expires_at: null,
 };
@@ -27,7 +26,7 @@ describe("buildAgreementReview", () => {
     const items = groups.flatMap((g) => g.items);
     expect(items.find((i) => i.id === "partner-resp")?.status).toBe("missing");
     expect(items.find((i) => i.id === "whatsapp")?.status).toBe("ok");
-    expect(items.find((i) => i.id === "event-organisers")?.status).toBe("missing");
+    expect(items.find((i) => i.id === "split")?.value).toBe("Equal shares for all 2 organisers (50% each)");
     expect(items.find((i) => i.id === "terms")?.status).toBe("missing");
   });
 
@@ -42,7 +41,7 @@ describe("buildAgreementReview", () => {
         entryFee: "INR 799",
         otherOrganisers: "Rotaract Club of Coimbatore Texcity",
         financialTerms,
-        revenueSplit: "equal_thirds",
+        revenueSplit: "equal",
         receiptsRequired: "yes",
         finalReport: "yes",
         settlementTimeline: "Within 7 business days after the event",
@@ -52,12 +51,18 @@ describe("buildAgreementReview", () => {
     const byId = Object.fromEntries(groups.flatMap((g) => g.items).map((i) => [i.id, i.status]));
     expect(byId.split).toBe("ok");
     expect(byId.terms).toBe("confirm");
-    expect(byId["event-organisers"]).toBe("ok");
+    expect(byId["event-organisers"]).toBe("confirm");
     expect(byId.receipts).toBe("ok");
     expect(byId.report).toBe("ok");
     expect(byId.tax).toBe("ok");
     expect(byId.settlement).toBe("confirm");
     expect(byId["partner-resp"]).toBe("confirm");
+  });
+
+  it("names the logos on the agreement and says which one is missing", () => {
+    const logo = (logos: { name: string; hasLogo: boolean }[]) => buildAgreementReview({ ...base, form_data: {} }, logos)[0].items.find((i) => i.id === "logo")!;
+    expect(logo([{ name: "She Builds Coimbatore", hasLogo: true }])).toMatchObject({ status: "ok", value: "Coimbatore Startup Community, She Builds Coimbatore, Logic Intelligence Technologies (Technology Partner)" });
+    expect(logo([{ name: "New Partner", hasLogo: false }])).toMatchObject({ status: "confirm", note: expect.stringContaining("No logo on file for New Partner") });
   });
 
   it("counts missing and confirm items", () => {

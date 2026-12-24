@@ -4,6 +4,7 @@ import {
   AGREEMENT_TYPE_META,
   LEADERSHIP_PROFILES,
   buildAgreementSections,
+  missingDetail,
   type AgreementType,
   type LeadershipRoleKey,
 } from "@/lib/agreements/templates";
@@ -59,7 +60,7 @@ describe("Digital Agreements Templates, Hashing & Editorial PDF Generator", () =
 
   it("numbers every clause under its section in every agreement", () => {
     const roles = Object.keys(LEADERSHIP_PROFILES) as LeadershipRoleKey[];
-    const inputs = (Object.keys(AGREEMENT_TYPE_META) as AgreementType[]).filter((type) => type !== "custom").flatMap((type) => type === "leadership_charter" ? roles.map((role) => ({ type, role })) : [{ type, role: undefined }]);
+    const inputs = (Object.keys(AGREEMENT_TYPE_META) as AgreementType[]).flatMap((type) => type === "leadership_charter" ? roles.map((role) => ({ type, role })) : [{ type, role: undefined }]);
     for (const { type, role } of inputs) {
       const sections = buildAgreementSections({ agreementType: type, recipientName: "A", recipientRole: "B", recipientOrg: "C", recipientEmail: "a@example.com", effectiveDate: "2026-11-26", durationLabel: AGREEMENT_TYPE_META[type].defaultDuration, leadershipRole: role });
       sections.forEach((section, s) => {
@@ -70,6 +71,28 @@ describe("Digital Agreements Templates, Hashing & Editorial PDF Generator", () =
       expect(text).not.toMatch(/for Active Tenure|media media|undefined/);
       if (role) expect(text).toMatch(/fee of 4\.0% of the ticket price/);
     }
+  });
+
+  it("promises nothing that was not entered", () => {
+    for (const agreementType of ["strategic_mou", "sponsorship", "speaker_mentor", "custom"] as const) {
+      const text = buildAgreementSections({ agreementType, recipientName: "A Person", recipientRole: "Head", recipientOrg: "An Organisation", recipientEmail: "a@example.com", effectiveDate: "2026-11-26", durationLabel: AGREEMENT_TYPE_META[agreementType].defaultDuration }).flatMap((s) => [s.heading, ...s.clauses]).join("\n");
+      expect(text, agreementType).not.toMatch(/25,000|booth|VIP|auditorium|NISP|YouTube|GST-compliant|65B|Exclusive basis|undefined|\.\./i);
+    }
+  });
+
+  it("asks for the details an agreement needs", () => {
+    const org = { recipientOrg: "An Organisation" };
+    expect(missingDetail({ agreementType: "event_collaboration", recipientOrg: "", formData: {} })).toBe("Please add the organisation this agreement is with, the event name, the event date, the venue, what the partner will do and the entry fee.");
+    expect(missingDetail({ agreementType: "event_collaboration", ...org, formData: { financialMode: "zero_cost", eventName: "E", eventDate: "D", eventVenue: "V", partnerResponsibilities: "P" } })).toBeNull();
+    expect(missingDetail({ agreementType: "sponsorship", ...org, formData: { eventName: "E", deliverables: "D" } })).toBe("Please add the contribution.");
+    expect(missingDetail({ agreementType: "custom", recipientOrg: "", customSections: [] })).toBe("Please add the terms of the agreement.");
+    expect(missingDetail({ agreementType: "leadership_charter", recipientOrg: "" })).toBeNull();
+  });
+
+  it("puts typed terms of a custom agreement under one numbering", () => {
+    const sections = buildAgreementSections({ agreementType: "custom", recipientName: "A", recipientRole: "", recipientOrg: "", recipientEmail: "a@example.com", effectiveDate: "2026-11-26", durationLabel: "12 Months", customSections: [{ heading: "Agreed Terms", clauses: ["1. First term.", "Second term."] }] });
+    expect(sections[1].clauses).toEqual(["2.1 First term.", "2.2 Second term."]);
+    expect(sections[0].clauses[0]).toContain("and A.");
   });
 
   it("generates distinct role mandates for all 7 Core Leaders", () => {

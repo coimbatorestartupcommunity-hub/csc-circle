@@ -28,19 +28,27 @@ import {
   type LeadershipRoleKey,
 } from "@/lib/agreements/templates";
 import type { DigitalAgreementRow } from "@/lib/agreements/db";
+import type { AgreementEvent } from "@/lib/agreements/choices";
 import { formatEventSchedule, getTodayIstDate } from "@/lib/agreements/dates";
+import { OrganizationPicker, type OrganizationOption } from "@/components/admin/organization-picker";
 import { apiFetch, errorText } from "@/lib/client/request";
-import { fitForUpload } from "@/lib/client/upload";
 
 const AGREEMENT_TYPES = Object.values(AGREEMENT_TYPE_META);
 const LEADER_OPTIONS = Object.values(LEADERSHIP_PROFILES);
+/** Agreements with an organisation, whose logo stands beside CSC's. Leaders and speakers sign as persons. */
+const WITH_ORGANIZATION: readonly AgreementType[] = ["strategic_mou", "event_collaboration", "sponsorship", "custom"];
+const selectClass = "h-9 w-full min-w-0 rounded-lg border border-brand-border bg-white px-3 text-xs";
 
 export function AdminAgreementsClient({
   initialAgreements,
   siteUrl,
+  organizations: savedOrganizations = [],
+  events = [],
 }: {
   initialAgreements: DigitalAgreementRow[];
   siteUrl: string;
+  organizations?: OrganizationOption[];
+  events?: AgreementEvent[];
 }) {
   const router = useRouter();
   const [agreements, setAgreements] = React.useState(initialAgreements);
@@ -62,7 +70,10 @@ export function AdminAgreementsClient({
   const [customTitle, setCustomTitle] = React.useState("");
   const [customBody, setCustomBody] = React.useState("");
   const [formData, setFormData] = React.useState<Record<string, string>>({});
-  const [partnerLogoFile, setPartnerLogoFile] = React.useState<File | null>(null);
+  const [organizations, setOrganizations] = React.useState(savedOrganizations);
+  const [chosen, setChosen] = React.useState<string[]>([]);
+  const [signingOrganization, setSigningOrganization] = React.useState("");
+  const [eventId, setEventId] = React.useState("");
   const [sendEmail, setSendEmail] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
@@ -72,7 +83,9 @@ export function AdminAgreementsClient({
     setSelectedType(type);
     setDurationLabel(AGREEMENT_TYPE_META[type].defaultDuration);
     setFormData({});
-    setPartnerLogoFile(null);
+    setChosen([]);
+    setSigningOrganization("");
+    setEventId("");
     if (type === "tech_partner") {
       setRecipientName("Vikash Saravanan");
       setRecipientRole("Founder & CEO");
@@ -89,7 +102,7 @@ export function AdminAgreementsClient({
       setRecipientOrg("");
       // The choices shown in the form are saved with the agreement, also when nobody changes them.
       if (type === "event_collaboration") {
-        setFormData({ financialMode: "paid_revenue_share", revenueSplit: "equal_thirds", receiptsRequired: "where_available", finalReport: "yes" });
+        setFormData({ financialMode: "paid_revenue_share", revenueSplit: "equal", receiptsRequired: "where_available", finalReport: "yes" });
       }
     }
   }
@@ -103,12 +116,32 @@ export function AdminAgreementsClient({
     setFormData((prev) => ({ ...prev, externalVenture: p.externalVenture }));
   }
 
+  const event = events.find((e) => e.id === eventId);
+  const partnerId = chosen.includes(signingOrganization) ? signingOrganization : chosen.length === 1 ? chosen[0] : "";
+  const nameOf = (id: string) => organizations.find((o) => o.id === id)?.name ?? "";
+  const organiserCount = Math.max(2, chosen.length + 1);
+
+  /** The organisers of the event are chosen along with it. They can still be changed. */
+  function selectEvent(id: string) {
+    setEventId(id);
+    const next = events.find((e) => e.id === id);
+    if (!next) return;
+    setChosen(next.organizationIds.filter((org) => organizations.some((o) => o.id === org && o.slug !== "csc-circle")));
+    setSigningOrganization("");
+    setFormData((p) => ({ ...p, financialMode: next.isFree ? "zero_cost" : "paid_revenue_share" }));
+  }
+
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
+    const needsChoice = selectedType === "event_collaboration" && chosen.length > 1 && !partnerId;
+    if (needsChoice) {
+      toast.error("Please choose which organization signs this agreement.");
+      return;
+    }
     setSubmitting(true);
     try {
       const agreementFormData = { ...formData };
-      if (selectedType === "event_collaboration") {
+      if (selectedType === "event_collaboration" && !event) {
         agreementFormData.eventDate = formatEventSchedule(agreementFormData.eventDateOnly ?? "", agreementFormData.eventStartTime, agreementFormData.eventEndTime);
       }
       const payload: Record<string, unknown> = {
@@ -122,6 +155,8 @@ export function AdminAgreementsClient({
         durationLabel: durationLabel.trim(),
         formData: agreementFormData,
         sendEmail,
+        ...(partnerId ? { organizationId: partnerId, otherOrganizationIds: chosen.filter((id) => id !== partnerId) } : {}),
+        ...(event ? { eventId: event.id } : {}),
       };
       if (selectedType === "leadership_charter") {
         payload.leadershipRole = leadershipRole;
@@ -131,7 +166,7 @@ export function AdminAgreementsClient({
         if (customBody.trim()) {
           payload.customSections = [
             {
-              heading: "1. Agreed Terms & Covenants",
+              heading: "Agreed Terms",
               clauses: customBody.split(/\n+/).map((s) => s.trim()).filter(Boolean),
             },
           ];
@@ -149,23 +184,9 @@ export function AdminAgreementsClient({
         return;
       }
 
-      // If a partner logo file was selected, upload it immediately
-      if (partnerLogoFile && data.agreement?.signing_token) {
-        try {
-          const lForm = new FormData();
-          lForm.append("token", data.agreement.signing_token);
-          lForm.append("logo", await fitForUpload(partnerLogoFile));
-          const logo = await apiFetch("/api/agreements/partner-logo", { method: "POST", body: lForm });
-          if (!logo.ok) throw new Error((await logo.json()).error ?? "Please add it again from the signing page.");
-        } catch (error) {
-          // The agreement itself is saved, so say exactly what is missing.
-          toast.error(`The agreement was saved, but the partner logo was not. ${errorText(error, "Please add it again from the signing page.")}`);
-        }
-      }
-
       setAgreements((prev) => [data.agreement as DigitalAgreementRow, ...prev]);
       setShowBuilder(false);
-      setPartnerLogoFile(null);
+      selectType(selectedType);
       if (!sendEmail) toast.success("Draft saved. Nothing has been sent. Review it, then use Send for Signing on the agreement page.");
       else if (data.emailed) toast.success("Agreement created and the signing link was sent by email.");
       else toast.error("The agreement was created, but the email could not be sent. Open it and use Resend Email, or copy the signing link.");
@@ -291,8 +312,8 @@ export function AdminAgreementsClient({
 
           <div className="space-y-4">
             <h2 className="text-base font-bold text-brand-ink">2. Recipient &amp; Counterparty Details</h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
                 Recipient Full Name *
                 <Input
                   required
@@ -301,7 +322,7 @@ export function AdminAgreementsClient({
                   placeholder="Full legal name"
                 />
               </label>
-              <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+              <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
                 Recipient Email (Required for Sign-in Lock) *
                 <Input
                   required
@@ -311,7 +332,7 @@ export function AdminAgreementsClient({
                   placeholder="name@company.com"
                 />
               </label>
-              <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+              <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
                 Role / Designation
                 <Input
                   value={recipientRole}
@@ -319,15 +340,16 @@ export function AdminAgreementsClient({
                   placeholder="e.g. Founder / Director"
                 />
               </label>
-              <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                Organization / Company Name
+              <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                {selectedType === "speaker_mentor" ? "Works At (Optional)" : "Organization / Company Name"}
                 <Input
-                  value={recipientOrg}
+                  value={partnerId ? nameOf(partnerId) : recipientOrg}
+                  readOnly={Boolean(partnerId)}
                   onChange={(e) => setRecipientOrg(e.target.value)}
-                  placeholder="Organization name"
+                  placeholder={WITH_ORGANIZATION.includes(selectedType) ? "Choose it below, or type the name" : "Organization name"}
                 />
               </label>
-              <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+              <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
                 WhatsApp Number (Optional)
                 <Input
                   value={recipientWhatsapp}
@@ -336,7 +358,7 @@ export function AdminAgreementsClient({
                   inputMode="tel"
                 />
               </label>
-              <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+              <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
                 Effective Date *
                 <Input
                   required
@@ -345,7 +367,7 @@ export function AdminAgreementsClient({
                   onChange={(e) => setEffectiveDate(e.target.value)}
                 />
               </label>
-              <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+              <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
                 Term / Duration
                 <Input
                   value={durationLabel}
@@ -353,25 +375,54 @@ export function AdminAgreementsClient({
                   placeholder="e.g. 12 Months"
                 />
               </label>
-              <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                Partner / Organization Logo (Optional)
-                <Input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => setPartnerLogoFile(e.target.files?.[0] ?? null)}
-                  className="cursor-pointer file:cursor-pointer"
-                />
-              </label>
             </div>
           </div>
 
+          {WITH_ORGANIZATION.includes(selectedType) ? (
+            <div className="space-y-4">
+              <h2 className="text-base font-bold text-brand-ink">3. Organizations &amp; Logos</h2>
+              {selectedType === "event_collaboration" ? (
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Event
+                  <select value={eventId} onChange={(e) => selectEvent(e.target.value)} className={selectClass}>
+                    <option value="">Not on the website yet: I will type the details</option>
+                    {events.map((e) => <option key={e.id} value={e.id}>{e.name} · {e.date}</option>)}
+                  </select>
+                </label>
+              ) : null}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <OrganizationPicker
+                  legend={selectedType === "event_collaboration" ? "Organizations hosting this event with CSC" : "Organization this agreement is with"}
+                  hint="The logos appear on every page of the agreement and its PDF, beside the logo of Coimbatore Startup Community. Coimbatore Startup Community is always included. Logic Intelligence Technologies always appears at the right as Technology Partner."
+                  organizations={organizations.filter((o) => o.slug !== "csc-circle")}
+                  selected={chosen}
+                  onChange={setChosen}
+                  onOrganizationsChange={setOrganizations}
+                  single={selectedType !== "event_collaboration"}
+                  mode="live"
+                  wrapNames
+                />
+              </div>
+              {selectedType === "event_collaboration" && chosen.length > 1 ? (
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  This agreement is signed by *
+                  <select required value={partnerId} onChange={(e) => setSigningOrganization(e.target.value)} className={selectClass}>
+                    <option value="">Choose the organization</option>
+                    {chosen.map((id) => <option key={id} value={id}>{nameOf(id)}</option>)}
+                  </select>
+                  <span className="font-normal text-brand-muted">Every other organizer needs an agreement of its own.</span>
+                </label>
+              ) : null}
+            </div>
+          ) : null}
+
           {/* Type-specific fields */}
           <div className="space-y-4">
-            <h2 className="text-base font-bold text-brand-ink">3. Agreement-Specific Details</h2>
+            <h2 className="text-base font-bold text-brand-ink">{WITH_ORGANIZATION.includes(selectedType) ? 4 : 3}. Agreement-Specific Details</h2>
 
             {selectedType === "tech_partner" ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
                   Platform Domain
                   <Input
                     value={formData.platformDomain ?? "csc.logicintelligencetechnologies.in"}
@@ -380,7 +431,7 @@ export function AdminAgreementsClient({
                     }
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
                   Special Clauses (Optional)
                   <Input
                     value={formData.specialClauses ?? ""}
@@ -394,8 +445,8 @@ export function AdminAgreementsClient({
             ) : null}
 
             {selectedType === "leadership_charter" ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
                   Disclosed External Venture(s)
                   <Input
                     value={formData.externalVenture ?? ""}
@@ -404,7 +455,7 @@ export function AdminAgreementsClient({
                     }
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
                   Additional Mandate Notes (Optional)
                   <Input
                     value={formData.mandateNotes ?? ""}
@@ -417,54 +468,71 @@ export function AdminAgreementsClient({
             ) : null}
 
             {selectedType === "strategic_mou" ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Partner Category
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
+                  Kind of Organization (Optional)
                   <Input
-                    value={formData.orgType ?? "Ecosystem / Incubator / College Partner"}
+                    value={formData.orgType ?? ""}
                     onChange={(e) => setFormData((p) => ({ ...p, orgType: e.target.value }))}
+                    placeholder="e.g. engineering college, startup incubator"
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Exclusivity
-                  <Input
-                    value={formData.exclusivity ?? "Non-Exclusive"}
-                    onChange={(e) => setFormData((p) => ({ ...p, exclusivity: e.target.value }))}
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
-                  Collaboration Scope &amp; Deliverables
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
+                  What the Collaboration Covers *
                   <Textarea
+                    required
                     rows={3}
                     value={formData.collaborationScope ?? ""}
                     onChange={(e) =>
                       setFormData((p) => ({ ...p, collaborationScope: e.target.value }))
                     }
-                    placeholder="Describe joint meetups, referrals, or ecosystem benefits..."
+                    placeholder="What you agreed to do together, in full sentences"
                   />
+                </label>
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Partner Will (Optional)
+                  <Textarea rows={3} value={formData.partnerResponsibilities ?? ""} onChange={(e) => setFormData((p) => ({ ...p, partnerResponsibilities: e.target.value }))} placeholder="Empty: what the parties agree in writing for each activity" />
+                </label>
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  CSC Will (Optional)
+                  <Textarea rows={3} value={formData.cscResponsibilities ?? ""} onChange={(e) => setFormData((p) => ({ ...p, cscResponsibilities: e.target.value }))} placeholder="Empty: what the parties agree in writing for each activity" />
                 </label>
               </div>
             ) : null}
 
             {selectedType === "event_collaboration" ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Event Name
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {event ? (
+                  <dl className="grid gap-3 rounded-xl border border-brand-border bg-brand-cloud/40 p-4 text-xs sm:col-span-2 sm:grid-cols-2">
+                    {[["Event", event.name], ["Date and Time", event.date], ["Venue", event.venue || "Missing: add the venue to the event first"], ["Entry Fee", event.isFree ? "Free event" : event.entryFee || "Missing: add the price to the event first"]].map(([label, value]) => (
+                      <div key={label} className="min-w-0">
+                        <dt className="font-semibold text-brand-ink">{label}</dt>
+                        <dd className="mt-0.5 break-words text-brand-secondary">{value}</dd>
+                      </div>
+                    ))}
+                    <p className="text-brand-muted sm:col-span-2">These details come from the event page.</p>
+                  </dl>
+                ) : (
+                  <>
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Event Name *
                   <Input
+                    required
                     value={formData.eventName ?? ""}
                     onChange={(e) => setFormData((p) => ({ ...p, eventName: e.target.value }))}
                     placeholder="e.g. CSC Founder Meetup Edition 3"
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Event Date
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Event Date *
                   <Input
+                    required
                     type="date"
                     value={formData.eventDateOnly ?? ""}
                     onChange={(e) => setFormData((p) => ({ ...p, eventDateOnly: e.target.value }))}
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
                   Start Time (IST)
                   <Input
                     type="time"
@@ -472,7 +540,7 @@ export function AdminAgreementsClient({
                     onChange={(e) => setFormData((p) => ({ ...p, eventStartTime: e.target.value }))}
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
                   End Time (IST)
                   <Input
                     type="time"
@@ -480,23 +548,28 @@ export function AdminAgreementsClient({
                     onChange={(e) => setFormData((p) => ({ ...p, eventEndTime: e.target.value }))}
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Entry Fee per Attendee
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Entry Fee per Attendee{formData.financialMode === "zero_cost" ? "" : " *"}
                   <Input
+                    required={formData.financialMode !== "zero_cost"}
+                    disabled={formData.financialMode === "zero_cost"}
                     value={formData.entryFee ?? ""}
                     onChange={(e) => setFormData((p) => ({ ...p, entryFee: e.target.value }))}
                     placeholder="e.g. INR 799, food included"
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Other Organisers of This Event
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
+                  Venue *
                   <Input
-                    value={formData.otherOrganisers ?? ""}
-                    onChange={(e) => setFormData((p) => ({ ...p, otherOrganisers: e.target.value }))}
-                    placeholder="Names besides CSC and this partner, separated by commas"
+                    required
+                    value={formData.eventVenue ?? ""}
+                    onChange={(e) => setFormData((p) => ({ ...p, eventVenue: e.target.value }))}
+                    placeholder="e.g. Living Room, Coimbatore"
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
+                  </>
+                )}
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
                   Audience
                   <Input
                     value={formData.eventAudience ?? ""}
@@ -504,17 +577,10 @@ export function AdminAgreementsClient({
                     placeholder="e.g. Women founders, entrepreneurs and changemakers"
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
-                  Venue
-                  <Input
-                    value={formData.eventVenue ?? ""}
-                    onChange={(e) => setFormData((p) => ({ ...p, eventVenue: e.target.value }))}
-                    placeholder="e.g. Living Room, Coimbatore"
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Partner Will
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Partner Will *
                   <Textarea
+                    required
                     rows={4}
                     value={formData.partnerResponsibilities ?? ""}
                     onChange={(e) =>
@@ -523,7 +589,7 @@ export function AdminAgreementsClient({
                     placeholder="Describe promotion, venue, equipment, volunteers, or other partner obligations..."
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
                   CSC Will
                   <Textarea
                     rows={4}
@@ -531,15 +597,16 @@ export function AdminAgreementsClient({
                     onChange={(e) =>
                       setFormData((p) => ({ ...p, cscResponsibilities: e.target.value }))
                     }
-                    placeholder="Describe ticketing, event page, passes, marketing, check-in, and moderation duties..."
+                    placeholder="Empty: event page, ticketing, passes, attendee messages, check-in, ledger and final report"
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
                   Financial Terms
                   <select
                     value={formData.financialMode ?? "paid_revenue_share"}
+                    disabled={Boolean(event)}
                     onChange={(e) => setFormData((p) => ({ ...p, financialMode: e.target.value }))}
-                    className="h-9 rounded-lg border border-brand-border bg-white px-3 text-xs"
+                    className={selectClass}
                   >
                     <option value="paid_revenue_share">Paid event: revenue is shared, 4.0% platform fee applies</option>
                     <option value="zero_cost">Free event: no entry fee, no revenue to share</option>
@@ -554,24 +621,23 @@ export function AdminAgreementsClient({
                     placeholder="Optional: anything else you agreed about money, in full sentences"
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
                   Revenue Split
                   <select
-                    value={formData.revenueSplit ?? "equal_thirds"}
+                    value={formData.revenueSplit ?? "equal"}
                     onChange={(e) => setFormData((p) => ({ ...p, revenueSplit: e.target.value }))}
-                    className="h-9 rounded-lg border border-brand-border bg-white px-3 text-xs"
+                    className={selectClass}
                   >
-                    <option value="equal_thirds">Equal split between three or more organisers</option>
-                    <option value="equal_half">Equal split between two organisers (50% each)</option>
+                    <option value="equal">Equal shares for all {organiserCount} organisers ({(100 / organiserCount).toFixed(organiserCount === 2 ? 0 : 2)}% each)</option>
                     <option value="custom">Another split, agreed in writing</option>
                   </select>
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
                   Receipts for Expenses
                   <select
                     value={formData.receiptsRequired ?? "where_available"}
                     onChange={(e) => setFormData((p) => ({ ...p, receiptsRequired: e.target.value }))}
-                    className="h-9 rounded-lg border border-brand-border bg-white px-3 text-xs"
+                    className={selectClass}
                   >
                     <option value="where_available">Added wherever there is one</option>
                     <option value="yes">Needed for every expense</option>
@@ -579,12 +645,12 @@ export function AdminAgreementsClient({
                   </select>
                   <Textarea className="mt-2" rows={2} value={formData.receiptsNotes ?? ""} onChange={(e) => setFormData((p) => ({ ...p, receiptsNotes: e.target.value }))} placeholder="Only for Other rule" />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
                   Final Financial Report
                   <select
                     value={formData.finalReport ?? "yes"}
                     onChange={(e) => setFormData((p) => ({ ...p, finalReport: e.target.value }))}
-                    className="h-9 rounded-lg border border-brand-border bg-white px-3 text-xs"
+                    className={selectClass}
                   >
                     <option value="yes">Yes, within seven business days</option>
                     <option value="opted_out">No report, only the net amount in writing</option>
@@ -592,7 +658,7 @@ export function AdminAgreementsClient({
                   </select>
                   <Textarea className="mt-2" rows={2} value={formData.finalReportNotes ?? ""} onChange={(e) => setFormData((p) => ({ ...p, finalReportNotes: e.target.value }))} placeholder="Only for Other arrangement" />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
                   Settlement Timeline
                   <Input
                     value={formData.settlementTimeline ?? ""}
@@ -600,7 +666,7 @@ export function AdminAgreementsClient({
                     placeholder="Empty: T+2 settlement, payout within seven business days after the event"
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
                   Tax Position
                   <Textarea
                     rows={2}
@@ -613,73 +679,111 @@ export function AdminAgreementsClient({
             ) : null}
 
             {selectedType === "sponsorship" ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Sponsored Event / Program
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Sponsored Event / Programme *
                   <Input
+                    required
                     value={formData.eventName ?? ""}
                     onChange={(e) => setFormData((p) => ({ ...p, eventName: e.target.value }))}
+                    placeholder="The exact name"
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Sponsorship Tier &amp; Amount
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Sponsor Title (Optional)
                   <Input
-                    value={formData.sponsorshipAmount ?? ""}
-                    onChange={(e) =>
-                      setFormData((p) => ({ ...p, sponsorshipAmount: e.target.value }))
-                    }
-                    placeholder="e.g. Gold Sponsor — INR 25,000"
+                    value={formData.sponsorshipTier ?? ""}
+                    onChange={(e) => setFormData((p) => ({ ...p, sponsorshipTier: e.target.value }))}
+                    placeholder="e.g. Gold Sponsor"
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
-                  Deliverables
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Contribution *
+                  <Input
+                    required
+                    value={formData.sponsorshipAmount ?? ""}
+                    onChange={(e) => setFormData((p) => ({ ...p, sponsorshipAmount: e.target.value }))}
+                    placeholder="e.g. INR 25,000, or what is provided in kind"
+                  />
+                </label>
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Payment (Optional)
+                  <Input
+                    value={formData.paymentTerms ?? ""}
+                    onChange={(e) => setFormData((p) => ({ ...p, paymentTerms: e.target.value }))}
+                    placeholder="Empty: by bank transfer or UPI before the promotion starts"
+                  />
+                </label>
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink sm:col-span-2">
+                  What the Sponsor Receives *
                   <Textarea
-                    rows={2}
+                    required
+                    rows={3}
                     value={formData.deliverables ?? ""}
-                    onChange={(e) =>
-                      setFormData((p) => ({ ...p, deliverables: e.target.value }))
-                    }
+                    onChange={(e) => setFormData((p) => ({ ...p, deliverables: e.target.value }))}
+                    placeholder="Only what you really promised, in full sentences"
                   />
                 </label>
               </div>
             ) : null}
 
             {selectedType === "speaker_mentor" ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Session / Program Name
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Session / Programme Name *
                   <Input
+                    required
                     value={formData.sessionName ?? ""}
                     onChange={(e) => setFormData((p) => ({ ...p, sessionName: e.target.value }))}
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Honorarium / Fee Terms
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Session Date *
                   <Input
-                    value={formData.honorarium ?? "Pro-Bono Community Contribution"}
+                    required
+                    type="date"
+                    value={formData.sessionDate ?? ""}
+                    onChange={(e) => setFormData((p) => ({ ...p, sessionDate: e.target.value }))}
+                  />
+                </label>
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Format (Optional)
+                  <Input
+                    value={formData.sessionFormat ?? ""}
+                    onChange={(e) => setFormData((p) => ({ ...p, sessionFormat: e.target.value }))}
+                    placeholder="e.g. 45-minute talk with questions"
+                  />
+                </label>
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Fee (Optional)
+                  <Input
+                    value={formData.honorarium ?? ""}
                     onChange={(e) => setFormData((p) => ({ ...p, honorarium: e.target.value }))}
+                    placeholder="Empty: takes part without a fee"
                   />
                 </label>
               </div>
             ) : null}
 
             {selectedType === "custom" ? (
-              <div className="grid gap-4">
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Custom Agreement Title
+              <div className="grid grid-cols-1 gap-4">
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Title of the Agreement *
                   <Input
+                    required
                     value={customTitle}
                     onChange={(e) => setCustomTitle(e.target.value)}
                     placeholder="e.g. COMMUNITY INCUBATION AGREEMENT"
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-ink">
-                  Custom Clauses (One paragraph per line)
+                <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-brand-ink">
+                  Terms (One Clause per Line) *
                   <Textarea
+                    required
                     rows={5}
                     value={customBody}
                     onChange={(e) => setCustomBody(e.target.value)}
-                    placeholder="Enter custom clauses here..."
+                    placeholder="What you agreed, in full sentences. The parties, logos, confidentiality, data protection and law are added automatically."
                   />
                 </label>
               </div>
@@ -693,7 +797,7 @@ export function AdminAgreementsClient({
             </label>
             <Button type="submit" disabled={submitting} className="gap-2">
               {submitting ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-              Create Agreement (Draft)
+              {sendEmail ? "Create and Send for Signing" : "Create Draft"}
             </Button>
           </div>
         </form>

@@ -62,7 +62,7 @@ export const AGREEMENT_TYPE_META: Record<AgreementType, AgreementTypeMeta> = {
     label: "Strategic Partnership MoU",
     shortLabel: "Partnership MoU",
     description:
-      "Ecosystem, college, incubator, or brand Memorandum of Understanding with NDA, brand rules, security, and DPDP compliance.",
+      "For colleges, incubators, companies and communities: scope, contributions, logos, confidentiality and data protection.",
     defaultTitle: "STRATEGIC PARTNERSHIP MEMORANDUM OF UNDERSTANDING",
     defaultEyebrow: "Ecosystem Collaboration & Mutual Growth Charter",
     defaultSubtitle: "COIMBATORE STARTUP COMMUNITY ECOSYSTEM ALLIANCE",
@@ -73,7 +73,7 @@ export const AGREEMENT_TYPE_META: Record<AgreementType, AgreementTypeMeta> = {
     label: "Event Collaboration & Co-Hosting Agreement",
     shortLabel: "Event Co-Hosting",
     description:
-      "Joint meetup, hackathon, or workshop agreement defining venue, ticketing, data ownership, safety, and liability.",
+      "For an event hosted together: tasks, ticketing, revenue shares, attendee data, safety and liability.",
     defaultTitle: "EVENT COLLABORATION & CO-HOSTING AGREEMENT",
     defaultEyebrow: "Joint Community Program & Event Execution Pact",
     defaultSubtitle: "RESPONSIBILITIES, TICKETING & ON-GROUND GOVERNANCE",
@@ -84,7 +84,7 @@ export const AGREEMENT_TYPE_META: Record<AgreementType, AgreementTypeMeta> = {
     label: "Sponsorship & Brand Partner Agreement",
     shortLabel: "Sponsorship",
     description:
-      "Cash or in-kind sponsorship contract covering deliverables, UTR reconciliation, refunds, privacy, and pitch rules.",
+      "For a cash or in-kind sponsor: contribution, deliverables, logo use, cancellation and conduct.",
     defaultTitle: "SPONSORSHIP & BRAND PARTNER AGREEMENT",
     defaultEyebrow: "Official Community Event & Program Sponsorship",
     defaultSubtitle: "DELIVERABLES, BRAND PLACEMENT & COMMERCIAL TERMS",
@@ -95,7 +95,7 @@ export const AGREEMENT_TYPE_META: Record<AgreementType, AgreementTypeMeta> = {
     label: "Speaker, Mentor & Advisor Agreement",
     shortLabel: "Speaker / Mentor",
     description:
-      "Non-fiduciary advisory charter with founder pitch confidentiality (NDA), media release, and code of conduct.",
+      "For a person who speaks or mentors: session, fee, confidentiality, recordings and conduct.",
     defaultTitle: "SPEAKER, MENTOR & ADVISOR AGREEMENT",
     defaultEyebrow: "Ecosystem Guidance & Media Release Charter",
     defaultSubtitle: "CONFIDENTIALITY, ADVISORY BOUNDARIES & MEDIA CONSENT",
@@ -106,10 +106,10 @@ export const AGREEMENT_TYPE_META: Record<AgreementType, AgreementTypeMeta> = {
     label: "Custom Agreement",
     shortLabel: "Custom",
     description:
-      "Author custom legal sections and clauses for special one-off community arrangements.",
+      "For anything else: you write the terms, and the standard legal clauses are added around them.",
     defaultTitle: "COMMUNITY COOPERATION AGREEMENT",
-    defaultEyebrow: "Coimbatore Startup Community Official Instrument",
-    defaultSubtitle: "BESPOKE TERMS & MUTUAL COVENANTS",
+    defaultEyebrow: "Cooperation with Coimbatore Startup Community",
+    defaultSubtitle: "AGREED TERMS & GENERAL PROVISIONS",
     defaultDuration: "12 Months",
   },
 };
@@ -183,6 +183,30 @@ export const LEADERSHIP_PROFILES: Record<LeadershipRoleKey, LeadershipProfileTem
       "Leads CSC brand identity, visual storytelling, video/reel production, event media coverage, and digital brand presence.",
   },
 };
+
+/** A sentence somebody typed, with exactly one full stop at its end. */
+const endSentence = (text: string) => text.trim().replace(/[\s,;]+$/, "").replace(/([^.!?])$/, "$1.");
+
+/** The details an agreement cannot do without. Returns what is missing, in words for the form, or null. */
+export function missingDetail(input: { agreementType: AgreementType; recipientOrg: string; formData?: Record<string, string>; customSections?: AgreementSection[] }): string | null {
+  const fd = input.formData ?? {};
+  const required: Partial<Record<AgreementType, [string | undefined, string][]>> = {
+    strategic_mou: [[input.recipientOrg, "the partner organisation"], [fd.collaborationScope, "what the collaboration covers"]],
+    event_collaboration: [
+      [input.recipientOrg, "the organisation this agreement is with"],
+      [fd.eventName, "the event name"],
+      [fd.eventDate, "the event date"],
+      [fd.eventVenue, "the venue"],
+      [fd.partnerResponsibilities, "what the partner will do"],
+      ...(fd.financialMode === "zero_cost" ? [] : [[fd.entryFee, "the entry fee"] as [string | undefined, string]]),
+    ],
+    sponsorship: [[input.recipientOrg, "the sponsoring organisation"], [fd.eventName, "the sponsored event or programme"], [fd.sponsorshipAmount, "the contribution"], [fd.deliverables, "what the sponsor receives"]],
+    speaker_mentor: [[fd.sessionName, "the session"], [fd.sessionDate, "the session date"]],
+    custom: [[(input.customSections ?? []).flatMap((s) => s.clauses).join(" "), "the terms of the agreement"]],
+  };
+  const missing = (required[input.agreementType] ?? []).filter(([value]) => !value?.trim()).map(([, label]) => label);
+  return missing.length ? `Please add ${missing.length > 1 ? `${missing.slice(0, -1).join(", ")} and ${missing.at(-1)}` : missing[0]}.` : null;
+}
 
 export interface BuildAgreementInput {
   agreementType: AgreementType;
@@ -803,73 +827,74 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
     }
 
     case "strategic_mou": {
-      const orgType = fd.orgType || "Ecosystem Partner / Academic Institution / Incubator";
-      const scope =
-        fd.collaborationScope ||
-        "Joint founder meetups, student entrepreneurship bootcamps, startup incubation support, ecosystem knowledge transfer, and cross-promotional initiatives across Western Tamil Nadu.";
-      const exclusivity = fd.exclusivity || "Non-Exclusive";
+      const orgType = fd.orgType?.trim();
+      const scope = endSentence(fd.collaborationScope || "The joint activities that the parties agree in writing");
+      const cscWill = endSentence(fd.cscResponsibilities || "CSC contributes what the parties agree in writing for each activity");
+      const partnerWill = endSentence(fd.partnerResponsibilities || "The Partner contributes what the parties agree in writing for each activity");
 
       return [
         {
-          heading: "1. Institutional Recitals, Parties & Shared Ecosystem Vision",
+          heading: "1. Parties, Purpose & Scope",
           clauses: [
-            `1.1 Formal Alliance: This Strategic Partnership Memorandum of Understanding ("MoU") is entered into on ${effective} by and between Coimbatore Startup Community ("CSC"), a premier collective supporting innovators across Western Tamil Nadu, and ${partnerName} ("Partner"), an esteemed ${orgType}, represented by its Authorized Signatory, ${input.recipientName} (${input.recipientRole || "Authorized Representative"}).`,
-            `1.2 Shared Ecosystem Vision: Both parties unite with a common vision to accelerate regional entrepreneurship, foster grassroots startup innovation, nurture student founders, and create collaborative channels connecting academia, industry, and early-stage capital.`,
-            `1.3 Agreed Scope of Strategic Collaboration: ${scope}`,
+            `1.1 Parties: This Strategic Partnership Memorandum of Understanding ("MoU") is entered into on ${effective} between Coimbatore Startup Community ("CSC") and ${partnerName} ("Partner")${orgType ? `, ${/^[aeiou]/i.test(orgType) ? "an" : "a"} ${orgType}` : ""}, represented by ${input.recipientName} (${input.recipientRole || "Authorised Representative"}).`,
+            `1.2 Purpose: The parties want to work together to support founders, students and early-stage startups in and around Coimbatore.`,
+            `1.3 Scope of the Collaboration: ${scope}`,
           ],
         },
         {
-          heading: "2. Strategic Deliverables & Mutual Resource Commitments",
+          heading: "2. Contributions of Each Party",
           clauses: [
-            `2.1 CSC Operational Commitments: CSC shall facilitate access to seasoned startup founders, domain mentors, angel investors, and CTOs for guest lectures, demo days, and advisory sessions; provide event visibility on CSC Circle; and offer community membership pathways for emerging startups.`,
-            `2.2 Partner Operational Commitments: Partner shall provide physical infrastructure (seminar auditoriums, innovation lab space, high-speed Wi-Fi), student volunteer support, academic credit coordination under NISP frameworks where applicable, and active promotion of CSC initiatives across its student and faculty network.`,
-            `2.3 Joint Flagship Initiatives: The parties agree to explore co-hosting flagship campus hackathons, innovation challenge rounds, and founder roundtables throughout the active term.`,
+            `2.1 CSC: ${cscWill}`,
+            `2.2 Partner: ${partnerWill}`,
+            `2.3 Joint Events: An event that the parties host together is agreed separately, in an Event Collaboration & Co-Hosting Agreement that names the date, the venue, the tasks and any sharing of revenue.`,
           ],
         },
         {
-          heading: "3. Legal Character: Binding vs. Non-Binding Intent",
+          heading: "3. Binding & Non-Binding Terms",
           clauses: [
-            `3.1 Non-Binding Collaborative Objectives: The programmatic goals, student attendance targets, and collaborative aspirations set forth in Section 1 and Section 2 express mutual goodwill and operational intent and do not constitute an enforceable financial debt, legal agency, or commercial joint venture under the Indian Partnership Act, 1932.`,
-            `3.2 Binding Legal Covenants: The provisions of Section 4 (Intellectual Property & Brand Usage), Section 5 (Confidentiality & Non-Disclosure), Section 6 (DPDP Act Data Protection), Section 7 (Terms, Warranties & Liabilities), and Section 8 (Term, Termination & Governing Law) are strictly binding and enforceable under the Indian Contract Act, 1872.`,
-            `3.3 Exclusivity Classification: This strategic alliance is established on a ${exclusivity} basis. Neither party is prohibited from forging alliances with other incubators, colleges, or industry bodies.`,
+            `3.1 Non-Binding Objectives: Sections 1 and 2 describe what the parties intend to do together. They do not create a debt, an agency, or a partnership under the Indian Partnership Act, 1932.`,
+            `3.2 Binding Terms: Section 4 (Names, Logos & Intellectual Property), Section 5 (Confidentiality), Section 6 (Data Protection), Section 7 (Costs, Authority & Liability) and Section 8 (Term, Termination & Governing Law) are binding under the Indian Contract Act, 1872.`,
+            `3.3 Non-Exclusive: Each party may work with other communities, incubators, colleges, companies and industry bodies.`,
           ],
         },
         {
-          heading: "4. Intellectual Property, Trademarks & Co-Branding Protocols",
+          heading: "4. Names, Logos & Intellectual Property",
           clauses: [
-            `4.1 Mutual Limited Trademark License: Each party grants the other a limited, non-exclusive, revocable, royalty-free license to display its official name and logo solely to announce, publicize, and promote mutually approved joint CSC × ${partnerName} initiatives.`,
-            `4.2 Absolute Protection of Pre-Existing IP: Each party retains sole, absolute, and unencumbered ownership of its pre-existing intellectual property, curriculum, trade secrets, research patents, software systems, and trademarks. No intellectual property ownership is transferred under this MoU.`,
-            `4.3 Press Releases & Public Announcements: Neither party shall publish formal press releases or make unilateral public statements regarding the other party's internal operations without prior email approval.`,
+            `4.1 Limited Logo Licence: Each party grants the other a limited, non-exclusive, revocable, royalty-free licence to show its name and logo, unaltered, to announce and promote the joint activities of CSC and ${partnerName}. The licence ends with this MoU.`,
+            `4.2 Ownership: Each party keeps the ownership of its own intellectual property, including curriculum, research, software, content and trademarks. This MoU transfers none of it.`,
+            `4.3 Public Statements: Neither party makes a public statement on behalf of the other, or about the other's internal matters, without prior approval by email.`,
           ],
         },
         {
-          heading: "5. Confidentiality, Non-Disclosure & Trade Secrets",
+          heading: "5. Confidentiality",
           clauses: [
-            `5.1 Protection of Non-Public Information: Both parties agree to maintain strict confidentiality regarding non-public operational strategies, student startup pitch presentations, grant proposals, and internal communications shared during this alliance.`,
-            `5.2 Three-Year Survival Obligation: Confidentiality covenants under this Section shall survive for a period of three (3) years following the termination or natural expiration of this MoU.`,
+            `5.1 Non-Public Information: Each party keeps the other's non-public information confidential, including plans, pitch presentations, grant proposals and internal communications, and uses it only for this collaboration, except where the law requires disclosure.`,
+            `5.2 Duration: This duty continues for three (3) years after this MoU ends.`,
           ],
         },
         {
-          heading: "6. Data Protection, Privacy & DPDP Act 2023 Compliance",
+          heading: "6. Data Protection",
           clauses: [
-            `6.1 Student & Member Privacy Safeguards: Both parties agree to strictly comply with India's Digital Personal Data Protection Act, 2023 (DPDP Act). Neither party shall scrape, harvest, rent, or distribute student or member rosters to third-party commercial marketing firms.`,
-            `6.2 Explicit Opt-In for Shared Cohorts: Personal data of event attendees or student participants shall only be exchanged where the individual has given verifiable, explicit consent for event participation or certificate generation.`,
+            `6.1 DPDP Act, 2023: Both parties comply with the Digital Personal Data Protection Act, 2023 (DPDP Act). Neither party collects, sells, rents or passes on the personal data of the other's members or students for marketing.`,
+            `6.2 Consent: Personal data of participants is exchanged only where the person has given clear consent for the stated purpose, such as taking part in an event or receiving a certificate.`,
           ],
         },
         {
-          heading: "7. Terms & Conditions: Warranties, Disclaimers & Independent Liability",
+          heading: "7. Costs, Authority & Liability",
           clauses: [
-            `7.1 Zero Financial Liability Model: This MoU operates on a non-financial cooperative basis. Each party shall independently absorb its own overheads and administrative costs unless a separate, project-specific commercial contract is formally executed in writing.`,
-            `7.2 Independent Contractors: The relationship between CSC and ${partnerName} is strictly that of independent entities. Neither party has the legal authority to bind, obligate, or represent the other in financial or legal matters.`,
-            `7.3 Mutual Indemnification: Each party agrees to indemnify the other against third-party claims arising from gross negligence, wilful misconduct, or unauthorized use of third-party intellectual property.`,
+            `7.1 Costs: Each party bears its own costs. A payment between the parties needs a separate written agreement.`,
+            `7.2 Independent Parties: CSC and ${partnerName} are independent of each other. Neither party may bind the other or act as its representative.`,
+            `7.3 Authority to Sign: Each signatory confirms being authorised to accept this MoU for the organisation named above.`,
+            `7.4 Liability: Each party is responsible for third-party claims that arise from its own gross negligence, wilful misconduct, or unauthorised use of someone else's intellectual property.`,
           ],
         },
         {
-          heading: "8. Term, Bilateral Review, Termination & Dispute Resolution",
+          heading: "8. Term, Termination & Governing Law",
           clauses: [
-            `8.1 Active Term & Renewal: This MoU shall remain in effect for ${duration} from ${effective}, and may be renewed for successive annual periods by mutual written consent.`,
-            `8.2 Termination for Convenience: Either party may terminate this MoU at any time by providing thirty (30) days' prior written notice to the other party, ensuring that any ongoing student sessions or scheduled workshops are completed in good faith.`,
-            `8.3 Amicable Mediation & Governing Law: Any dispute arising out of this MoU shall be resolved through good-faith executive mediation between leadership representatives. This MoU is governed by the laws of India, with exclusive jurisdiction in the courts of Coimbatore, Tamil Nadu.`,
+            `8.1 Term: This MoU applies for ${duration} from ${effective} and can be renewed in writing.`,
+            `8.2 Termination: Either party may end this MoU by giving thirty (30) days' written notice. Activities that have already been announced are completed in good faith.`,
+            `8.3 Disputes & Governing Law: The parties first try to settle a dispute through discussion between their representatives. This MoU is governed by the laws of India, and the courts at Coimbatore, Tamil Nadu have exclusive jurisdiction.`,
+            `8.4 Changes & Electronic Execution: Changes need to be in writing and accepted by both parties. This MoU is executed electronically under Section 10A of the Information Technology Act, 2000.`,
           ],
         },
       ];
@@ -877,25 +902,22 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
 
     case "event_collaboration": {
       const eventName = fd.eventName || "the joint event";
-      const eventDate = fd.eventDate || effective;
-      const venue = fd.eventVenue || "Coimbatore, Tamil Nadu";
-      const audience = fd.eventAudience || "Startup founders, developers, innovators, and investors across Western Tamil Nadu";
+      const eventDate = fd.eventDate || "to be confirmed in writing";
+      const venue = fd.eventVenue || "to be confirmed in writing";
+      const audience = fd.eventAudience ? ` Audience: ${endSentence(fd.eventAudience)}` : "";
       const cscResp =
         fd.cscResponsibilities ||
         "Hosting the event page and ticketing on CSC Circle, issuing QR entry passes, registration and attendee communication by email and WhatsApp, on-ground QR check-in, co-branded digital promotion, keeping the event ledger, and issuing the final financial report.";
       const partnerResp =
         fd.partnerResponsibilities ||
-        "Providing the venue space, audio/visual equipment (microphones, projection screens, sound systems), Wi-Fi, backup power, stage setup, and local security.";
+        "The tasks assigned to the Co-Host in the agreed event plan.";
 
       // Everyone who hosts the event, so that the shares name real organisations.
       const others = (fd.otherOrganisers ?? "").split(/[,;\n]+/).map((name) => name.trim()).filter(Boolean);
       const named = ["Coimbatore Startup Community", partnerName, ...others];
       const isCustomSplit = fd.revenueSplit === "custom";
-      const expected = fd.revenueSplit === "equal_half" ? 2 : isCustomSplit ? named.length : Math.max(3, named.length);
-      const missing = Math.max(0, expected - named.length);
-      const list = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
-      const hosts = list(missing > 0 ? [...named, missing === 1 ? "the remaining co-organiser" : `the ${missing} remaining co-organisers`] : named);
-      const count = named.length + missing;
+      const hosts = `${named.slice(0, -1).join(", ")} and ${named.at(-1)}`;
+      const count = named.length;
       const countWord = ["", "one", "two", "three", "four", "five", "six", "seven", "eight"][count] ?? String(count);
       const organisers = isCustomSplit ? `the organising parties, namely ${hosts}` : `the ${countWord} organising parties, namely ${hosts}`;
       const share = count === 2 ? "one-half (50%)" : count === 3 ? "one-third (33.33%)" : `one part in ${countWord} (${(100 / count).toFixed(2)}%)`;
@@ -921,7 +943,7 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
           heading: "1. Event Particulars, Recitals & Co-Hosting Mandate",
           clauses: [
             `1.1 Binding Event Co-Hosting Pact: This Event Collaboration & Co-Hosting Agreement is entered into on ${effective} between Coimbatore Startup Community ("CSC") and ${partnerName} ("Co-Host"), represented by ${input.recipientName} (${input.recipientRole || "Authorised Representative"}).`,
-            `1.2 Designated Event Particulars: Event: "${eventName}". Date and time: ${eventDate}. Venue: ${venue}. Audience: ${audience}.`,
+            `1.2 Designated Event Particulars: Event: "${eventName}". Date and time: ${eventDate}. Venue: ${venue}.${audience}`,
             `1.3 Shared Objective: To co-produce an impactful, professional, and accessible community gathering that provides actionable entrepreneurial insights and high-value networking for attendees.`,
           ],
         },
@@ -989,7 +1011,7 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
           heading: "9. Relationship of the Parties, Authority & Non-Exclusivity",
           clauses: [
             `9.1 Independent Organisations: The parties are independent organisations. Nothing in this Agreement creates a partnership, joint venture, agency, franchise or employment relationship, and no party may bind another party or incur a liability on its behalf except as expressly agreed in writing.`,
-            `9.2 Authority to Sign: Each signatory represents and warrants that they hold the authority to execute this Agreement on behalf of the organisation they represent and to bind it to its terms, and that every approval required under that organisation's constitution, bye-laws or governing body (for a Rotaract club, its club board and any applicable Rotary International or district requirement) has been obtained. On request, a party shall provide written evidence of that authority, such as a board resolution or letter of authorisation. If a signatory's authority is later found to be incomplete, the organisation concerned shall promptly ratify this Agreement or notify the other parties in writing.`,
+            `9.2 Authority to Sign: Each signatory represents and warrants that they hold the authority to execute this Agreement on behalf of the organisation they represent and to bind it to its terms, and that every approval required under that organisation's constitution, bye-laws or governing body${/\brota/i.test(partnerName) ? " (for a Rotaract club, its club board and any applicable Rotary International or district requirement)" : ""} has been obtained. On request, a party shall provide written evidence of that authority, such as a board resolution or letter of authorisation. If a signatory's authority is later found to be incomplete, the organisation concerned shall promptly ratify this Agreement or notify the other parties in writing.`,
             `9.3 Non-Exclusivity: This Agreement does not restrict any party from organising or supporting other events, either alone or with others.`,
           ],
         },
@@ -1035,229 +1057,200 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
     }
 
     case "sponsorship": {
-      const eventName = fd.eventName || "CSC Flagship Community Summit / Mixer";
-      const tier = fd.sponsorshipTier || "Official Ecosystem Sponsor";
-      const amount = fd.sponsorshipAmount || "INR 25,000 (Twenty-Five Thousand Indian Rupees) plus applicable taxes";
-      const deliverables =
-        fd.deliverables ||
-        "Prominent logo placement on event stage backdrop, CSC Circle digital passes, official summit website, dedicated booth kiosk at the venue, curated panel speaking slot, and community post-event highlight across LinkedIn and Instagram.";
-      const paymentTerms =
-        fd.paymentTerms ||
-        "100% advance payable via verified NEFT/RTGS/UPI prior to promotional launch, accompanied by valid transaction/UTR reference numbers.";
+      const eventName = fd.eventName || "the sponsored programme";
+      const tier = fd.sponsorshipTier?.trim();
+      const amount = endSentence(fd.sponsorshipAmount || "The contribution that the parties agree in writing");
+      const deliverables = endSentence(fd.deliverables || "The deliverables that the parties agree in writing");
+      const paymentTerms = endSentence(fd.paymentTerms || "The contribution is paid by bank transfer or UPI before the promotion starts, unless the parties agree another date in writing");
 
       return [
         {
-          heading: "1. Parties, Event Designation & Sponsorship Appointment",
+          heading: "1. Parties, Programme & Sponsorship",
           clauses: [
-            `1.1 Official Sponsorship Engagement: This Sponsorship & Brand Partner Agreement is executed on ${effective} by and between Coimbatore Startup Community ("CSC") and ${partnerName} ("Sponsor"), represented by ${input.recipientName} (${input.recipientRole || "Authorized Signatory"}).`,
-            `1.2 Program & Sponsorship Category: CSC designates Sponsor as an official partner for "${eventName}", according Sponsor the formal title and benefits of: ${tier}.`,
-            `1.3 Mutual Goodwill: Sponsor supports CSC's founder-first community mission, while CSC commits to maximizing Sponsor's brand visibility and ecosystem engagement.`,
+            `1.1 Parties: This Sponsorship & Brand Partner Agreement is entered into on ${effective} between Coimbatore Startup Community ("CSC") and ${partnerName} ("Sponsor"), represented by ${input.recipientName} (${input.recipientRole || "Authorised Representative"}).`,
+            `1.2 Sponsored Programme: The Sponsor supports "${eventName}"${tier ? ` as ${tier}` : ""}.`,
           ],
         },
         {
-          heading: "2. Commercial Consideration, Payment Milestones & Tax Compliance",
+          heading: "2. Contribution, Payment & Taxes",
           clauses: [
-            `2.1 Total Sponsorship Contribution: In consideration of the marketing rights granted herein, Sponsor agrees to contribute: ${amount}.`,
-            `2.2 Payment Schedule & UTR Verification: ${paymentTerms} Sponsor must provide official bank transaction/UTR confirmation for audit compliance before promotional marketing commences.`,
-            `2.3 GST & TDS Compliance: CSC shall issue a valid GST-compliant invoice where applicable. If Sponsor deducts Tax Deducted at Source (TDS) under the Income Tax Act, 1961, Sponsor shall provide Form 16A within statutory timelines.`,
+            `2.1 Contribution: ${amount}`,
+            `2.2 Payment: ${paymentTerms} The Sponsor sends CSC the transaction reference (UTR), and CSC confirms the receipt in writing.`,
+            `2.3 Taxes: Each party is responsible for its own taxes. If the Sponsor has to deduct tax at source, it informs CSC before paying and provides the certificate within the time set by law.`,
           ],
         },
         {
-          heading: "3. Comprehensive Brand Deliverables, Speaking Slots & Booth Privileges",
+          heading: "3. What the Sponsor Receives",
           clauses: [
-            `3.1 Agreed Marketing & Brand Deliverables: ${deliverables}`,
-            `3.2 Digital Pass & Banner Integration: Sponsor's high-resolution vector logo shall be prominently integrated into event landing pages, backdrop banners, badges, and CSC Circle digital event passes.`,
-            `3.3 Dedicated Venue Booth & Delegate Passes: Sponsor is entitled to a physical booth space for product demonstrations and collaterals, along with complimentary VIP delegate passes for executive staff.`,
-            `3.4 Post-Summit Digital Spotlight: Sponsor shall receive dedicated brand mentions in official event recap videos, photo archives, and post-summit newsletter distributions.`,
+            `3.1 Agreed Deliverables: ${deliverables}`,
+            `3.2 Complete List: Clause 3.1 lists everything CSC has promised. Anything further, such as a stall, a speaking slot or free passes, needs written confirmation from CSC.`,
           ],
         },
         {
-          heading: "4. Brand Asset Licensing, Marketing Guidelines & Creative Approval",
+          heading: "4. Name, Logo & Approval of Materials",
           clauses: [
-            `4.1 Limited Trademark License: Sponsor grants CSC a non-exclusive, revocable license to utilize Sponsor's official name, trademarks, and uploaded logo strictly for event promotion.`,
-            `4.2 Creative Material Approval: CSC shall submit major physical print proofs (backdrop banners, standees) to Sponsor for prompt creative review prior to final print fabrication.`,
+            `4.1 Limited Logo Licence: The Sponsor grants CSC a non-exclusive, revocable licence to show its name and logo, unaltered, to promote the sponsored programme. CSC grants the Sponsor the same right for its own announcements of this sponsorship.`,
+            `4.2 Approval: CSC shows the Sponsor printed material that carries the Sponsor's logo before it is printed. The Sponsor answers promptly, so that printing dates can be kept.`,
           ],
         },
         {
-          heading: "5. Sponsor Code of Conduct, Ethical Pitching & Pitch Restrictions",
+          heading: "5. Conduct at the Programme",
           clauses: [
-            `5.1 Ethical Brand Presentation: Sponsor covenants that its presentations, marketing literature, and booth demonstrations shall be truthful, professional, and aligned with ecosystem integrity.`,
-            `5.2 Absolute Prohibition of Deceptive Schemes: Sponsor shall not promote high-risk speculative trading, deceptive financial return schemes, unregulated multi-level marketing, or engage in high-pressure aggressive pitching during event hours.`,
-            `5.3 Attendee Privacy Respect: Booth representatives shall not harvest attendee personal details without explicit, voluntary attendee consent.`,
+            `5.1 Truthful Presentation: The Sponsor's presentations, material and demonstrations are truthful and professional.`,
+            `5.2 Not Allowed: The Sponsor does not promote speculative trading, schemes that promise returns, or multi-level marketing, and does not press attendees to buy.`,
+            `5.3 Attendees' Details: The Sponsor collects attendees' personal details only with their clear consent.`,
           ],
         },
         {
-          heading: "6. Terms & Conditions: Event Rescheduling, Organizer Cancellation & Refund Policies",
+          heading: "6. Rescheduling, Cancellation & Refunds",
           clauses: [
-            `6.1 Organizer Cancellation Refund: If CSC permanently cancels the sponsored event without rescheduling, all unutilized cash sponsorship fees shall be refunded to Sponsor within ten (10) business days.`,
-            `6.2 Good-Faith Rescheduling: If the event is postponed due to weather, civic restrictions, or venue challenges, all sponsorship entitlements and branding deliverables shall seamlessly carry over to the rescheduled date.`,
-            `6.3 Sponsor Forfeiture: Cancellations initiated unilaterally by Sponsor within fourteen (14) days of the scheduled event date shall be non-refundable, reflecting print and venue commitments incurred.`,
+            `6.1 Cancelled by CSC: If CSC cancels the programme and does not reschedule it, CSC refunds the unused part of a cash contribution within ten (10) business days.`,
+            `6.2 Rescheduled: If the programme moves to another date, the sponsorship and the deliverables move with it.`,
+            `6.3 Withdrawn by the Sponsor: If the Sponsor withdraws within fourteen (14) days before the programme, the contribution is not refunded, because venue and printing costs have been committed by then.`,
           ],
         },
         {
-          heading: "7. Mutual Indemnification, Limitation of Liability & Commercial Confidentiality",
+          heading: "7. Confidentiality & Liability",
           clauses: [
-            `7.1 Limitation of Liability: Under no circumstances shall either party's aggregate liability under this Agreement exceed the total sponsorship fee actually received by CSC.`,
-            `7.2 Commercial Confidentiality: Both parties shall treat the financial consideration, negotiated discounts, and proprietary business discussions as strictly confidential.`,
-            `7.3 Mutual Indemnity: Each party shall indemnify and hold harmless the other from third-party IP infringement claims arising from its provided logos, banners, or presentation content.`,
+            `7.1 Confidentiality: The parties keep the commercial terms of this Agreement and each other's non-public information confidential, except where the law requires disclosure.`,
+            `7.2 Limit of Liability: The total liability of each party under this Agreement is limited to the contribution CSC has actually received. Neither party is liable for indirect loss. This limit does not apply to fraud or wilful misconduct.`,
+            `7.3 Third-Party Rights: Each party is responsible for claims that the logos, banners or content it supplied infringe someone else's rights.`,
           ],
         },
         {
-          heading: "8. Data Privacy Policy & Statutory Information Security Controls",
+          heading: "8. Data Protection",
           clauses: [
-            `8.1 Privacy Law Adherence: All data processing associated with this sponsorship must adhere to the Digital Personal Data Protection Act, 2023 (DPDP Act).`,
-            `8.2 Lead Generation Protocols: Any contact details exchanged at sponsor exhibition booths must be collected transparently via voluntary badge scanning or explicit business card handshakes.`,
+            `8.1 DPDP Act, 2023: Both parties comply with the Digital Personal Data Protection Act, 2023 (DPDP Act).`,
+            `8.2 No Attendee List: This sponsorship does not include CSC's member or attendee data. CSC may share figures, such as the number of attendees.`,
           ],
         },
         {
-          heading: "9. Active Term, Audit Compliance & Dispute Resolution",
+          heading: "9. Term, Governing Law & Execution",
           clauses: [
-            `9.1 Term of Agreement: Valid for ${duration}, covering the pre-event marketing cycle through post-event wrap-up.`,
-            `9.2 Dispute Resolution & Jurisdiction: Governed by the laws of India, with exclusive jurisdiction in the competent courts of Coimbatore, Tamil Nadu.`,
+            `9.1 Term: ${/event term/i.test(duration) ? "This Agreement applies until the sponsored programme is over and every deliverable has been provided." : `This Agreement applies for ${duration} from ${effective}.`}`,
+            `9.2 Authority to Sign: Each signatory confirms being authorised to accept this Agreement for the organisation named above.`,
+            `9.3 Disputes & Governing Law: The parties first try to settle a dispute through discussion. This Agreement is governed by the laws of India, and the courts at Coimbatore, Tamil Nadu have exclusive jurisdiction.`,
+            `9.4 Changes & Electronic Execution: Changes need to be in writing and accepted by both parties. This Agreement is executed electronically under Section 10A of the Information Technology Act, 2000.`,
           ],
         },
       ];
     }
 
     case "speaker_mentor": {
-      const sessionName = fd.sessionName || "CSC Founder Masterclass & Advisory Clinic";
-      const sessionDate = fd.sessionDate || effective;
-      const honorarium = fd.honorarium || "Pro-Bono Ecosystem Contribution / Give-First Mentorship";
-      const mediaConsent =
-        fd.mediaRelease ||
-        "Comprehensive royalty-free license granted for video recording, photography, live broadcasting, and social media highlight reels.";
+      const sessionName = fd.sessionName || "the agreed session";
+      const sessionDate = fd.sessionDate ? formatLongDate(fd.sessionDate) : "to be confirmed in writing";
+      const format = fd.sessionFormat ? ` Format: ${endSentence(fd.sessionFormat)}` : "";
+      const honorarium = endSentence(fd.honorarium || "The Speaker takes part without a fee");
+      const organisation = input.recipientOrg && input.recipientOrg !== input.recipientName ? `, ${input.recipientOrg}` : "";
 
       return [
         {
-          heading: "1. Engagement Details, Program Particulars & Session Scope",
+          heading: "1. Parties & Session",
           clauses: [
-            `1.1 Expert Speaker / Mentor Engagement: This Speaker, Mentor & Advisor Agreement is entered into on ${effective} by and between Coimbatore Startup Community ("CSC") and ${input.recipientName} (${input.recipientRole || "Ecosystem Mentor & Industry Expert"}${input.recipientOrg ? `, ${input.recipientOrg}` : ""}).`,
-            `1.2 Session Particulars & Format: Program Title: "${sessionName}" | Scheduled Date: ${sessionDate} | Format: Keynote address, interactive founder Q&A, and 1-on-1 startup mentorship clinic.`,
-            `1.3 Honorarium & Contribution Model: ${honorarium}`,
+            `1.1 Parties: This Speaker, Mentor & Advisor Agreement is entered into on ${effective} between Coimbatore Startup Community ("CSC") and ${input.recipientName} (${input.recipientRole || "Speaker"}${organisation}) ("Speaker"). The Speaker signs personally and not on behalf of an organisation.`,
+            `1.2 Session: "${sessionName}". Date: ${sessionDate}.${format}`,
+            `1.3 Fee: ${honorarium}`,
           ],
         },
         {
-          heading: "2. Non-Fiduciary Advisory Boundaries & Educational Guidance Disclaimer",
+          heading: "2. Nature of the Advice",
           clauses: [
-            `2.1 Educational & Mentorship Purpose: Advice, feedback, critique, and insights shared by the Mentor are purely educational, inspirational, and directional. They do not constitute licensed legal, accounting, investment, or statutory advisory services.`,
-            `2.2 Absence of Professional Liability: The Mentor bears no personal or commercial liability for the business outcomes, funding decisions, or operational pivots of founders receiving advice during CSC sessions.`,
-            `2.3 Independent Expert Capacity: The Mentor participates in an independent capacity and does not act as an employee, partner, or legal agent of CSC.`,
+            `2.1 Educational Purpose: What the Speaker says in a CSC session is general education and personal experience. It is not legal, accounting, tax or investment advice.`,
+            `2.2 No Liability for Outcomes: The Speaker is not liable for business results or decisions of people who follow the advice, except in case of fraud or wilful misconduct.`,
+            `2.3 Independent Person: The Speaker is not an employee, partner or agent of CSC.`,
           ],
         },
         {
-          heading: "3. Founder Confidentiality, Pitch Protection & Non-Disclosure (NDA)",
+          heading: "3. Confidentiality of Founders' Information",
           clauses: [
-            `3.1 Protection of Sensitive Founder Information: During private clinics and pitch sessions, participating founders may disclose confidential product architectures, financial forecasts, cap tables, or proprietary trade secrets.`,
-            `3.2 Strict Non-Exploitation Covenant: The Mentor covenants to treat all private startup disclosures in strict confidence and shall not copy, reverse-engineer, exploit, or disclose such information to competing ventures.`,
-            `3.3 Two-Year Survival: This non-disclosure obligation survives for a period of two (2) years following the session date.`,
+            `3.1 What Is Protected: In a private or mentoring session, founders may share confidential information, such as product plans, financial figures or ownership details.`,
+            `3.2 Duty: The Speaker keeps this information confidential, does not use it for other purposes, and does not pass it on.`,
+            `3.3 Duration: This duty continues for two (2) years after the session.`,
           ],
         },
         {
-          heading: "4. Audio, Video, Photography & Media Release Covenants",
+          heading: "4. Photos & Recordings",
           clauses: [
-            `4.1 Media Release Terms: ${mediaConsent}`,
-            `4.2 Distribution Across CSC Channels: CSC is granted a perpetual, royalty-free, worldwide license to record, edit, photograph, and distribute public session highlights, keynote recordings, and social media reels across CSC Circle, YouTube, LinkedIn, and Instagram, with prominent credit to the Speaker.`,
+            `4.1 Consent: ${endSentence(fd.mediaRelease || "The Speaker agrees that CSC may photograph and record the public part of the session")}`,
+            `4.2 Use: CSC may publish photos, recordings and short extracts of the public part on CSC Circle and on CSC's social media, naming the Speaker, without a fee. Private mentoring is not recorded.`,
+            `4.3 Removal: The Speaker may ask CSC at any time to remove a photo or recording from CSC's own channels, and CSC does so promptly.`,
           ],
         },
         {
-          heading: "5. Speaker Intellectual Property Rights & Presentation Materials",
+          heading: "5. The Speaker's Materials",
           clauses: [
-            `5.1 Speaker IP Preservation: The Speaker retains 100% sole intellectual property ownership over their presentation slides, original methodologies, training materials, and personal frameworks.`,
-            `5.2 Educational Distribution License: The Speaker grants CSC a limited license to distribute digital PDF copies of presentation slides to verified event attendees solely for educational use.`,
+            `5.1 Ownership: The Speaker keeps the ownership of the slides, methods and training material.`,
+            `5.2 Sharing with Attendees: CSC may share the slides that the Speaker hands over with registered attendees for their own learning. The Speaker can exclude slides from this.`,
           ],
         },
         {
-          heading: "6. Community Code of Conduct, Impartiality & Non-Solicitation",
+          heading: "6. Conduct",
           clauses: [
-            `6.1 Professional Community Standards: The Speaker commits to upholding CSC's values of inclusivity, mutual respect, and constructive encouragement throughout the session.`,
-            `6.2 Prohibition on Aggressive Commercial Solicitation: The Speaker shall not utilize CSC clinic sessions for aggressive self-promotion, predatory fee-charging, or unethical client poaching.`,
+            `6.1 Respect: The Speaker treats everyone with respect and follows the CSC Community Code of Conduct.`,
+            `6.2 No Selling: The Speaker does not use the session to sell, to charge attendees, or to win clients under pressure.`,
           ],
         },
         {
-          heading: "7. Terms & Conditions: Privacy Policy, Data Protection & Limitation of Liability",
+          heading: "7. Data Protection, Rescheduling & Liability",
           clauses: [
-            `7.1 Privacy Policy Adherence: The Speaker's professional profile, bio, and headshot are processed in strict compliance with the Digital Personal Data Protection Act, 2023 (DPDP Act).`,
-            `7.2 Limitation of Liability: Neither party shall be liable for consequential, indirect, or incidental damages arising out of session delivery.`,
-            `7.3 Force Majeure & Rescheduling: In the event of illness, travel disruption, or unavoidable emergency, the Speaker shall notify CSC promptly to explore digital participation or a rescheduled session date.`,
+            `7.1 The Speaker's Data: CSC uses the Speaker's name, profile and photo to announce and document the session, in line with the Digital Personal Data Protection Act, 2023 (DPDP Act).`,
+            `7.2 Rescheduling: If the Speaker cannot attend because of illness, travel problems or an emergency, the Speaker tells CSC as early as possible, and both agree an online session or another date.`,
+            `7.3 Liability: Neither party is liable to the other for indirect loss arising from the session.`,
           ],
         },
         {
-          heading: "8. Engagement Term, Survival Obligations & Governing Law",
+          heading: "8. Term, Governing Law & Execution",
           clauses: [
-            `8.1 Term: This Agreement is effective for ${duration}, with confidentiality and media release provisions surviving session completion.`,
-            `8.2 Governing Law & Jurisdiction: Governed by the laws of India, with exclusive jurisdiction vested in Coimbatore, Tamil Nadu.`,
+            `8.1 Term: ${/session term/i.test(duration) ? "This Agreement applies until the session is over." : `This Agreement applies for ${duration} from ${effective}.`} Sections 3 and 4 continue to apply afterwards.`,
+            `8.2 Governing Law: This Agreement is governed by the laws of India, and the courts at Coimbatore, Tamil Nadu have exclusive jurisdiction.`,
+            `8.3 Changes & Electronic Execution: Changes need to be in writing and accepted by both parties. This Agreement is executed electronically under Section 10A of the Information Technology Act, 2000.`,
           ],
         },
       ];
     }
 
     case "custom": {
-      const provided = (input.customSections ?? []).filter(
-        (s) => s.heading.trim() && s.clauses.some((c) => c.trim()),
-      );
-      if (provided.length > 0) {
-        return [
-          ...provided,
-          {
-            heading: `${provided.length + 1}. Data Privacy, Electronic Execution & Governing Law`,
-            clauses: [
-              `Both parties agree to comply with India's Digital Personal Data Protection Act, 2023 (DPDP Act) regarding any shared personal information.`,
-              `This Agreement is executed electronically under Section 10A and Section 65B of the Information Technology Act, 2000 and the Indian Contract Act, 1872, and is governed by the laws of India with exclusive jurisdiction in Coimbatore, Tamil Nadu.`,
-            ],
-          },
-        ];
-      }
+      // The person who writes the agreement supplies its terms. The clauses around them are the same for everyone.
+      const terms = (input.customSections ?? []).flatMap((section) => section.clauses).map((clause) => clause.trim().replace(/^\d+(\.\d+)*[.)]?\s+/, "")).filter(Boolean);
       return [
         {
-          heading: "1. Contracting Parties, Recitals & Core Objectives",
+          heading: "1. Parties & Purpose",
           clauses: [
-            `1.1 Formal Legal Execution: This Community Cooperation Agreement ("Agreement") is formally executed on ${effective} by and between Coimbatore Startup Community ("CSC") and ${partnerName}, represented by its Authorized Signatory, ${input.recipientName} (${input.recipientRole || "Authorized Signatory"}).`,
-            `1.2 Collaborative Objectives: The parties enter into this Agreement to execute bespoke community initiatives, joint ecosystem support frameworks, and specialized operational covenants in Coimbatore, Tamil Nadu.`,
-            `1.3 Mutual Good Faith: Both parties agree to act transparently, professionally, and in good faith to achieve the shared goals of this collaboration.`,
+            `1.1 Parties: This Agreement is entered into on ${effective} between Coimbatore Startup Community ("CSC") and ${partnerName}${partnerName === input.recipientName ? "" : `, represented by ${input.recipientName}`}${input.recipientRole ? ` (${input.recipientRole})` : ""}.`,
+            `1.2 Purpose: The parties agree the terms in Section 2 and act towards each other openly and in good faith.`,
           ],
         },
         {
-          heading: "2. Operational Deliverables & Mutual Responsibilities",
+          heading: "2. Agreed Terms",
+          clauses: (terms.length ? terms : ["The parties put the terms of their cooperation in writing."]).map((term, index) => `2.${index + 1} ${term}`),
+        },
+        {
+          heading: "3. Names, Logos & Intellectual Property",
           clauses: [
-            `2.1 CSC Covenants & Deliverables: CSC shall provide agreed community platform visibility, member communication channels, digital pass infrastructure, and ecosystem coordination.`,
-            `2.2 Partner Covenants & Deliverables: ${partnerName} shall deliver the specialized operational, logistical, or consultative contributions mutually agreed upon for this initiative.`,
-            `2.3 Performance Standards: Both parties commit to timely communication and high professional quality in all collaborative deliverables.`,
+            `3.1 Ownership: Each party keeps the ownership of its own intellectual property, content and trademarks.`,
+            `3.2 Limited Logo Licence: Each party may show the other's name and logo, unaltered, only in connection with this Agreement and with the other's approval.`,
           ],
         },
         {
-          heading: "3. Intellectual Property, Trademarks & Brand Governance",
+          heading: "4. Confidentiality & Data Protection",
           clauses: [
-            `3.1 Pre-Existing IP Preservation: Each party retains sole and unencumbered ownership of its pre-existing intellectual property, proprietary software, design systems, and trademarks.`,
-            `3.2 Limited Cross-Promotional License: Each party grants the other a limited, revocable, non-exclusive license to use its logo and trade name solely for approved promotional materials related to this Agreement.`,
+            `4.1 Confidentiality: Each party keeps the other's non-public information confidential during this Agreement and for two (2) years after it ends, except where the law requires disclosure.`,
+            `4.2 DPDP Act, 2023: Both parties comply with the Digital Personal Data Protection Act, 2023 (DPDP Act) and do not sell or pass on personal data of members or participants.`,
           ],
         },
         {
-          heading: "4. Data Privacy Policy, Non-Disclosure & DPDP Act 2023 Compliance",
+          heading: "5. Authority & Liability",
           clauses: [
-            `4.1 Confidentiality of Non-Public Information: Both parties agree to protect proprietary operational details, member databases, and commercial discussions with strict confidentiality for a minimum of two (2) years.`,
-            `4.2 Compliance with DPDP Act, 2023: Both parties agree to adhere strictly to the Digital Personal Data Protection Act, 2023, ensuring zero unauthorized transfer, scraping, or commercial sale of personal member records.`,
+            `5.1 Authority to Sign: Each signatory confirms being authorised to accept this Agreement.`,
+            `5.2 Liability: Neither party is liable for indirect loss, or for delay caused by events beyond its reasonable control.`,
           ],
         },
         {
-          heading: "5. General Terms & Conditions: Warranties, Limitation of Liability & Force Majeure",
+          heading: "6. Term, Governing Law & Execution",
           clauses: [
-            `5.1 Mutual Representations: Each party represents that it holds the necessary authorizations and power to execute this Agreement.`,
-            `5.2 Limitation of Liability: Neither party shall be liable for indirect, punitive, or consequential damages arising out of performance under this Agreement.`,
-            `5.3 Force Majeure: Neither party shall be liable for delays caused by circumstances beyond reasonable control, including natural disasters, governmental mandates, or civic disruptions.`,
-          ],
-        },
-        {
-          heading: "6. Active Duration, Bilateral Notice & Orderly Handover",
-          clauses: [
-            `6.1 Active Duration: This Agreement remains in effect for ${duration} from ${effective}, renewable by mutual written consent.`,
-            `6.2 Notice for Termination: Either party may conclude this Agreement by providing thirty (30) days' advance written notice, ensuring all ongoing deliverables are concluded equitably.`,
-          ],
-        },
-        {
-          heading: "7. Electronic Execution, Statutory Validity & Jurisdiction",
-          clauses: [
-            `7.1 Electronic Execution Validity: This Agreement is executed electronically and authenticated under Section 10A and Section 65B of the Information Technology Act, 2000 and the Indian Contract Act, 1872.`,
-            `7.2 Governing Law: Governed by the laws of India, with exclusive jurisdiction vested in the competent courts of Coimbatore, Tamil Nadu.`,
+            `6.1 Term: This Agreement applies for ${duration} from ${effective}. Either party may end it by giving thirty (30) days' written notice.`,
+            `6.2 Governing Law: This Agreement is governed by the laws of India, and the courts at Coimbatore, Tamil Nadu have exclusive jurisdiction.`,
+            `6.3 Changes & Electronic Execution: Changes need to be in writing and accepted by both parties. This Agreement is executed electronically under Section 10A of the Information Technology Act, 2000 and the Indian Contract Act, 1872.`,
           ],
         },
       ];

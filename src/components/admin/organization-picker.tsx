@@ -5,6 +5,7 @@ import Image from "next/image";
 import { ImagePlus, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { organizationLogoUrl } from "@/lib/collaborations/logo-url";
 import { apiFetch } from "@/lib/client/request";
 import { fitForUpload } from "@/lib/client/upload";
 import { notifySubmissionSuccess } from "@/lib/ui/submission-feedback";
@@ -13,6 +14,10 @@ export type OrganizationOption = { id: string; name: string; slug: string; logoP
 
 const inputClass = "min-w-0 max-w-full w-full break-words [overflow-wrap:anywhere] rounded-xl border border-brand-border bg-white px-3 py-2.5 text-sm text-brand-ink outline-none focus-visible:ring-2 focus-visible:ring-brand-accent";
 const labelClass = "flex min-w-0 max-w-full flex-col gap-1.5 text-sm font-medium text-brand-ink";
+
+const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80).replace(/-+$/, "");
+
+const initialsOf = (name: string) => name.split(/\s+/).filter((word) => /^[\p{L}\p{N}]/u.test(word) && !/^(of|the|and)$/i.test(word)).slice(0, 2).map((word) => [...word][0].toUpperCase()).join("");
 
 /**
  * Chooses participating organizations, and adds or edits one without leaving the page.
@@ -30,6 +35,8 @@ export function OrganizationPicker({
   disabled = false,
   canManage = true,
   wrapNames = false,
+  single = false,
+  onOrganizationsChange,
 }: {
   legend: string;
   hint?: string;
@@ -44,6 +51,10 @@ export function OrganizationPicker({
   canManage?: boolean;
   /** Shows long names in full on narrow screens instead of cutting them short. */
   wrapNames?: boolean;
+  /** Only one organization can be chosen. */
+  single?: boolean;
+  /** Tells the parent about organizations that were added or renamed here. */
+  onOrganizationsChange?: (organizations: OrganizationOption[]) => void;
 }) {
   const [organizationOptions, setOrganizationOptions] = React.useState(organizations);
   const [addingOrganization, setAddingOrganization] = React.useState(false);
@@ -94,13 +105,12 @@ export function OrganizationPicker({
 
   function editOrganization(org: OrganizationOption) {
     const path = org.logoPath ?? "";
-    const stored = path.match(/^collaboration-logos\/([0-9a-f-]{36})\.webp$/i);
     setEditingOrganizationId(org.id);
     setNewOrganization({
       name: org.name, slug: org.slug, organizationType: org.organizationType ?? "other",
       description: org.description ?? "", logoPath: path, websiteUrl: org.websiteUrl ?? "", publicationApproved: true,
     });
-    setLogoPreview(stored ? `/api/collaborations/logo/${stored[1]}` : path);
+    setLogoPreview(organizationLogoUrl(path) ?? "");
     setLogoMessage("");
   }
 
@@ -126,10 +136,10 @@ export function OrganizationPicker({
         id: result.id, name: result.name, slug: result.slug, logoPath: result.logoPath || null,
         organizationType: result.organizationType, description: result.description, websiteUrl: result.websiteUrl,
       };
-      setOrganizationOptions((current) => current.some((item) => item.id === option.id)
-        ? current.map((item) => item.id === option.id ? option : item).sort((a, b) => a.name.localeCompare(b.name))
-        : [...current, option].sort((a, b) => a.name.localeCompare(b.name)));
-      if (!editingOrganizationId && !disabled) onChange([...selected, option.id]);
+      const updated = [...organizationOptions.filter((item) => item.id !== option.id), option].sort((a, b) => a.name.localeCompare(b.name));
+      setOrganizationOptions(updated);
+      onOrganizationsChange?.(updated);
+      if (!editingOrganizationId && !disabled) onChange(single ? [option.id] : [...selected, option.id]);
       if (previous && previous !== option.logoPath && previous.startsWith("collaboration-logos/")) {
         await apiFetch("/api/admin/collaboration-organizations/logo", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: previous }) }).catch(() => undefined);
       }
@@ -145,12 +155,11 @@ export function OrganizationPicker({
         <fieldset className="sm:col-span-2">
           <legend className="mb-2 text-sm font-medium text-brand-ink">{legend}</legend>
           {organizationOptions.length ? <div className="grid gap-2 sm:grid-cols-2">{organizationOptions.map((org) => {
-            const logo = org.logoPath?.match(/^collaboration-logos\/([0-9a-f-]{36})\.webp$/i);
-            const logoSrc = logo ? `/api/collaborations/logo/${logo[1]}` : org.logoPath;
+            const logoSrc = organizationLogoUrl(org.logoPath);
             return <div key={org.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-brand-border p-3 text-sm">
-              <input type="checkbox" checked={selected.includes(org.id)} disabled={disabled} aria-label={`Select ${org.name}`} onChange={(e) => onChange(e.target.checked ? [...selected, org.id] : selected.filter((id) => id !== org.id))} />
+              <input type="checkbox" checked={selected.includes(org.id)} disabled={disabled} aria-label={`Select ${org.name}`} onChange={(e) => onChange(e.target.checked ? (single ? [org.id] : [...selected, org.id]) : selected.filter((id) => id !== org.id))} />
               <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-cloud p-1 ring-1 ring-brand-border">
-                {logoSrc ? <Image src={logoSrc} alt="" width={40} height={40} unoptimized className="size-full object-contain" /> : <span aria-hidden="true" className="text-xs font-bold text-brand-muted">CSC</span>}
+                {logoSrc ? <Image src={logoSrc} alt="" width={40} height={40} unoptimized className="size-full object-contain" /> : <span aria-hidden="true" className="text-xs font-bold text-brand-muted">{initialsOf(org.name)}</span>}
               </span>
               <span className={`min-w-0 flex-1 ${wrapNames ? "break-words" : "truncate"}`}>{org.name}</span>
               {canManage ? <Button type="button" variant="ghost" size="sm" onClick={() => editOrganization(org)}>Edit</Button> : null}
@@ -165,7 +174,12 @@ export function OrganizationPicker({
           onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }}
         >
           <legend className="px-1 text-sm font-semibold text-brand-ink">{editingOrganizationId ? "Edit partner organization" : "Add a partner organization"}</legend>
-          <label className={labelClass}>Organization name<input className={inputClass} value={newOrganization.name} onChange={(e) => setNewOrganization({ ...newOrganization, name: e.target.value })} /></label>
+          <label className={labelClass}>Organization name<input className={inputClass} value={newOrganization.name} onChange={(e) => {
+            const name = e.target.value;
+            // The slug follows the name of a new organization until someone types another one.
+            const follows = !editingOrganizationId && newOrganization.slug === slugOf(newOrganization.name);
+            setNewOrganization({ ...newOrganization, name, ...(follows ? { slug: slugOf(name) } : {}) });
+          }} /></label>
           <label className={labelClass}>Unique slug<input className={inputClass} placeholder="partner-name" value={newOrganization.slug} onChange={(e) => setNewOrganization({ ...newOrganization, slug: e.target.value })} /></label>
           <label className={labelClass}>Organization type<select className={inputClass} value={newOrganization.organizationType} onChange={(e) => setNewOrganization({ ...newOrganization, organizationType: e.target.value })}><option value="community">Community</option><option value="startup">Startup</option><option value="company">Company</option><option value="college">College</option><option value="incubator">Incubator</option><option value="accelerator">Accelerator</option><option value="other">Other</option></select></label>
           <div className={`${labelClass} sm:col-span-2`}>

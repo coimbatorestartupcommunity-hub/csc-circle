@@ -12,6 +12,7 @@ import {
   type LeadershipRoleKey,
 } from "@/lib/agreements/templates";
 import { brandAssets } from "@/lib/content/site";
+import { sampleAgreement } from "@/lib/agreements/samples";
 import { FormattedLegalSection } from "@/components/agreements/formatted-legal-section";
 import { CommunityShowcaseDeck } from "@/components/agreements/community-showcase-deck";
 import { SigningFooter } from "@/components/agreements/signing-footer";
@@ -27,43 +28,12 @@ export function AgreementPdfStudio() {
   const [pdfLoading, setPdfLoading] = React.useState(true);
 
   const meta = AGREEMENT_TYPE_META[selectedType];
-  const leader = LEADERSHIP_PROFILES[leadershipRole];
 
-  const sampleName =
-    selectedType === "tech_partner"
-      ? "Vikash Saravanan"
-      : selectedType === "leadership_charter"
-        ? leader.defaultName
-        : "Arjun Krishnan";
-
-  const sampleOrg =
-    selectedType === "tech_partner"
-      ? "Logic Intelligence Technologies"
-      : selectedType === "leadership_charter"
-        ? "Coimbatore Startup Community"
-        : "Coimbatore Innovation Hub";
-
-  const sampleRole =
-    selectedType === "tech_partner"
-      ? "Founder & CEO"
-      : selectedType === "leadership_charter"
-        ? leader.roleTitle
-        : "Managing Partner";
-
-  const effectiveDate = getTodayIstDate();
-
-  const sections = React.useMemo(() => {
-    return buildAgreementSections({
-      agreementType: selectedType,
-      recipientName: sampleName,
-      recipientRole: sampleRole,
-      recipientOrg: sampleOrg,
-      recipientEmail: "partner@example.com",
-      effectiveDate,
-      durationLabel: meta.defaultDuration,
-      leadershipRole,
-    });
-  }, [selectedType, sampleName, sampleRole, sampleOrg, effectiveDate, meta.defaultDuration, leadershipRole]);
+  const [effectiveDate] = React.useState(() => getTodayIstDate());
+  const { sections, sampleName, sampleRole, sampleOrg } = React.useMemo(() => {
+    const sample = sampleAgreement(selectedType, leadershipRole, effectiveDate);
+    return { sections: buildAgreementSections(sample), sampleName: sample.recipientName, sampleRole: sample.recipientRole, sampleOrg: sample.recipientOrg };
+  }, [selectedType, effectiveDate, leadershipRole]);
 
   const pdfUrl = `/api/admin/agreements/preview-pdf?type=${encodeURIComponent(selectedType)}&role=${encodeURIComponent(leadershipRole)}`;
 
@@ -206,7 +176,7 @@ export function AgreementPdfStudio() {
                 <div>
                   <p className="font-semibold text-brand-ink">Addressed To</p>
                   <p className="mt-0.5 font-medium text-brand-ink">
-                    {sampleName} — {sampleOrg}
+                    {[sampleName, sampleOrg].filter(Boolean).join(", ")}
                   </p>
                   <p className="mt-0.5 text-brand-muted">{sampleRole}</p>
                 </div>
@@ -249,7 +219,7 @@ export function AgreementPdfStudio() {
                   </p>
                   <p className="mt-2 font-serif text-2xl italic text-blue-800">{sampleName}</p>
                   <p className="mt-1 text-xs font-semibold text-brand-ink">{sampleName}</p>
-                  <p className="text-[11px] text-brand-muted">{sampleRole} · {sampleOrg}</p>
+                  <p className="text-[11px] text-brand-muted">{[sampleRole, sampleOrg].filter(Boolean).join(" · ")}</p>
                 </div>
               </div>
             </div>

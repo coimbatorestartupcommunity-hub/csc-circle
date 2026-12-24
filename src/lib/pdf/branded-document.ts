@@ -226,8 +226,14 @@ export async function loadLogo(doc: PDFDocument, name: string, logo: string | Bu
       }
       const size = 280;
       const circle = Buffer.from(`<svg width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}"/></svg>`);
+      const { width = size, height = size } = await sharp(source).metadata();
+      const ratio = width / height;
+      // Round and square artwork fills the circle. A wide or tall logo is made small enough to fit in with its corners.
+      const inner = ratio > 1.25 || ratio < 0.8 ? Math.round((size * Math.max(ratio, 1)) / Math.sqrt(1 + ratio * ratio) * 0.94) : size;
+      const side = Math.floor((size - inner) / 2);
       bytes = await sharp(source)
-        .resize(size, size, { fit: "contain", background: "#ffffff" })
+        .resize(inner, inner, { fit: "contain", background: { r: 255, g: 255, b: 255, alpha: 0 } })
+        .extend({ top: side, left: side, bottom: size - inner - side, right: size - inner - side, background: "#ffffff" })
         .flatten({ background: "#ffffff" })
         .composite([{ input: circle, blend: "dest-in" }])
         .png()

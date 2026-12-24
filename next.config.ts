@@ -84,6 +84,7 @@ const nextConfig: NextConfig = {
         destination: "/profile/account",
         permanent: true,
       },
+      { source: "/events/check-in", destination: "/events/google-meet/check-in", permanent: true },
       // Links in older confirmation emails.
       { source: "/events/meet-access/:token", destination: "/events/google-meet/check-in?token=:token", permanent: false },
       // The first online meeting was announced under another address.

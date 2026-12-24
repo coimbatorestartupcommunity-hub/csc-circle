@@ -2,6 +2,7 @@ import "server-only";
 import { agreementsTable, downloadPartnerLogo, type DigitalAgreementRow } from "@/lib/agreements/db";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { reportLogo, type LooseClient, type Organization } from "@/lib/finance/finance-settings";
+import { organizationLogoUrl } from "@/lib/collaborations/logo-url";
 import { computeAgreementHash } from "@/lib/agreements/hash";
 import { generateAgreementPdf } from "@/lib/agreements/pdf";
 
@@ -34,31 +35,50 @@ export function withSigningLink(row: DigitalAgreementRow, allowed: boolean): Dig
   return allowed ? row : { ...row, signing_token: "" };
 }
 
-/** The other organisers of an event, as typed in the agreement form. */
+/** The other organisers of an event. Their names are part of the agreement's text. */
 export function otherOrganisers(row: Pick<DigitalAgreementRow, "form_data">): string[] {
   return (row.form_data?.otherOrganisers ?? "").split(/[,;\n]+/).map((name) => name.trim()).filter(Boolean);
 }
 
-/**
- * The logos on the PDF: the one the second party uploaded, otherwise the one saved for this organisation in
- * Collaborations, then the logos of the other organisers. The Technology Partner's own logo is on every page anyway.
- */
-async function partnerLogos(row: DigitalAgreementRow): Promise<{ name: string; logo: string | Buffer | null }[]> {
-  if (row.agreement_type === "tech_partner") return [];
-  const isOwnTeam = row.agreement_type === "leadership_charter";
-  const uploaded = await downloadPartnerLogo(row.partner_logo_path);
-  if (isOwnTeam) return uploaded ? [{ name: row.recipient_name, logo: uploaded }] : [];
+export interface AgreementLogo {
+  name: string;
+  /** For the PDF. Null when no logo is on file. */
+  logo: string | Buffer | null;
+  /** For the website. */
+  src: string | null;
+}
 
-  const wanted = [row.recipient_org, ...otherOrganisers(row)].filter(Boolean);
-  const saved = new Map<string, string | null>();
-  if (wanted.length) {
-    const { data, error } = await (createAdminClient() as unknown as LooseClient).from("collaboration_organizations").select("id,name,slug,logo_path").in("name", wanted);
-    if (error) console.warn("[agreements] organisation logos unavailable:", error.message);
-    for (const org of (data ?? []) as Organization[]) saved.set(org.name.toLowerCase(), reportLogo(org.logo_path));
+/** CSC's logo comes first on every page and the Technology Partner's stands at the right, so neither is added again. */
+const ALREADY_SHOWN = new Set(["csc-circle", "logic-intelligence-technologies"]);
+
+/**
+ * The organisations whose logos belong on an agreement: the second party, then the other organisers of the event. A
+ * logo that the second party uploaded for this agreement comes before the one saved for the organisation. Whoever
+ * signs as a person (the leadership team, speakers) only has a logo when they uploaded one.
+ */
+export async function agreementLogos(row: DigitalAgreementRow): Promise<AgreementLogo[]> {
+  if (row.agreement_type === "tech_partner") return [];
+  const file = await downloadPartnerLogo(row.partner_logo_path);
+  const uploaded = file ? { logo: file, src: `data:image/png;base64,${file.toString("base64")}` } : null;
+  if (row.agreement_type === "leadership_charter" || row.agreement_type === "speaker_mentor") {
+    return uploaded ? [{ name: row.recipient_name, ...uploaded }] : [];
   }
-  return wanted.flatMap((name, index) => {
-    const logo = (index === 0 ? uploaded : null) ?? saved.get(name.toLowerCase()) ?? null;
-    return logo ? [{ name, logo }] : [];
+
+  const otherIds = (row.form_data?.otherOrganizationIds ?? "").split(",");
+  const wanted = [
+    { name: row.recipient_org, id: row.form_data?.organizationId },
+    ...otherOrganisers(row).map((name, index) => ({ name, id: otherIds[index] })),
+  ].filter((party) => party.name);
+  if (!wanted.length) return uploaded ? [{ name: row.recipient_name, ...uploaded }] : [];
+
+  const { data, error } = await (createAdminClient() as unknown as LooseClient).from("collaboration_organizations").select("id,name,slug,logo_path");
+  if (error) console.warn("[agreements] organisation logos unavailable:", error.message);
+  const organizations = (data ?? []) as Organization[];
+  return wanted.flatMap(({ name, id }, index): AgreementLogo[] => {
+    const org = organizations.find((o) => o.id === id) ?? organizations.find((o) => o.name.trim().toLowerCase() === name.toLowerCase());
+    if (org && ALREADY_SHOWN.has(org.slug)) return [];
+    if (index === 0 && uploaded) return [{ name, ...uploaded }];
+    return [{ name, logo: reportLogo(org?.logo_path ?? null), src: organizationLogoUrl(org?.logo_path) }];
   });
 }
 
@@ -94,7 +114,8 @@ export async function agreementPdf(agreement: DigitalAgreementRow, version: "cur
     event: row.agreement_type === "event_collaboration" && row.form_data?.eventName
       ? { name: row.form_data.eventName, date: row.form_data.eventDate ?? "", venue: row.form_data.eventVenue ?? "" }
       : null,
-    partnerLogos: await partnerLogos(row),
+    signsAsPerson: row.agreement_type === "speaker_mentor",
+    partnerLogos: (await agreementLogos(row)).filter((party) => party.logo),
   });
   return { filename: `${row.reference_code}${isOriginal ? "-original" : ""}.pdf`, pdf };
 }

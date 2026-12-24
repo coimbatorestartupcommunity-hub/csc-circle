@@ -9,8 +9,8 @@ const STATUS_STYLE: Record<ReviewStatus, { label: string; cls: string; Icon: typ
 };
 
 /** Server component: pre-send checklist shown above the PDF preview. */
-export function AgreementReviewPanel({ agreement }: { agreement: DigitalAgreementRow }) {
-  const groups = buildAgreementReview(agreement);
+export function AgreementReviewPanel({ agreement, logos }: { agreement: DigitalAgreementRow; logos: { name: string; hasLogo: boolean }[] }) {
+  const groups = buildAgreementReview(agreement, logos);
   const { missing, confirm } = summariseReview(groups);
   const isDraft = agreement.status === "draft";
 

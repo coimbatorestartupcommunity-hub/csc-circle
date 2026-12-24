@@ -46,13 +46,10 @@ export async function POST(request: Request) {
   let pngBuffer: Buffer;
   try {
     const raw = Buffer.from(await file.arrayBuffer());
-    const size = 400;
-    const circleMask = Buffer.from(
-      `<svg width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="#fff" /></svg>`,
-    );
+    // The whole artwork is kept. The PDF and the pages place it inside a white circle without cutting anything off.
     pngBuffer = await sharp(raw, { limitInputPixels: 25_000_000, failOn: "error" })
-      .resize(size, size, { fit: "cover" })
-      .composite([{ input: circleMask, blend: "dest-in" }])
+      .rotate()
+      .resize(600, 600, { fit: "inside", withoutEnlargement: true })
       .png()
       .toBuffer();
   } catch {
@@ -85,8 +82,7 @@ export async function POST(request: Request) {
     .update({ partner_logo_path: storagePath, updated_at: new Date().toISOString() })
     .eq("id", agreement.id);
 
-  const previewUrl = `data:image/png;base64,${pngBuffer.toString("base64")}`;
-  return NextResponse.json({ ok: true, path: storagePath, previewUrl });
+  return NextResponse.json({ ok: true });
 }
 
 export async function DELETE(request: Request) {
