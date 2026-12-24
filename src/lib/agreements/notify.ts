@@ -7,7 +7,7 @@ import { escapeHtml } from "@/lib/notifications/email-components";
 import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
 import { formatIndianDate, formatSignedTime } from "@/lib/agreements/dates";
 import { htmlDetails } from "@/lib/notifications/templates";
-import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
+import { CSC_WHATSAPP_FOOTER } from "@/lib/whatsapp/footer";
 
 interface AgreementInvitation {
   recipientEmail: string;

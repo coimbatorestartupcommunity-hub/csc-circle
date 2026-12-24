@@ -91,7 +91,6 @@ describe("support requests from WhatsApp", () => {
     for (const role of ["anon", "authenticated"]) {
       expect(await codeOf(() => db.exec(`set role ${role}; select public.csc_save_support_message('${NUMBER}', 'x')`)), role).toBe("42501");
       expect(await codeOf(() => db.exec(`set role ${role}; select public.csc_save_support_reply('${MEMBER}', 'x', 'y')`)), role).toBe("42501");
-      expect(await codeOf(() => db.exec(`set role ${role}; select public.submit_contact_inquiry('A','+919876500002','919876500002@c.us','Hello',true)`)), role).toBe("42501");
     }
   });
 

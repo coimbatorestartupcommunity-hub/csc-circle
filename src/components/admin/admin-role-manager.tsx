@@ -46,7 +46,7 @@ function Person({ person }: { person: Administrator }) {
           </span>
         </p>
         <p className="text-sm break-all text-brand-secondary">{person.email}</p>
-        <p className="text-xs text-brand-muted">Access since {day(person.since)}{person.lastSignIn ? `, last sign-in ${day(person.lastSignIn)}` : ""}</p>
+        <p className="text-xs text-brand-muted">Role since {day(person.since)}{person.lastSignIn ? `, last sign-in ${day(person.lastSignIn)}` : ""}</p>
       </div>
       {isOwner ? (
         <p className="flex items-start gap-2 text-sm text-brand-secondary"><LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden />Full access. Only one account can have it, and it cannot be changed or removed here.</p>

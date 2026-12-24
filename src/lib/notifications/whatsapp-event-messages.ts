@@ -2,7 +2,7 @@
  * Professional WhatsApp messages that mirror the event emails (registration confirmed, reminder).
  * Pure functions, English only, so they are easy to test. The footer is the shared CSC footer.
  */
-import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
+import { CSC_WHATSAPP_FOOTER } from "@/lib/whatsapp/footer";
 
 const CONTACT_EMAIL = "coimbatorestartupcommunity@gmail.com";
 const SITE = "https://csc.logicintelligencetechnologies.in";

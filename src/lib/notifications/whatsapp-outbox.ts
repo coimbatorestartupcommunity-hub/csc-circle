@@ -8,8 +8,7 @@ import { isWhatsAppUserId, whatsAppAddress } from "@/lib/whatsapp/meta-webhook";
 
 export const SYSTEM_NOTIFICATION_CONTACT_ID = "00000000-0000-0000-0000-000000000000";
 
-// Single source of truth lives in community-pulse.ts (no server-only import there).
-export { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
+export { CSC_WHATSAPP_FOOTER } from "@/lib/whatsapp/footer";
 
 export interface WhatsAppNotificationPayload {
   recipientPhone: string;

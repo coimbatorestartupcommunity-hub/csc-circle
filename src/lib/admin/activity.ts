@@ -18,7 +18,7 @@ export const ACTIVITY_GROUPS = [
   { id: "events", label: "Events", patterns: ["event.%", "event_notice.%", "attendance.%", "registration.%", "proposal.%"], without: ["event.finance.%", "event.payments.%", "event.expense.%"] },
   { id: "members", label: "Members", patterns: ["claim.%", "member.%", "startup.%", "review.%", "profile_sharing.%"] },
   { id: "website", label: "Website", patterns: ["community_update.%", "content.%", "collaboration.%", "resource.%", "opportunity.%", "admin.%.permanently_deleted"] },
-  { id: "messages", label: "Messages", patterns: ["notification.%", "contact_message.%", "support_request.%"] },
+  { id: "messages", label: "Messages", patterns: ["notification.%", "contact_message.%", "support_request.%", "whatsapp_history.%"] },
 ] as const satisfies readonly { id: string; label: string; patterns: readonly string[]; without?: readonly string[] }[];
 
 export type ActivityGroup = (typeof ACTIVITY_GROUPS)[number]["id"];
@@ -50,6 +50,7 @@ const SENTENCES: Record<string, string> = {
   "agreement.copy_emailed": "Emailed a signed agreement to its signer",
   "agreement.deleted": "Deleted an unsigned agreement",
   "agreement.amended": "Amended a signed agreement",
+  "agreement.updated": "Corrected an agreement that is not signed yet",
   "payment.deleted": "Deleted a payment record",
   "payment.manual_reconciliation.verified": "Confirmed a payment by hand",
   "payment.manual_reconciliation.rejected": "Rejected a payment",
@@ -110,6 +111,7 @@ const SENTENCES: Record<string, string> = {
   "support_request.done": "Closed a WhatsApp support request",
   "support_request.reopen": "Reopened a WhatsApp support request",
   "support_request.delete": "Deleted a WhatsApp support request",
+  "whatsapp_history.deleted": "Deleted the WhatsApp message history",
 };
 
 const NOUNS: Record<string, string> = { event: "an event", notice: "an event notice", update: "an update", community_update: "an update", collaboration: "a collaboration", opportunity: "an opportunity", resource: "a resource" };

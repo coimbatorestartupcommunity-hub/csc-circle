@@ -3,7 +3,7 @@ import { isWhatsAppUserId } from "@/lib/whatsapp/meta-webhook";
 import { phoneCodeLimit, sendPhoneOtp } from "@/lib/auth/phone-auth";
 import { isIndianMobile } from "@/lib/phone/key";
 import { getWhatsAppLockConfig } from "@/lib/services/system-settings";
-import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
+import { CSC_WHATSAPP_FOOTER } from "@/lib/whatsapp/footer";
 
 /**
  * WhatsApp-started login.

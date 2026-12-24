@@ -2,7 +2,7 @@ import "server-only";
 import { isWhatsAppUserId } from "@/lib/whatsapp/meta-webhook";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { phoneKey } from "@/lib/phone/key";
-import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
+import { CSC_WHATSAPP_FOOTER } from "@/lib/whatsapp/footer";
 import { formatEventDate, formatEventTime } from "@/lib/format";
 
 const SITE = "https://csc.logicintelligencetechnologies.in";

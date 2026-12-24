@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { AccountAvatar } from "@/components/layout/account-avatar";
 import { mayOpen, navGroups } from "@/components/admin/admin-nav";
+import { LinkIcon } from "@/components/admin/link-icon";
 import { ReservedProvider } from "@/components/admin/reserved";
 import { isAdminRouteActive } from "@/lib/admin/navigation";
 
@@ -57,7 +58,7 @@ function NavList({
                       : "text-brand-secondary hover:bg-brand-purple/50 hover:text-brand-ink",
                   )}
                 >
-                  <item.icon className="size-4" aria-hidden />
+                  <LinkIcon className="size-4 shrink-0"><item.icon className="size-4 shrink-0" aria-hidden /></LinkIcon>
                   {item.label}
                 </Link>
               );

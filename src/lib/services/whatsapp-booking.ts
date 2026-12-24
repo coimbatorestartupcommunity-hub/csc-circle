@@ -6,7 +6,7 @@ import { phoneKey } from "@/lib/phone/key";
 import { createPaymentOrder } from "@/lib/payments/orders";
 import { ensureCashfreeCheckout } from "@/lib/payments/cashfree-orders";
 import { formatINR, isCashfreeConfigured } from "@/lib/payments/cashfree";
-import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
+import { CSC_WHATSAPP_FOOTER } from "@/lib/whatsapp/footer";
 import { FEATURED_EVENT, featuredEventInvite, isFeaturedEventActive, type AgentLanguage } from "@/lib/services/featured-event";
 import { bookingPauseReason } from "@/lib/services/system-settings";
 import { mentionsFeaturedEvent, parseGuestDetails } from "@/lib/services/whatsapp-booking-intent";

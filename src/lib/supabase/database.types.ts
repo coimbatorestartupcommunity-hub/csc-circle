@@ -2191,21 +2191,6 @@ export type Database = {
         }
         Returns: string
       }
-      submit_contact_inquiry: {
-        Args: {
-          p_name: string
-          p_phone: string
-          p_phone_chat_id: string
-          p_inquiry?: string | null
-          p_whatsapp_consent?: boolean
-          p_consent_notice_version?: string
-          p_source?: string
-          p_ip_hash?: string | null
-          p_idempotency_key?: string | null
-          p_message_payload?: Json
-        }
-        Returns: Json
-      }
     }
     Enums: {
       attendance_status: "not_attended" | "checked_in" | "no_show"

@@ -4,7 +4,7 @@
  * Anything not listed (speakers, street address, capacity, refunds) is
  * deliberately NOT stated, and the agent is told to say it is not announced yet.
  */
-import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
+import { CSC_WHATSAPP_FOOTER } from "@/lib/whatsapp/footer";
 
 export const FEATURED_EVENT = {
   slug: "women-entrepreneurs-networking-meet",

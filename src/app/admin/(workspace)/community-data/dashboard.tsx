@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { LinkIcon } from "@/components/admin/link-icon";
 import { DownloadButton } from "@/components/admin/reserved";
 import { StatCard } from "@/components/admin/stat-card";
 import { Button } from "@/components/ui/button";
@@ -63,7 +64,7 @@ function MemberCard({ row, href }: { row: CommunityMember; href: string }) {
       <span className="text-sm leading-5 break-all text-brand-secondary">{phoneOf(row)}<br />{row.email}</span>
       <span className="mt-1 flex items-center justify-between gap-2 border-t border-brand-border/70 pt-3 text-xs text-brand-muted">
         <span>{submitted(row.created_at)}</span>
-        <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-ink">Open all answers<ChevronRight className="size-4" aria-hidden /></span>
+        <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-ink">Open all answers<LinkIcon className="size-4"><ChevronRight className="size-4" aria-hidden /></LinkIcon></span>
       </span>
     </Link>
   );
@@ -245,7 +246,7 @@ export function CommunityDataDashboard({
                 {page.rows.map((row) => (
                   <tr key={row.id} className="relative border-b border-brand-border/70 align-top last:border-0 hover:bg-brand-cloud/50">
                     <td className="px-3 py-3.5 first:pl-4">
-                      <Link href={hrefOf(row)} className="font-semibold break-words text-brand-ink underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand-accent">{tidyName(row.full_name)}</Link>
+                      <Link href={hrefOf(row)} className="font-semibold break-words text-brand-ink underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand-accent">{tidyName(row.full_name)}<LinkIcon className="ml-2 inline size-3.5" /></Link>
                       <span className="block leading-5 break-words text-brand-secondary">{row.business_or_idea_name}</span>
                     </td>
                     <td className="px-3 py-3.5 first:pl-4"><span className={CATEGORY_CHIP}>{row.member_category}</span></td>

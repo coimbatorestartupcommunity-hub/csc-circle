@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { formatBiWeeklyCommunityPulse, CSC_WHATSAPP_FOOTER, CSC_WHATSAPP_FOOTER_PARTNER } from "@/lib/services/community-pulse";
+import { CSC_WHATSAPP_FOOTER, CSC_WHATSAPP_FOOTER_PARTNER } from "@/lib/whatsapp/footer";
 import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
 import { sendWhatsAppTextMessage } from "@/lib/services/whatsapp-gateway";
 import { formatForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
@@ -417,14 +417,7 @@ export async function routeInboundWhatsAppMessage(
     return { handled: true, replyText, command: "MATCH_SEARCH" };
   }
 
-  // 9. Fortnightly Sunday Community Pulse
-  if (/^pulse$/i.test(cmd)) {
-    const replyText = formatBiWeeklyCommunityPulse(lang);
-    await sendReplySafely(cleanPhone, replyText);
-    return { handled: true, replyText, command: "PULSE" };
-  }
-
-  // 10. Organizer / Human Support
+  // 9. Organizer / Human Support
   if (/^(support|human|admin|helpdesk|contact|6)$/i.test(cmd)) {
     const saved = await saveSupportMessage(cleanPhone);
     // One alert per person every 10 minutes, so repeated taps do not flood the organisers.

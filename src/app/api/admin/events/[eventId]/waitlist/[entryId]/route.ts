@@ -8,7 +8,7 @@ import { newWaitlistInviteToken, WAITLIST_INVITE_TTL_MS } from "@/lib/events/wai
 import { sendCommunityEmail } from "@/lib/notifications/email";
 import { waitlistSeatMessage } from "@/lib/events/waitlist-email";
 import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
-import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
+import { CSC_WHATSAPP_FOOTER } from "@/lib/whatsapp/footer";
 import { formatEventRange } from "@/lib/format";
 
 const SITE = "https://csc.logicintelligencetechnologies.in";

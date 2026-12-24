@@ -39,7 +39,8 @@ describe("Milestone M5 — Background Scheduling, Secret Separation & Outbox Iso
       const byPath = Object.fromEntries(vercelConfig.crons.map((c: { path: string; schedule: string }) => [c.path, c.schedule]));
       expect(byPath["/api/internal/notifications"]).toBe("0 2 * * *");
       expect(byPath["/api/internal/payments/reconcile"]).toBe("0 3 * * *");
-      expect(byPath["/api/internal/community-pulse"]).toBe("30 4 * * 0");
+      // Members get only important messages on WhatsApp, so nothing is broadcast on a schedule.
+      expect(vercelConfig.crons).toHaveLength(2);
 
       // Vercel Hobby only allows once-a-day (or rarer) crons: minute and hour must be fixed numbers.
       for (const cron of vercelConfig.crons) {

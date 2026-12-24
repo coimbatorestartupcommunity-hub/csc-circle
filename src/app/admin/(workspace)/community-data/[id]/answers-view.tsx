@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, Mail, MessageCircle, Phone } from "lucide-react";
 import { CopyButton } from "@/components/admin/copy-button";
+import { LinkIcon } from "@/components/admin/link-icon";
 import { Button } from "@/components/ui/button";
 import { surveyAnswers, type SurveyAnswer } from "@/lib/community-data/answers";
 import { normalizeWebsiteUrl } from "@/lib/community-data/schema";
@@ -41,10 +42,10 @@ export function SurveyAnswersView({ details, filters }: { details: CommunityMemb
   return (
     <div className="mx-auto w-full max-w-5xl">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Button variant="outline" render={<Link href={withFilters("/admin/community-data")} />} className="h-10 gap-2"><ArrowLeft className="size-4" aria-hidden />Back to Community Data</Button>
+        <Button variant="outline" render={<Link href={withFilters("/admin/community-data")} />} className="h-10 gap-2"><LinkIcon className="size-4"><ArrowLeft className="size-4" aria-hidden /></LinkIcon>Back to Community Data</Button>
         <div className="flex gap-2">
-          {previous ? <Button variant="outline" render={<Link href={withFilters(`/admin/community-data/${previous}`)} />} className="h-10 gap-1.5"><ChevronLeft className="size-4" aria-hidden />Previous</Button> : null}
-          {next ? <Button variant="outline" render={<Link href={withFilters(`/admin/community-data/${next}`)} />} className="h-10 gap-1.5">Next<ChevronRight className="size-4" aria-hidden /></Button> : null}
+          {previous ? <Button variant="outline" render={<Link href={withFilters(`/admin/community-data/${previous}`)} />} className="h-10 gap-1.5"><LinkIcon className="size-4"><ChevronLeft className="size-4" aria-hidden /></LinkIcon>Previous</Button> : null}
+          {next ? <Button variant="outline" render={<Link href={withFilters(`/admin/community-data/${next}`)} />} className="h-10 gap-1.5">Next<LinkIcon className="size-4"><ChevronRight className="size-4" aria-hidden /></LinkIcon></Button> : null}
         </div>
       </div>
 
