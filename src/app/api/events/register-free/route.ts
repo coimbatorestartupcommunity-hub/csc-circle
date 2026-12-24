@@ -126,6 +126,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: "Registration is not open for this event." }, { status: 409 });
     }
 
+    if (event.admission !== "free") {
+      return NextResponse.json({ ok: false, error: "This event has an entry fee. Please book your ticket on the event page." }, { status: 409 });
+    }
+
     // 2. Capacity check
     if (event.capacity != null) {
       const { count: confirmedCount } = await admin

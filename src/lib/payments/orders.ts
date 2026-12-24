@@ -365,8 +365,8 @@ export async function createPaymentOrder(
   const lowerEmail = email.toLowerCase().trim();
   const [{ data: existingOrders }, { data: existingPaidRegs }, { data: existingPasses }] = await Promise.all([
     admin.from("event_payment_orders").select("id,status,guest_token_hash,user_id,expires_at,amount_paise,attendee_count").eq("event_id", event.id).eq("email", lowerEmail).in("status", ["pending", "processing", "verified", "reconciled"]).limit(5),
-    admin.from("paid_event_registrations").select("id,status").eq("event_id", event.id).eq("email", lowerEmail).not("status", "in", "('rejected','cancelled')").limit(5),
-    admin.from("event_registrations").select("id,status").eq("event_id", event.id).eq("source_email", lowerEmail).not("status", "in", "('cancelled','revoked')").limit(5),
+    admin.from("paid_event_registrations").select("id,status").eq("event_id", event.id).eq("email", lowerEmail).not("status", "in", "(rejected,cancelled)").limit(5),
+    admin.from("event_registrations").select("id,status").eq("event_id", event.id).eq("source_email", lowerEmail).not("status", "in", "(cancelled,refunded)").limit(5),
   ]);
 
   if ((existingPaidRegs && existingPaidRegs.length > 0) || (existingPasses && existingPasses.length > 0)) {
