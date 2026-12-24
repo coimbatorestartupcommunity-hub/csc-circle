@@ -1,16 +1,11 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import {
   Compass,
   Cpu,
   Award,
   Users,
-  CheckCircle2,
-  Calendar,
-  Building2,
-  Sparkles,
   ArrowRight,
 } from "lucide-react";
 import { Section, SectionHeading } from "@/components/common/section";

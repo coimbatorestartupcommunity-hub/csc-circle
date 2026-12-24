@@ -13,7 +13,6 @@ import {
   Clock,
   ShieldCheck,
   Server,
-  Loader2,
   CreditCard,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";

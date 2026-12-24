@@ -202,30 +202,6 @@ export async function withCircuitBreaker<T>(
   }
 }
 
-/**
- * Resilient fetch wrapper with built-in AbortController timeout and Circuit Breaker protection.
- */
-export async function resilientFetch(
-  serviceName: string,
-  input: RequestInfo | URL,
-  init?: RequestInit,
-  fallback?: () => Promise<Response> | Response,
-  options?: CircuitBreakerOptions
-): Promise<Response> {
-  return withCircuitBreaker(
-    serviceName,
-    async (signal) => {
-      const response = await fetch(input, { ...init, signal });
-      if (response.status >= 500) {
-        throw new Error(`Service '${serviceName}' returned HTTP ${response.status}`);
-      }
-      return response;
-    },
-    fallback,
-    options
-  );
-}
-
 export function getAllCircuitBreakers(): Record<string, CircuitBreakerMetrics> {
   const result: Record<string, CircuitBreakerMetrics> = {};
   for (const [name, breaker] of registry) {

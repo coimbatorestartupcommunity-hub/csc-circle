@@ -859,6 +859,7 @@ export type Database = {
           capacity: number | null
           category: string
           cover_image: string | null
+          cancelled_at: string | null
           cover_image_alt: string | null
           created_at: string
           description: string
@@ -893,6 +894,7 @@ export type Database = {
           capacity?: number | null
           category: string
           cover_image?: string | null
+          cancelled_at?: string | null
           cover_image_alt?: string | null
           created_at?: string
           description?: string
@@ -927,6 +929,7 @@ export type Database = {
           capacity?: number | null
           category?: string
           cover_image?: string | null
+          cancelled_at?: string | null
           cover_image_alt?: string | null
           created_at?: string
           description?: string
@@ -1478,6 +1481,12 @@ export type Database = {
         Update: { id?: string; email?: string; code_hash?: string; token_hash?: string | null; event_id?: string | null; created_at?: string; expires_at?: string; verified_at?: string | null; consumed_at?: string | null; attempts?: number; metadata?: Json }
         Relationships: [{ foreignKeyName: "guest_email_verifications_event_id_fkey"; columns: ["event_id"]; isOneToOne: false; referencedRelation: "events"; referencedColumns: ["id"] }]
       }
+      cashfree_webhook_events: {
+        Row: { event_id: string; event_type: string; payload: Json; processed: boolean; processed_at: string | null; error_message: string | null; created_at: string }
+        Insert: { event_id: string; event_type: string; payload: Json; processed?: boolean; processed_at?: string | null; error_message?: string | null; created_at?: string }
+        Update: { event_type?: string; payload?: Json; processed?: boolean; processed_at?: string | null; error_message?: string | null }
+        Relationships: []
+      }
       event_payment_orders: {
         Row: {
           id: string
@@ -1496,18 +1505,18 @@ export type Database = {
           dietary_accessibility_notes: string | null
           amount_paise: number
           currency: string
-          payee_vpa: string
-          payee_name: string
-          expected_account_suffix: string
-          upi_uri: string
           status: string
-          claimed_utr: string | null
           guest_token_hash: string | null
           consent_contact: boolean
           consent_payment_terms: boolean
           matched_evidence_id: string | null
           matched_at: string | null
-          verification_started_at: string | null
+          payment_gateway: Database["public"]["Enums"]["payment_gateway"]
+          cashfree_order_id: string | null
+          cashfree_payment_session_id: string | null
+          cashfree_payment_id: string | null
+          cashfree_payment_method: string | null
+          cashfree_captured_at: string | null
           expires_at: string
           created_at: string
           updated_at: string
@@ -1529,18 +1538,18 @@ export type Database = {
           dietary_accessibility_notes?: string | null
           amount_paise: number
           currency?: string
-          payee_vpa?: string
-          payee_name?: string
-          expected_account_suffix?: string
-          upi_uri: string
           status?: string
-          claimed_utr?: string | null
           guest_token_hash?: string | null
           consent_contact?: boolean
           consent_payment_terms?: boolean
           matched_evidence_id?: string | null
           matched_at?: string | null
-          verification_started_at?: string | null
+          payment_gateway?: Database["public"]["Enums"]["payment_gateway"]
+          cashfree_order_id?: string | null
+          cashfree_payment_session_id?: string | null
+          cashfree_payment_id?: string | null
+          cashfree_payment_method?: string | null
+          cashfree_captured_at?: string | null
           expires_at?: string
           created_at?: string
           updated_at?: string
@@ -1562,18 +1571,18 @@ export type Database = {
           dietary_accessibility_notes?: string | null
           amount_paise?: number
           currency?: string
-          payee_vpa?: string
-          payee_name?: string
-          expected_account_suffix?: string
-          upi_uri?: string
           status?: string
-          claimed_utr?: string | null
           guest_token_hash?: string | null
           consent_contact?: boolean
           consent_payment_terms?: boolean
           matched_evidence_id?: string | null
           matched_at?: string | null
-          verification_started_at?: string | null
+          payment_gateway?: Database["public"]["Enums"]["payment_gateway"]
+          cashfree_order_id?: string | null
+          cashfree_payment_session_id?: string | null
+          cashfree_payment_id?: string | null
+          cashfree_payment_method?: string | null
+          cashfree_captured_at?: string | null
           expires_at?: string
           created_at?: string
           updated_at?: string
@@ -1701,12 +1710,6 @@ export type Database = {
           created_at?: string
         }
         Relationships: []
-      }
-      payment_worker_messages: {
-        Row: { id: string; mailbox_name: string; uid_validity: number; imap_uid: number; message_id: string | null; status: string; retry_count: number; evidence_id: string | null; last_error: string | null; created_at: string; processed_at: string | null; updated_at: string }
-        Insert: { id?: string; mailbox_name: string; uid_validity: number; imap_uid: number; message_id?: string | null; status?: string; retry_count?: number; evidence_id?: string | null; last_error?: string | null; created_at?: string; processed_at?: string | null; updated_at?: string }
-        Update: { id?: string; mailbox_name?: string; uid_validity?: number; imap_uid?: number; message_id?: string | null; status?: string; retry_count?: number; evidence_id?: string | null; last_error?: string | null; created_at?: string; processed_at?: string | null; updated_at?: string }
-        Relationships: [{ foreignKeyName: "payment_worker_messages_evidence_id_fkey"; columns: ["evidence_id"]; isOneToOne: false; referencedRelation: "event_payment_evidence"; referencedColumns: ["id"] }]
       }
       payment_worker_state: {
         Row: {
@@ -1976,8 +1979,7 @@ export type Database = {
       }
     }
     Functions: {
-      csc_acquire_payment_worker_lease: { Args: { p_lease_holder: string; p_duration_seconds?: number }; Returns: boolean }
-      csc_release_payment_worker_lease: { Args: { p_lease_holder: string; p_status?: string; p_message_count?: number; p_matched_count?: number; p_last_uid?: number | null; p_error?: string | null; p_uid_validity?: number | null; p_mailbox_name?: string | null }; Returns: boolean }
+      csc_register_for_free_event: { Args: { p_event_id: string; p_user_id: string; p_booking: Json }; Returns: Json }
       csc_fulfill_confirmed_payment: { Args: { p_order_id: string; p_evidence_id: string; p_matched_by?: string; p_notes?: string | null; p_user_id?: string | null }; Returns: Json }
       csc_check_rate_limit: { Args: { p_scope: string; p_key: string; p_limit: number; p_window_seconds: number }; Returns: Json }
       csc_accounts_for_phone: { Args: { p_phone: string }; Returns: { account_id: string; email: string; full_name: string | null; verified: boolean; phone_only: boolean }[] }
@@ -2195,6 +2197,7 @@ export type Database = {
     Enums: {
       attendance_status: "not_attended" | "checked_in" | "no_show"
       event_registration_mode: "rsvp" | "paid_upi"
+      payment_gateway: "cashfree" | "razorpay" | "upi_direct"
       paid_registration_status: "pending_verification" | "confirmed" | "rejected" | "cancelled"
       paid_registration_role: "Startup Founder / Co-Founder" | "Entrepreneur / Business Owner" | "Working Professional" | "Student" | "Freelancer / Creator" | "Aspiring Entrepreneur" | "Other"
       paid_registration_referral: "Instagram" | "WhatsApp" | "LinkedIn" | "Friends / Referral" | "CSC Community" | "Other"
@@ -2394,6 +2397,7 @@ export const Constants = {
     Enums: {
       attendance_status: ["not_attended", "checked_in", "no_show"],
       event_registration_mode: ["rsvp", "paid_upi"],
+      payment_gateway: ["cashfree", "razorpay", "upi_direct"],
       paid_registration_status: ["pending_verification", "confirmed", "rejected", "cancelled"],
       paid_registration_role: ["Startup Founder / Co-Founder", "Entrepreneur / Business Owner", "Working Professional", "Student", "Freelancer / Creator", "Aspiring Entrepreneur", "Other"],
       paid_registration_referral: ["Instagram", "WhatsApp", "LinkedIn", "Friends / Referral", "CSC Community", "Other"],

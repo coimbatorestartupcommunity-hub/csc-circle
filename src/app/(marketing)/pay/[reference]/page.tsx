@@ -13,7 +13,7 @@ import { areEventPaymentsClosed } from "@/lib/payments/event-closed";
 import { getCashfreeMode, isCashfreeConfigured } from "@/lib/payments/cashfree";
 import { nowMs } from "@/lib/time";
 import { formatEventDate, formatEventTime } from "@/lib/format";
-import { siteConfig } from "@/lib/content/site";
+import { notesWithoutPeople } from "@/lib/finance/attendees";
 
 export const metadata: Metadata = {
   title: "Secure Payment · CSC Circle",
@@ -36,27 +36,6 @@ const RETURN_BANNERS: Record<string, { tone: "warn" | "info"; text: string }> = 
   processing: { tone: "info", text: "Your payment was received and is being confirmed. Your pass will be emailed in a minute." },
   review: { tone: "warn", text: "We received your payment but need to check it manually. Our team will email you shortly." },
 };
-
-type PayOrder = {
-  id: string;
-  order_reference: string;
-  event_id: string;
-  full_name: string;
-  email?: string | null;
-  whatsapp?: string | null;
-  organization?: string | null;
-  role?: string | null;
-  additional_attendee_names?: string | null;
-  dietary_accessibility_notes?: string | null;
-  attendee_count: number;
-  amount_paise: number | string;
-  status: string;
-  expires_at: string;
-  payment_gateway?: string | null;
-  cashfree_order_id?: string | null;
-  cashfree_payment_session_id?: string | null;
-};
-
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
@@ -139,14 +118,12 @@ export default async function PayPage({
   if (!/^CSC-ORD-[0-9A-Z]{8,32}$/.test(reference)) notFound();
 
   const admin = createAdminClient();
-  const { data } = await admin.from("event_payment_orders").select("*").eq("order_reference", reference).maybeSingle();
-  const order = data as unknown as PayOrder | null;
-  // Orders paid through the earlier provider stay viewable (confirmation page); only Cashfree orders can still be paid.
-  if (!order || !["cashfree", "razorpay"].includes(order.payment_gateway ?? "")) notFound();
+  const { data: order } = await admin.from("event_payment_orders").select("*").eq("order_reference", reference).maybeSingle();
+  if (!order) notFound();
 
   const { data: event } = await admin
     .from("events")
-    .select("title, slug, starts_at, ends_at, venue, location")
+    .select("title, slug, starts_at, ends_at, venue, location, status, cancelled_at")
     .eq("id", order.event_id)
     .maybeSingle();
   if (!event) notFound();
@@ -163,18 +140,40 @@ export default async function PayPage({
       />
     );
   }
+  // The money has arrived, but the ticket needs a person to look at it. Never ask for a second payment here.
+  if (order.status === "needs_review") {
+    return (
+      <Notice
+        icon={ShieldCheck}
+        title="We have received your payment"
+        body={`We are checking your booking, so please do not pay again. Our team has been told and will write to you by email. Your order number is ${order.order_reference}.`}
+        href="/contact"
+        cta="Contact us"
+      />
+    );
+  }
+  if (event.cancelled_at || event.status !== "published" || Date.parse(event.ends_at) <= nowMs()) {
+    return (
+      <Notice
+        icon={CalendarDays}
+        title={event.cancelled_at ? "This event was cancelled" : "Booking for this event has ended"}
+        body={`${event.title} can no longer be booked, so please do not pay. If money has already left your account, contact us with your order number ${order.order_reference} and we will help.`}
+        href="/events"
+        cta="See upcoming events"
+      />
+    );
+  }
   if (["failed", "expired", "cancelled"].includes(order.status) || new Date(order.expires_at).getTime() < nowMs()) {
     return (
       <Notice
         icon={Clock}
         title="This payment link has expired"
-        body="Payment links stay valid for 24 hours. You can start a new booking in a minute from the event page, or send BOOK on WhatsApp."
+        body="You have not been charged. You can start a new booking in a minute from the event page, or send BOOK on WhatsApp."
         href={eventPath}
         cta="Book again"
       />
     );
   }
-  if (order.payment_gateway !== "cashfree") notFound();
   if (await areEventPaymentsClosed(admin, order.event_id)) {
     return (
       <Notice
@@ -201,7 +200,7 @@ export default async function PayPage({
   let paymentSessionId = order.cashfree_payment_session_id ?? null;
   if (!paymentSessionId) {
     try {
-      const created = await ensureCashfreeCheckout(admin, order as never);
+      const created = await ensureCashfreeCheckout(admin, order);
       paymentSessionId = created.paymentSessionId;
     } catch (err) {
       console.error("[pay] could not prepare checkout:", err instanceof Error ? err.message : err);
@@ -232,6 +231,7 @@ export default async function PayPage({
     { icon: Ticket, label: "Admission", value: `Paid \u00B7 ${money(perAttendeePaise)} per attendee` },
   ];
 
+  const note = notesWithoutPeople(order.dietary_accessibility_notes);
   const details: { label: string; value: string }[] = [
     { label: "Full name", value: order.full_name },
     ...(order.email ? [{ label: "Email", value: order.email }] : []),
@@ -240,7 +240,7 @@ export default async function PayPage({
     ...(order.role ? [{ label: "Role", value: prettyRole(order.role) }] : []),
     { label: "Attendees", value: String(attendees) },
     ...(order.additional_attendee_names?.trim() ? [{ label: "Additional attendees", value: order.additional_attendee_names.trim().split(/\n+/).join(", ") }] : []),
-    ...(order.dietary_accessibility_notes?.trim() ? [{ label: "Building / looking for", value: order.dietary_accessibility_notes.trim() }] : []),
+    ...(note ? [{ label: "Building / looking for", value: note }] : []),
   ];
 
   return (

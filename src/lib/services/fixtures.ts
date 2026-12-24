@@ -107,71 +107,19 @@ const atDays = (days: number, hour: number) => {
 
 export const eventFixtures: EventRecord[] = [
   {
-    id: "fx-event-joint-meeting",
-    slug: "csc-joint-online-meeting",
-    title: "Coimbatore Startup Community (CSC) - Joint Online Meeting",
-    category: "networking",
-    description: `Welcome to the official registration for the **Coimbatore Startup Community (CSC) First Joint Online Meeting**, proudly organized by **Coimbatore Startup Community** and powered by Technical Partner **Logic Intelligence Technologies**.
-
----
-
-### 🌟 About This Event: Introductions, Showcases & Founder Networking
-This inaugural online meeting brings together founders, tech entrepreneurs, builders, engineers, and creators from across Coimbatore and Tamil Nadu.
-
-The primary focus of this first event is **Open Introductions & High-Impact Networking**:
-* **Every Participant Introduces Themselves:** An open floor where all attendees introduce their personal background, professional journey, and core expertise.
-* **Showcase Your Business & Startup:** Present what your venture builds, your product vision, target market, and current milestones.
-* **Direct Networking & Contact Exchange:** Build direct connections with fellow founders, explore strategic partnerships, discover potential co-founders, and expand your contact network.
-* **CSC Ecosystem Roadmap:** Learn about upcoming offline meetups, funding opportunities, technical mentorship programs, and resource grants.
-
----
-
-### 🗓 Event Details & Schedule:
-* **Event Date:** **Sunday, November 22, 2026**
-* **Session Timing:** **3:00 PM – 5:00 PM IST** *(Sunday)*
-* **Conference Mode:** **Online via Google Meet** *(Direct room access)*
-* **Registration:** **100% Free Admission · Open Community Registration** *(Instant encrypted digital QR pass)*
-
----
-
-### ⏱ Check-In & Google Meet Access:
-* **Check-In Unlocks:** At **2:00 PM IST** (exactly 1 hour before the 3:00 PM session begins).
-* **Instant Automatic Redirection:** Simply upload or scan your QR pass at the Check-In Portal to be automatically verified and connected to Google Meet.
-* **Already Registered (19 Members) & New Attendees:** All confirmed registrations receive individual encrypted QR passes for automated entrance.`,
-    coverImage: "/events/csc-joint-online-meeting-cover.webp",
-    startsAt: "2026-11-22T15:00:00+05:30",
-    endsAt: "2026-11-22T17:00:00+05:30",
-    location: "Online via Google Meet",
-    venue: "Google Meet Virtual Room (Link delivered upon registration)",
-    capacity: 250,
-    registrationDeadline: "2026-11-22T17:00:00+05:30",
-    status: "published",
-    admission: "free",
-    registrationState: "open",
-    registrationMode: "rsvp",
-    pricePerAttendee: 0,
-    maxAttendeesPerRegistration: 10,
-    upiPayeeName: "VIKASH S",
-    featured: true,
-    isFixture: true,
-  },
-  {
     id: "fx-event-1",
-    slug: "sample-founder-meetup",
-    title: "CSC Connect · Meet · Grow — Edition 2",
-    category: "meetup",
-    description:
-      "Development fixture — previews the event cover, the Open Registration state and the Book Now → form flow. Replace with the published event in production.",
-    coverImage: "/events/csc-connect-edition-2-cover.webp",
-    startsAt: atDays(14, 18),
-    endsAt: atDays(14, 20),
+    slug: "sample-networking-meetup",
+    title: "Sample Networking Meetup",
+    category: "networking",
+    description: "Development fixture — a placeholder meetup. Registration is intentionally not live.",
+    startsAt: atDays(14, 16),
+    endsAt: atDays(14, 19),
     location: "Coimbatore",
-    venue: "Ticel Bio Park (demo data)",
+    venue: "Sample Venue (demo data)",
     capacity: 60,
-    registrationDeadline: atDays(12, 23),
     status: "published",
     admission: "free",
-    registrationState: "open",
+    registrationState: "coming-soon",
     featured: true,
     isFixture: true,
   },

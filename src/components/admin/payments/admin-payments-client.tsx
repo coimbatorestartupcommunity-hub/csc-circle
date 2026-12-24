@@ -2,45 +2,41 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Search, History, ShieldCheck, ChevronDown, ChevronUp, RefreshCw, Trash2, AlertTriangle, Loader2 } from "lucide-react";
+import { Search, History, ShieldCheck, ChevronDown, ChevronUp, RefreshCw, SearchCheck, Trash2, AlertTriangle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Reserved } from "@/components/admin/reserved";
+import { DownloadButton, Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PaymentAuditTimeline } from "./payment-audit-timeline";
-import type { EnrichedAdminPaymentRow } from "@/types/admin-payments";
+import type { AdminPayment, PaymentStatus } from "@/types/admin-payments";
 import { apiFetch } from "@/lib/client/request";
 import { formatRupees } from "@/lib/finance/event-finance";
 
-const STATUS_LABELS: Record<string, string> = {
-  verified: "Confirmed",
-  reconciled: "Confirmed",
-  pending_verification: "Awaiting payment",
-  processing: "Processing",
-  failed: "Failed",
-  expired: "Expired",
-  cancelled: "Cancelled",
+const STATUS: Record<PaymentStatus, { label: string; tone: string }> = {
+  confirmed: { label: "Confirmed", tone: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  needs_attention: { label: "Paid, no ticket yet", tone: "border-rose-300 bg-rose-50 text-rose-700" },
+  awaiting_payment: { label: "Awaiting payment", tone: "border-amber-200 bg-amber-50 text-amber-700" },
+  expired: { label: "Not paid in time", tone: "border-slate-200 bg-slate-50 text-slate-600" },
+  cancelled: { label: "Closed", tone: "border-slate-200 bg-slate-50 text-slate-600" },
+  refunded: { label: "Refunded", tone: "border-slate-200 bg-slate-50 text-slate-600" },
 };
-
-function isConfirmed(status: string) {
-  return status === "verified" || status === "reconciled";
-}
 
 function formatWhen(iso?: string | null) {
   if (!iso) return "—";
   return new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(iso));
 }
 
-/** Platform-checkout payments: who paid, for which event, how much, how, when and the audit trail. */
-export function AdminPaymentsClient({ initialRows, canVerify }: { initialRows: EnrichedAdminPaymentRow[]; canVerify: boolean }) {
+/** Ticket payments: who paid, for which event, how much, how, when, and everything that happened to the order. */
+export function AdminPaymentsClient({ initialRows }: { initialRows: AdminPayment[] }) {
   const router = useRouter();
   const [deletedIds, setDeletedIds] = React.useState<Set<string>>(() => new Set());
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [eventFilter, setEventFilter] = React.useState("all");
   const [expandedRowId, setExpandedRowId] = React.useState<string | null>(null);
-  const [deleteOrder, setDeleteOrder] = React.useState<EnrichedAdminPaymentRow | null>(null);
+  const [deleteOrder, setDeleteOrder] = React.useState<AdminPayment | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+  const [checkingId, setCheckingId] = React.useState<string | null>(null);
 
   const rows = React.useMemo(() => initialRows.filter((r) => !deletedIds.has(r.id)), [initialRows, deletedIds]);
   const eventNames = React.useMemo(() => [...new Set(rows.map((r) => r.event))].sort(), [rows]);
@@ -67,19 +63,38 @@ export function AdminPaymentsClient({ initialRows, canVerify }: { initialRows: E
     }
   };
 
+  const checkWithCashfree = async (row: AdminPayment) => {
+    setCheckingId(row.id);
+    try {
+      const res = await apiFetch("/api/admin/payments/recheck", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: row.id }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || "The payment could not be checked.");
+      if (data.state === "confirmed") toast.success(data.message);
+      else if (data.state === "review" || data.state === "error") toast.error(data.message);
+      else toast.info(data.message);
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "The payment could not be checked.");
+    } finally {
+      setCheckingId(null);
+    }
+  };
+
   const filteredRows = React.useMemo(() => {
     const q = search.toLowerCase().trim();
     return rows.filter((row) => {
       if (q) {
-        const haystack = [row.reference, row.attendee, row.event, row.gatewayPaymentId, row.email, row.whatsapp, row.organization]
+        const haystack = [row.reference, row.attendee, row.event, row.paymentId, row.email, row.whatsapp, row.organization]
           .filter(Boolean)
           .join(" ")
           .toLowerCase();
         if (!haystack.includes(q)) return false;
       }
-      if (statusFilter === "confirmed" && !isConfirmed(row.status)) return false;
-      if (statusFilter === "awaiting" && (isConfirmed(row.status) || row.status === "failed" || row.status === "expired" || row.status === "cancelled")) return false;
-      if (statusFilter === "failed" && !(row.status === "failed" || row.status === "expired" || row.status === "cancelled")) return false;
+      if (statusFilter === "unpaid" ? !["expired", "cancelled", "refunded"].includes(row.status) : statusFilter !== "all" && row.status !== statusFilter) return false;
       if (eventFilter !== "all" && row.event !== eventFilter) return false;
       return true;
     });
@@ -104,8 +119,9 @@ export function AdminPaymentsClient({ initialRows, canVerify }: { initialRows: E
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={selectClass} aria-label="Filter by status">
             <option value="all">All statuses</option>
             <option value="confirmed">Confirmed</option>
-            <option value="awaiting">Awaiting payment</option>
-            <option value="failed">Failed / expired</option>
+            <option value="needs_attention">Paid, no ticket yet</option>
+            <option value="awaiting_payment">Awaiting payment</option>
+            <option value="unpaid">Not paid, closed or refunded</option>
           </select>
           <select value={eventFilter} onChange={(e) => setEventFilter(e.target.value)} className={selectClass} aria-label="Filter by event">
             <option value="all">All events</option>
@@ -144,47 +160,36 @@ export function AdminPaymentsClient({ initialRows, canVerify }: { initialRows: E
               ) : (
                 filteredRows.map((row) => {
                   const isExpanded = expandedRowId === row.id;
-                  const confirmed = isConfirmed(row.status);
-                  const failed = row.status === "failed" || row.status === "expired" || row.status === "cancelled";
+                  const confirmed = row.status === "confirmed";
+                  const status = STATUS[row.status];
                   return (
                     <React.Fragment key={row.id}>
                       <tr className="align-top transition hover:bg-slate-50/50">
                         <td className="max-w-[220px] px-4 py-3.5">
                           <p className="break-all font-mono font-medium text-slate-900">{row.reference}</p>
-                          {row.gatewayPaymentId ? (
-                            <p className="mt-0.5 break-all font-mono text-[10px] font-normal text-slate-400">{row.gatewayPaymentId}</p>
+                          {row.paymentId ? (
+                            <p className="mt-0.5 break-all font-mono text-[10px] font-normal text-slate-400">{row.paymentId}</p>
                           ) : null}
                           {row.method ? <p className="mt-0.5 text-[10px] text-slate-500">{row.method}</p> : null}
                         </td>
                         <td className="max-w-[220px] px-4 py-3.5">
                           <p className="break-words font-semibold text-slate-800">{row.attendee}</p>
-                          {row.email ? <p className="break-all text-[11px] text-slate-500">{row.email}</p> : null}
-                          {row.whatsapp ? <p className="text-[11px] text-slate-500">{row.whatsapp}</p> : null}
-                          {row.organization ? <p className="break-words text-[10px] text-slate-400">{row.organization}</p> : null}
+                          <p className="break-all text-[11px] text-slate-500">{row.email}</p>
+                          <p className="text-[11px] text-slate-500">{row.whatsapp}</p>
+                          <p className="break-words text-[10px] text-slate-400">{row.organization}</p>
                         </td>
                         <td className="max-w-[200px] px-4 py-3.5">
                           <p className="break-words text-slate-700">{row.event}</p>
-                          {row.attendeeCount ? (
-                            <p className="text-[10px] text-slate-400">{row.attendeeCount} attendee{row.attendeeCount > 1 ? "s" : ""}</p>
-                          ) : null}
+                          <p className="text-[10px] text-slate-400">{row.seats} {row.seats === 1 ? "seat" : "seats"}</p>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3.5 font-bold text-slate-900">{formatRupees(Math.round(row.amount * 100))}</td>
+                        <td className="whitespace-nowrap px-4 py-3.5 font-bold text-slate-900">{formatRupees(row.amountPaise)}</td>
                         <td className="whitespace-nowrap px-4 py-3.5 text-slate-600">
-                          {formatWhen(row.paidAt ?? (confirmed ? row.verifiedAt : null))}
-                          <p className="text-[10px] text-slate-400">Started {formatWhen(row.createdAt)}</p>
+                          {formatWhen(row.paidAt)}
+                          <p className="text-[10px] text-slate-400">Started {formatWhen(row.startedAt)}</p>
                         </td>
                         <td className="px-4 py-3.5">
-                          <span
-                            className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium ${
-                              confirmed
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                : failed
-                                  ? "border-rose-200 bg-rose-50 text-rose-700"
-                                  : "border-amber-200 bg-amber-50 text-amber-700"
-                            }`}
-                          >
-                            {STATUS_LABELS[row.status] ?? row.status.replace(/_/g, " ")}
-                          </span>
+                          <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium ${status.tone}`}>{status.label}</span>
+                          {row.problem ? <p className="mt-1 max-w-[220px] text-[11px] leading-snug text-rose-700">{row.problem}</p> : null}
                         </td>
                         <td className="px-4 py-3.5 text-right">
                           <div className="flex items-center justify-end gap-1.5">
@@ -199,7 +204,22 @@ export function AdminPaymentsClient({ initialRows, canVerify }: { initialRows: E
                               <History className="mr-1 size-3.5" />
                               {isExpanded ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
                             </Button>
-                            {canVerify && !confirmed ? (
+                            {confirmed ? (
+                              <DownloadButton href={`/api/admin/payments/receipt/${row.reference}`} what="Downloading a receipt" className="h-7 gap-1 rounded-lg px-2 text-[11px] font-medium">Receipt</DownloadButton>
+                            ) : (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={checkingId !== null}
+                                onClick={() => void checkWithCashfree(row)}
+                                className="h-7 gap-1 px-2 text-[11px] font-medium"
+                                title="Ask Cashfree whether this order was paid, and issue the ticket if it was"
+                              >
+                                {checkingId === row.id ? <Loader2 className="size-3.5 animate-spin" /> : <SearchCheck className="size-3.5" />}
+                                Check
+                              </Button>
+                            )}
+                            {!confirmed && !row.paymentId ? (
                               <Reserved permission="records.delete" what="Deleting a payment record">
                                 <Button
                                   variant="ghost"
@@ -222,7 +242,7 @@ export function AdminPaymentsClient({ initialRows, canVerify }: { initialRows: E
                             <div className="space-y-3">
                               <h4 className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
                                 <ShieldCheck className="size-4 text-teal-600" />
-                                Payment timeline for {row.reference}
+                                What happened to {row.reference}
                               </h4>
                               <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-inner">
                                 <PaymentAuditTimeline items={row.timeline} />
@@ -259,7 +279,7 @@ export function AdminPaymentsClient({ initialRows, canVerify }: { initialRows: E
                 <div className="flex justify-between gap-3"><span className="font-medium text-slate-500">Order</span><span className="break-all font-mono font-bold text-slate-900">{deleteOrder.reference}</span></div>
                 <div className="flex justify-between gap-3"><span className="font-medium text-slate-500">Attendee</span><span className="font-semibold text-slate-800">{deleteOrder.attendee}</span></div>
                 <div className="flex justify-between gap-3"><span className="font-medium text-slate-500">Event</span><span className="max-w-[200px] truncate text-slate-700">{deleteOrder.event}</span></div>
-                <div className="flex justify-between gap-3"><span className="font-medium text-slate-500">Amount</span><span className="font-bold text-slate-900">{formatRupees(Math.round(deleteOrder.amount * 100))}</span></div>
+                <div className="flex justify-between gap-3"><span className="font-medium text-slate-500">Amount</span><span className="font-bold text-slate-900">{formatRupees(deleteOrder.amountPaise)}</span></div>
               </div>
               <div className="mt-5 flex items-center justify-end gap-2.5">
                 <Button type="button" variant="outline" size="sm" disabled={deleting} onClick={() => setDeleteOrder(null)} className="rounded-xl text-xs font-medium">Cancel</Button>

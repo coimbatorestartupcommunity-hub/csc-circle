@@ -38,36 +38,21 @@ async function isCurrent(sb: Service, job: Job) {
   if (job.template_key === "StartupApproved") {
     const { data, error } = await sb.from("directory_startups").select("status").eq("id", id).maybeSingle(); return !error && data?.status === "published";
   }
-  if (["PaymentPendingVerification", "PaymentVerified", "PaymentRejected", "PaymentRefunded"].includes(key) && job.related_record_type === "payments") {
-    const { data, error } = await sb.from("payments").select("status").eq("id", id).maybeSingle();
-    const expected: Record<string, string[]> = {
-      PaymentPendingVerification: ["pending_verification"],
-      PaymentVerified: ["verified"],
-      PaymentRejected: ["rejected"],
-      PaymentRefunded: ["refunded"],
-    };
-    return !error && expected[key]?.includes(data?.status ?? "") === true;
-  }
-  if (job.related_record_type === "paid_event_registrations" && ["PaidEventRegistrationReceived", "PaidEventRegistrationConfirmed", "PaidEventRegistrationNotConfirmed"].includes(key)) {
-    const { data, error } = await sb.from("paid_event_registrations").select("status").eq("id", id).maybeSingle();
-    if (error || !data) return false;
-    return key === "PaidEventRegistrationReceived" ? data.status === "pending_verification" : key === "PaidEventRegistrationConfirmed" ? data.status === "confirmed" : data.status === "rejected";
-  }
-  if (job.related_record_type === "event_registrations" && ["EventRSVPReceived", "EventRSVPAdminAlert", "EventConfirmed", "EventWaitlisted", "EventReminder", "EventUpdated", "EventCancelled", "PaymentPendingVerification"].includes(key)) {
+  if (job.related_record_type === "event_registrations" && ["EventRSVPReceived", "EventRSVPAdminAlert", "EventConfirmed", "EventWaitlisted", "EventReminder", "EventUpdated", "EventCancelled"].includes(key)) {
     const { data: r, error } = await sb.from("event_registrations").select("status,event_id,payment").eq("id", id).maybeSingle();
     if (error || !r) return false;
-    const { data: e, error: eventError } = await sb.from("events").select("status,starts_at,admission").eq("id", r.event_id).maybeSingle();
+    const { data: e, error: eventError } = await sb.from("events").select("status,starts_at,ends_at,cancelled_at,admission").eq("id", r.event_id).maybeSingle();
     if (eventError || !e) return false;
     if (key === "EventRSVPReceived" || key === "EventRSVPAdminAlert") return true;
-    if (key === "EventCancelled") return r.status === "cancelled" || e.status !== "published";
-    if (key === "PaymentPendingVerification") return ["pending_payment", "payment_verification"].includes(r.status);
-    if (key === "EventWaitlisted") return r.status === "waitlisted" && e.status === "published";
-    if (key === "EventUpdated") return e.status === "published";
-    return r.status === "confirmed" && e.status === "published" && Date.parse(e.starts_at) > Date.now() && (e.admission === "free" || r.payment === "paid");
-  }
-  if (job.related_record_type === "rsvp_submissions" && ["EventRSVPReceived", "EventRSVPAdminAlert"].includes(key)) {
-    const { data, error } = await sb.from("rsvp_submissions").select("id").eq("id", id).maybeSingle();
-    return !error && Boolean(data);
+    if (key === "EventCancelled") return r.status === "cancelled" || Boolean(e.cancelled_at);
+    // An event that is hidden from the website still takes place for everybody who has a pass.
+    const takesPlace = ["published", "archived"].includes(e.status) && !e.cancelled_at;
+    if (key === "EventWaitlisted") return r.status === "waitlisted" && takesPlace;
+    if (key === "EventUpdated") return takesPlace && Date.parse(e.ends_at) > Date.now();
+    const paid = e.admission === "free" || r.payment === "paid";
+    // The pass is also sent to somebody who pays at the door after the start, together with the receipt.
+    if (key === "EventConfirmed") return ["confirmed", "checked_in"].includes(r.status) && takesPlace && paid;
+    return r.status === "confirmed" && takesPlace && paid && Date.parse(e.starts_at) > Date.now();
   }
   if (job.related_record_type === "membership_claims" && ["MembershipApplicationReceived", "MembershipAdminAlert", "MembershipRejected", "MembershipMoreInformation"].includes(key)) {
     const { data, error } = await sb.from("membership_claims").select("status").eq("id", id).maybeSingle();
@@ -104,6 +89,10 @@ async function isCurrent(sb: Service, job: Job) {
   if (job.related_record_type === "events" && key === "EventUpdated") {
     const { data, error } = await sb.from("events").select("status").eq("id", id).maybeSingle();
     return !error && data?.status === "published";
+  }
+  if (job.related_record_type === "events" && key === "EventReviewRequest") {
+    const { data, error } = await sb.from("events").select("cancelled_at").eq("id", id).maybeSingle();
+    return !error && Boolean(data) && !data?.cancelled_at;
   }
   if (job.related_record_type === "memberships" && ["MembershipApproved", "MembershipStatusChanged"].includes(key)) {
     const { data, error } = await sb.from("memberships").select("status,expires_at").eq("id", id).maybeSingle();
@@ -154,41 +143,43 @@ export async function dispatchNotifications(batch = 15) {
       let whatsappPassToken: string | undefined;
       let whatsappPhone = "";
       let skipWhatsApp = false;
-      if (job.related_record_type === "paid_event_registrations" && job.related_record_id) {
-        const { data: registration } = await sb.from("paid_event_registrations").select("full_name,reference,status,review_note,event_id,member_registration_id").eq("id", job.related_record_id).maybeSingle();
-        if (registration) {
-          const { data: event } = await sb.from("events").select("title,starts_at,ends_at,venue,location").eq("id", registration.event_id).maybeSingle();
-          payload = { ...originalPayload, name: registration.full_name, reference: registration.reference, status: registration.status, reviewNote: registration.review_note ?? "", eventTitle: event?.title ?? "Event", startsAt: event?.starts_at, endsAt: event?.ends_at, venue: event?.venue, location: event?.location, memberRegistrationId: registration.member_registration_id };
-        }
-      }
-      if ((job.template_key === "EventUpdated" || job.template_key === "EventCancelled") && job.related_record_type === "event_registrations" && job.related_record_id) {
+      if (["EventReminder", "EventUpdated", "EventCancelled"].includes(job.template_key) && job.related_record_type === "event_registrations" && job.related_record_id) {
         // Guests have no account, so their name, address and number come from the booking itself.
-        const { data: registration } = await sb.from("event_registrations").select("status,attendee_name,source_email,source_parent_registration_id,paid_registration_id").eq("id", job.related_record_id).maybeSingle();
+        const { data: registration } = await sb.from("event_registrations").select("status,event_id,attendee_name,source_email,source_parent_registration_id,paid_registration_id").eq("id", job.related_record_id).maybeSingle();
         const { data: booking } = registration?.paid_registration_id
-          ? await sb.from("paid_event_registrations").select("full_name,email,whatsapp").eq("id", registration.paid_registration_id).maybeSingle()
+          ? await sb.from("paid_event_registrations").select("full_name,email,whatsapp,member_registration_id").eq("id", registration.paid_registration_id).maybeSingle()
           : { data: null };
         payload = {
           ...originalPayload,
           name: registration?.attendee_name?.trim() || originalPayload.name || booking?.full_name || "",
           confirmed: registration?.status === "confirmed",
         };
-        // Additional attendees share the main attendee's number, which already gets its own message.
+        if (job.template_key === "EventReminder" && registration) {
+          // The date, time and place as they are now, not as they were when the reminder was planned.
+          const { data: event } = await sb.from("events").select("title,starts_at,ends_at,venue,location").eq("id", registration.event_id).maybeSingle();
+          if (event) payload = { ...payload, eventTitle: event.title, startsAt: event.starts_at, endsAt: event.ends_at, venue: event.venue ?? "", location: event.location ?? "" };
+        }
+        // Everybody on a booking shares the number of the person who booked, and that person gets one message.
         whatsappPhone = booking?.whatsapp ?? "";
-        skipWhatsApp = Boolean(registration?.source_parent_registration_id);
+        skipWhatsApp = Boolean(registration?.source_parent_registration_id)
+          || Boolean(booking?.member_registration_id && booking.member_registration_id !== job.related_record_id);
         recipients = [chooseNotificationRecipient(resolvedMemberEmail, job.recipient, registration?.source_email, booking?.email)];
       }
       if (job.template_key === "EventConfirmed" && job.related_record_type === "event_registrations" && job.related_record_id) {
         payload = { ...originalPayload, registrationId: job.related_record_id };
+        let isOwnBooking = true;
         const { data: registration } = await sb.from("event_registrations").select("pass_token,reference,user_id,event_id,attendee_name,source,source_email,source_parent_registration_id,paid_registration_id").eq("id", job.related_record_id).maybeSingle();
         if (registration) {
           recordEmail = registration.source_email ?? "";
           const [{ data: event }, { data: profile }, { data: paidRegistration }] = await Promise.all([
-            sb.from("events").select("title,starts_at,ends_at,venue,location").eq("id", registration.event_id).maybeSingle(),
+            sb.from("events").select("title,starts_at,ends_at,venue,location,format").eq("id", registration.event_id).maybeSingle(),
             sb.from("profiles").select("full_name,display_name,email,whatsapp").eq("id", registration.user_id).maybeSingle(),
             registration.paid_registration_id
-              ? sb.from("paid_event_registrations").select("email,whatsapp").eq("id", registration.paid_registration_id).maybeSingle()
+              ? sb.from("paid_event_registrations").select("email,whatsapp,member_registration_id").eq("id", registration.paid_registration_id).maybeSingle()
               : Promise.resolve({ data: null }),
           ]);
+          // On a group booking the receipt goes to the person who paid, not to everybody who gets a pass.
+          isOwnBooking = !paidRegistration?.member_registration_id || paidRegistration.member_registration_id === job.related_record_id;
           let importedContact: Record<string, unknown> | null = null;
           if (registration.source === "google_form_import" || registration.source_parent_registration_id) {
             const { data } = await sb.from("event_registration_import_metadata").select("metadata").eq("registration_id", registration.source_parent_registration_id ?? job.related_record_id).maybeSingle();
@@ -203,6 +194,7 @@ export async function dispatchNotifications(batch = 15) {
             endsAt: event?.ends_at ?? originalPayload.endsAt,
             venue: event?.venue ?? originalPayload.venue,
             location: event?.location ?? originalPayload.location,
+            eventFormat: event?.format ?? "",
             email: registration.source_email || paidRegistration?.email || profile?.email || recipients[0] || "",
             phone: paidRegistration?.whatsapp || (typeof importedContact?.whatsapp === "string" ? importedContact.whatsapp : "") || profile?.whatsapp || "",
           };
@@ -214,19 +206,7 @@ export async function dispatchNotifications(batch = 15) {
           payload = { ...payload, eventPassQrCid: cid, reference: registration.reference };
           const qrBuffer = await QRCode.toBuffer(buildEventPassQrPayload(registration.pass_token), { ...PASS_QR_STYLE, type: "png", width: 440 });
 
-          const passOptions = {
-            eventTitle: String(payload.eventTitle || "CSC Event"),
-            name: String(payload.name || "Attendee"),
-            phone: String(payload.phone || ""),
-            email: String(payload.email || ""),
-            uid: String(payload.reference || registration.reference),
-            dateRange: payload.startsAt && payload.endsAt ? formatEventRange(String(payload.startsAt), String(payload.endsAt)) : "",
-            location: String(payload.venue ? `${payload.venue}, ${payload.location}` : payload.location || "Online via Google Meet"),
-            qrBuffer,
-          };
-
-          // In accordance with user policy: no PDF passes are attached to emails.
-          // Attendees view and download their verified digital pass directly on the website profile page.
+          // The email carries the QR code. The pass itself is viewed and downloaded on the website.
           attachments = [
             {
               filename: `CSC-EventPass-QR-${registration.reference}.png`,
@@ -237,9 +217,12 @@ export async function dispatchNotifications(batch = 15) {
           ];
         }
         // Paid registrations also get the payer receipt and invoice as PDFs (the pass itself stays unchanged).
-        if (registration?.paid_registration_id) {
-          const documents = await buildPayerAttachments(sb as never, registration.paid_registration_id);
-          if (documents.length) attachments = [...(attachments ?? []), ...documents];
+        if (registration?.paid_registration_id && isOwnBooking) {
+          const documents = await buildPayerAttachments(sb, registration.paid_registration_id);
+          if (documents.length) {
+            attachments = [...(attachments ?? []), ...documents];
+            payload = { ...payload, receiptAttached: true };
+          }
         }
       }
       if (!recipients.length || recipients.some(r=>!validEmail(r))) { await finish("failed_permanent","INVALID_RECIPIENT"); continue; }
@@ -326,7 +309,7 @@ export async function dispatchNotifications(batch = 15) {
                     venue: [payload.venue, payload.location].filter((v) => typeof v === "string" && v).join(", "),
                     reference: String(payload.reference || ""),
                     email: recipient,
-                    isMember: Boolean(job.recipient_user_id),
+                    online: payload.eventFormat === "online",
                   };
                   whatsappMsg = job.template_key === "EventConfirmed"
                     ? buildRegistrationConfirmedMessage(eventInput)

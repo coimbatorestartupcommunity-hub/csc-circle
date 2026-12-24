@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/common/page-hero";
 import { Container } from "@/components/common/container";
-import { siteConfig } from "@/lib/content/site";
 
 export const metadata: Metadata = {
   title: "Terms and Conditions | Coimbatore Startup Community",

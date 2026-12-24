@@ -4,139 +4,111 @@ import * as React from "react";
 import Link from "next/link";
 import { BrowserQRCodeReader, type IScannerControls } from "@zxing/browser";
 import {
-  UploadCloud,
+  AlertCircle,
+  Calendar,
   Camera,
   CameraOff,
   CheckCircle2,
-  AlertCircle,
-  Loader2,
-  Video,
   ExternalLink,
-  ShieldCheck,
-  Calendar,
-  ArrowRight,
-  Mail,
+  Loader2,
+  LogIn,
   RefreshCw,
+  ShieldCheck,
+  UploadCloud,
+  Video,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
-import { apiFetch } from "@/lib/client/request";
+import { apiFetch, errorText } from "@/lib/client/request";
 import { siteConfig } from "@/lib/content/site";
-import { formatEventDate } from "@/lib/format";
+import { formatDateTime, formatEventRange } from "@/lib/format";
+import { passKeyFromText } from "@/lib/events/pass-text";
 
-type Step = "upload" | "decoding" | "verifying" | "otp" | "success" | "error" | "early" | "concluded" | "in_person_only";
+export interface OnlineSession {
+  title: string;
+  slug: string;
+  startsAt: string;
+  endsAt: string;
+  coverImage?: string;
+}
 
-interface CheckInSuccessData {
-  attendeeName: string;
-  reference: string;
-  eventTitle: string;
-  meetingUrl: string;
-  joinUrl?: string;
+type Step = "upload" | "decoding" | "verifying" | "success" | "notice";
+type NoticeKind = "early" | "concluded" | "in_person_only" | "cancelled" | "sign_in" | "none" | "error";
+
+interface CheckInAnswer {
+  ok: boolean;
+  status?: string;
+  error?: string;
+  opensAt?: string;
+  eventTitle?: string;
+  eventSlug?: string;
+  startsAt?: string;
+  endsAt?: string;
+  attendeeName?: string;
+  reference?: string;
+  meetingUrl?: string;
   alreadyCheckedIn?: boolean;
 }
 
-interface EarlyCheckInData {
+interface Notice {
+  kind: NoticeKind;
+  message: string;
   opensAt?: string;
-  startsAt?: string;
-  eventTitle?: string;
-  message?: string;
+  session?: OnlineSession;
 }
 
-interface OtpChallengeData {
-  challengeId: string;
-  maskedEmail: string;
-  attendeeName: string;
-  token: string;
-}
+const NOTICE_TITLES: Record<NoticeKind, string> = {
+  early: "Check-In Opens One Hour Before the Session",
+  concluded: "This Session Is Over",
+  in_person_only: "In-Person Event",
+  cancelled: "Nothing to Join",
+  sign_in: "Please Sign In First",
+  none: "No Online Session Right Now",
+  error: "Check-In Did Not Work",
+};
 
-function parseQrToken(rawText: string): string {
-  let token = (rawText || "").trim();
-  try {
-    const parsed = JSON.parse(token);
-    if (parsed && typeof parsed === "object") {
-      token = String(parsed.ref || parsed.token || parsed.pass_token || token).trim();
-    }
-  } catch {}
-
-  if (token.includes("token=")) {
-    const match = token.match(/token=([a-f0-9]{32,64})/i);
-    if (match) token = match[1];
-  } else if (token.includes("/meet-access/")) {
-    const match = token.match(/\/meet-access\/([a-f0-9]{32,64})/i);
-    if (match) token = match[1];
-  }
-  return token;
-}
-
+/** Online check-in: the attendee shows the QR pass, and gets the private meeting link. */
 export function QrCheckInClient({
   initialToken,
-  isEarlyLocked = false,
-  eventTitle = "Coimbatore Startup Community (CSC) - Joint Online Meeting",
-  startsAt = "2026-11-22T15:00:00+05:30",
+  session,
+  opensAt,
 }: {
   initialToken?: string;
-  isEarlyLocked?: boolean;
-  eventTitle?: string;
-  startsAt?: string;
+  /** The session this page is about: the one on the pass, or the next online session. */
+  session: OnlineSession | null;
+  /** Set while check-in for this session is still closed. */
+  opensAt?: string;
 }) {
-  const [step, setStep] = React.useState<Step>(() => {
-    if (initialToken && initialToken.length >= 8) return "verifying";
-    if (isEarlyLocked) return "early";
-    return "upload";
-  });
-  const [errorMessage, setErrorMessage] = React.useState<string>("");
-  const [successData, setSuccessData] = React.useState<CheckInSuccessData | null>(null);
-  const [earlyData, setEarlyData] = React.useState<EarlyCheckInData | null>(() => {
-    if (isEarlyLocked) {
-      const startsAtMs = new Date(startsAt).getTime();
-      const opensAtMs = startsAtMs - 60 * 60 * 1000;
-      return {
-        eventTitle,
-        startsAt,
-        opensAt: new Date(opensAtMs).toISOString(),
-        message: "Online Meeting Check-In opens exactly 1 hour before the scheduled event start time.",
-      };
-    }
-    return null;
-  });
-  const [otpData, setOtpData] = React.useState<OtpChallengeData | null>(null);
-  const [concludedData, setConcludedData] = React.useState<{ eventTitle?: string; message?: string } | null>(null);
-  const [inPersonData, setInPersonData] = React.useState<{ eventTitle?: string; message?: string } | null>(null);
-  const [otpInput, setOtpInput] = React.useState<string>("");
-  const [isVerifyingOtp, setIsVerifyingOtp] = React.useState<boolean>(false);
-  const [countdown, setCountdown] = React.useState<number>(2);
-  const [cameraActive, setCameraActive] = React.useState<boolean>(false);
-  const [manualInput, setManualInput] = React.useState<string>("");
+  const [step, setStep] = React.useState<Step>(initialToken ? "verifying" : session && !opensAt ? "upload" : "notice");
+  const [notice, setNotice] = React.useState<Notice | null>(
+    session
+      ? opensAt
+        ? { kind: "early", message: "Please come back when check-in opens, with the QR pass from your confirmation email.", opensAt, session }
+        : null
+      : { kind: "none", message: "There is no online session to check in for at the moment. Upcoming events are listed on the events page." },
+  );
+  const [errorMessage, setErrorMessage] = React.useState("");
+  const [successData, setSuccessData] = React.useState<CheckInAnswer | null>(null);
+  const [countdown, setCountdown] = React.useState(3);
+  const [cameraActive, setCameraActive] = React.useState(false);
+  const [manualInput, setManualInput] = React.useState("");
 
-  // Automatic countdown and new-tab redirection to Google Meet upon successful check-in
+  // The meeting opens in this tab. A new tab opened by a timer is stopped by most browsers.
   React.useEffect(() => {
     if (step !== "success" || !successData?.meetingUrl) return;
-
-    if (countdown > 0) {
-      const timer = setTimeout(() => {
-        setCountdown((c) => c - 1);
-      }, 1000);
-      return () => clearTimeout(timer);
+    if (countdown <= 0) {
+      window.location.assign(successData.meetingUrl);
+      return;
     }
-
-    if (countdown === 0) {
-      try {
-        const opened = window.open(successData.meetingUrl, "_blank", "noopener,noreferrer");
-        if (!opened || opened.closed || typeof opened.closed === "undefined") {
-          window.location.href = successData.meetingUrl;
-        }
-      } catch {
-        window.location.href = successData.meetingUrl;
-      }
-    }
+    const timer = setTimeout(() => setCountdown((current) => current - 1), 1000);
+    return () => clearTimeout(timer);
   }, [step, countdown, successData]);
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const controlsRef = React.useRef<IScannerControls | null>(null);
 
-  // Stop camera stream safely
   const stopCamera = React.useCallback(() => {
     try {
       controlsRef.current?.stop();
@@ -150,172 +122,58 @@ export function QrCheckInClient({
     setCameraActive(false);
   }, []);
 
-  React.useEffect(() => {
-    return () => stopCamera();
-  }, [stopCamera]);
+  React.useEffect(() => stopCamera, [stopCamera]);
 
-  // 1. Process QR token with server
-  const verifyToken = React.useCallback(async (token: string) => {
-    stopCamera();
-    setStep("verifying");
-    setErrorMessage("");
+  const showAnswer = React.useCallback((data: CheckInAnswer) => {
+    if (data.ok) {
+      setSuccessData(data);
+      setCountdown(3);
+      setStep("success");
+      return;
+    }
+    const kind: NoticeKind = data.status && data.status in NOTICE_TITLES ? (data.status as NoticeKind) : "error";
+    setNotice({
+      kind,
+      message: data.error || "We could not verify your pass. Please try again.",
+      opensAt: data.opensAt,
+      session: data.eventTitle && data.eventSlug && data.startsAt && data.endsAt
+        ? { title: data.eventTitle, slug: data.eventSlug, startsAt: data.startsAt, endsAt: data.endsAt }
+        : undefined,
+    });
+    setStep("notice");
+  }, []);
 
+  const requestCheckIn = React.useCallback(async (token: string, signal?: AbortSignal) => {
     try {
-      const res = await apiFetch("/api/events/check-in", {
+      const response = await apiFetch("/api/events/check-in", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token }),
+        signal,
       });
-
-      const data = await res.json();
-
-      if (!res.ok || !data.ok) {
-        if (data.status === "concluded") {
-          setConcludedData({
-            eventTitle: data.eventTitle || eventTitle,
-            message: data.error || "This event has already concluded. The Google Meet check-in session is now closed.",
-          });
-          setStep("concluded");
-          return;
-        }
-        if (data.status === "in_person_only") {
-          setInPersonData({
-            eventTitle: data.eventTitle || eventTitle,
-            message: data.error || "This is an in-person event. Check-in must be scanned at the entrance desk.",
-          });
-          setStep("in_person_only");
-          return;
-        }
-        if (data.status === "early") {
-          setEarlyData({
-            opensAt: data.opensAt,
-            startsAt: data.startsAt,
-            eventTitle: data.eventTitle || "Coimbatore Startup Community (CSC) - Joint Online Meeting",
-            message: data.error,
-          });
-          setStep("early");
-          return;
-        }
-        setErrorMessage(
-          data.error || "Verification failed. Please check your QR code and try again."
-        );
-        setStep("error");
-        return;
-      }
-
-      // If Option C: Registered email OTP is required
-      if (data.requiresOtp) {
-        setOtpData({
-          challengeId: data.challengeId,
-          maskedEmail: data.maskedEmail,
-          attendeeName: data.attendeeName,
-          token,
-        });
-        setStep("otp");
-        return;
-      }
-
-      // Check-in Completed
-      setSuccessData({
-        attendeeName: data.attendeeName,
-        reference: data.reference,
-        eventTitle: data.eventTitle,
-        meetingUrl: data.meetingUrl,
-        joinUrl: data.joinUrl,
-        alreadyCheckedIn: data.alreadyCheckedIn,
-      });
-      setCountdown(2);
-      setStep("success");
-    } catch (err) {
-      console.error(err);
-      setErrorMessage("Network connection error. Please retry verification.");
-      setStep("error");
+      const data = (await response.json()) as CheckInAnswer;
+      if (!signal?.aborted) showAnswer(data);
+    } catch (error) {
+      if (!signal?.aborted) showAnswer({ ok: false, error: errorText(error, "The check-in could not be completed. Please try again.") });
     }
-  }, [stopCamera]);
+  }, [showAnswer]);
 
-  // Automatic token verification if supplied in query param (async inside effect callback)
+  const verifyToken = React.useCallback(async (token: string) => {
+    stopCamera();
+    setErrorMessage("");
+    setStep("verifying");
+    await requestCheckIn(token);
+  }, [requestCheckIn, stopCamera]);
+
+  // Opened with the link from the pass: check in at once.
   React.useEffect(() => {
-    if (!initialToken || initialToken.length < 8) return;
+    if (!initialToken) return;
     const controller = new AbortController();
+    const timer = setTimeout(() => void requestCheckIn(initialToken, controller.signal), 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [initialToken, requestCheckIn]);
 
-    const run = async () => {
-      try {
-        const res = await apiFetch("/api/events/check-in", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token: initialToken }),
-          signal: controller.signal,
-        });
-        const data = await res.json();
-        if (controller.signal.aborted) return;
-
-        if (!res.ok || !data.ok) {
-          if (data.status === "concluded") {
-            setConcludedData({
-              eventTitle: data.eventTitle || eventTitle,
-              message: data.error || "This event has already concluded. The Google Meet check-in session is now closed.",
-            });
-            setStep("concluded");
-            return;
-          }
-          if (data.status === "in_person_only") {
-            setInPersonData({
-              eventTitle: data.eventTitle || eventTitle,
-              message: data.error || "This is an in-person event. Check-in must be scanned at the entrance desk.",
-            });
-            setStep("in_person_only");
-            return;
-          }
-          if (data.status === "early") {
-            setEarlyData({
-              opensAt: data.opensAt,
-              startsAt: data.startsAt,
-              eventTitle: data.eventTitle || "Coimbatore Startup Community (CSC) - Joint Online Meeting",
-              message: data.error,
-            });
-            setStep("early");
-            return;
-          }
-          setErrorMessage(data.error || "Verification failed.");
-          setStep("error");
-          return;
-        }
-
-        if (data.requiresOtp) {
-          setOtpData({
-            challengeId: data.challengeId,
-            maskedEmail: data.maskedEmail,
-            attendeeName: data.attendeeName,
-            token: initialToken,
-          });
-          setStep("otp");
-          return;
-        }
-
-        setSuccessData({
-          attendeeName: data.attendeeName,
-          reference: data.reference,
-          eventTitle: data.eventTitle,
-          meetingUrl: data.meetingUrl,
-          joinUrl: data.joinUrl,
-          alreadyCheckedIn: data.alreadyCheckedIn,
-        });
-        setCountdown(2);
-        setStep("success");
-      } catch (err) {
-        if (!controller.signal.aborted) {
-          console.error(err);
-          setErrorMessage("Network connection error.");
-          setStep("error");
-        }
-      }
-    };
-
-    void run();
-    return () => controller.abort();
-  }, [initialToken]);
-
-  // 2. Decode QR Code from an uploaded file locally in browser
+  // Reads the QR code from an uploaded picture, in the browser.
   async function handleFileSelect(file: File) {
     if (!file) return;
 
@@ -329,7 +187,7 @@ export function QrCheckInClient({
         const dataUrl = e.target?.result as string;
         if (!dataUrl) {
           setErrorMessage("Could not read image file. Please try another image.");
-          setStep("error");
+          setStep("upload");
           return;
         }
 
@@ -337,37 +195,35 @@ export function QrCheckInClient({
           const qrReader = new BrowserQRCodeReader();
           const result = await qrReader.decodeFromImageUrl(dataUrl);
           const rawText = result.getText();
-          const token = parseQrToken(rawText);
-
-          if (!token || token.length < 8) {
-            setErrorMessage("No valid event pass token found in the uploaded image.");
-            setStep("error");
+          if (!passKeyFromText(rawText)) {
+            setErrorMessage("This picture shows a QR code, but not one of a CSC event pass.");
+            setStep("upload");
             return;
           }
 
-          await verifyToken(token);
+          await verifyToken(rawText);
         } catch (decodeErr) {
           console.warn("QR_DECODE_FAILED", decodeErr);
           setErrorMessage(
-            "Invalid QR Code. Please upload the original QR code provided in your CSC Circle registration confirmation email."
+            "We could not find a QR code in this picture. Please upload the QR code from your confirmation email."
           );
-          setStep("error");
+          setStep("upload");
         }
       };
 
       reader.onerror = () => {
         setErrorMessage("Failed to read the selected file.");
-        setStep("error");
+        setStep("upload");
       };
 
       reader.readAsDataURL(file);
     } catch {
       setErrorMessage("An unexpected error occurred while processing the file.");
-      setStep("error");
+      setStep("upload");
     }
   }
 
-  // 3. Mobile Camera Scanner
+  // Reads the QR code with the camera.
   async function startCamera() {
     setCameraActive(true);
     setErrorMessage("");
@@ -437,11 +293,10 @@ export function QrCheckInClient({
         (result) => {
           if (result && !scanned) {
             const rawText = result.getText();
-            const token = parseQrToken(rawText);
-            if (token && token.length >= 8) {
+            if (passKeyFromText(rawText)) {
               scanned = true;
               stopCamera();
-              void verifyToken(token);
+              void verifyToken(rawText);
             }
           }
         }
@@ -465,50 +320,6 @@ export function QrCheckInClient({
     }
   }
 
-  // 4. Verify OTP (Option C)
-  async function handleVerifyOtp(e: React.FormEvent) {
-    e.preventDefault();
-    if (!otpData || otpInput.trim().length !== 6) return;
-
-    setIsVerifyingOtp(true);
-    setErrorMessage("");
-
-    try {
-      const res = await apiFetch("/api/events/check-in/verify-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          challengeId: otpData.challengeId,
-          otp: otpInput.trim(),
-          token: otpData.token,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok || !data.ok) {
-        setErrorMessage(data.error || "Incorrect verification code. Please try again.");
-        setIsVerifyingOtp(false);
-        return;
-      }
-
-      setSuccessData({
-        attendeeName: data.attendeeName,
-        reference: data.reference,
-        eventTitle: data.eventTitle,
-        meetingUrl: data.meetingUrl,
-        joinUrl: data.joinUrl,
-        alreadyCheckedIn: data.alreadyCheckedIn,
-      });
-      setCountdown(3);
-      setStep("success");
-    } catch {
-      setErrorMessage("Network error while verifying OTP code.");
-    } finally {
-      setIsVerifyingOtp(false);
-    }
-  }
-
   // Drag and Drop handlers
   function handleDragOver(e: React.DragEvent) {
     e.preventDefault();
@@ -524,37 +335,33 @@ export function QrCheckInClient({
   }
 
   return (
-    <div className="w-full max-w-xl mx-auto">
-      {/* Event Header Identity Card */}
+    <div className="mx-auto w-full max-w-xl">
       <div className="mb-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-        <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-900">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/events/csc-joint-online-meeting-banner.webp"
-            alt=""
-            className="size-full object-cover"
-          />
-        </div>
+        {session?.coverImage ? (
+          <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-900 sm:aspect-[16/9]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={session.coverImage} alt="" className="size-full object-cover" />
+          </div>
+        ) : null}
         <div className="p-5 sm:p-6">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-teal-700">
-            <ShieldCheck className="size-4" /> Official Event Check-in
+            <ShieldCheck className="size-4" /> Online Event Check-in
           </div>
-          <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">
-            {eventTitle}
-          </h1>
-          <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-slate-600">
+          <h1 className="mt-1 text-xl font-bold text-balance text-slate-900 sm:text-2xl">{session?.title ?? "Check in to your online event"}</h1>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
+            {session ? (
+              <span className="flex items-center gap-1.5 font-medium">
+                <Calendar className="size-3.5 shrink-0 text-teal-600" /> {formatEventRange(session.startsAt, session.endsAt)}
+              </span>
+            ) : null}
             <span className="flex items-center gap-1.5 font-medium">
-              <Calendar className="size-3.5 text-teal-600" /> {formatEventDate(startsAt)}
-            </span>
-            <span className="flex items-center gap-1.5 font-medium">
-              <Video className="size-3.5 text-teal-600" /> Online — Google Meet
+              <Video className="size-3.5 shrink-0 text-teal-600" /> Google Meet
             </span>
           </div>
         </div>
       </div>
 
-      {/* Main Check-in Card */}
-      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-md">
+      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 shadow-md sm:p-8">
         {/* Step: Upload QR / Camera */}
         {step === "upload" && (
           <div className="flex flex-col items-center text-center">
@@ -563,7 +370,7 @@ export function QrCheckInClient({
             </div>
             <h2 className="text-xl font-bold text-slate-900">Upload Your Event QR Code</h2>
             <p className="mt-1 max-w-md text-xs text-slate-600">
-              Upload the individual QR code received in your registration confirmation email. The system will automatically decode it, verify your registration, and connect you to Google Meet.
+              Use the QR code from your confirmation email. We check your registration, record your attendance and take you to Google Meet.
             </p>
 
             {/* Hidden file input */}
@@ -578,25 +385,26 @@ export function QrCheckInClient({
             />
 
             {/* Drag & Drop Dropzone */}
-            <div
+            <button
+              type="button"
               onDragOver={handleDragOver}
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
-              className="mt-6 flex w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-8 transition hover:border-teal-500 hover:bg-teal-50/40"
+              className="mt-6 flex w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-8 transition hover:border-teal-500 hover:bg-teal-50/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              <div className="flex size-12 items-center justify-center rounded-full bg-white text-teal-600 shadow-xs">
-                <UploadCloud className="size-6" />
-              </div>
-              <p className="mt-3 text-sm font-semibold text-slate-800">
-                Drag and drop your QR code here
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                or <span className="font-semibold text-teal-600 underline">browse files</span> from your device
-              </p>
-              <span className="mt-3 rounded-full bg-slate-200/60 px-2.5 py-0.5 text-[10px] font-medium text-slate-600">
-                PNG, JPG, JPEG, WebP supported
+              <span className="flex size-12 items-center justify-center rounded-full bg-white text-teal-600 shadow-xs">
+                <UploadCloud className="size-6" aria-hidden />
               </span>
-            </div>
+              <span className="mt-3 text-sm font-semibold text-slate-800">Choose the picture of your QR code</span>
+              <span className="mt-1 text-xs text-slate-500">or drag and drop it here</span>
+              <span className="mt-3 rounded-full bg-slate-200/60 px-2.5 py-0.5 text-[10px] font-medium text-slate-600">PNG, JPG or WebP</span>
+            </button>
+
+            {errorMessage ? (
+              <p role="alert" className="mt-4 flex w-full items-start gap-2 rounded-xl bg-red-50 p-3 text-left text-xs font-medium text-red-800 ring-1 ring-red-200">
+                <AlertCircle className="mt-0.5 size-4 shrink-0" /> {errorMessage}
+              </p>
+            ) : null}
 
             {/* Camera Scan Alternative */}
             <div className="mt-5 w-full">
@@ -656,7 +464,7 @@ export function QrCheckInClient({
             {/* Alternative: Enter Pass Reference or Registered Email */}
             <div className="mt-6 w-full border-t border-slate-100 pt-5 text-left">
               <label htmlFor="manual-token" className="block text-xs font-semibold text-slate-700">
-                Having trouble scanning? Enter your Pass Reference or Registered Email:
+                Scanning does not work? Enter the pass reference from your email, or your email address if you are signed in:
               </label>
               <form
                 onSubmit={(e) => {
@@ -668,7 +476,7 @@ export function QrCheckInClient({
                 <Input
                   id="manual-token"
                   type="text"
-                  placeholder="e.g. CSC-EVT-... or your registered email"
+                  placeholder="CSC-EVT-… or your email address"
                   value={manualInput}
                   onChange={(e) => setManualInput(e.target.value)}
                   className="h-10 text-xs rounded-xl"
@@ -692,71 +500,12 @@ export function QrCheckInClient({
               <Loader2 className="size-8 animate-spin" />
             </div>
             <h2 className="text-xl font-bold text-slate-900">
-              {step === "decoding" ? "Reading QR Code..." : "Verifying Registration & Payment..."}
+              {step === "decoding" ? "Reading the QR code…" : "Checking your registration…"}
             </h2>
             <p className="mt-2 max-w-sm text-xs text-slate-600">
-              Please wait a moment while the server authenticates your individual pass and prepares your Google Meet session.
+              This takes a moment. Please keep this page open.
             </p>
           </div>
-        )}
-
-        {/* Step: Option C — Email OTP Challenge */}
-        {step === "otp" && otpData && (
-          <form onSubmit={handleVerifyOtp} className="flex flex-col items-center text-center">
-            <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-teal-100 text-teal-700">
-              <Mail className="size-6" />
-            </div>
-            <h2 className="text-xl font-bold text-slate-900">Enter Verification Code</h2>
-            <p className="mt-1 max-w-md text-xs text-slate-600">
-              Welcome, <span className="font-semibold text-slate-900">{otpData.attendeeName}</span>! To safeguard your pass from unauthorized sharing, a 6-digit verification code was sent to:
-            </p>
-            <div className="mt-2 rounded-xl bg-slate-100 px-3 py-1.5 font-mono text-xs font-bold text-slate-800">
-              {otpData.maskedEmail}
-            </div>
-
-            <div className="mt-6 w-full max-w-xs">
-              <Input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={6}
-                value={otpInput}
-                onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, ""))}
-                placeholder="123456"
-                className="h-12 text-center font-mono text-2xl tracking-[0.3em] font-bold"
-                autoFocus
-                required
-              />
-            </div>
-
-            {errorMessage && (
-              <p className="mt-3 text-xs font-semibold text-red-600 flex items-center gap-1">
-                <AlertCircle className="size-3.5 shrink-0" /> {errorMessage}
-              </p>
-            )}
-
-            <div className="mt-5 flex w-full max-w-xs flex-col gap-2">
-              <Button
-                type="submit"
-                disabled={otpInput.length !== 6 || isVerifyingOtp}
-                className="h-11 w-full gap-2 rounded-xl bg-teal-600 font-bold text-white hover:bg-teal-700"
-              >
-                {isVerifyingOtp ? <Loader2 className="size-4 animate-spin" /> : <ArrowRight className="size-4" />}
-                Verify & Check In
-              </Button>
-              <button
-                type="button"
-                onClick={() => {
-                  setStep("upload");
-                  setOtpData(null);
-                  setOtpInput("");
-                }}
-                className="text-xs text-slate-500 hover:text-slate-800 underline mt-1"
-              >
-                Upload a different pass
-              </button>
-            </div>
-          </form>
         )}
 
         {/* Step: Success Screen & Google Meet Redirection */}
@@ -767,21 +516,21 @@ export function QrCheckInClient({
             </div>
             <h2 className="text-2xl font-bold text-slate-900">Check-in Successful!</h2>
             <p className="mt-1 text-sm font-medium text-emerald-800">
-              Welcome, {successData.attendeeName}! Your attendance has been recorded.
+              {successData.alreadyCheckedIn ? `Welcome back, ${successData.attendeeName}. You were already checked in.` : `Welcome, ${successData.attendeeName}! Your attendance has been recorded.`}
             </p>
 
             <div className="my-5 w-full rounded-2xl border border-teal-200 bg-teal-50/60 p-4 text-left text-xs">
-              <div className="flex justify-between border-b border-teal-200/60 pb-2">
+              <div className="grid grid-cols-[6.5rem_1fr] gap-3 border-b border-teal-200/60 pb-2">
+                <span className="text-slate-500">Event</span>
+                <span className="font-semibold text-slate-900">{successData.eventTitle}</span>
+              </div>
+              <div className="grid grid-cols-[6.5rem_1fr] gap-3 border-b border-teal-200/60 py-2">
                 <span className="text-slate-500">Attendee</span>
                 <span className="font-bold text-slate-900">{successData.attendeeName}</span>
               </div>
-              <div className="flex justify-between border-b border-teal-200/60 py-2">
+              <div className="grid grid-cols-[6.5rem_1fr] gap-3 pt-2">
                 <span className="text-slate-500">Pass Reference</span>
-                <span className="font-mono font-bold text-teal-800">{successData.reference}</span>
-              </div>
-              <div className="flex justify-between pt-2">
-                <span className="text-slate-500">Meeting Platform</span>
-                <span className="font-semibold text-slate-800">Google Meet</span>
+                <span className="break-all font-mono font-bold text-teal-800">{successData.reference}</span>
               </div>
             </div>
 
@@ -790,12 +539,11 @@ export function QrCheckInClient({
                 <Video className="size-4 text-teal-600" /> Connecting to Google Meet
               </p>
               <p className="mt-1 text-xs text-slate-600">
-                Redirecting to your conference room in <span className="font-mono font-bold text-teal-700">{countdown}</span> seconds...
+                The meeting opens in <span className="font-mono font-bold text-teal-700">{Math.max(countdown, 0)}</span> {countdown === 1 ? "second" : "seconds"}.
               </p>
               <div className="mt-4 flex justify-center">
                 <a
                   href={successData.meetingUrl}
-                  target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-6 py-3 text-sm font-bold text-white shadow-md hover:bg-teal-700 transition"
                 >
@@ -806,145 +554,64 @@ export function QrCheckInClient({
           </div>
         )}
 
-        {/* Step: Early Check-in Notice (Opens 3 Minutes Before Meeting) */}
-        {step === "early" && earlyData && (
-          <div className="flex flex-col items-center py-5 text-center">
-            <div className="mb-4 flex size-16 items-center justify-center rounded-full bg-amber-100 text-amber-700 shadow-sm">
-              <Calendar className="size-8" />
-            </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
-              Check-In Opens 1 Hour Before Meeting
-            </h2>
-            <p className="mt-2 text-xs sm:text-sm font-medium text-slate-600 max-w-md leading-relaxed">
-              Your registration and QR pass are <strong className="text-emerald-700">confirmed and valid</strong>. To ensure an orderly session, automated Google Meet check-in unlocks <strong>at 2:00 PM IST</strong> (1 hour prior to the 3:00 PM session start) on <strong>Sunday, November 22, 2026</strong>.
-            </p>
-
-            <div className="my-5 w-full rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-left text-xs space-y-2">
-              <div className="flex justify-between border-b border-amber-200/60 pb-2">
-                <span className="text-slate-500">Event</span>
-                <span className="font-bold text-slate-900 truncate max-w-[200px]">{earlyData.eventTitle}</span>
-              </div>
-              <div className="flex justify-between border-b border-amber-200/60 py-2">
-                <span className="text-slate-500">Meeting Time</span>
-                <span className="font-semibold text-slate-900">3:00 PM – 5:00 PM IST</span>
-              </div>
-              <div className="flex justify-between border-b border-amber-200/60 py-2">
-                <span className="text-slate-500">Check-In Unlocks</span>
-                <span className="font-semibold text-amber-900">2:00 PM IST (1 Hour Prior)</span>
-              </div>
-              <div className="flex justify-between pt-1">
-                <span className="text-slate-500">Meeting Platform</span>
-                <span className="font-semibold text-slate-800">Google Meet</span>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600 text-left w-full space-y-1.5">
-              <p className="font-bold text-slate-900 flex items-center gap-1.5">
-                <ShieldCheck className="size-4 text-teal-600" />
-                <strong>What should you do now?</strong>
-              </p>
-              <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-600">
-                <li>Keep the <strong>QR pass image</strong> saved on your phone or laptop.</li>
-                <li>You will receive an email and WhatsApp reminder right when check-in unlocks.</li>
-                <li>Visit this link 1 hour before the meeting to upload or scan your QR code for instant entry.</li>
-              </ul>
-            </div>
-
-            <div className="mt-5 flex flex-wrap justify-center gap-3">
-              <Link
-                href="/events/csc-joint-online-meeting"
-                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 transition"
-              >
-                <Calendar className="size-3.5" /> View Event Details &amp; Updates
-              </Link>
-            </div>
-          </div>
-        )}
-
-        {/* Step: Concluded Event Notice (Locked & Closed) */}
-        {step === "concluded" && (
-          <div className="flex flex-col items-center py-6 text-center">
-            <div className="mb-4 flex size-16 items-center justify-center rounded-full bg-slate-100 text-slate-700 shadow-sm">
-              <Calendar className="size-8 text-slate-600" />
-            </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
-              This Event Has Concluded
-            </h2>
-            <p className="mt-2 text-xs sm:text-sm font-medium text-slate-600 max-w-md leading-relaxed">
-              {concludedData?.message || "This event has already concluded. The Google Meet check-in session is now closed."}
-            </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link
-                href="/events"
-                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 transition"
-              >
-                Browse Upcoming Events
-              </Link>
-              <Link
-                href="/profile/events"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition"
-              >
-                Go to Profile
-              </Link>
-            </div>
-          </div>
-        )}
-
-        {/* Step: In-Person Event Guidance Notice */}
-        {step === "in_person_only" && (
-          <div className="flex flex-col items-center py-6 text-center">
-            <div className="mb-4 flex size-16 items-center justify-center rounded-full bg-blue-100 text-blue-700 shadow-sm">
-              <ShieldCheck className="size-8 text-blue-600" />
-            </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
-              In-Person Venue Pass
-            </h2>
-            <p className="mt-2 text-xs sm:text-sm font-medium text-slate-600 max-w-md leading-relaxed">
-              {inPersonData?.message || "This is an in-person event. Check-in must be scanned at the venue entrance registration desk. Google Meet is only available for virtual sessions."}
-            </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link
-                href="/profile/events"
-                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 transition"
-              >
-                View Pass on Profile
-              </Link>
-              <Link
-                href="/events"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition"
-              >
-                Browse Events
-              </Link>
-            </div>
-          </div>
-        )}
-
-        {/* Step: Error Screen */}
-        {step === "error" && (
-          <div className="flex flex-col items-center py-6 text-center">
-            <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-red-100 text-red-600">
-              <AlertCircle className="size-8" />
-            </div>
-            <h2 className="text-xl font-bold text-slate-900">Verification Failed</h2>
-            <p className="mt-2 max-w-md text-xs text-slate-600 leading-relaxed">
-              {errorMessage || "We could not verify your pass. Please upload the original QR code image from your confirmation email."}
-            </p>
-            <div className="mt-6 flex gap-3">
-              <Button
-                type="button"
-                onClick={() => {
-                  setStep("upload");
-                  setErrorMessage("");
-                }}
-                className="gap-2 rounded-xl bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800"
-              >
-                <RefreshCw className="size-3.5" /> Try Again
-              </Button>
-            </div>
-          </div>
-        )}
+        {step === "notice" && notice ? (
+          <CheckInNotice
+            notice={notice}
+            onRetry={() => {
+              setNotice(null);
+              setErrorMessage("");
+              setStep("upload");
+            }}
+          />
+        ) : null}
       </div>
       <p className="mt-4 text-center text-[11px] text-slate-500">{siteConfig.technologyPartner.credit}</p>
+    </div>
+  );
+}
+
+const linkStyle = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-xs font-semibold transition";
+
+function CheckInNotice({ notice, onRetry }: { notice: Notice; onRetry: () => void }) {
+  const { kind, session } = notice;
+  const Icon = kind === "early" || kind === "concluded" || kind === "none" ? Calendar : kind === "in_person_only" ? ShieldCheck : kind === "sign_in" ? LogIn : AlertCircle;
+  const tone = kind === "early" ? "bg-amber-100 text-amber-700" : kind === "error" || kind === "cancelled" ? "bg-red-100 text-red-600" : "bg-slate-100 text-slate-700";
+  const facts: [string, string][] = [
+    ...(session ? ([["Event", session.title], ["Session", formatEventRange(session.startsAt, session.endsAt)]] as [string, string][]) : []),
+    ...(kind === "early" && notice.opensAt ? ([["Check-in opens", `${formatDateTime(notice.opensAt)} IST`]] as [string, string][]) : []),
+  ];
+  return (
+    <div className="flex flex-col items-center py-4 text-center">
+      <div className={cn("mb-4 flex size-14 items-center justify-center rounded-2xl", tone)}><Icon className="size-7" aria-hidden /></div>
+      <h2 className="text-xl font-bold text-balance text-slate-900 sm:text-2xl">{NOTICE_TITLES[kind]}</h2>
+      <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-600">{notice.message}</p>
+      {facts.length ? (
+        <dl className="mt-5 w-full divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-slate-50 px-4 text-left text-xs">
+          {facts.map(([label, value]) => (
+            <div key={label} className="grid grid-cols-[7rem_1fr] gap-3 py-2.5">
+              <dt className="text-slate-500">{label}</dt>
+              <dd className="font-semibold text-slate-900">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        {kind === "sign_in" ? (
+          <Link href={`/login?next=${encodeURIComponent("/events/google-meet/check-in")}`} className={cn(linkStyle, "bg-slate-900 text-white hover:bg-slate-800")}><LogIn className="size-3.5" /> Sign in</Link>
+        ) : null}
+        {kind === "error" || kind === "sign_in" ? (
+          <Button type="button" onClick={onRetry} variant="outline" className="h-10 gap-2 rounded-xl px-5 text-xs font-semibold"><RefreshCw className="size-3.5" /> Try Again</Button>
+        ) : null}
+        {kind === "early" || kind === "in_person_only" ? (
+          <Link href="/profile/events" className={cn(linkStyle, "bg-slate-900 text-white hover:bg-slate-800")}>View My Event Pass</Link>
+        ) : null}
+        {kind === "early" && session ? (
+          <Link href={`/events/${session.slug}`} className={cn(linkStyle, "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50")}>Event Details</Link>
+        ) : null}
+        {kind === "concluded" || kind === "none" || kind === "cancelled" ? (
+          <Link href="/events" className={cn(linkStyle, "bg-slate-900 text-white hover:bg-slate-800")}>Browse Upcoming Events</Link>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -1,89 +1,40 @@
-import type { AdminPaymentRow, PaymentStatusAdmin } from "./admin";
+/** What the payments page shows for one ticket order. */
 
-export type EvidenceAuthStatus =
-  | "authenticated"
-  | "needs_review"
-  | "untrusted"
-  | "forged"
-  | "unlinked";
-
-export type AttributionStatus =
-  | "attributed"
-  | "unattributed"
-  | "manual_attributed";
-
-export type AdminPaymentStatus =
-  | PaymentStatusAdmin
-  | "reconciled"
+export type PaymentStatus =
+  | "confirmed"
+  /** The money arrived, but the ticket could not be issued. An administrator has to look at it. */
+  | "needs_attention"
+  | "awaiting_payment"
   | "expired"
   | "cancelled"
-  | "processing"
-  | "needs_review";
-
-export interface PaymentEvidenceSummary {
-  id: string;
-  bank: string;
-  direction: "CREDIT" | "DEBIT";
-  amountPaise: number;
-  amountRupees: number;
-  utr: string;
-  receivingAccountSuffix: string;
-  transactionTime: string;
-  transactionInfoRaw: string;
-  senderEmail: string;
-  payerName?: string | null;
-  authStatus: EvidenceAuthStatus;
-  authDetails?: {
-    dkim?: { pass: boolean; domain?: string };
-    spf?: { pass: boolean };
-    mta?: { boundary?: string; provenance?: boolean };
-  };
-  reconciliationState: "unmatched" | "matched" | "ambiguous" | "underpaid" | "ignored";
-  matchedOrderId?: string | null;
-}
+  | "refunded";
 
 export interface PaymentTimelineItem {
   id: string;
-  stage:
-    | "order_created"
-    | "utr_claimed"
-    | "bank_evidence_received"
-    | "auth_evaluated"
-    | "reconciliation_reviewed"
-    | "manual_attribution"
-    | "payment_reconciled"
-    | "manual_reconciliation_rejected";
   title: string;
   description: string;
   timestamp: string;
-  status: "success" | "pending" | "warning" | "error" | "info";
-  metadata?: Record<string, unknown>;
+  status: "success" | "warning" | "error" | "info";
 }
 
-export interface EnrichedAdminPaymentRow extends Omit<AdminPaymentRow, "status"> {
-  status: AdminPaymentStatus;
-  isUpiOrder?: boolean;
-  /** Which checkout collected the money. Cashfree rows (and older Razorpay ones) are settled by a server-verified payment, never by bank-alert matching. */
-  gateway?: "cashfree" | "razorpay" | "upi_direct";
-  /** Gateway payment id, shown for support and refunds. */
-  gatewayPaymentId?: string | null;
-  /** When the order was created. */
-  createdAt?: string;
-  /** When the payment was captured (platform checkout only). */
-  paidAt?: string | null;
-  eventId?: string;
-  email?: string;
-  whatsapp?: string;
-  organization?: string;
-  attendeeCount?: number;
-  claimedUtr?: string | null;
-  evidenceId?: string | null;
-  evidenceAuthStatus: EvidenceAuthStatus;
-  attributionStatus: AttributionStatus;
-  matchedAt?: string | null;
-  matchedBy?: "automated_worker" | "user_utr_claim" | "admin_manual" | null;
-  notes?: string | null;
-  evidence?: PaymentEvidenceSummary | null;
+export interface AdminPayment {
+  id: string;
+  reference: string;
+  status: PaymentStatus;
+  event: string;
+  attendee: string;
+  email: string;
+  whatsapp: string;
+  organization: string;
+  seats: number;
+  amountPaise: number;
+  /** "UPI", "Credit card", … once paid. */
+  method: string | null;
+  /** Cashfree's payment number, for support and refunds. */
+  paymentId: string | null;
+  startedAt: string;
+  paidAt: string | null;
+  /** Why the ticket could not be issued. Only for "needs_attention". */
+  problem: string | null;
   timeline: PaymentTimelineItem[];
-  candidateEvidences?: PaymentEvidenceSummary[];
 }

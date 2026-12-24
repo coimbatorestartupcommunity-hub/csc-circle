@@ -28,7 +28,6 @@ import {
   reviewModerationMeta,
 } from "@/lib/content/member-taxonomy";
 import {
-  paymentStatusMeta,
   notificationStatusMeta,
   publicationStatusMeta,
 } from "@/lib/admin/status-meta";
@@ -44,7 +43,6 @@ export type ColType =
   | "statusRegistration"
   | "statusConsultation"
   | "statusReview"
-  | "statusPayment"
   | "statusNotification"
   | "statusPublication"
   | "badge"
@@ -100,8 +98,6 @@ function renderCell(value: unknown, type?: ColType): React.ReactNode {
       return meta(consultationStatusMeta);
     case "statusReview":
       return meta(reviewModerationMeta);
-    case "statusPayment":
-      return meta(paymentStatusMeta);
     case "statusNotification":
       return meta(notificationStatusMeta);
     case "statusPublication":
@@ -115,10 +111,13 @@ function renderCell(value: unknown, type?: ColType): React.ReactNode {
         "—"
       );
     case "link": {
-      const link = value && typeof value === "object" ? value as { href?: unknown; label?: unknown } : {};
-      return typeof link.href === "string" && link.href.startsWith("/api/admin/")
-        ? <a href={link.href} target="_blank" rel="noreferrer" className="font-medium text-brand-ink underline underline-offset-2">{typeof link.label === "string" ? link.label : "View"}</a>
-        : "—";
+      // One of our own files, or a proof that an imported registration keeps on Google Drive. Anything else is plain text.
+      const link = value && typeof value === "object" ? (value as { href?: unknown; label?: unknown }) : null;
+      const href = typeof link?.href === "string" ? link.href : "";
+      const label = typeof link?.label === "string" ? link.label : typeof value === "string" && value ? value : href ? "View" : "—";
+      return /^\/api\/admin\//.test(href) || /^https:\/\/(drive|docs)\.google\.com\//.test(href)
+        ? <a href={href} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-ink underline underline-offset-2">{label}</a>
+        : label;
     }
     default:
       return value === null || value === undefined || value === "" ? "—" : String(value);

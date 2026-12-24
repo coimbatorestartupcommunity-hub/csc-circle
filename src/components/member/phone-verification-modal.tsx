@@ -1,14 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, ShieldCheck, ArrowRight, KeyRound, CheckCircle2 } from "lucide-react";
+import { Loader2, ShieldCheck, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CircularSocialIcon } from "@/components/common/brand-icons";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { Clock } from "lucide-react";
 import {
   VerificationSuccessView,
   AnimatedOtpInput,

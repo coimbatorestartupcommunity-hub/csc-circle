@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   Clock,
-  Mail,
   ShieldCheck,
   Lock,
   ArrowRight,

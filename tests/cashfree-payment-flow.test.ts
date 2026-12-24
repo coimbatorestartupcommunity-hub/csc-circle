@@ -5,57 +5,24 @@
  */
 import crypto from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeAdmin, type Row, type Tables } from "./helpers/fake-admin";
 
 vi.mock("server-only", () => ({}));
 
 const SECRET = "cfsk_ma_test_unit_test_secret_value";
 const ORDER_REF = "CSC-ORD-ABCDEF123456";
 
-// ---- Fulfilment fake (the real one is a DB RPC covered by the database tests) ----------------
+// ---- Fulfilment fake (the real one is a database function, see ticket-confirmation-db.test.ts) ---
 const fulfill = vi.fn();
-vi.mock("../src/lib/payments/reconciler", () => ({ fulfillConfirmedPayment: (...a: unknown[]) => fulfill(...a) }));
+const queueTicketEmails = vi.fn();
+vi.mock("@/lib/payments/fulfillment", () => ({ confirmPaidOrder: (...a: unknown[]) => fulfill(...a), queueTicketEmails: (...a: unknown[]) => queueTicketEmails(...a) }));
+const teamAlert = vi.fn();
+vi.mock("@/lib/services/team-alerts", () => ({ dispatchTeamWhatsAppAlert: async (...a: unknown[]) => teamAlert(...a) }));
+vi.mock("@/lib/notifications/schedule", () => ({ scheduleNotificationDelivery: () => undefined }));
 
 // ---- In-memory database ------------------------------------------------------------------------
-type Row = Record<string, unknown>;
-const db: Record<string, Row[]> = {};
-const UNIQUE: Record<string, string> = { event_payment_evidence: "utr", cashfree_webhook_events: "event_id" };
-
-class Query {
-  private filters: Array<[string, unknown]> = [];
-  private mode: "select" | "insert" | "update" = "select";
-  private payload: Row = {};
-  constructor(private table: string) {}
-  select() { return this; }
-  insert(row: Row) { this.mode = "insert"; this.payload = row; return this; }
-  update(patch: Row) { this.mode = "update"; this.payload = patch; return this; }
-  eq(col: string, val: unknown) { this.filters.push([col, val]); return this; }
-  not() { this.filters.push(["__open", true]); this.many = true; return this; }
-  gte() { return this; }
-  order() { return this; }
-  limit() { return this; }
-  private many = false;
-  private rows() { return (db[this.table] ??= []).filter((r) => this.filters.every(([c, v]) => (c === "__open" ? !["verified", "reconciled"].includes(String(r.status)) : r[c] === v))); }
-  private run(): { data: Row | null; error: { code?: string; message: string } | null } {
-    if (this.mode === "insert") {
-      const key = UNIQUE[this.table];
-      const rows = (db[this.table] ??= []);
-      if (key && rows.some((r) => r[key] === this.payload[key])) return { data: null, error: { code: "23505", message: "duplicate" } };
-      const row = { id: `${this.table}-${rows.length + 1}`, ...this.payload };
-      rows.push(row);
-      return { data: row, error: null };
-    }
-    if (this.mode === "update") {
-      for (const r of this.rows()) Object.assign(r, this.payload);
-      return { data: null, error: null };
-    }
-    if (this.many) return { data: this.rows() as unknown as Row, error: null };
-    return { data: this.rows()[0] ?? null, error: null };
-  }
-  single() { return Promise.resolve(this.run()); }
-  maybeSingle() { return Promise.resolve(this.run()); }
-  then(resolve: (v: unknown) => unknown) { return resolve(this.run()); }
-}
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: (t: string) => new Query(t) }) }));
+const db: Tables = {};
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => fakeAdmin(db, { unique: { event_payment_evidence: "utr", cashfree_webhook_events: "event_id" } }) }));
 vi.mock("@/lib/rate-limit", () => ({ distributedRateLimit: async () => ({ allowed: true }), clientIp: () => "127.0.0.1" }));
 
 // ---- Fake Cashfree API -------------------------------------------------------------------------
@@ -63,6 +30,9 @@ interface FakeReply { status: number; json: unknown }
 let cfOrder: Row;
 let cfPayments: Row[];
 let cfDown = false;
+let cfRefunds: Row[] = [];
+/** What Cashfree answers when an order is closed. */
+let cfClosing = "TERMINATED";
 const apiCalls: Array<{ method: string; path: string; body?: unknown }> = [];
 
 const orderReply = (over: Row = {}): Row => ({
@@ -92,6 +62,8 @@ function route(method: string, path: string): FakeReply {
   }
   if (method === "GET" && path === `/orders/${ORDER_REF}`) return { status: 200, json: cfOrder };
   if (method === "GET" && path === `/orders/${ORDER_REF}/payments`) return { status: 200, json: cfPayments };
+  if (method === "GET" && path === `/orders/${ORDER_REF}/refunds`) return { status: 200, json: cfRefunds };
+  if (method === "PATCH" && path.startsWith("/orders/")) return { status: 200, json: orderReply({ order_status: cfClosing }) };
   return { status: 404, json: { code: "order_not_found", message: "Order Reference Id does not exist" } };
 }
 
@@ -118,7 +90,9 @@ const ORDER: Row = {
   full_name: "Priya Sharma",
   email: "priya@example.com",
   whatsapp: "+919876543210",
-  expires_at: "2026-12-06T10:00:00.000Z",
+  attendee_count: 1,
+  expires_at: "2099-12-06T10:00:00.000Z",
+  created_at: new Date().toISOString(),
   status: "pending",
 };
 
@@ -166,8 +140,12 @@ beforeEach(() => {
   cfOrder = orderReply();
   cfPayments = [paymentReply()];
   cfDown = false;
+  cfRefunds = [];
+  cfClosing = "TERMINATED";
   apiCalls.length = 0;
   fulfill.mockReset().mockResolvedValue({ ok: true });
+  queueTicketEmails.mockReset();
+  teamAlert.mockReset();
 });
 
 describe("Cashfree webhook", () => {
@@ -237,6 +215,8 @@ describe("Cashfree webhook", () => {
     expect(res.status).toBe(200); // not retryable
     expect(await res.json()).toMatchObject({ ok: false });
     expect(fulfill).not.toHaveBeenCalled();
+    expect(db.event_payment_orders[0].status).toBe("needs_review");
+    expect(teamAlert).toHaveBeenCalledTimes(1);
   });
 
   it("refuses when the Cashfree order amount differs from ours", async () => {
@@ -314,13 +294,37 @@ describe("Cashfree webhook", () => {
     expect(fulfill).not.toHaveBeenCalled();
   });
 
-  it("surfaces a fulfilment failure for a human instead of losing it", async () => {
-    fulfill.mockResolvedValue({ ok: false, error: "Event is full" });
+  it("tells the organisers when the money arrived but no ticket can be issued, once for each reason", async () => {
+    fulfill.mockResolvedValue({ ok: false, error: "The event is full: 23 of 23 seats are taken and this booking needs 1.", refused: true });
     const { webhook, NextRequest } = await loadRoutes();
     const res = await webhook.POST(webhookRequest(NextRequest, webhookBody()));
-    expect(res.status).toBe(200); // do not retry forever
-    expect(await res.json()).toMatchObject({ ok: false, error: "Event is full" });
-    expect(db.cashfree_webhook_events[0]).toMatchObject({ processed: false, error_message: "Event is full" });
+    expect(res.status).toBe(200); // asking again would not free a seat
+    expect(await res.json()).toMatchObject({ ok: false, error: expect.stringContaining("The event is full") });
+    expect(db.cashfree_webhook_events[0]).toMatchObject({ processed: false, error_message: expect.stringContaining("The event is full") });
+    expect(db.event_payment_orders[0].status).toBe("needs_review");
+    expect(db.notifications).toMatchObject([{ template_key: "PaymentNeedsAttention", audience: "admin", payload: { reference: ORDER_REF, reviewNote: expect.stringContaining("The event is full") } }]);
+    expect(teamAlert).toHaveBeenCalledTimes(1);
+
+    await webhook.POST(webhookRequest(NextRequest, webhookBody(), { idempotencyKey: "again" }));
+    expect(db.notifications).toHaveLength(1);
+    expect(teamAlert).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks Cashfree to report again (500) when the ticket could not be stored because of a short outage", async () => {
+    fulfill.mockResolvedValue({ ok: false, error: "connection lost", refused: false });
+    const { webhook, NextRequest } = await loadRoutes();
+    expect((await webhook.POST(webhookRequest(NextRequest, webhookBody()))).status).toBe(500);
+    expect(db.event_payment_orders[0].status).toBe("pending");
+    expect(teamAlert).not.toHaveBeenCalled();
+  });
+
+  it("closes another open order of the same person, so nobody pays twice", async () => {
+    db.event_payment_orders.push({ ...ORDER, id: "order-2", order_reference: "CSC-ORD-SECOND0000001" });
+    db.event_payment_orders.push({ ...ORDER, id: "order-3", order_reference: "CSC-ORD-OTHERPERSON1", email: "somebody@example.com" });
+    const { webhook, NextRequest } = await loadRoutes();
+    await webhook.POST(webhookRequest(NextRequest, webhookBody()));
+    expect(apiCalls.filter((call) => call.method === "PATCH")).toEqual([{ method: "PATCH", path: "/orders/CSC-ORD-SECOND0000001", body: { order_status: "TERMINATED" } }]);
+    expect(db.event_payment_orders.map((order) => order.status)).toEqual(["pending", "cancelled", "pending"]);
   });
 
   it("returns 503 (so Cashfree retries) when the secret key is not configured", async () => {
@@ -385,11 +389,10 @@ describe("Cashfree return page (browser comes back from checkout)", () => {
     expect(where(await callback.GET(returnRequest(NextRequest, null)))).toBe("/events");
   });
 
-  it("will not settle an order that was not created for Cashfree", async () => {
-    db.event_payment_orders = [{ ...ORDER, payment_gateway: "upi_direct" }];
+  it("treats an order that Cashfree does not know as not paid", async () => {
+    db.event_payment_orders = [{ ...ORDER, order_reference: "CSC-ORD-UNKNOWN000001" }];
     const { callback, NextRequest } = await loadRoutes();
-    const res = await callback.GET(returnRequest(NextRequest, ORDER_REF));
-    expect(where(res)).toBe(`/pay/${ORDER_REF}?status=unverified`);
+    expect(where(await callback.GET(returnRequest(NextRequest, "CSC-ORD-UNKNOWN000001")))).toBe("/pay/CSC-ORD-UNKNOWN000001?status=failed");
     expect(fulfill).not.toHaveBeenCalled();
   });
 });
@@ -435,6 +438,27 @@ describe("Cashfree checkout session", () => {
   });
 });
 
+describe("closing an order", () => {
+  const close = async () => {
+    await loadRoutes();
+    const { closeOrder } = await import("../src/lib/payments/cashfree-orders");
+    const { createAdminClient } = await import("../src/lib/supabase/admin");
+    return closeOrder(createAdminClient(), db.event_payment_orders[0] as never, "expired");
+  };
+
+  it("closes it here and at Cashfree", async () => {
+    expect(await close()).toEqual({ paid: false });
+    expect(db.event_payment_orders[0].status).toBe("expired");
+    expect(apiCalls).toEqual([{ method: "PATCH", path: `/orders/${ORDER_REF}`, body: { order_status: "TERMINATED" } }]);
+  });
+
+  it("leaves it open when the money has just arrived, so that the ticket is issued", async () => {
+    cfClosing = "PAID";
+    expect(await close()).toEqual({ paid: true });
+    expect(db.event_payment_orders[0].status).toBe("pending");
+  });
+});
+
 describe("daily check of open Cashfree orders", () => {
   const run = async () => {
     await loadRoutes();
@@ -455,6 +479,13 @@ describe("daily check of open Cashfree orders", () => {
     cfPayments = [];
     expect(await run()).toEqual({ ok: true, ordersChecked: 1, ordersMatched: 0, errors: [] });
     expect(fulfill).not.toHaveBeenCalled();
+  });
+
+  it("does not issue a ticket for a payment that was refunded", async () => {
+    cfRefunds = [{ refund_id: "r1", refund_status: "SUCCESS", refund_amount: 799 }];
+    expect(await run()).toMatchObject({ ok: true, ordersMatched: 0 });
+    expect(fulfill).not.toHaveBeenCalled();
+    expect(db.event_payment_orders[0].status).toBe("cancelled");
   });
 
   it("skips confirmed orders and reports when Cashfree cannot be reached", async () => {

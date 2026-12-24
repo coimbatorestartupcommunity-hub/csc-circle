@@ -113,11 +113,11 @@ const definitions: Definition[] = [
   queued("MembershipStatusChanged", MEMBERSHIP, "Membership Status Changed", "When a membership is suspended, revoked or changed in another way.", () => ({ name: NAME, reference: "CSC-MEMBER-SAMPLE", membershipNumber: "CSC-MEMBER-SAMPLE", status: "suspended" })),
 
   queued("EventPublishedBroadcast", EVENTS, "New Event Announced", "To members, when a new event is published.", () => ({ ...sampleEvent(), registrationState: "open", description: "Made-up event used only for this preview." })),
-  queued("EventRSVPReceived", EVENTS, "Registration Received", "After a booking has been received.", () => ({ ...booking(), status: "submitted" })),
+  queued("EventRSVPReceived", EVENTS, "Registration Received", "When a booking is stored but still has to be confirmed.", () => ({ ...booking(), status: "submitted" })),
   {
     ...queued("EventConfirmed", EVENTS, "Registration Confirmed with QR Pass", "When the place is confirmed. For paid events, the receipt and invoice are attached.", () => ({})),
     build: async () => ({
-      ...renderNotification("EventConfirmed", { ...booking(), email: EMAIL, status: "confirmed", eventPassQrCid: QR_CID }),
+      ...renderNotification("EventConfirmed", { ...booking(), email: EMAIL, status: "confirmed", eventPassQrCid: QR_CID, receiptAttached: true }),
       attachments: [{
         filename: "CSC-EventPass-QR-SAMPLE.png",
         // An all-zero token belongs to nobody, so scanning this code at the entrance is refused.
@@ -148,11 +148,6 @@ const definitions: Definition[] = [
   queued("EventReviewRequest", EVENTS, "Rating Request", "After the event has ended.", () => { const { eventTitle, endsAt } = sampleEvent(); return { name: NAME, eventTitle, endsAt }; }),
 
   queued("GuestEmailVerification", PAYMENTS, "Confirm Email Before Payment", "When a guest starts a paid booking without an account.", () => ({ verificationCode: CODE, verificationUrl: "/events" })),
-  queued("PaymentPendingVerification", PAYMENTS, "Payment Being Checked", "When a payment has to be checked by the team.", () => ({ ...booking(), status: "payment_verification" })),
-  queued("PaymentVerified", PAYMENTS, "Payment Confirmed by the Team", "When the team confirms a payment by hand.", () => ({ ...booking(), status: "confirmed" })),
-  queued("PaymentRejected", PAYMENTS, "Payment Not Confirmed", "When the team could not confirm a payment.", () => ({ ...booking(), status: "payment_verification" })),
-  queued("PaidEventRegistrationNotConfirmed", PAYMENTS, "Paid Registration Not Confirmed", "When the team rejects a paid registration, with the note they wrote.", () => ({ name: NAME, eventTitle: sampleEvent().eventTitle, reference: "CSC-EVT-SAMPLE", status: "rejected", reviewNote: "This is where the note from the team appears." })),
-  queued("PaymentRefunded", PAYMENTS, "Payment Refunded", "When a payment is marked as refunded.", () => ({ ...booking() })),
 
   queued("ConsultationReceived", CONSULTATIONS, "Request Received", "After a member asks for a consultation.", () => consultation("submitted")),
   queued("ConsultationApproved", CONSULTATIONS, "Request Approved", "When the team approves the request.", () => consultation("approved")),
@@ -176,6 +171,10 @@ const definitions: Definition[] = [
 
   queued("MembershipAdminAlert", ALERTS, "New Membership Application", "When a member sends an application.", () => claim("claim_submitted")),
   queued("EventRSVPAdminAlert", ALERTS, "New Event Registration", "When someone books an event.", () => ({ ...booking(), status: "confirmed" })),
+  queued("PaymentNeedsAttention", ALERTS, "Payment Without a Ticket", "When a payment arrives but the ticket cannot be issued, for example because the event is full.", () => {
+    const { name, eventTitle } = booking();
+    return { name, eventTitle, reference: "CSC-ORD-SAMPLE000001", email: EMAIL, phone: "+91 98765 43210", priceMinor: 79_900, reviewNote: "The event is full: 60 of 60 seats are taken and this booking needs 1." };
+  }),
   queued("ConsultationAdminAlert", ALERTS, "New Consultation Request", "When a member asks for a consultation.", () => consultation("submitted")),
   queued("StartupAdminAlert", ALERTS, "New Startup Submission", "When a member sends a startup for the directory.", () => startup("submitted")),
   queued("ReviewAdminAlert", ALERTS, "New Review", "When a member writes a review.", () => review("pending")),

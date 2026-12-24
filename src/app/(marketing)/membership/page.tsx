@@ -3,21 +3,17 @@ import Link from "next/link";
 import {
   UserPlus,
   ClipboardList,
-  Send,
   Clock,
   BadgeCheck,
   Compass,
   Wallet,
-  Smartphone,
-  ShieldCheck,
   CheckCircle2,
   Sparkles,
-  ArrowRight,
 } from "lucide-react";
 import { PageHero } from "@/components/common/page-hero";
 import { Container } from "@/components/common/container";
 import { CtaLink } from "@/components/common/cta-link";
-import { siteConfig, routes } from "@/lib/content/site";
+import { routes } from "@/lib/content/site";
 
 export const metadata: Metadata = {
   title: "CSC Membership Guide — Automated 5-Min Issuance & Digital Passes",

@@ -95,20 +95,6 @@ export type MemberDesignation =
   | "marketing"
   | "other";
 
-export interface MembershipClaim {
-  id?: string;
-  fullName: string;
-  linkedAccountEmail: string;
-  applicantType: "existing_member" | "new_applicant";
-  reference?: string;
-  whatsapp: string;
-  designation: MemberDesignation;
-  designationOther?: string;
-  startupAffiliation?: string;
-  declarationAccurate: boolean;
-  submittedAt?: string;
-}
-
 /* -------------------------------------------------------------------------- */
 /*  Member profile                                                            */
 /* -------------------------------------------------------------------------- */
@@ -252,6 +238,8 @@ export interface EventPass {
   verificationToken: string;
   /** Online or hybrid event: the attendee joins through the Google Meet check-in. */
   hasOnlineCheckIn: boolean;
+  /** There is no venue: the pass is used for the online check-in only. */
+  onlineOnly?: boolean;
 }
 
 /* -------------------------------------------------------------------------- */

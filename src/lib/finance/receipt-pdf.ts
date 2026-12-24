@@ -1,3 +1,4 @@
+import { METHOD_LABEL } from "@/lib/finance/payment-methods";
 import "server-only";
 import type { PDFFont } from "pdf-lib";
 import { hex, newPdf, embedLogo, Canvas, fit, inr, longDate, shortDate, wrap } from "@/lib/finance/pdf-kit";
@@ -20,15 +21,6 @@ const BLACK = hex("#000000");
 const HAIRLINE = hex("#EBEBEB");
 
 type Kind = "receipt" | "invoice";
-
-const METHOD_LABEL: Record<string, string> = {
-  upi: "UPI",
-  card: "Card",
-  netbanking: "Netbanking",
-  wallet: "Wallet",
-  emi: "EMI",
-  paylater: "Pay later",
-};
 
 function documentNumbers(orderReference: string) {
   const suffix = orderReference.replace(/^CSC-ORD-/, "");

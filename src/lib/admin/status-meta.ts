@@ -1,14 +1,4 @@
-import type { NotificationStatus, PaymentStatusAdmin } from "@/types/admin";
-
-export const paymentStatusMeta: Record<PaymentStatusAdmin, { label: string; tone: string }> = {
-  awaiting_payment: { label: "Awaiting payment", tone: "bg-brand-gold text-brand-ink" },
-  pending_verification: { label: "Pending verification", tone: "bg-brand-gold text-brand-ink" },
-  verified: { label: "Verified", tone: "bg-green-100 text-green-700" },
-  failed: { label: "Failed", tone: "bg-brand-red text-brand-ink" },
-  rejected: { label: "Rejected", tone: "bg-brand-red text-brand-ink" },
-  refunded: { label: "Refunded", tone: "bg-brand-cloud text-brand-muted" },
-  partially_refunded: { label: "Partially refunded", tone: "bg-brand-cloud text-brand-muted" },
-};
+import type { NotificationStatus } from "@/types/admin";
 
 export const notificationStatusMeta: Record<NotificationStatus, { label: string; tone: string }> = {
   processing: { label: "Processing", tone: "bg-brand-blue text-brand-ink" },

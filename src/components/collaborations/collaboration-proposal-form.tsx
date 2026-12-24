@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Handshake, Send, CheckCircle2, Loader2, Sparkles, Building2, Globe, Mail, Phone } from "lucide-react";
+import { Send, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

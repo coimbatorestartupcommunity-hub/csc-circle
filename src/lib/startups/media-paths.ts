@@ -10,14 +10,6 @@ export function isStartupDirectoryImagePath(path: string, userId: string, startu
     || new RegExp(`^${userId}/${startupId}-revision-${UUID_PATTERN.source.slice(1, -1)}-directory-startup\\.webp$`, "i").test(path);
 }
 
-export function isSharedStartupDirectoryImagePath(path: string, userId: string, startupId: string) {
-  if (isStartupDirectoryImagePath(path, userId, startupId)) return true;
-  if (!isUuid(userId)) return false;
-
-  // Older profile-level crops remain usable only as the consented fallback.
-  return new RegExp(`^${userId}/${UUID_PATTERN.source.slice(1, -1)}-directory\\.webp$`, "i").test(path);
-}
-
 export function isStartupLogoPath(path: string, userId: string, startupId: string) {
   if (!isUuid(userId) || !isUuid(startupId)) return false;
   return path === `${userId}/${startupId}-startup-logo.webp`

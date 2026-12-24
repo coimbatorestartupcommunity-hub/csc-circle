@@ -8,7 +8,7 @@ export function PaymentAuditTimeline({ items }: { items: PaymentTimelineItem[] }
   if (!items || items.length === 0) {
     return (
       <div className="py-2 text-xs text-slate-400 italic">
-        No audit trail events recorded for this order yet.
+        Nothing has been recorded for this order yet.
       </div>
     );
   }
@@ -36,16 +36,11 @@ export function PaymentAuditTimeline({ items }: { items: PaymentTimelineItem[] }
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-slate-900">{item.title}</span>
-              <span className="text-[10px] text-slate-400 font-mono">
-                {new Date(item.timestamp).toLocaleString("en-IN")}
+              <span className="text-[10px] text-slate-400">
+                {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(item.timestamp))}
               </span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">{item.description}</p>
-            {item.metadata && Object.keys(item.metadata).length > 0 && (
-              <pre className="mt-1 text-[10px] bg-slate-50 border border-slate-200/80 rounded-lg p-2 overflow-x-auto text-slate-700 font-mono max-h-32">
-                {JSON.stringify(item.metadata, null, 2)}
-              </pre>
-            )}
           </div>
         </div>
       ))}

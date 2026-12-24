@@ -14,8 +14,6 @@ import {
   Mail,
   Phone,
   Globe,
-  Sparkles,
-  Calendar,
   Building2,
   User,
 } from "lucide-react";

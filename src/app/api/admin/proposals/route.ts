@@ -6,7 +6,6 @@ import { recordActivity, reservedAccess } from "@/lib/admin/reserved-access";
 import { cleanProposalTitle, stripProposalContact } from "@/lib/proposals";
 import { invalidatePublicContent } from "@/lib/redis/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 
 const proposalActionSchema = z.object({
   kind: z.enum(["collaboration", "event", "opportunity", "resource"]),

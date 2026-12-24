@@ -197,8 +197,8 @@ export default async function AdminOverview() {
 
   // Payment metrics
   const paymentList = payments?.ok ? payments.data : [];
-  const pendingPayments = paymentList.filter((p) => p.status === "pending_verification").length;
-  const verifiedPayments = paymentList.filter((p) => p.status === "verified" || p.status === "reconciled").length;
+  const pendingPayments = paymentList.filter((payment) => payment.status === "needs_attention").length;
+  const verifiedPayments = paymentList.filter((payment) => payment.status === "confirmed").length;
 
   // Review metrics
   const reviewList = reviews?.ok ? reviews.data : [];

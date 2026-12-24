@@ -11,7 +11,6 @@ import {
   Video,
   Ticket,
   Users,
-  QrCode,
   CheckCircle2,
 } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
@@ -74,9 +73,6 @@ export default async function AdminEventDetail({
   const mapsUrl = (eventData?.maps_url as string) || (settings.mapsUrl as string);
   const ticketPrice = typeof settings.ticketPrice === "number" ? settings.ticketPrice : (eventData?.price_minor ? eventData.price_minor / 100 : 0);
   const pricePerAttendee = typeof settings.pricePerAttendee === "number" ? settings.pricePerAttendee : eventData?.price_per_attendee;
-  const upiVpa = (settings.upiVpa as string) || eventData?.upi_vpa;
-  const upiPayee = (settings.upiPayeeName as string) || eventData?.upi_payee_name;
-  const upiQr = (settings.upiQrUrl as string) || (eventData?.upi_qr_path ? `/api/events/${eventId}/upi-qr` : null);
   const coverImage = (eventData?.cover_image as string) || (settings.coverImage as string);
   const summary = (eventData?.summary as string) || (settings.summary as string);
   const description = (eventData?.description as string) || (settings.description as string);
@@ -315,28 +311,6 @@ export default async function AdminEventDetail({
                   <div>
                     <dt className="text-xs font-semibold uppercase tracking-wider text-brand-muted">Price Per Attendee</dt>
                     <dd className="mt-0.5 font-medium text-brand-ink">₹{pricePerAttendee.toLocaleString("en-IN")}</dd>
-                  </div>
-                ) : null}
-                {upiVpa ? (
-                  <div>
-                    <dt className="text-xs font-semibold uppercase tracking-wider text-brand-muted">UPI VPA</dt>
-                    <dd className="mt-0.5 font-mono text-xs text-brand-ink">{upiVpa}</dd>
-                  </div>
-                ) : null}
-                {upiPayee ? (
-                  <div>
-                    <dt className="text-xs font-semibold uppercase tracking-wider text-brand-muted">UPI Payee Name</dt>
-                    <dd className="mt-0.5 font-medium text-brand-ink">{upiPayee}</dd>
-                  </div>
-                ) : null}
-                {upiQr ? (
-                  <div>
-                    <dt className="text-xs font-semibold uppercase tracking-wider text-brand-muted">QR Code (Scan to Pay)</dt>
-                    <dd className="mt-2">
-                      <div className="relative size-24 overflow-hidden rounded-xl border border-brand-border bg-brand-cloud p-1">
-                        <Image src={upiQr} alt="UPI QR" width={96} height={96} className="size-full object-contain" unoptimized />
-                      </div>
-                    </dd>
                   </div>
                 ) : null}
               </>

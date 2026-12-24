@@ -1,21 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  ShieldAlert,
-  Video,
-  MessageSquareX,
-  CheckCircle2,
-  AlertTriangle,
   ShieldCheck,
-  Users,
-  Ban,
-  HeartHandshake,
-  Lock,
-  ArrowRight,
 } from "lucide-react";
 import { PageHero } from "@/components/common/page-hero";
 import { Container } from "@/components/common/container";
-import { siteConfig } from "@/lib/content/site";
 
 export const metadata: Metadata = {
   title: "Community Guidelines and WhatsApp Rules | Coimbatore Startup Community",

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { revalidatePath, revalidateTag } from "next/cache";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordActivity, reservedAccess } from "@/lib/admin/reserved-access";
+import { closeOrder } from "@/lib/payments/cashfree-orders";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authResponse, isSafeOrigin, readAuthBody } from "@/lib/auth/http";
 import { distributedRateLimit, clientIp } from "@/lib/rate-limit";
@@ -17,7 +17,6 @@ export async function POST(request: Request) {
     if (refusal) return refusal;
 
     const admin = createAdminClient();
-    const dynamicDb = admin as unknown as SupabaseClient;
 
     // Distributed Rate Limiting
     const rateLimit = await distributedRateLimit(
@@ -45,77 +44,23 @@ export async function POST(request: Request) {
 
     const { orderId } = parsed.data;
 
-    // Fetch order first to check existence
     const { data: order, error: fetchErr } = await admin
       .from("event_payment_orders")
-      .select("id, order_reference, amount_paise, user_id, event_id")
+      .select("id, order_reference, amount_paise, status, cashfree_payment_id, matched_evidence_id")
       .eq("id", orderId)
       .maybeSingle();
+    if (fetchErr || !order) return authResponse({ error: "This payment record was not found." }, 404);
 
-    if (fetchErr || !order) {
-      return authResponse({ error: "Payment transaction record not found." }, 404);
+    // The record of money that was received stays: the report, refunds and audits need it.
+    if (order.cashfree_payment_id || order.matched_evidence_id || order.status === "reconciled" || order.status === "verified") {
+      return authResponse({ error: "Money was received for this order, so it cannot be deleted. If necessary, refund it in the Cashfree dashboard." }, 409);
     }
 
-    // A captured platform-checkout payment is the record of money actually received. It must stay for
-    // the financial report, refunds and audits, so it can never be deleted from here.
-    const { data: gatewayRow } = await dynamicDb
-      .from("event_payment_orders")
-      .select("payment_gateway, status")
-      .eq("id", orderId)
-      .maybeSingle();
-    const gateway = (gatewayRow as { payment_gateway?: string } | null)?.payment_gateway;
-    const orderStatus = (gatewayRow as { status?: string } | null)?.status;
-    if ((gateway === "cashfree" || gateway === "razorpay") && (orderStatus === "reconciled" || orderStatus === "verified")) {
-      return authResponse(
-        { error: "A confirmed platform checkout payment cannot be deleted. Use a refund from the payment provider dashboard instead." },
-        409
-      );
+    // Nobody may pay for an order that no longer exists here.
+    if ((await closeOrder(admin, order)).paid) {
+      return authResponse({ error: "This order has just been paid, so it cannot be deleted. Press Check to issue the ticket." }, 409);
     }
-
-    // 1. Unlink any bank evidence referencing this order
-    await admin
-      .from("event_payment_evidence")
-      .update({
-        matched_order_id: null,
-      })
-      .eq("matched_order_id", orderId);
-
-    // 2. Remove attribution entries (if any exist)
-    try {
-      await dynamicDb
-        .from("event_payment_attributions")
-        .delete()
-        .eq("order_id", orderId);
-    } catch {
-      // Table may not have matching row
-    }
-
-    // 3. Remove reconciliation entries (if any exist)
-    try {
-      await dynamicDb
-        .from("event_payment_reconciliation")
-        .delete()
-        .eq("order_id", orderId);
-    } catch {
-      // Table may not have matching row
-    }
-
-    // 4. Remove audit events
-    try {
-      await dynamicDb
-        .from("event_payment_events")
-        .delete()
-        .eq("order_id", orderId);
-    } catch {
-      // Cascade or missing
-    }
-
-    // 5. Delete the payment order
-    const { error: deleteErr } = await admin
-      .from("event_payment_orders")
-      .delete()
-      .eq("id", orderId);
-
+    const { error: deleteErr } = await admin.from("event_payment_orders").delete().eq("id", orderId);
     if (deleteErr) {
       console.error("[payments] order not deleted:", deleteErr.message);
       return authResponse({ error: "The payment record could not be deleted. Please try again." }, 500);

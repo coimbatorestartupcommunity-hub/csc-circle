@@ -1,28 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { rsvpSchema, reviewSchema } from "@/lib/validations/forms";
+import { reviewSchema } from "@/lib/validations/forms";
 import { claimSchema, onboardingStep2Schema } from "@/lib/validations/member";
 import { memberStartupSchema } from "@/lib/validations/member-startup";
 import { eventEditorSchema } from "@/lib/validations/admin";
 import { communityUpdateSaveSchema, opportunitySaveSchema, resourceSaveSchema } from "@/lib/validations/cms";
-
-describe("RSVP schema", () => {
-  const valid = {
-    fullName: "Demo Member",
-    startup: "Sample Startup",
-    whatsapp: "+91 90000 00000",
-    email: "a@example.com",
-    eventId: "e1",
-    goal: "Networking" as const,
-    consent: true as const,
-  };
-  it("accepts a complete RSVP", () => {
-    expect(rsvpSchema.safeParse(valid).success).toBe(true);
-  });
-  it("requires consent and a valid email", () => {
-    expect(rsvpSchema.safeParse({ ...valid, consent: false }).success).toBe(false);
-    expect(rsvpSchema.safeParse({ ...valid, email: "nope" }).success).toBe(false);
-  });
-});
 
 describe("review schema", () => {
   it("requires rating 1-5, text and consent", () => {
@@ -199,37 +180,11 @@ describe("event editor schema", () => {
   describe("paid events", () => {
     const paid = { ...valid, admission: "paid" as const, pricePerAttendee: "799", status: "published" as const };
 
-    it("an online-checkout event publishes without any UPI details and stays rsvp-mode", () => {
-      const result = eventEditorSchema.safeParse({ ...paid, paymentGateway: "cashfree" as const });
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.paymentGateway).toBe("cashfree");
-        expect(result.data.registrationMode).toBe("rsvp");
-        expect(result.data.pricePerAttendee).toBe("799");
-        expect(result.data.upiVpa).toBe("");
-        expect(result.data.upiQrPath).toBe("");
-      }
-    });
-
-    it("an online-checkout event still needs a positive price", () => {
-      expect(eventEditorSchema.safeParse({ ...paid, paymentGateway: "cashfree" as const, pricePerAttendee: "0" }).success).toBe(false);
-    });
-
-    it("a manual UPI event still requires the UPI details to publish", () => {
-      const missing = eventEditorSchema.safeParse({ ...paid, paymentGateway: "upi" as const });
-      expect(missing.success).toBe(false);
-      const ok = eventEditorSchema.safeParse({
-        ...paid, paymentGateway: "upi" as const, upiVpa: "club@bank", upiPayeeName: "CSC",
-        upiQrPath: "event-upi-qr/11111111-1111-4111-8111-111111111111.webp",
-      });
-      expect(ok.success).toBe(true);
-      if (ok.success) expect(ok.data.registrationMode).toBe("paid_upi");
-    });
-
-    it("defaults to the manual UPI flow when no gateway is given", () => {
-      const result = eventEditorSchema.safeParse({ ...paid, upiVpa: "club@bank", upiPayeeName: "CSC", upiQrPath: "event-upi-qr/11111111-1111-4111-8111-111111111111.webp" });
-      expect(result.success).toBe(true);
-      if (result.success) expect(result.data.paymentGateway).toBe("upi");
+    it("needs nothing but a price: every ticket is paid through Cashfree", () => {
+      const result = eventEditorSchema.safeParse(paid);
+      expect(result.success && result.data).toMatchObject({ paymentGateway: "cashfree", registrationMode: "rsvp", pricePerAttendee: "799", price: "799" });
+      expect(eventEditorSchema.safeParse({ ...paid, pricePerAttendee: "0" }).success).toBe(false);
+      expect(eventEditorSchema.safeParse({ ...paid, pricePerAttendee: "" }).success).toBe(false);
     });
   });
 });

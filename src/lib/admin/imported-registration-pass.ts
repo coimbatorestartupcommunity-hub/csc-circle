@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
-import { parseAdditionalAttendeeNames } from "@/lib/validations/paid-registration";
+import { parseAdditionalAttendeeNames } from "@/lib/validations/registration";
 import { ensureEventPassEmail } from "@/lib/admin/event-pass-email";
 
 export async function issueImportedRegistrationPasses(admin: SupabaseClient<Database>, registrationId: string) {

@@ -44,13 +44,7 @@ export async function verifyEmailTransport() {
 const RESEND_TEMPLATES = new Set([
   "EventConfirmed",
   "GuestEmailVerification",
-  "PaidEventRegistrationReceived",
-  "PaidEventRegistrationConfirmed",
-  "PaidEventRegistrationNotConfirmed",
-  "PaymentPendingVerification",
-  "PaymentVerified",
-  "PaymentRejected",
-  "PaymentRefunded",
+  "PaymentNeedsAttention",
 ]);
 export const usesResend = (templateKey: string | null | undefined): boolean => RESEND_TEMPLATES.has(templateKey ?? "");
 

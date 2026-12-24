@@ -1,0 +1,22 @@
+/** Cashfree's names for the ways to pay, in words for receipts and lists. */
+export const METHOD_LABEL: Record<string, string> = {
+  upi: "UPI",
+  upi_credit_card: "Credit card on UPI",
+  upi_ppi: "UPI wallet",
+  upi_ppi_offline: "UPI wallet",
+  credit_card: "Credit card",
+  debit_card: "Debit card",
+  prepaid_card: "Prepaid card",
+  card: "Card",
+  net_banking: "Netbanking",
+  netbanking: "Netbanking",
+  bank_transfer: "Bank transfer",
+  wallet: "Wallet",
+  credit_card_emi: "Credit card EMI",
+  debit_card_emi: "Debit card EMI",
+  cardless_emi: "Cardless EMI",
+  emi: "EMI",
+  pay_later: "Pay later",
+  paylater: "Pay later",
+  online: "Online payment",
+};

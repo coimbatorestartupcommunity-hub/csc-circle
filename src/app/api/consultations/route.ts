@@ -1,7 +1,7 @@
 import { scheduleNotificationDelivery } from "@/lib/notifications/schedule";
 import { NextResponse } from "next/server";
 import { createSubmissionClient } from "@/lib/supabase/submissions";
-import { publicConsultationSchema } from "@/lib/validations/forms";
+import { consultationSchema } from "@/lib/validations/forms";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 
 /**
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
   }
 
-  const parsed = publicConsultationSchema.safeParse(body);
+  const parsed = consultationSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
       { ok: false, error: parsed.error.issues[0]?.message ?? "Please check the form and try again." },
@@ -48,12 +48,13 @@ export async function POST(req: Request) {
   const { data, error } = await supabase.rpc("submit_consultation", {
     p_full_name: v.fullName,
     p_startup: v.startup,
-    p_whatsapp: v.whatsapp,
+    p_whatsapp: v.whatsapp.replace(/[^\d+]/g, ""),
     p_email: v.email,
     p_challenge: v.challenge,
   });
 
   if (error || !data) {
+    console.error("[consultations] request not saved:", error?.message ?? "no reference");
     return NextResponse.json(
       { ok: false, error: "Could not save your request. Please try again." },
       { status: 500 },

@@ -102,10 +102,6 @@ export function recordRedisError(operation: string, error: unknown): void {
   if (recentErrors.length > MAX_RECENT_ERRORS) recentErrors.length = MAX_RECENT_ERRORS;
 }
 
-export function getRecentRedisErrors(): RedisErrorSample[] {
-  return [...recentErrors];
-}
-
 export function __clearRedisErrorsForTests(): void {
   recentErrors.length = 0;
 }

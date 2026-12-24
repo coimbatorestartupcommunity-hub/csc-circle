@@ -105,12 +105,13 @@ function mapProfile(p: Row, m: Row | null): MemberProfile {
 
 function mapRegistration(r: Row, memberName = ""): EventRegistration {
   const ev = (r.events as Row) ?? {};
-  const venue = (ev.venue as string) || "Online (Google Meet)";
-  const location = (ev.location as string) || (ev.venue as string) || "Online via Google Meet";
+  const online = ev.format === "online";
+  const venue = (ev.venue as string) || (online ? "Online (Google Meet)" : "");
+  const location = (ev.location as string) || (ev.venue as string) || (online ? "Online via Google Meet" : "");
   return {
     id: String(r.id),
     eventId: String(r.event_id),
-    eventTitle: (ev.title as string) ?? "Coimbatore Startup Community (CSC) - Joint Online Meeting",
+    eventTitle: (ev.title as string) ?? "Event",
     eventCoverImage: (ev.cover_image as string) ?? undefined,
     startsAt: (ev.starts_at as string) ?? new Date().toISOString(),
     endsAt: (ev.ends_at as string) ?? new Date().toISOString(),
@@ -206,86 +207,53 @@ export const memberServices = {
     }
   }),
 
+  /**
+   * Every pass of this person, with or without a membership: passes of the account, passes sent to its email address (for
+   * example from a booking before the first sign-in), and passes the person booked for others.
+   */
   listRegistrations: cache(async function listRegistrations(): Promise<ServiceResult<EventRegistration[]>> {
     const ctx = await getMemberContext();
     if (ctx.mode === "closed") return unavailable();
     if (ctx.mode === "preview") return ok(demoRegistrations);
     try {
       const admin = createAdminClient();
-      const userEmail = ctx.user?.email ? ctx.user.email.toLowerCase().trim() : "";
-
-      // Self-heal: link any unlinked registrations that match this member's email
-      if (userEmail) {
-        await admin
-          .from("event_registrations")
-          .update({ user_id: ctx.user!.id })
-          .eq("source_email", userEmail)
-          .is("user_id", null);
+      const userId = ctx.user!.id;
+      const email = ctx.user?.email?.toLowerCase().trim() ?? "";
+      if (email) {
+        // A booking made before the first sign-in belongs to this account from now on, also if the email address changes later.
+        await Promise.all([
+          admin.from("event_registrations").update({ user_id: userId }).eq("source_email", email).is("user_id", null),
+          admin.from("paid_event_registrations").update({ user_id: userId }).eq("email", email).is("user_id", null),
+        ]);
       }
-
-      const [{ data }, { data: profile }] = await Promise.all([
+      const { data: bookings, error: bookingError } = await admin.from("paid_event_registrations").select("id").eq("user_id", userId).limit(200);
+      const owned = [`user_id.eq.${userId}`];
+      if (email) owned.push(`source_email.eq."${email}"`);
+      if (bookings?.length) owned.push(`paid_registration_id.in.(${bookings.map((booking) => booking.id).join(",")})`);
+      const [{ data, error }, { data: profile }] = await Promise.all([
         admin
           .from("event_registrations")
-          .select("*, events(title, cover_image, starts_at, ends_at, venue, location)")
-          .or(`user_id.eq.${ctx.user!.id}${userEmail ? `,source_email.eq.${userEmail}` : ""}`)
-          .order("created_at", { ascending: false }),
-        admin.from("profiles").select("full_name, display_name").eq("id", ctx.user!.id).maybeSingle(),
+          .select("*, events(title, cover_image, starts_at, ends_at, venue, location, format)")
+          .or(owned.join(","))
+          .order("created_at", { ascending: false })
+          .limit(500),
+        admin.from("profiles").select("full_name, display_name").eq("id", userId).maybeSingle(),
       ]);
+      if (error || bookingError) return fail("unknown", "Your registrations could not be loaded. Please refresh the page.");
       const metadataName = String(ctx.user!.user_metadata?.full_name ?? ctx.user!.user_metadata?.name ?? "");
       const memberName = String(profile?.full_name ?? "").trim() || String(profile?.display_name ?? "").trim() || metadataName.trim();
       return ok((data ?? []).map((r) => mapRegistration(r as Row, memberName)));
     } catch {
-      return fail("unknown", "Could not load your registrations.");
+      return fail("unknown", "Your registrations could not be loaded. Please refresh the page.");
     }
   }),
 
   async getRegistration(id: string): Promise<ServiceResult<EventRegistration>> {
     const list = await this.listRegistrations();
-    if (list.ok) {
-      const found = list.data.find((r) => r.id === id);
-      if (found) return ok(found);
-    }
-
-    const ctx = await getMemberContext();
-    if (ctx.mode === "closed") return unavailable();
-    if (ctx.mode === "preview") return fail("not_found", "Registration not found.");
-
-    try {
-      const admin = createAdminClient();
-      const userEmail = ctx.user?.email ? ctx.user.email.toLowerCase().trim() : "";
-
-      const [{ data: regRow }, { data: profile }] = await Promise.all([
-        admin
-          .from("event_registrations")
-          .select("*, events(title, cover_image, starts_at, ends_at, venue, location)")
-          .eq("id", id)
-          .maybeSingle(),
-        admin.from("profiles").select("full_name, display_name").eq("id", ctx.user!.id).maybeSingle(),
-      ]);
-
-      if (!regRow) {
-        return fail("not_found", "Registration not found.");
-      }
-
-      const isOwner =
-        regRow.user_id === ctx.user!.id ||
-        (userEmail && regRow.source_email?.toLowerCase().trim() === userEmail);
-
-      if (!isOwner) {
-        return fail("forbidden", "You do not have permission to view this registration pass.");
-      }
-
-      // Self-heal link user_id if null
-      if (!regRow.user_id) {
-        await admin.from("event_registrations").update({ user_id: ctx.user!.id }).eq("id", id);
-      }
-
-      const metadataName = String(ctx.user!.user_metadata?.full_name ?? ctx.user!.user_metadata?.name ?? "");
-      const memberName = String(profile?.full_name ?? "").trim() || String(profile?.display_name ?? "").trim() || metadataName.trim();
-      return ok(mapRegistration(regRow as Row, memberName));
-    } catch {
-      return fail("unknown", "Could not load registration.");
-    }
+    if (!list.ok) return list;
+    const found = list.data.find((r) => r.id === id);
+    if (found) return ok(found);
+    return fail("not_found", "This pass does not belong to the account you are signed in with. If you booked with a different email address, sign in with that one.");
   },
 
   async getPass(registrationId: string): Promise<ServiceResult<EventPass>> {
@@ -303,7 +271,7 @@ export const memberServices = {
     let email: string | undefined;
     let phone: string | undefined;
     let avatarUrl: string | undefined;
-    let hasOnlineCheckIn = false;
+    let format = "";
     if (ctx.mode === "preview") token = "DEMO-PASS-NOT-VALID";
     if (ctx.mode === "live") {
       const admin = createAdminClient();
@@ -315,28 +283,20 @@ export const memberServices = {
         .eq("id", reg.id)
         .maybeSingle();
 
-      const isOwner =
-        passData?.user_id === ctx.user!.id ||
-        (userEmail && passData?.source_email?.toLowerCase().trim() === userEmail);
-
-      if (!isOwner || !passData?.pass_token || !["paid", "not_required"].includes(passData.payment)) {
-        return fail("forbidden", "This pass is unavailable or pending verification.");
-      }
-
-      // Ensure user_id is permanently linked
-      if (!passData.user_id) {
-        await admin.from("event_registrations").update({ user_id: ctx.user!.id }).eq("id", passData.id);
+      // getRegistration has already checked that this pass belongs to the person.
+      if (!passData?.pass_token || !["paid", "not_required"].includes(passData.payment)) {
+        return fail("forbidden", "This pass is not ready yet. It appears here as soon as the registration is confirmed.");
       }
 
       reg.reference = passData.reference;
       token = passData.pass_token;
-      hasOnlineCheckIn = ["online", "hybrid"].includes(String(passData.events?.format ?? "").toLowerCase());
+      format = String(passData.events?.format ?? "").toLowerCase();
 
       const metadataRegistrationId = passData.source_parent_registration_id ?? reg.id;
       const [profileResult, paidResult] = await Promise.all([
         admin.from("profiles").select("portrait_path,whatsapp").eq("id", ctx.user!.id).maybeSingle(),
         passData.paid_registration_id
-          ? admin.from("paid_event_registrations").select("email,whatsapp").eq("id", passData.paid_registration_id).maybeSingle()
+          ? admin.from("paid_event_registrations").select("email,whatsapp,member_registration_id").eq("id", passData.paid_registration_id).maybeSingle()
           : Promise.resolve({ data: null }),
       ]);
       // Import metadata is admin-only under RLS. The pass row above was first
@@ -352,7 +312,11 @@ export const memberServices = {
       const googlePicture = ctx.user!.user_metadata?.avatar_url ?? ctx.user!.user_metadata?.picture;
       email = passData.source_email ?? paidResult.data?.email ?? ctx.user!.email ?? undefined;
       phone = paidResult.data?.whatsapp ?? (typeof importMetadata?.whatsapp === "string" ? importMetadata.whatsapp : undefined) ?? profileResult.data?.whatsapp ?? undefined;
-      avatarUrl = profileResult.data?.portrait_path
+      // The photo belongs to the person who is signed in, so it is not shown on passes that were booked for others.
+      const ownPass = paidResult.data?.member_registration_id
+        ? paidResult.data.member_registration_id === passData.id || (passData.source_email === userEmail && passData.source_email !== paidResult.data.email)
+        : !passData.source_parent_registration_id;
+      avatarUrl = !ownPass ? undefined : profileResult.data?.portrait_path
         ? "/api/member/portrait"
         : (typeof googlePicture === "string" && googlePicture ? "/api/member/avatar" : undefined);
     }
@@ -362,8 +326,8 @@ export const memberServices = {
       eventTitle: reg.eventTitle,
       startsAt: reg.startsAt,
       endsAt: reg.endsAt,
-      venue: reg.venue || "Online (Google Meet)",
-      location: reg.location || reg.venue || "Online via Google Meet",
+      venue: reg.venue,
+      location: reg.location,
       memberName: reg.memberName || "Attendee",
       avatarUrl,
       email,
@@ -371,40 +335,37 @@ export const memberServices = {
       reference: reg.reference,
       status: reg.status,
       verificationToken: token,
-      hasOnlineCheckIn,
+      hasOnlineCheckIn: format === "online" || format === "hybrid",
+      onlineOnly: format === "online",
     });
   },
 
+  /** The person's own requests, found by the email address of the account. The form can also be used without an account. */
   listConsultations: cache(async function listConsultations(): Promise<ServiceResult<ConsultationRequest[]>> {
     const ctx = await getMemberContext();
     if (ctx.mode === "closed") return unavailable();
     if (ctx.mode === "preview") return ok(demoConsultations);
-    try {
-      const sb = await createClient();
-      const { data } = await sb
-        .from("consultations")
-        .select("*")
-        .eq("user_id", ctx.user!.id)
-        .order("created_at", { ascending: false });
-      return ok(
-        (data ?? []).map((c) => {
-          const r = c as Row;
-          return {
-            id: String(r.id),
-            title: (r.title as string) ?? "Consultation",
-            submittedAt: (r.created_at as string) ?? "",
-            goal: (r.goal as string) ?? "",
-            assignedRep: (r.assigned_rep as string) ?? undefined,
-            status: (r.status as ConsultationRequest["status"]) ?? "submitted",
-            scheduledAt: (r.scheduled_at as string) ?? undefined,
-            mode: (r.mode as ConsultationRequest["mode"]) ?? undefined,
-            memberNotes: (r.member_notes as string) ?? undefined,
-          };
-        }),
-      );
-    } catch {
-      return fail("unknown", "Could not load your consultations.");
-    }
+    const email = ctx.user?.email?.toLowerCase().trim();
+    if (!email) return ok([]);
+    const { data, error } = await createAdminClient()
+      .from("consultation_submissions")
+      .select("id,challenge,status,assigned_rep,scheduled_at,member_notes,created_at")
+      .eq("email", email)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) return fail("unknown", "Your consultation requests could not be loaded. Please refresh the page.");
+    return ok(
+      data.map((request) => ({
+        id: request.id,
+        title: "Consultation request",
+        submittedAt: request.created_at,
+        goal: request.challenge ?? "",
+        assignedRep: request.assigned_rep ?? undefined,
+        status: request.status as ConsultationRequest["status"],
+        scheduledAt: request.scheduled_at ?? undefined,
+        memberNotes: request.member_notes ?? undefined,
+      })),
+    );
   }),
 
   listReviews: cache(async function listReviews(): Promise<ServiceResult<CommunityReview[]>> {

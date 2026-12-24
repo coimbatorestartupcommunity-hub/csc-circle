@@ -10,10 +10,13 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => undefined, refresh: () => undefined }),
 }));
 
-const state = {
-  order: null as Record<string, unknown> | null,
-  event: { title: "Women Entrepreneurs Networking Meet", slug: "women-entrepreneurs-networking-meet", starts_at: "2026-12-19T10:30:00Z", ends_at: "2026-12-19T13:30:00Z", venue: "Living Room", location: "Coimbatore" } as Record<string, unknown> | null,
-};
+const day = 86_400_000;
+const baseEvent = () => ({
+  title: "Women Entrepreneurs Networking Meet", slug: "women-entrepreneurs-networking-meet", status: "published", cancelled_at: null as string | null,
+  starts_at: new Date(Date.now() + day).toISOString(), ends_at: new Date(Date.now() + day + 3 * 3_600_000).toISOString(), venue: "Living Room", location: "Coimbatore",
+});
+const state = { order: null as Record<string, unknown> | null, event: null as Record<string, unknown> | null };
+let financeClosed = false;
 const ensureCashfreeCheckout = vi.fn();
 let configured = true;
 
@@ -32,6 +35,7 @@ vi.mock("@/lib/payments/cashfree", () => ({
   isCashfreeConfigured: () => configured,
   getCashfreeMode: () => "sandbox",
 }));
+vi.mock("@/lib/payments/event-closed", () => ({ areEventPaymentsClosed: async () => financeClosed }));
 vi.mock("@/components/layout/brand-logo", () => ({ BrandLogo: () => null }));
 
 import PayPage from "../src/app/(marketing)/pay/[reference]/page";
@@ -47,6 +51,8 @@ const render = async (reference = REF) => renderToStaticMarkup(await PayPage({ p
 
 beforeEach(() => {
   state.order = baseOrder();
+  state.event = baseEvent();
+  financeClosed = false;
   ensureCashfreeCheckout.mockReset().mockResolvedValue({ paymentSessionId: "session_new", cashfreeOrderId: "123" });
   configured = true;
 });
@@ -56,11 +62,23 @@ describe("hosted payment page", () => {
     await expect(render("not-a-reference")).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
-  it("rejects an unknown order or one that is not a checkout order", async () => {
+  it("rejects an unknown order", async () => {
     state.order = null;
     await expect(render()).rejects.toThrow("NEXT_NOT_FOUND");
-    state.order = { ...baseOrder(), payment_gateway: "upi_direct" };
-    await expect(render()).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  it.each([
+    ["the money has arrived and is being checked", () => { state.order = { ...baseOrder(), status: "needs_review" }; }, "do not pay again"],
+    ["the event was cancelled", () => { state.event = { ...baseEvent(), status: "archived", cancelled_at: new Date().toISOString() }; }, "This event was cancelled"],
+    ["the event is over", () => { state.event = { ...baseEvent(), starts_at: new Date(Date.now() - day).toISOString(), ends_at: new Date(Date.now() - 1000).toISOString() }; }, "can no longer be booked"],
+    ["the finance of the event is closed", () => { financeClosed = true; }, "Payments for this event are closed"],
+  ])("never asks for money when %s", async (_, change, message) => {
+    change();
+    const html = await render();
+    expect(html).toContain(message);
+    expect(html).not.toContain("Continue to pay");
+    expect(html).not.toContain("Book again");
+    expect(ensureCashfreeCheckout).not.toHaveBeenCalled();
   });
 
   it("shows the event facts, the person's details, the total and a Continue to pay button", async () => {
@@ -109,13 +127,6 @@ describe("hosted payment page", () => {
     state.order = { ...baseOrder(), cashfree_order_id: "123", cashfree_payment_session_id: "session_existing" };
     await render();
     expect(ensureCashfreeCheckout).not.toHaveBeenCalled();
-  });
-
-  it("still shows an order that was paid through the earlier provider, but will not let it be paid again", async () => {
-    state.order = { ...baseOrder(), payment_gateway: "razorpay", status: "reconciled" };
-    expect(await render()).toContain("Payment already received");
-    state.order = { ...baseOrder(), payment_gateway: "razorpay", status: "pending" };
-    await expect(render()).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
   it("tells the person when the booking is already paid", async () => {

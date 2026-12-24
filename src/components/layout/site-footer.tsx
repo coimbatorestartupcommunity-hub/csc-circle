@@ -1,11 +1,11 @@
 import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Mail, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { Container } from "@/components/common/container";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { CtaLink } from "@/components/common/cta-link";
-import { InstagramIcon, WhatsappIcon, LinkedinIcon, CircularSocialIcon } from "@/components/common/brand-icons";
+import { CircularSocialIcon } from "@/components/common/brand-icons";
 import { brandAssets, routes, siteConfig } from "@/lib/content/site";
 
 const helpLinks = [

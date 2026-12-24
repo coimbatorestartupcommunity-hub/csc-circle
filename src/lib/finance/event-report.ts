@@ -137,17 +137,6 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
     }))
     .sort((a, b) => (a.paidAt ?? "").localeCompare(b.paidAt ?? ""));
 
-  // Money collected through the earlier payment provider is outside this report.
-  const { count: legacyCount } = await db
-    .from("event_payment_orders")
-    .select("id", { count: "exact", head: true })
-    .eq("event_id", eventId)
-    .eq("payment_gateway", "razorpay")
-    .in("status", ["reconciled", "verified"]);
-  if (legacyCount && legacyCount > 0) {
-    warnings.push(`${legacyCount} earlier payment(s) were collected through the previous provider and are not included in these totals.`);
-  }
-
   const { data: expenseRows, error: expenseError } = await db
     .from("event_expenses")
     .select("id,description,category,amount_paise,paid_by,funding_source,entry_type,incurred_on,receipt_path,receipt_mime,notes")

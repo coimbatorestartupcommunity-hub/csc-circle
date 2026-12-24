@@ -58,11 +58,6 @@ export function redisRestConfig(): { url: string; token: string } | null {
   return { url, token };
 }
 
-/** Optional operator-provided region label for diagnostics (REST URL carries none). */
-export function redisRegionLabel(): string | null {
-  return readEnv("CSC_REDIS_REGION") ?? null;
-}
-
 /** Public-content features cached in Redis. Homepage aggregates events/collaborations/updates. */
 export type PublicCacheFeature =
   | "events"
@@ -70,14 +65,6 @@ export type PublicCacheFeature =
   | "opportunities"
   | "collaborations"
   | "updates";
-
-export const PUBLIC_CACHE_FEATURES: readonly PublicCacheFeature[] = [
-  "events",
-  "resources",
-  "opportunities",
-  "collaborations",
-  "updates",
-];
 
 /** TTL policy (seconds). Content 30-120s, hints 5-120s, locks short-lived. */
 export const REDIS_TTL = {
@@ -152,14 +139,4 @@ export function publicCacheKey(feature: PublicCacheFeature, id: string): string 
 /** Throttle counter key. Identifier is always hashed. */
 export function throttleKey(scope: string, key: string): string {
   return redisKey("throttle", safeSegment(scope), hashIdentifier(key, `throttle:${scope}`));
-}
-
-/** Lock key. */
-export function lockKey(name: string): string {
-  return redisKey("lock", name);
-}
-
-/** Unique scratch key for connectivity probes (test namespace only when forced). */
-export function probeKey(token: string): string {
-  return redisKey("probe", token);
 }

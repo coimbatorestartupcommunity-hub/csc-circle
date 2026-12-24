@@ -95,16 +95,6 @@ export function renderMerakiLeadershipRoster(base: string): string {
   `;
 }
 
-/** Legacy alias for backward compatibility */
-export function renderEditorialLeadershipGrid(base: string): string {
-  return renderMerakiLeadershipRoster(base);
-}
-
-/** Legacy alias for backward compatibility */
-export function renderLeadershipTeamStrip(base: string): string {
-  return renderMerakiLeadershipRoster(base);
-}
-
 /**
  * Official Technical Partner badge featuring Logic Intelligence Technologies circular logo.
  * Precision 4-corner curved card with border-collapse: separate and overflow: hidden

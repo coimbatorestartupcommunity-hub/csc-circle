@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import { FileText, Bell, Send, Sparkles, ArrowRight } from "lucide-react";
+import { FileText, Send, ArrowRight } from "lucide-react";
 import { Container } from "@/components/common/container";
 import { PageHero } from "@/components/common/page-hero";
 import { CircularSocialIcon } from "@/components/common/brand-icons";

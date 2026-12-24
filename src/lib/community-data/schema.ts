@@ -91,8 +91,6 @@ export const businessTeamSizes = [
   "100+ Employees",
 ] as const;
 
-export const businessTeamSizeSchema = z.enum(businessTeamSizes);
-
 export const businessConnectionOptions = [
   "New Customers",
   "Business Partnerships",
@@ -106,8 +104,6 @@ export const businessConnectionOptions = [
   "Other",
 ] as const;
 
-export const businessConnectionOptionSchema = z.enum(businessConnectionOptions);
-
 export const startupTeamStructures = [
   "Solo Founder",
   "2–5 Team Members",
@@ -115,8 +111,6 @@ export const startupTeamStructures = [
   "11+ Team Members",
   "Currently Building a Team",
 ] as const;
-
-export const startupTeamStructureSchema = z.enum(startupTeamStructures);
 
 export const startupSupportOptions = [
   "Product Development",
@@ -132,16 +126,12 @@ export const startupSupportOptions = [
   "Other",
 ] as const;
 
-export const startupSupportOptionSchema = z.enum(startupSupportOptions);
-
 export const seekingCofounderOptions = [
   "Yes, Actively Looking",
   "No, Not Currently",
   "Maybe Later",
   "Not Sure Yet",
 ] as const;
-
-export const seekingCofounderSchema = z.enum(seekingCofounderOptions);
 
 export const ideaSupportOptions = [
   "Idea Validation",
@@ -157,8 +147,6 @@ export const ideaSupportOptions = [
   "Other",
 ] as const;
 
-export const ideaSupportOptionSchema = z.enum(ideaSupportOptions);
-
 export const discoverySources = [
   "Instagram",
   "LinkedIn",
@@ -170,16 +158,12 @@ export const discoverySources = [
   "Other",
 ] as const;
 
-export const discoverySourceSchema = z.enum(discoverySources);
-
 export const preferredContactMethods = [
   "Email",
   "WhatsApp",
   "Phone Call",
   "No Preference",
 ] as const;
-
-export const preferredContactMethodSchema = z.enum(preferredContactMethods);
 
 const normalizedText = (label: string, minimum: number, maximum: number) =>
   z.string()
@@ -385,7 +369,6 @@ export function sanitizeMemberSurveyValues(value: MemberSurveySubmission): Membe
 }
 
 export const communityDataSorts = ["newest", "oldest", "name_asc", "name_desc"] as const;
-export type CommunityDataSort = (typeof communityDataSorts)[number];
 
 const pageSizeSchema = z.coerce.number().int().refine(
   (value) => value === 10 || value === 25 || value === 50,
@@ -412,19 +395,3 @@ export const communityDataFilterSchema = z.object({
 });
 
 export type CommunityDataFilter = z.output<typeof communityDataFilterSchema>;
-
-export function parseCommunityDataFilter(input: Record<string, unknown>): CommunityDataFilter {
-  return communityDataFilterSchema.parse({
-    category: input.category || undefined,
-    search: input.search || undefined,
-    city: input.city || undefined,
-    industry: input.industry || undefined,
-    stage: input.stage || undefined,
-    support: input.support || undefined,
-    from: input.from || undefined,
-    to: input.to || undefined,
-    sort: input.sort || undefined,
-    page: input.page || undefined,
-    pageSize: input.pageSize || undefined,
-  });
-}

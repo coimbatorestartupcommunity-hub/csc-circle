@@ -8,8 +8,3 @@
 export function nowMs(): number {
   return Date.now();
 }
-
-/** A unique, URL-safe key such as "web-contact-1767520000000-k3j9x2a", for idempotency headers. */
-export function uniqueKey(prefix: string): string {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-}

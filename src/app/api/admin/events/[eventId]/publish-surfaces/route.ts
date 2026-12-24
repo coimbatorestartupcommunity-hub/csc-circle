@@ -32,10 +32,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
   if (!/^[0-9a-f-]{36}$/i.test(eventId)) return NextResponse.json({ error: "Event not found." }, { status: 404 });
 
   const admin = createAdminClient() as unknown as SupabaseClient;
-  const { data: event, error: eventError } = await admin.from("events").select("id,slug,title,summary,description,starts_at,ends_at,venue,location,cover_image,status,admission,registration_mode,upi_vpa,upi_payee_name,upi_qr_path").eq("id", eventId).maybeSingle();
+  const { data: event, error: eventError } = await admin.from("events").select("id,slug,title,summary,description,starts_at,ends_at,venue,location,cover_image,status,admission").eq("id", eventId).maybeSingle();
   if (eventError || !event) return NextResponse.json({ error: "The event could not be loaded." }, { status: 404 });
   if (event.status !== "published") return NextResponse.json({ error: "Save the event as published first." }, { status: 409 });
-  if (event.registration_mode === "paid_upi" && (!event.upi_vpa || !event.upi_payee_name)) return NextResponse.json({ error: "Set the UPI VPA and payee name before publication." }, { status: 422 });
   const storage = admin.storage.from("member-portraits");
   let bytes: Buffer | null = null;
   const coverPath = String(event.cover_image ?? "");

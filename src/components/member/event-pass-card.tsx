@@ -34,9 +34,14 @@ export function EventPassCard({ pass, isDemo }: { pass: EventPass; isDemo: boole
   const meta = registrationStatusMeta[isCheckedIn ? "checked_in" : pass.status];
   const fields = eventPassViewModel(pass);
 
+  // Around the time of the event the open pass shows by itself when it has been scanned. There is nothing to wait for on other days.
   React.useEffect(() => {
     if (isCheckedIn || isDemo) return;
+    const from = Date.parse(pass.startsAt) - 3 * 3_600_000;
+    const until = Date.parse(pass.endsAt) + 3_600_000;
     const interval = setInterval(async () => {
+      const now = Date.now();
+      if (now < from || now > until || document.visibilityState === "hidden") return;
       try {
         const res = await fetch(`/api/events/registration-live-check?id=${encodeURIComponent(pass.registrationId)}`);
         const data = await res.json();
@@ -52,7 +57,7 @@ export function EventPassCard({ pass, isDemo }: { pass: EventPass; isDemo: boole
       } catch {}
     }, 3000);
     return () => clearInterval(interval);
-  }, [isCheckedIn, isDemo, pass.registrationId]);
+  }, [isCheckedIn, isDemo, pass.registrationId, pass.startsAt, pass.endsAt]);
 
   React.useEffect(() => {
     let active = true;
@@ -241,7 +246,7 @@ export function EventPassCard({ pass, isDemo }: { pass: EventPass; isDemo: boole
           {/* Entrance Verification QR Code Section */}
           <div className="flex flex-col items-center gap-2.5 rounded-[1.5rem] border border-brand-border/60 bg-[#f8faff]/85 p-4 sm:p-5 text-center ring-1 ring-brand-border/30">
             <span className="text-[10px] sm:text-[11px] font-bold tracking-[0.18em] text-brand-muted uppercase">
-              Entrance Verification QR
+              {pass.onlineOnly ? "Check-in QR" : "Entrance Verification QR"}
             </span>
             <div className="relative flex size-44 sm:size-52 items-center justify-center rounded-2xl bg-white p-3 shadow-xs ring-1 ring-brand-border">
               {qr ? (
@@ -258,12 +263,12 @@ export function EventPassCard({ pass, isDemo }: { pass: EventPass; isDemo: boole
               )}
             </div>
             <p className="text-[10px] sm:text-[11px] font-semibold text-brand-secondary">
-              Scan at Venue Entrance
+              {pass.onlineOnly ? "For the online check-in" : "Scan at Venue Entrance"}
             </p>
           </div>
 
           <p className="text-center text-[11px] text-brand-muted">
-            Show this pass at the entrance. All times in India Standard Time.
+            {pass.onlineOnly ? "Use this pass for the online check-in." : "Show this pass at the entrance."} All times in India Standard Time.
           </p>
           <p className="-mt-2 text-center text-[10px] text-balance text-brand-muted">{siteConfig.technologyPartner.credit}</p>
         </div>

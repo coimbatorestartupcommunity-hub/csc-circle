@@ -3,16 +3,9 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ChevronDown,
-  ShieldCheck,
   Mail,
-  HelpCircle,
   Sparkles,
   PhoneCall,
-  Users,
-  Wallet,
-  FileCheck2,
-  Lock,
-  ArrowRight,
 } from "lucide-react";
 import { PageHero } from "@/components/common/page-hero";
 import { Container } from "@/components/common/container";
@@ -164,7 +157,7 @@ const faq: FAQCategory[] = [
             <Link href="/events/google-meet/check-in" className="font-semibold text-brand-accent underline underline-offset-2">
               Virtual Check-in page
             </Link>{" "}
-            exactly <strong>1 hour before session start</strong> (e.g., at 2:00 PM IST for a 3:00 PM session). Attendees can scan their pass QR code or type their Pass Reference / email to be automatically validated and redirected into the private Google Meet session.
+            <strong>one hour before the session starts</strong>, for example at 2:00 PM IST for a session at 3:00 PM. Scan the QR code of your pass, or type the pass reference. If you are signed in, your email address works as well. You are then taken to the private Google Meet session.
           </>
         ),
       },

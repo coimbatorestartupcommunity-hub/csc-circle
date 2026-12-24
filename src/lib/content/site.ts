@@ -237,26 +237,3 @@ export const routes = {
   join: "/profile/claim",
   login: "/login",
 } as const;
-
-/** Footer link groups. All targets are valid in-site routes. */
-export const footerNav: { heading: string; links: NavItem[] }[] = [
-  {
-    heading: "Community",
-    links: [
-      { label: "Home", href: routes.home },
-      { label: "About CSC", href: routes.about },
-      { label: "Founder Directory", href: routes.directory },
-      { label: "Events & Booking", href: routes.events },
-      { label: "Collaborations", href: routes.collaborations },
-    ],
-  },
-  {
-    heading: "Get involved",
-    links: [
-      { label: "Join the Community", href: routes.join },
-      { label: "Profile Login", href: "/profile/account" },
-      { label: "Upcoming Events", href: routes.events },
-      { label: "Share Feedback", href: "/profile/reviews" },
-    ],
-  },
-];

@@ -9,11 +9,6 @@ export function phoneKey(input: string | null | undefined): string {
   return digits.length === 10 ? `91${digits}` : digits;
 }
 
-export function samePhone(a: string | null | undefined, b: string | null | undefined): boolean {
-  const key = phoneKey(a);
-  return key.length >= 11 && key === phoneKey(b);
-}
-
 /** Codes are sent to Indian mobile numbers only, which is what the forms ask for ("+91" and ten digits). */
 export function isIndianMobile(input: string | null | undefined): boolean {
   return /^91[6-9]\d{9}$/.test(phoneKey(input));

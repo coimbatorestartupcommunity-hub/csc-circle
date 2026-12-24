@@ -121,7 +121,7 @@ test("administrator invitation page exposes a working accept action and complete
   await page.getByRole("button", { name: "OK, Next" }).click();
   await page.getByRole("button", { name: "Activate", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Your access is active" })).toBeVisible();
-  const dashboardAction = page.getByRole("link", { name: "Open Admin Dashboard" });
+  const dashboardAction = page.getByRole("link", { name: "Open the Admin Dashboard" });
   await expect(dashboardAction).toHaveAttribute("href", "/admin");
   await dashboardAction.click();
   await expect(page).toHaveURL(/\/login\?next=%2Fadmin$/);

@@ -64,9 +64,26 @@ export function listAttendees(booking: BookingPeople): Attendee[] {
   return [person(booking.full_name, booking.email, booking.whatsapp, booking.organization), ...others];
 }
 
+const GROUP_HEADING = "Group Attendees:";
+
+/**
+ * How the booking forms store a group: the names for the tickets, and below the note one line for every other person with
+ * their own details. listAttendees reads the lines back for the reports and the lists.
+ */
+export function groupDetails(
+  others: { fullName: string; email: string; whatsapp: string; organization: string; role: string }[] | undefined,
+  note: string | undefined,
+): { names?: string; notes?: string } {
+  const own = note?.trim() ?? "";
+  if (!others?.length) return { notes: own || undefined };
+  const tidy = (value: string) => value.replace(/\s+/g, " ").trim();
+  const lines = others.map((p, i) => `[Attendee ${i + 2}] ${[p.fullName, p.email, p.whatsapp, p.organization, p.role].map(tidy).join(" | ")}`);
+  return { names: others.map((p) => tidy(p.fullName)).join("\n"), notes: [own, [GROUP_HEADING, ...lines].join("\n")].filter(Boolean).join("\n\n") };
+}
+
 /** What the person really wrote as a note, without the lines the form adds for the other attendees. */
 export function notesWithoutPeople(notes: string | null): string {
-  return (notes ?? "").split(/\r?\n/).filter((line) => !DETAILS.test(line.trim())).join("\n").trim();
+  return (notes ?? "").split(/\r?\n/).filter((line) => !DETAILS.test(line.trim()) && line.trim() !== GROUP_HEADING).join("\n").trim();
 }
 
 /** The price of each ticket in a payment. The parts always add up to the amount paid. */

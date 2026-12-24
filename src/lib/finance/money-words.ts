@@ -1,17 +1,4 @@
-/**
- * Money and text helpers for the black-and-white payment documents.
- * Taken from the LIT engineering kit (document-studio/bw-printables/money/integer-currency.ts) so that the
- * receipt prints amounts, amounts in words and WinAnsi-safe text exactly the way the kit does.
- */
 
-export function formatMinorCurrency(minorUnits: number, currency: 'INR' | 'USD' = 'INR'): string {
-  const major = Math.round(minorUnits) / 100;
-  const formatted = major.toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  return currency === 'INR' ? `Rs. ${formatted}` : `$${formatted}`;
-}
 
 export function minorUnitsToIndianRupeesWords(paise: number): string {
   const num = Math.floor(Math.max(0, paise) / 100);
@@ -67,18 +54,4 @@ export function minorUnitsToIndianRupeesWords(paise: number): string {
     output += ` and ${twoDigits(decimalPart)} Paise`;
   }
   return `${output} Only`;
-}
-
-export function sanitizeWinAnsi(str: string): string {
-  if (!str) return '';
-  return str
-    .replace(/₹/g, 'Rs. ')
-    .replace(/\u20B9/g, 'Rs. ')
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201C\u201D]/g, '"')
-    .replace(/\u2014/g, '--')
-    .replace(/\u2013/g, '-')
-    .replace(/\u00A0/g, ' ')
-    // Anything the built-in Helvetica cannot draw (for example Tamil script in a name) becomes "?" instead of failing the PDF.
-    .replace(/[^\x20-\x7E\xA1-\xFF\u2022\u2026]/g, '?');
 }

@@ -6,7 +6,7 @@ import { chooseNotificationRecipient } from "@/lib/notifications/recipients";
 export async function ensureEventPassEmail(admin: SupabaseClient<Database>, registrationId: string) {
   const { data: pass, error: passError } = await admin
     .from("event_registrations")
-    .select("id,user_id,reference,status,pass_token,source_email,attendee_name,paid_registration_id,event_id")
+    .select("id,user_id,reference,status,pass_token,source_email,attendee_name,paid_registration_id")
     .eq("id", registrationId)
     .maybeSingle();
 
@@ -31,18 +31,15 @@ export async function ensureEventPassEmail(admin: SupabaseClient<Database>, regi
     }
   }
 
-  // Tier 3: event_payment_orders
-  if ((!recipient || !attendeeName) && (pass.paid_registration_id || pass.event_id)) {
-    let orderQuery = admin
+  // Tier 3: the order that paid for this booking. Never another order of the same event: that would be somebody else's address.
+  if ((!recipient || !attendeeName) && pass.paid_registration_id) {
+    const { data: paymentOrder } = await admin
       .from("event_payment_orders")
       .select("email,full_name")
-      .eq("status", "reconciled");
-
-    orderQuery = pass.paid_registration_id
-      ? orderQuery.eq("paid_registration_id", pass.paid_registration_id)
-      : orderQuery.eq("event_id", pass.event_id!);
-
-    const { data: paymentOrder } = await orderQuery.limit(1).maybeSingle();
+      .eq("status", "reconciled")
+      .eq("paid_registration_id", pass.paid_registration_id)
+      .limit(1)
+      .maybeSingle();
     if (paymentOrder) {
       recipient ||= chooseNotificationRecipient(paymentOrder.email);
       attendeeName ||= paymentOrder.full_name?.trim() || "";
@@ -85,6 +82,8 @@ export async function ensureEventPassEmail(admin: SupabaseClient<Database>, regi
     .select("id,status,last_error,recipient")
     .eq("related_record_id", pass.id)
     .eq("template_key", "EventConfirmed")
+    .order("created_at", { ascending: false })
+    .limit(1)
     .maybeSingle();
   if (existingError) return { ok: false as const, queued: false };
 

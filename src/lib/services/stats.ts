@@ -43,5 +43,3 @@ export const statPropositions: Record<string, string> = {
 export function getCommunityStats(): CommunityStat[] {
   return communityStats;
 }
-
-export const hasPublishedStats = communityStats.some((s) => s.published);

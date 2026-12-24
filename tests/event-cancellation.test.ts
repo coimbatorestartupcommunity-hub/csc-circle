@@ -4,6 +4,9 @@ const EVENT_ID = "11111111-1111-4111-8111-111111111111";
 const state = { rpcError: null as null | { message: string }, rpcCalls: 0, audits: [] as Record<string, unknown>[] };
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), after: (work: () => unknown) => { void work(); } }));
+const closeOrdersOfEvent = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock("@/lib/payments/cashfree-orders", () => ({ closeOrdersOfEvent }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 vi.mock("@/lib/redis/cache", () => ({ invalidatePublicContent: vi.fn(async () => undefined) }));
 vi.mock("@/lib/notifications/schedule", () => ({ scheduleNotificationDelivery: vi.fn() }));
@@ -36,6 +39,8 @@ describe("cancel an event", () => {
     expect(await res.json()).toMatchObject({ ok: true, registrations: 3 });
     expect(state.audits).toHaveLength(1);
     expect(scheduleNotificationDelivery).toHaveBeenCalledTimes(1);
+    // Nobody may pay for a cancelled event any more.
+    expect(closeOrdersOfEvent).toHaveBeenCalledWith(expect.anything(), EVENT_ID);
   });
   it("changes nothing when the name does not match, the person may not, or the request is from elsewhere", async () => {
     expect((await call("Other Meet")).status).toBe(422);

@@ -1,8 +1,8 @@
 import * as React from "react";
 import { Lock } from "lucide-react";
 import { Container } from "@/components/common/container";
-import { CtaLink } from "@/components/common/cta-link";
 import { WhatsappIcon } from "@/components/common/brand-icons";
+import { SignInHere } from "@/components/member/sign-in-here";
 import { siteConfig } from "@/lib/content/site";
 
 /**
@@ -17,16 +17,14 @@ export function MemberUnavailable() {
           <Lock className="size-7" aria-hidden />
         </span>
         <h1 className="text-3xl font-bold tracking-tight text-brand-ink text-balance">
-          Sign in to access your member area.
+          Please sign in to open this page
         </h1>
         <p className="text-brand-secondary">
-          The CSC Circle member portal is for signed-in community members. Sign
-          in to view your profile, events and digital membership.
+          Your event passes, your profile and your membership card are only shown to you. Sign in with the email
+          address you registered with.
         </p>
         <div className="flex flex-col gap-3 sm:flex-row">
-          <CtaLink href="/login" size="lg">
-            Sign in
-          </CtaLink>
+          <SignInHere />
           <a
             href={siteConfig.social.whatsapp}
             target="_blank"

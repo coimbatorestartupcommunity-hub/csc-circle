@@ -1,6 +1,6 @@
 import type * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, Download, ExternalLink, FileText } from "lucide-react";
+import { ArrowLeft, Download, ExternalLink } from "lucide-react";
 import type { ResourceRecord } from "@/types/cms";
 import { Eyebrow } from "@/components/common/section";
 import { ResourceSectionHeading } from "@/components/cms/resource-content-renderer";
@@ -173,15 +173,6 @@ export function ResourceTags({ tags }: { tags: string[] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-export function ResourceEmpty({ title }: { title: string }) {
-  return (
-    <span className="flex size-full min-h-40 items-center justify-center text-brand-muted">
-      <FileText className="size-10" aria-hidden />
-      <span className="sr-only">{title}</span>
-    </span>
   );
 }
 

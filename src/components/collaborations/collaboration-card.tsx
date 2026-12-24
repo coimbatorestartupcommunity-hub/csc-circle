@@ -7,7 +7,6 @@ import { ArrowUpRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { HoverLiftCard } from "@/components/motion";
 import { ReviewDialog } from "@/components/reviews/review-dialog";
-import { cn } from "cn";
 import type { Collaboration } from "@/types/collaboration";
 
 const statusTone: Record<Collaboration["status"], string> = {

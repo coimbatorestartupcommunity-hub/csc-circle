@@ -4,7 +4,6 @@ import path from "node:path";
 import { PDFDocument } from "pdf-lib";
 import {
   AGREEMENT_TYPE_META,
-  LEADERSHIP_PROFILES,
   buildAgreementSections,
   type AgreementType,
 } from "@/lib/agreements/templates";

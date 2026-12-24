@@ -20,6 +20,8 @@ export interface WaitlistSeat {
 export function waitlistSeatMessage(seat: WaitlistSeat) {
   const config = emailConfiguration();
   const fee = seat.price ? `${seat.price} per person` : "";
+  const complete = seat.price ? "your registration and payment" : "your registration";
+  const passSent = seat.price ? "as soon as the payment is confirmed" : "as soon as you have registered";
   const details: Array<[string, string]> = [
     ["Event", seat.eventTitle],
     ["Date and time", seat.when],
@@ -37,11 +39,11 @@ export function waitlistSeatMessage(seat: WaitlistSeat) {
       headline: "Your Seat Is Available",
       headlineItalic: seat.eventTitle,
       greeting: `Hello ${seat.name},`,
-      body: `Good news! A seat is now available for you from the waitlist. Please complete your registration and payment to confirm it.\n\nSign in with this email address (${seat.email}) when you register. The link is only for you. Your QR entry pass is emailed to you as soon as the payment is confirmed.`,
+      body: `Good news! A seat is now available for you from the waitlist. Please complete ${complete} to confirm it.\n\nSign in with this email address (${seat.email}) when you register. The link is only for you. Your QR entry pass is emailed to you ${passSent}.`,
       htmlDetailsContent: htmlDetails(details.filter(([, value]) => value)),
-      buttonText: "Complete Registration & Pay",
+      buttonText: seat.price ? "Complete Registration & Pay" : "Complete Registration",
       buttonUrl: seat.link,
-      thumbtackNote: "Your seat is confirmed only after the payment. Please complete it before the link expires.",
+      thumbtackNote: `Your seat is confirmed only after ${seat.price ? "the payment" : "you have registered"}. Please complete it before the link expires.`,
     }),
     text: [
       `Hello ${seat.name},`,
@@ -52,10 +54,10 @@ export function waitlistSeatMessage(seat: WaitlistSeat) {
       seat.where ? `Venue: ${seat.where}` : null,
       fee ? `Entry fee: ${fee}` : null,
       "",
-      `Complete your registration and payment here: ${seat.link}`,
+      `Complete ${complete} here: ${seat.link}`,
       "",
       `Please sign in with this email address (${seat.email}) when you register. This link is only for you and works until ${seat.expires} IST.`,
-      "Your QR entry pass will be emailed to you as soon as the payment is confirmed.",
+      `Your QR entry pass will be emailed to you ${passSent}.`,
       "",
       `Questions? Reply to this email or write to ${config.support}.`,
       "",

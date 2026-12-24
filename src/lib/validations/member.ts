@@ -88,12 +88,6 @@ export const onboardingStep5Schema = z.object({
   displayPhotoPublicly: z.boolean(),
 });
 
-export type OnboardingData = z.infer<typeof onboardingStep1Schema> &
-  z.infer<typeof onboardingStep2Schema> &
-  z.infer<typeof onboardingStep3Schema> &
-  z.infer<typeof onboardingStep4Schema> &
-  z.infer<typeof onboardingStep5Schema>;
-
 /* Membership claim */
 
 export const claimSchema = z.object({

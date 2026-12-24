@@ -19,24 +19,17 @@ export const definitions = {
   EventRSVPReceived: ["Event Registration Received", "Your event registration was received. We will email you when its status changes. A received registration is not a seat confirmation.", "/profile/events", "onboarding", "sky"],
   EventRSVPAdminAlert: ["New Event Registration", "A registration or event enquiry has been saved and is ready for authorized review.", "/admin/registrations", "workspace", "light"],
   EventConfirmed: ["Your Event Registration Is Confirmed", "Your registration is confirmed.\n\nEvent pass: You can view, save, and download your verified digital event pass directly from your Profile page on the website. Your payment receipt and invoice are attached to this email as PDF files.\n\nMembership ID: To request a Coimbatore Startup Community membership card, choose Digital ID from your profile menu, submit your details, and wait for review.", "/profile/events", "milestone", "light"],
-  EventRegistrationNotConfirmed: ["Event Registration Update", "We could not confirm your event registration. Review the note below or contact CSC Circle if you need help.", "/events", "support", "light"],
-  PaidEventRegistrationReceived: ["Registration Received — Payment Verification Pending", "We received your CSC event registration and payment proof. Your place is not confirmed until an authorized CSC reviewer verifies the payment.", "/events", "payment", "light"],
-  PaidEventRegistrationConfirmed: ["Your CSC Event Registration Is Confirmed", "Your payment has been verified and your event registration is confirmed. You can view and download your verified pass on your Profile page at any time.", "/profile/events", "milestone", "light"],
-  PaidEventRegistrationNotConfirmed: ["CSC Event Registration Update", "We could not confirm your event registration. Review the note below or contact CSC Circle if you need help.", "/events", "support", "light"],
   EventWaitlisted: ["Event Waitlist Update", "You have been added to the event waitlist. A place is not reserved unless CSC later confirms your registration.", "/profile/events", "support", "light"],
   EventReminder: ["Upcoming CSC Event Reminder", "Your confirmed CSC event is approaching. Review the latest schedule, venue, and your verified event pass on your profile page before attending.", "/profile/events", "campaign", "orange"],
   EventUpdated: ["Event Details Updated", "Details for an event you registered for have changed. Review the latest event information before travelling.", "/profile/events", "support", "light"],
   EventCancelled: ["Event Registration Update", "Your event registration has been cancelled or is no longer active. Sign in to review its current status on your profile.", "/profile/events", "support", "light"],
+  PaymentNeedsAttention: ["Payment Received, Ticket Not Issued", "A ticket payment has arrived, but the ticket could not be issued. The reason is in the details below. Solve it and press Check on the payments page, or refund the payment in the Cashfree dashboard.", "/admin/payments", "support", "light"],
   ConsultationReceived: ["Consultation Request Received", "Your consultation request has been saved. The CSC team will contact you when there is an update; this email does not confirm a meeting.", "/profile/consultations", "onboarding", "sky"],
   ConsultationAdminAlert: ["New Consultation Request", "A consultation request has been submitted and is ready for authorized review.", "/admin/consultations", "workspace", "light"],
   ConsultationApproved: ["Consultation Request Approved", "Your consultation request has been approved. A meeting is confirmed only after a date and time are scheduled.", "/profile/consultations", "milestone", "light"],
   ConsultationMoreInformation: ["More Information Needed", "The CSC team needs more information to continue reviewing your consultation request. Sign in to see its status.", "/profile/consultations", "support", "light"],
   ConsultationScheduled: ["Your Consultation Is Scheduled", "Your consultation has been scheduled. Sign in to review the confirmed appointment time and any location or call details recorded by CSC.", "/profile/consultations", "onboarding", "sky"],
   ConsultationCancelled: ["Consultation Update", "Your consultation schedule or request has changed. Sign in to review the current details.", "/profile/consultations", "support", "light"],
-  PaymentPendingVerification: ["Event Payment Review Update", "Payment verification is required for this event registration. Your pass will be unlocked on your profile as soon as review is complete.", "/profile/events", "payment", "light"],
-  PaymentVerified: ["Event Payment Verified", "An authorized CSC reviewer has verified the recorded payment. Your verified event pass is ready to view and download on your profile.", "/profile/events", "payment", "light"],
-  PaymentRejected: ["Event Payment Review Update", "The submitted event payment could not be verified. Sign in to review the status or contact CSC support. Do not reply with bank credentials.", "/profile/events", "payment", "light"],
-  PaymentRefunded: ["Event Payment Refund Update", "The authorized event payment record has been marked as refunded. Contact CSC support if you need settlement details.", "/profile/events", "payment", "light"],
   StartupSubmissionReceived: ["Startup Submission Received", "Your startup information was saved and sent to the CSC admin team for review. It will appear publicly only after approval and publication.", "/profile/startups", "onboarding", "sky"],
   StartupAdminAlert: ["Startup Submission Ready for Review", "A startup submission has been saved and is ready for authorized review.", "/admin/startups", "workspace", "light"],
   StartupApproved: ["Your Startup Is Published in the CSC Directory", "Your startup submission has been approved and published in the CSC Founder Directory. View the public listing below.", "/directory", "milestone", "light"],
@@ -171,6 +164,9 @@ export function renderNotification(key: TemplateKey, payload: Record<string, unk
   // The organisers called off the whole event: say so, and say what happens to the payment (Terms, section 4).
   const effectiveBody = key === "EventCancelled" && payload.eventCancelled === true
     ? "We are sorry to tell you that this event has been cancelled. Your registration and entry pass are no longer valid. If you paid for this event, your payment will be refunded to the original payment method."
+    // A free registration has no receipt, so its email does not mention one.
+    : key === "EventConfirmed" && payload.receiptAttached !== true
+    ? body.replace(" Your payment receipt and invoice are attached to this email as PDF files.", "")
     : body;
 
   const greetingName = textValue(payload, "name", 100);

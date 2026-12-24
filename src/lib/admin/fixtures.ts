@@ -8,11 +8,9 @@ import type {
   AdminConsultationRow,
   AdminEventRow,
   AdminMemberRow,
-  AdminPaymentRow,
   AdminReviewRow,
   AdminStartupRow,
   ContentBlock,
-  MediaAsset,
   NotificationRecord,
 } from "@/types/admin";
 import type { EventRegistration } from "@/types/member";
@@ -51,11 +49,6 @@ export const demoRegistrations: EventRegistration[] = [
   { id: "r3", eventId: "e2", eventTitle: "Sample Pitch Session", startsAt: d(-28), endsAt: d(-28), location: "Coimbatore", reference: "CSC-REG-DEMO-0003", status: "pending_payment", payment: "pending", attendance: "not_attended", memberName: "Demo Member C", createdAt: d(1) },
 ];
 
-export const demoPayments: AdminPaymentRow[] = [
-  { id: "p1", reference: "PAY-DEMO-0001", registrationReference: "CSC-REG-DEMO-0003", attendee: "Demo Member C", event: "Sample Pitch Session", amount: 500, currency: "INR", method: "Manual / UPI", status: "pending_verification" },
-  { id: "p2", reference: "PAY-DEMO-0002", registrationReference: "CSC-REG-DEMO-0009", attendee: "Demo Member D", event: "Sample Workshop", amount: 1000, currency: "INR", method: "Manual / UPI", status: "verified", verifiedAt: d(4), verifiedBy: "Demo Finance Reviewer" },
-];
-
 export const demoReviews: AdminReviewRow[] = [
   { id: "rv1", reviewer: "Demo Member A", reviewerName: "Demo Member A", kind: "collaboration", kindLabel: "Collaboration", targetTitle: "CSC × TiE Coimbatore Founders Forum", rating: 5, excerpt: "Great community, lots of value…", submittedAt: d(8), status: "submitted" },
   { id: "rv2", reviewer: "Demo Member D", reviewerName: "Demo Member D", kind: "event", kindLabel: "Event", targetTitle: "CSC CONNECT — Edition 2", rating: 4, excerpt: "Helpful connections and events…", submittedAt: d(12), status: "approved" },
@@ -70,11 +63,6 @@ export const demoNotifications: NotificationRecord[] = [
   { id: "n1", type: "membership_claim_submitted", channel: "in_app", recipient: "Demo Member B", status: "sent", createdAt: d(6), sentAt: d(6) },
   { id: "n2", type: "payment_verification_required", channel: "email", recipient: "Demo Member C", status: "queued", createdAt: d(1) },
   { id: "n3", type: "registration_confirmed", channel: "whatsapp", recipient: "Demo Member A", status: "failed", createdAt: d(2) },
-];
-
-export const demoMedia: MediaAsset[] = [
-  { id: "md1", filename: "csc-logo.png", altText: "CSC Circle logo · 4K master", type: "image/png", width: 4096, height: 4096, sizeBytes: 2900000, category: "branding", visibility: "public", createdAt: d(30) },
-  { id: "md2", filename: "community.png", altText: "Community group photo", type: "image/png", width: 2000, height: 1398, sizeBytes: 2865940, category: "community", visibility: "public", createdAt: d(20) },
 ];
 
 export const demoContent: ContentBlock[] = [

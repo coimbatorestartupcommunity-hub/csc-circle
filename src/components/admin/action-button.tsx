@@ -44,9 +44,9 @@ export function ActionButton({
   const [result, setResult] = React.useState<"success" | "error" | null>(null);
   const [failureMessage, setFailureMessage] = React.useState("");
   const isMembershipApproval = operation?.kind === "claim" && operation.decision === "active";
-  const reasonRequired = operation?.kind === "payment" || ["rejected", "suspended", "revoked", "cancelled"].includes(operation?.decision ?? "") || (operation?.kind === "startup" && operation.decision === "archived");
+  const reasonRequired = ["rejected", "suspended", "revoked", "cancelled"].includes(operation?.decision ?? "") || (operation?.kind === "startup" && operation.decision === "archived");
   const isStartupApproval = operation?.kind === "startup" && operation.decision === "published";
-  const isEventPassApproval = ["imported_registration", "paid_registration", "registration"].includes(operation?.kind ?? "") && operation?.decision === "confirmed";
+  const isEventPassApproval = ["imported_registration", "registration"].includes(operation?.kind ?? "") && operation?.decision === "confirmed";
   const isManualCheckIn = operation?.kind === "manual_check_in" && operation.decision === "checked_in";
   const displayDetails = Object.entries(details ?? {}).filter(([key, value]) =>
     value !== null &&

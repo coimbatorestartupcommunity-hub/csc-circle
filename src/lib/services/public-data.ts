@@ -18,6 +18,7 @@ import type {
   CollaborationIntent,
 } from "@/types";
 import { isStartupLogoPath } from "@/lib/startups/media-paths";
+import { eventCoverUrl } from "@/lib/events/cover";
 
 /**
  * Cached live reads of PUBLISHED public content from Supabase. These power the
@@ -28,70 +29,44 @@ import { isStartupLogoPath } from "@/lib/startups/media-paths";
 
 type Row = Record<string, unknown>;
 
+/** Only what visitors may see. The meeting link of an online event is private and never part of it. */
 function mapEvent(r: Row): EventRecord {
-  const isJointMeeting = r.slug === "csc-joint-online-meeting" || r.slug === "csc-first-online-google-meet";
-  const startsAt = isJointMeeting ? "2026-11-22T15:00:00+05:30" : ((r.starts_at as string) ?? new Date().toISOString());
-  const endsAt = isJointMeeting ? "2026-11-22T17:00:00+05:30" : ((r.ends_at as string) ?? new Date().toISOString());
-  const registrationDeadline = isJointMeeting ? "2026-11-22T17:00:00+05:30" : ((r.registration_deadline as string) ?? undefined);
-  const timeTba = isJointMeeting ? false : Boolean((r.settings as Record<string, unknown>)?.timeTba);
+  const settings = (r.settings as Record<string, unknown> | null) ?? {};
+  const now = Date.now();
+  const deadline = (r.registration_deadline as string) ?? undefined;
+  const state = (r.registration_state as EventRecord["registrationState"]) ?? "coming-soon";
+  const instructions = typeof settings.specialInstructions === "string" ? settings.specialInstructions.trim().slice(0, 500) : "";
+  const listingImage = settings.listingImage;
 
   return {
     id: String(r.id),
-    slug: (r.slug as string) ?? String(r.id),
+    slug: String(r.slug),
     title: (r.title as string) ?? "Event",
     category: (r.category as EventRecord["category"]) ?? "meetup",
     description: stripProposalContact(r.description as string),
-    coverImage: typeof r.cover_image === "string" && /^event-covers\/[0-9a-f-]{36}\.webp$/i.test(r.cover_image)
-      ? `/api/admin/events/cover?event=${String(r.id)}`
-      : (r.cover_image as string) ?? undefined,
-    listingImage: (() => {
-      const value = (r.settings as Record<string, unknown> | null)?.listingImage;
-      // Only same-site static assets are accepted, never an arbitrary URL.
-      return typeof value === "string" && /^\/events\/[A-Za-z0-9._-]+\.(webp|jpg|png)$/.test(value) ? value : undefined;
-    })(),
-    startsAt,
-    endsAt,
+    coverImage: eventCoverUrl(String(r.id), r.cover_image as string | null),
+    // Only same-site static assets are accepted, never an arbitrary URL.
+    listingImage: typeof listingImage === "string" && /^\/events\/[A-Za-z0-9._-]+\.(webp|jpg|png)$/.test(listingImage) ? listingImage : undefined,
+    startsAt: String(r.starts_at),
+    endsAt: String(r.ends_at),
     location: (r.location as string) ?? "",
-    venue: (r.venue as string) ?? undefined,
+    venue: (r.venue as string) || undefined,
     capacity: (r.capacity as number) ?? undefined,
-    registrationDeadline,
+    registrationDeadline: deadline,
     status: "published",
     admission: (r.admission as EventRecord["admission"]) ?? "free",
-    registrationState: (() => {
-      if (Date.parse(endsAt) <= Date.now()) return "completed";
-      if (isJointMeeting) return "open";
-      const state = (r.registration_state as EventRecord["registrationState"]) ?? "coming-soon";
-      // Registration closes on its own once the deadline passes, without an admin having to click anything.
-      if (state === "open" && registrationDeadline && Date.parse(registrationDeadline) <= Date.now()) return "closed";
-      return state;
-    })(),
-    registrationMode: (r.registration_mode as EventRecord["registrationMode"]) ?? (r.admission === "paid" ? "paid_upi" : "rsvp"),
-    pricePerAttendee: typeof r.price_per_attendee === "number"
-      ? r.price_per_attendee
-      : r.price_per_attendee
-        ? Number(r.price_per_attendee)
-        : typeof r.price_minor === "number"
-          ? r.price_minor / 100
-          : undefined,
+    // An event completes, and registration closes, at the given time without anybody having to click anything.
+    registrationState: Date.parse(String(r.ends_at)) <= now ? "completed" : state === "open" && deadline && Date.parse(deadline) <= now ? "closed" : state,
+    pricePerAttendee: Number(r.price_minor) > 0 ? Number(r.price_minor) / 100 : Number(r.price_per_attendee ?? 0) || undefined,
     maxAttendeesPerRegistration: Number(r.max_attendees_per_registration ?? 10),
-    upiPayeeName: (r.upi_payee_name as string) ?? undefined,
-    timeTba,
-    // The payee VPA and static QR reference are never shipped to public
-    // clients: checkout uses the server-issued order payload exclusively,
-    // and nothing on the public site renders these fields.
-    paymentNote: (r.payment_note as string) ?? undefined,
-    summary: (r.summary as string) ?? undefined,
-    organizer: (r.organizer as string) ?? undefined,
-    mapsUrl: (r.maps_url as string) ?? undefined,
-    onlineInfo: typeof (r.settings as Record<string, unknown> | null)?.onlineInfo === "string" ? (r.settings as Record<string, string>).onlineInfo : undefined,
+    timeTba: settings.timeTba === true,
+    summary: (r.summary as string) || undefined,
+    organizer: (r.organizer as string) || undefined,
+    mapsUrl: (r.maps_url as string) || undefined,
     format: (r.format as EventRecord["format"]) ?? "offline",
-    featured: !!r.featured,
-    allowWaitlist: (r.settings as Record<string, unknown> | null)?.allowWaitlist === true,
-    specialInstructions: typeof (r.settings as Record<string, unknown> | null)?.specialInstructions === "string" && ((r.settings as Record<string, string>).specialInstructions).trim()
-      ? (r.settings as Record<string, string>).specialInstructions.trim().slice(0, 500)
-      : undefined,
-    isTestEvent: Boolean((r.settings as Record<string, unknown> | null)?.is_test_event || (r.settings as Record<string, unknown> | null)?.isTestEvent),
-    testRunId: typeof (r.settings as Record<string, unknown> | null)?.test_run_id === "string" ? ((r.settings as Record<string, unknown> | null)?.test_run_id as string) : undefined,
+    featured: Boolean(r.featured),
+    allowWaitlist: settings.allowWaitlist === true,
+    specialInstructions: instructions || undefined,
   };
 }
 
@@ -162,7 +137,7 @@ export async function getLivePublishedEvents(): Promise<EventRecord[]> {
     return (data ?? [])
       .filter((r) => {
         const s = (r.settings as Record<string, unknown> | null) ?? {};
-        if (s.visibility === "unlisted" || r.slug === "csc-first-online-google-meet") return false;
+        if (s.visibility === "unlisted") return false;
         const key = (r.slug || r.title || "").trim().toLowerCase();
         if (seen.has(key)) return false;
         seen.add(key);
@@ -220,7 +195,6 @@ export async function getPublicEvents(): Promise<EventRecord[]> {
   const seen = new Set<string>();
   return pool
     .filter((e) => {
-      if (e.slug === "csc-first-online-google-meet") return false;
       const key = (e.slug || e.title || "").trim().toLowerCase();
       if (seen.has(key)) return false;
       seen.add(key);
@@ -233,29 +207,23 @@ export async function getPublicEvents(): Promise<EventRecord[]> {
     });
 }
 
-export async function getPublicFeaturedEvent(): Promise<EventRecord | null> {
-  const events = await getPublicEvents();
-  return events.find((e) => e.featured) ?? events[0] ?? null;
-}
-
 export async function getPublicUpcomingEvents(limit = 3): Promise<EventRecord[]> {
   return (await getPublicEvents()).filter((event) => event.registrationState !== "completed").slice(0, limit);
 }
 
 export async function getPublicEventBySlug(slug: string): Promise<EventRecord | null> {
-  const targetSlug = slug === "csc-first-online-google-meet" ? "csc-joint-online-meeting" : slug;
   const events = await getPublicEvents();
-  const matched = events.find((e) => e.slug === targetSlug);
+  const matched = events.find((e) => e.slug === slug);
   if (matched) return matched;
 
-  // Direct fetch for unlisted or authorized private test events accessible by slug
-  return cachedPublic("events", targetSlug, async () => {
+  // An unlisted event is not on the events page. Whoever has its link can open it.
+  return cachedPublic("events", slug, async () => {
     const sb = createAnonClient();
     if (!sb) return null;
     const { data } = await sb
       .from("events")
       .select("*")
-      .eq("slug", targetSlug)
+      .eq("slug", slug)
       .eq("status", "published")
       .maybeSingle();
     if (!data) return null;

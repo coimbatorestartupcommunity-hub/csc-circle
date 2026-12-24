@@ -84,6 +84,10 @@ const nextConfig: NextConfig = {
         destination: "/profile/account",
         permanent: true,
       },
+      // Links in older confirmation emails.
+      { source: "/events/meet-access/:token", destination: "/events/google-meet/check-in?token=:token", permanent: false },
+      // The first online meeting was announced under another address.
+      { source: "/events/csc-first-online-google-meet", destination: "/events/csc-joint-online-meeting", permanent: true },
       // Admin pages that were merged into others. Old links and bookmarks keep working.
       { source: "/admin/email-preview", destination: "/admin/studio?view=emails", permanent: true },
       { source: "/admin/agreements/preview", destination: "/admin/studio?view=agreements", permanent: true },

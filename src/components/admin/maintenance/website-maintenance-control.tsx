@@ -8,8 +8,6 @@ import {
   Globe,
   Loader2,
   Calendar,
-  CheckCircle2,
-  AlertTriangle,
   Mail,
   ShieldCheck,
   Lock,
@@ -19,7 +17,6 @@ import {
 import { Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { nowMs } from "@/lib/time";

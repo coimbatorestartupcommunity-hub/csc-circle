@@ -3,12 +3,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { isSafeOrigin } from "@/lib/auth/http";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { emailField, whatsappField } from "@/lib/validations/fields";
 import { clientIp, distributedRateLimit } from "@/lib/rate-limit";
+import { seatsLeft } from "@/lib/events/seats";
 
 const schema = z.object({
   fullName: z.string().trim().min(2, "Please enter your full name.").max(100),
-  email: z.string().trim().toLowerCase().email("Please enter a valid email address.").max(254),
-  whatsapp: z.string().trim().regex(/^\+?[0-9][0-9\s()-]{7,18}$/, "Please enter a valid WhatsApp number."),
+  email: emailField,
+  whatsapp: whatsappField,
   organization: z.string().trim().max(120).optional(),
   notes: z.string().trim().max(500).optional(),
 });
@@ -16,8 +18,8 @@ const schema = z.object({
 const noStore = { "Cache-Control": "no-store" };
 
 /**
- * Join the waitlist for an event whose registration has closed. No payment is taken.
- * Only works when the event has "Allow waitlist" switched on and registration is closed.
+ * Join the waitlist for an event that is full or whose registration has closed. No payment is taken.
+ * Only works when the event has "Allow waitlist" switched on.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ eventId: string }> }) {
   if (!isSafeOrigin(request)) return NextResponse.json({ ok: false, error: "Invalid request origin." }, { status: 403, headers: noStore });
@@ -37,7 +39,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
 
   const { data: event } = await admin
     .from("events")
-    .select("id,status,registration_state,registration_deadline,starts_at,settings")
+    .select("id,status,registration_state,registration_deadline,ends_at,capacity,settings")
     .eq("id", eventId)
     .maybeSingle();
   if (!event || event.status !== "published") return NextResponse.json({ ok: false, error: "Event not found." }, { status: 404, headers: noStore });
@@ -47,19 +49,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
   const registrationClosed =
     event.registration_state === "closed" ||
     (event.registration_state === "open" && Boolean(event.registration_deadline) && Date.parse(String(event.registration_deadline)) <= now);
-  if (settings.allowWaitlist !== true || !registrationClosed || Date.parse(event.starts_at) <= now) {
+  const full = registrationClosed ? true : (await seatsLeft(admin, event).catch(() => null)) === 0;
+  if (settings.allowWaitlist !== true || !full || Date.parse(event.ends_at) <= now) {
     return NextResponse.json({ ok: false, error: "The waitlist is not open for this event." }, { status: 409, headers: noStore });
   }
 
   const { fullName, email, whatsapp, organization, notes } = body.data;
 
   // Someone who already holds a pass does not need the waitlist.
-  const [{ data: pass }, { data: paid }] = await Promise.all([
-    admin.from("event_registrations").select("id").eq("event_id", eventId).eq("source_email", email).in("status", ["confirmed", "checked_in"]).limit(1).maybeSingle(),
-    admin.from("paid_event_registrations").select("id").eq("event_id", eventId).eq("email", email).eq("status", "confirmed").limit(1).maybeSingle(),
-  ]);
-  if (pass || paid) {
-    return NextResponse.json({ ok: false, error: "You are already registered for this event. Check your email for your entry pass." }, { status: 409, headers: noStore });
+  const { data: pass } = await admin.from("event_registrations").select("id").eq("event_id", eventId).eq("source_email", email).in("status", ["confirmed", "checked_in"]).limit(1).maybeSingle();
+  if (pass) {
+    return NextResponse.json({ ok: false, error: "You are already registered for this event. Your entry pass is in your confirmation email." }, { status: 409, headers: noStore });
   }
 
   // event_waitlist is newer than the generated database types, so use an untyped client for it.

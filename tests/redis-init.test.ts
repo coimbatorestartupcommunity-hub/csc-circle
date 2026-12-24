@@ -87,7 +87,7 @@ describe("redis client is server-only", () => {
     const fs = await import("node:fs");
     const source = fs.readFileSync("src/lib/redis/client.ts", "utf8");
     expect(source).toMatch(/^import "server-only";/m);
-    for (const file of ["connectivity.ts", "cache.ts", "throttle.ts", "locks.ts", "diagnostics.ts"]) {
+    for (const file of ["cache.ts", "throttle.ts"]) {
       expect(fs.readFileSync(`src/lib/redis/${file}`, "utf8")).toMatch(/^import "server-only";/m);
     }
   });

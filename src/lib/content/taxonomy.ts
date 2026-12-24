@@ -58,14 +58,3 @@ export const collaborationOptions: {
 ];
 
 /** Goal choices for the RSVP form. */
-export const rsvpGoals = [
-  "Networking",
-  "Co-Founder Search",
-  "Technical Support",
-  "Funding Opportunities",
-  "Startup Mentorship",
-  "Marketing Support",
-  "Business Development",
-  "Other",
-] as const;
-export type RsvpGoal = (typeof rsvpGoals)[number];

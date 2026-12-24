@@ -8,6 +8,7 @@ import { AdminUnavailable } from "@/components/admin/admin-unavailable";
 import { requireAdminPagePermission, can } from "@/lib/admin/gate";
 import { adminServices } from "@/lib/admin/services";
 import { loadOrganizerChoices } from "@/lib/finance/event-organizers";
+import { CSC_MEETING_ROOM } from "@/lib/events/google-meet";
 
 export const metadata = { title: "Edit event" };
 
@@ -42,7 +43,6 @@ export default async function EditEventPage({
     venueName: row?.venue ?? rawSettings.venueName ?? e?.venue,
     venueAddress: row?.location ?? rawSettings.venueAddress,
     admission: (row?.admission ?? rawSettings.admission ?? e?.admission ?? "free") as "free" | "paid",
-    price: row?.price_minor ? String(row.price_minor / 100) : rawSettings.price ? String(rawSettings.price) : rawSettings.pricePerAttendee ? String(rawSettings.pricePerAttendee) : "0",
     pricePerAttendee: row?.price_per_attendee ? String(row.price_per_attendee) : row?.price_minor ? String(row.price_minor / 100) : rawSettings.pricePerAttendee ? String(rawSettings.pricePerAttendee) : "0",
     capacity: row?.capacity != null ? String(row.capacity) : rawSettings.capacity ? String(rawSettings.capacity) : undefined,
     completed: row?.registration_state === "completed" || Boolean(rawSettings.completed) || Boolean(e?.isCompleted),
@@ -51,17 +51,12 @@ export default async function EditEventPage({
     registrationDeadline: row?.registration_deadline
       ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(row.registration_deadline))
       : (rawSettings.registrationDeadline as string | undefined)?.slice(0, 10),
-    status: (row?.status ?? rawSettings.status ?? (e?.status === "published" ? "published" : "draft")) as "draft" | "published",
+    status: (row?.status ?? rawSettings.status ?? (e?.status === "published" ? "published" : "draft")) as "draft" | "published" | "archived",
     date: row?.starts_at ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(row.starts_at)) : rawSettings.date,
     startTime: row?.starts_at ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(row.starts_at)) : rawSettings.startTime,
     endTime: row?.ends_at ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(row.ends_at)) : rawSettings.endTime,
     format: (row?.format ?? rawSettings.format ?? "offline") as "offline" | "online" | "hybrid",
-    upiVpa: row?.upi_vpa ?? rawSettings.upiVpa,
-    upiPayeeName: row?.upi_payee_name ?? rawSettings.upiPayeeName,
-    upiQrPath: row?.upi_qr_path ?? rawSettings.upiQrPath,
-    onlineInfo: rawSettings.onlineInfo ? String(rawSettings.onlineInfo) : (row?.maps_url?.includes("meet.google.com") ? row.maps_url : "https://meet.google.com/vwg-hmsh-mrx"),
-    paymentGateway: (rawSettings.paymentGateway === "cashfree" || rawSettings.paymentGateway === "razorpay" ? "cashfree" : "upi") as "upi" | "cashfree",
-    registrationMode: (row?.registration_mode ?? rawSettings.registrationMode ?? (row?.admission === "paid" && rawSettings.paymentGateway !== "cashfree" && rawSettings.paymentGateway !== "razorpay" ? "paid_upi" : "rsvp")) as "rsvp" | "paid_upi",
+    onlineInfo: rawSettings.onlineInfo ? String(rawSettings.onlineInfo) : (row?.maps_url?.includes("meet.google.com") ? row.maps_url : CSC_MEETING_ROOM),
   };
 
   const parsed = eventEditorSchema.safeParse(mergedInitial);

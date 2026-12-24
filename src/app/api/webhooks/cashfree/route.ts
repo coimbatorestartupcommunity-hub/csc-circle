@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { Json } from "@/lib/supabase/database.types";
 import { isWebhookSecretConfigured, verifyWebhookSignature, type CashfreeWebhookPayload } from "@/lib/payments/cashfree";
 import { findOrderForPayment, settleCashfreePayment } from "@/lib/payments/cashfree-orders";
 
@@ -35,17 +36,17 @@ export async function POST(request: NextRequest) {
 
   // Idempotency: store first; a duplicate event id means we have seen it.
   const { error: insertError } = await admin
-    .from("cashfree_webhook_events" as never)
-    .insert({ event_id: eventId, event_type: eventType, payload: body } as never);
+    .from("cashfree_webhook_events")
+    .insert({ event_id: eventId, event_type: eventType, payload: body as Json });
   if (insertError) {
     if (insertError.code === "23505") {
       const { data: prior } = await admin
-        .from("cashfree_webhook_events" as never)
+        .from("cashfree_webhook_events")
         .select("processed")
-        .eq("event_id" as never, eventId as never)
+        .eq("event_id", eventId)
         .maybeSingle();
       // Already processed -> ack. Seen but unprocessed (an earlier attempt failed) -> fall through and retry.
-      if ((prior as { processed?: boolean } | null)?.processed) {
+      if (prior?.processed) {
         return NextResponse.json({ ok: true, duplicate: true });
       }
     } else {
@@ -56,9 +57,9 @@ export async function POST(request: NextRequest) {
 
   const markDone = (error?: string) =>
     admin
-      .from("cashfree_webhook_events" as never)
-      .update({ processed: !error, processed_at: new Date().toISOString(), error_message: error ?? null } as never)
-      .eq("event_id" as never, eventId as never);
+      .from("cashfree_webhook_events")
+      .update({ processed: !error, processed_at: new Date().toISOString(), error_message: error ?? null })
+      .eq("event_id", eventId);
 
   // Only a successful-payment event moves money into registrations. Cashfree's setup test ping and
   // failed / dropped attempts are acknowledged and ignored.
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, ignored: eventType });
   }
 
-  const order = await findOrderForPayment(admin, { orderReference: orderId });
+  const order = await findOrderForPayment(admin, orderId);
   if (!order) {
     // Not one of ours (for example the admin self-test orders). Ack so Cashfree stops retrying.
     await markDone("no matching CSC order");
@@ -79,7 +80,8 @@ export async function POST(request: NextRequest) {
   if (!result.ok) {
     await markDone(result.error);
     console.error("[cashfree] webhook settle failed:", order.order_reference, result.error);
-    // Retryable (an API blip, or the order not PAID yet) -> 500 so Cashfree retries. Otherwise ack; it is flagged in the inbox for a human.
+    // Retryable (a short outage, or the order is not PAID yet): 500, so Cashfree reports it again. Otherwise it is
+    // acknowledged; when the money arrived without a ticket, the organisers have been told and the payments page shows why.
     return NextResponse.json({ ok: false, error: result.error }, { status: result.retryable ? 500 : 200 });
   }
 

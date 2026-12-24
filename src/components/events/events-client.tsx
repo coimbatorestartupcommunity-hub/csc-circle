@@ -1,11 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { LayoutGrid, CalendarRange, CalendarX, ArrowLeft } from "lucide-react";
+import { LayoutGrid, CalendarRange, CalendarX } from "lucide-react";
 import { cn } from "cn";
 import { EventCard } from "@/components/events/event-card";
 import { EventCalendar } from "@/components/events/event-calendar";
-import { EventDetailsPanel } from "@/components/events/event-details-panel";
 import { EmptyState } from "@/components/common/empty-state";
 import { CtaLink } from "@/components/common/cta-link";
 import { eventCategoryLabels } from "@/lib/content/taxonomy";
@@ -16,9 +15,6 @@ type View = "list" | "calendar";
 export function EventsClient({ events }: { events: EventRecord[] }) {
   const [view, setView] = React.useState<View>("list");
   const [category, setCategory] = React.useState<EventCategory | "all">("all");
-  const [registeringId, setRegisteringId] = React.useState<string | undefined>(
-    undefined,
-  );
 
   const categories = React.useMemo(() => {
     const set = new Set<EventCategory>();
@@ -33,10 +29,6 @@ export function EventsClient({ events }: { events: EventRecord[] }) {
         : events.filter((e) => e.category === category),
     [events, category],
   );
-
-  const registering = registeringId
-    ? events.find((e) => e.id === registeringId)
-    : undefined;
 
   if (events.length === 0) {
     return (
@@ -54,78 +46,61 @@ export function EventsClient({ events }: { events: EventRecord[] }) {
 
   return (
     <div className="flex flex-col gap-8">
-      {registering ? (
-        <div className="mx-auto w-full max-w-3xl">
-          <button
-            type="button"
-            onClick={() => setRegisteringId(undefined)}
-            className="mb-5 inline-flex items-center gap-2 rounded-full bg-brand-cloud px-4 py-2 text-sm font-medium text-brand-ink ring-1 ring-brand-border transition hover:bg-brand-white focus-visible:ring-3 focus-visible:ring-ring/50"
+      {/* Category filters + view toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
+          <CategoryChip
+            active={category === "all"}
+            onClick={() => setCategory("all")}
           >
-            <ArrowLeft className="size-4" aria-hidden /> Back to events
-          </button>
-          <EventDetailsPanel event={registering} events={events} />
+            All
+          </CategoryChip>
+          {categories.map((c) => (
+            <CategoryChip
+              key={c}
+              active={category === c}
+              onClick={() => setCategory(c)}
+            >
+              {eventCategoryLabels[c]}
+            </CategoryChip>
+          ))}
+        </div>
+
+        <div className="inline-flex gap-1 rounded-full bg-brand-cloud p-1 ring-1 ring-brand-border">
+          <ViewToggle
+            active={view === "list"}
+            onClick={() => setView("list")}
+            label="List view"
+          >
+            <LayoutGrid className="size-4" />
+          </ViewToggle>
+          <ViewToggle
+            active={view === "calendar"}
+            onClick={() => setView("calendar")}
+            label="Calendar view"
+          >
+            <CalendarRange className="size-4" />
+          </ViewToggle>
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyState
+          title="No events in this category."
+          description="Try a different category to see more."
+        />
+      ) : view === "list" ? (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((event) => (
+            <EventCard
+              key={event.id}
+              event={event}
+              href={`/events/${event.slug}`}
+            />
+          ))}
         </div>
       ) : (
-        <>
-          {/* Category filters + view toggle */}
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
-              <CategoryChip
-                active={category === "all"}
-                onClick={() => setCategory("all")}
-              >
-                All
-              </CategoryChip>
-              {categories.map((c) => (
-                <CategoryChip
-                  key={c}
-                  active={category === c}
-                  onClick={() => setCategory(c)}
-                >
-                  {eventCategoryLabels[c]}
-                </CategoryChip>
-              ))}
-            </div>
-
-            <div className="inline-flex gap-1 rounded-full bg-brand-cloud p-1 ring-1 ring-brand-border">
-              <ViewToggle
-                active={view === "list"}
-                onClick={() => setView("list")}
-                label="List view"
-              >
-                <LayoutGrid className="size-4" />
-              </ViewToggle>
-              <ViewToggle
-                active={view === "calendar"}
-                onClick={() => setView("calendar")}
-                label="Calendar view"
-              >
-                <CalendarRange className="size-4" />
-              </ViewToggle>
-            </div>
-          </div>
-
-          {filtered.length === 0 ? (
-            <EmptyState
-              title="No events in this category."
-              description="Try a different category to see more."
-            />
-          ) : view === "list" ? (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((event) => (
-                <EventCard
-                  key={event.id}
-                  event={event}
-                  href={`/events/${event.slug}`}
-                />
-              ))}
-            </div>
-          ) : (
-            <EventCalendar
-              events={filtered}
-            />
-          )}
-        </>
+        <EventCalendar events={filtered} />
       )}
     </div>
   );

@@ -98,7 +98,7 @@ function callProvider<T>(action: () => Promise<T>): Promise<T> {
   });
 }
 
-async function request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+async function request<T>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<T> {
   const id = appId();
   const secret = secretKey();
   if (!id || !secret) {
@@ -195,6 +195,22 @@ export function fetchCashfreeOrder(orderId: string): Promise<CashfreeOrder> {
   return request<CashfreeOrder>("GET", `/orders/${encodeURIComponent(orderId)}`);
 }
 
+/**
+ * Closes an order at Cashfree, so that nobody can pay it any more. It may turn out that the money has already arrived:
+ * the caller must then confirm that order instead of opening another one.
+ */
+export async function closeCashfreeOrder(orderId: string): Promise<{ paid: boolean }> {
+  try {
+    const order = await request<CashfreeOrder>("PATCH", `/orders/${encodeURIComponent(orderId)}`, { order_status: "TERMINATED" });
+    return { paid: order.order_status === "PAID" };
+  } catch (err) {
+    if (!(err instanceof CashfreeApiError)) throw err;
+    if (err.statusCode === 404) return { paid: false };
+    // Cashfree does not close an order that is paid, has run out or was closed before.
+    return { paid: (await fetchCashfreeOrder(orderId)).order_status === "PAID" };
+  }
+}
+
 export interface CashfreePayment {
   cf_payment_id: string | number;
   order_id: string;
@@ -256,37 +272,6 @@ function numberAt(row: Record<string, unknown>, keys: string[]): number | null {
     if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) return Number(value);
   }
   return null;
-}
-
-/**
- * The gateway fee and the tax on it for one order, in paise, from Cashfree's settlement record.
- * Cashfree only has this after the payment is settled (a day or two later), so a null here means
- * "not reported yet", never "free". Callers must treat null as incomplete.
- */
-export async function fetchCashfreeOrderFees(orderId: string): Promise<{ feePaise: number; taxPaise: number } | null> {
-  let raw: unknown;
-  try {
-    raw = await request<unknown>("GET", `/orders/${encodeURIComponent(orderId)}/settlements`);
-  } catch (err) {
-    if (err instanceof CashfreeApiError && err.statusCode === 404) return null;
-    throw err;
-  }
-  const data = (raw ?? {}) as { data?: unknown };
-  const rows = (Array.isArray(raw) ? raw : Array.isArray(data.data) ? data.data : [raw]) as Array<Record<string, unknown>>;
-
-  let fee = 0;
-  let tax = 0;
-  let found = false;
-  for (const row of rows) {
-    if (!row || typeof row !== "object") continue;
-    const charge = numberAt(row, ["service_charge", "settlement_charge"]);
-    const chargeTax = numberAt(row, ["service_tax", "settlement_tax"]);
-    if (charge === null && chargeTax === null) continue;
-    found = true;
-    fee += charge ?? 0;
-    tax += chargeTax ?? 0;
-  }
-  return found ? { feePaise: rupeesToPaise(fee), taxPaise: rupeesToPaise(tax) } : null;
 }
 
 // ---------------------------------------------------------------------------

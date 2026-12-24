@@ -10,17 +10,18 @@ import { GoogleFormImport } from "@/components/admin/google-form-import";
 import { ResendAllPassesButton } from "@/components/admin/resend-all-passes-button";
 import { EventWaitlistManager, type WaitlistRow } from "@/components/admin/event-waitlist-manager";
 
-export const metadata = { title: "Paid event registrations" };
+export const metadata = { title: "Event registrations" };
 
-export default async function PaidEventRegistrationsPage({ params }: { params: Promise<{ eventId: string }> }) {
+export default async function EventRegistrationsPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
   const ctx = await requireAdminPagePermission("registrations.read");
   const client = createAdminClient();
-  const [{ data: event }, { data: records, error }, { data: imported }, { data: freePasses }] = await Promise.all([
+  const [{ data: event }, { data: records, error }, { data: imported }, { data: freePasses }, { data: orders }] = await Promise.all([
     client.from("events").select("id,title").eq("id", eventId).maybeSingle(),
-    client.from("paid_event_registrations").select("id,full_name,email,whatsapp,attendee_count,total_amount_paid,upi_transaction_ref,status,created_at").eq("event_id", eventId).order("created_at", { ascending: false }),
+    client.from("paid_event_registrations").select("id,full_name,email,whatsapp,attendee_count,total_amount_paid,upi_transaction_ref,payment_screenshot_path,reference,status,created_at").eq("event_id", eventId).order("created_at", { ascending: false }),
     client.from("event_registrations").select("id,reference,attendee_name,source_email,status,created_at").eq("event_id", eventId).eq("source", "google_form_import").order("created_at", { ascending: false }),
-    client.from("event_registrations").select("id,reference,attendee_name,source_email,status,created_at").eq("event_id", eventId).eq("source", "platform").eq("payment", "not_required").order("created_at", { ascending: false }),
+    client.from("event_registrations").select("id,reference,attendee_name,source_email,status,created_at").eq("event_id", eventId).eq("source", "platform").eq("payment", "not_required").is("paid_registration_id", null).order("created_at", { ascending: false }),
+    client.from("event_payment_orders").select("order_reference,paid_registration_id").eq("event_id", eventId).in("status", ["verified", "reconciled"]),
   ]);
   const { data: importMetadata } = imported?.length ? await client.from("event_registration_import_metadata").select("registration_id,metadata").in("registration_id", imported.map((row) => row.id)) : { data: [] };
   if (!event) return <p className="text-brand-muted">Event not found.</p>;
@@ -57,22 +58,28 @@ export default async function PaidEventRegistrationsPage({ params }: { params: P
     invitedAt: w.invited_at,
     inviteExpiresAt: w.invite_expires_at,
   }));
-  const rows = (records ?? []).map((row) => ({
-    id: row.id, name: row.full_name, contact: `${row.email} · ${row.whatsapp}`,
-    attendees: row.attendee_count, amount: `₹${Number(row.total_amount_paid).toLocaleString("en-IN")}`,
-    txnRef: row.upi_transaction_ref, status: row.status,
-    proof: { href: `/api/admin/events/registrations/proof?registration=${row.id}`, label: "View proof" },
-    createdAt: row.created_at,
-  }));
+  const orderOf = new Map((orders ?? []).map((order) => [order.paid_registration_id, order.order_reference]));
+  const rows = (records ?? []).map((row) => {
+    const amount = Number(row.total_amount_paid);
+    const order = orderOf.get(row.id);
+    return {
+      id: row.id, name: row.full_name, contact: `${row.email} · ${row.whatsapp}`,
+      attendees: row.attendee_count, amount: amount > 0 ? `₹${amount.toLocaleString("en-IN")}` : "Free",
+      txnRef: amount > 0 ? order ?? row.upi_transaction_ref : row.reference, status: row.status,
+      // People who paid before the online checkout existed uploaded a picture of their payment.
+      proof: row.payment_screenshot_path ? { href: `/api/admin/events/registrations/proof?registration=${row.id}`, label: "View proof" } : amount > 0 ? "Paid online" : "Free admission",
+      createdAt: row.created_at,
+    };
+  });
   const freeRows = (freePasses ?? []).map((row) => ({
     id: row.id,
     name: row.attendee_name ?? "Attendee",
     contact: row.source_email ?? "Email unavailable",
     attendees: 1,
-    amount: "Free (RSVP)",
+    amount: "Free",
     txnRef: row.reference,
     status: row.status,
-    proof: "Free Admission",
+    proof: "Free admission",
     createdAt: row.created_at,
   }));
   const metadataById = new Map((importMetadata ?? []).map((item) => [item.registration_id, item.metadata as Record<string, unknown>]));
@@ -121,8 +128,8 @@ export default async function PaidEventRegistrationsPage({ params }: { params: P
       />
     {waitlistRows.length > 0 ? <EventWaitlistManager eventId={eventId} rows={waitlistRows} canManage={ctx.mode === "live" && can(ctx, "registrations.approve")} /> : null}
     {can(ctx, "registrations.approve") ? <GoogleFormImport eventId={eventId} /> : null}
-    {importedRows.length > 0 ? <section className="grid gap-3"><h2 className="text-lg font-semibold text-brand-ink">Google Form imports</h2><DataTable rows={importedRows} columns={[{ key: "name", header: "Name", sortable: true }, { key: "contact", header: "Contact" }, { key: "attendees", header: "Attendees" }, { key: "amount", header: "Amount paid" }, { key: "txnRef", header: "UPI transaction reference" }, { key: "proof", header: "Payment screenshot", type: "link" }, { key: "status", header: "Status", type: "badge" }, { key: "createdAt", header: "Form submitted", type: "date" }]} searchKeys={["name", "contact", "txnRef"]} actions={can(ctx, "registrations.approve") ? [{ operation: ctx.mode === "live" ? { kind: "imported_registration", decision: "confirmed" } : undefined, label: "Approve and issue pass", message: "Confirm the recorded payment. This issues a member-portal pass and queues the pass email.", visibleForStatuses: ["pending_review"] }, { operation: ctx.mode === "live" ? { kind: "resend_event_pass", decision: "resend" } : undefined, label: "Resend pass", message: "Queue another event pass email for this attendee.", visibleForStatuses: ["confirmed"] }, { operation: ctx.mode === "live" ? { kind: "delete_registration", decision: "delete" } : undefined, label: "Delete", reserved: "Deleting a registration", variant: "destructive", message: "Are you sure you want to permanently delete this registration record and revoke the pass?", confirm: "Delete Registration" }] : undefined} /></section> : null}
-    <DataTable rows={[...rows, ...freeRows]} columns={[{ key: "name", header: "Name", sortable: true }, { key: "contact", header: "Contact" }, { key: "attendees", header: "Attendees", sortable: true }, { key: "amount", header: "Amount" }, { key: "txnRef", header: "UPI transaction ref" }, { key: "proof", header: "Payment proof", type: "link" }, { key: "status", header: "Status", type: "badge" }, { key: "createdAt", header: "Submitted", type: "date" }]} searchKeys={["name", "contact", "txnRef"]} emptyMessage={error ? "Registrations could not be loaded." : "No registrations yet."} actions={can(ctx, "registrations.approve") ? [{ operation: ctx.mode === "live" ? { kind: "paid_registration", decision: "confirmed" } : undefined, label: "Approve", message: "Confirm this payment and registration.", visibleForStatuses: ["pending_verification"] }, { operation: ctx.mode === "live" ? { kind: "paid_registration", decision: "rejected" } : undefined, label: "Reject", variant: "destructive", message: "Reject this payment proof and include a note for the registrant.", visibleForStatuses: ["pending_verification"] }, { operation: ctx.mode === "live" ? { kind: "resend_event_pass", decision: "resend" } : undefined, label: "Resend pass", message: "Queue another event pass email for this attendee.", visibleForStatuses: ["confirmed"] }, { operation: ctx.mode === "live" ? { kind: "delete_registration", decision: "delete" } : undefined, label: "Delete", reserved: "Deleting a registration", variant: "destructive", message: "Are you sure you want to permanently delete this registration record and revoke the pass?", confirm: "Delete Registration" }] : undefined} />
+    {importedRows.length > 0 ? <section className="grid gap-3"><h2 className="text-lg font-semibold text-brand-ink">Google Form imports</h2><DataTable rows={importedRows} columns={[{ key: "name", header: "Name", sortable: true }, { key: "contact", header: "Contact" }, { key: "attendees", header: "Attendees" }, { key: "amount", header: "Amount paid" }, { key: "txnRef", header: "UPI transaction reference" }, { key: "proof", header: "Payment screenshot", type: "link" }, { key: "status", header: "Status", type: "badge" }, { key: "createdAt", header: "Form submitted", type: "date" }]} searchKeys={["name", "contact", "txnRef"]} actions={can(ctx, "registrations.approve") ? [{ operation: ctx.mode === "live" ? { kind: "imported_registration", decision: "confirmed" } : undefined, label: "Approve and issue pass", message: "Confirm the recorded payment. The entry pass is created and sent by email.", visibleForStatuses: ["pending_review"] }, { operation: ctx.mode === "live" ? { kind: "resend_event_pass", decision: "resend" } : undefined, label: "Resend pass", message: "Send the event pass by email again.", visibleForStatuses: ["confirmed"] }, { operation: ctx.mode === "live" ? { kind: "delete_registration", decision: "delete" } : undefined, label: "Delete", reserved: "Deleting a registration", variant: "destructive", message: "Are you sure you want to permanently delete this registration record and revoke the pass?", confirm: "Delete Registration" }] : undefined} /></section> : null}
+    <DataTable rows={[...rows, ...freeRows]} columns={[{ key: "name", header: "Name", sortable: true }, { key: "contact", header: "Contact" }, { key: "attendees", header: "Attendees", sortable: true }, { key: "amount", header: "Amount" }, { key: "txnRef", header: "Reference" }, { key: "proof", header: "Payment", type: "link" }, { key: "status", header: "Status", type: "badge" }, { key: "createdAt", header: "Submitted", type: "date" }]} searchKeys={["name", "contact", "txnRef"]} emptyMessage={error ? "Registrations could not be loaded." : "No registrations yet."} actions={can(ctx, "registrations.approve") ? [{ operation: ctx.mode === "live" ? { kind: "resend_event_pass", decision: "resend" } : undefined, label: "Resend pass", message: "Send the event pass by email again.", visibleForStatuses: ["confirmed"] }, { operation: ctx.mode === "live" ? { kind: "delete_registration", decision: "delete" } : undefined, label: "Delete", reserved: "Deleting a registration", variant: "destructive", message: "Are you sure you want to permanently delete this registration record and revoke the pass?", confirm: "Delete Registration" }] : undefined} />
     </div>
   );
 }

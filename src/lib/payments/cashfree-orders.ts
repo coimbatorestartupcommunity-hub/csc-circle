@@ -2,32 +2,36 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { siteConfig } from "@/lib/content/site";
+import { scheduleNotificationDelivery } from "@/lib/notifications/schedule";
+import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
 import {
   CashfreeApiError,
   cashfreeCustomerId,
+  closeCashfreeOrder,
   createCashfreeOrder,
   fetchCashfreeOrder,
   fetchCashfreePayments,
+  fetchCashfreeRefunds,
+  formatINR,
   rupeesToPaise,
   type CashfreeOrder,
   type CashfreePayment,
+  type CashfreeRefund,
 } from "./cashfree";
-import { fulfillConfirmedPayment } from "./reconciler";
+import { confirmPaidOrder, queueTicketEmails } from "./fulfillment";
 
-type OrderRow = Database["public"]["Tables"]["event_payment_orders"]["Row"];
+type Admin = SupabaseClient<Database>;
+type Orders = Database["public"]["Tables"]["event_payment_orders"];
+export type OrderRow = Orders["Row"];
 
-// The cashfree_* columns come from migration 20261205140000. Until database.types.ts is regenerated,
-// reads and updates of them go through loose types.
-type LooseUpdate = Record<string, unknown>;
-type CashfreeColumns = {
-  cashfree_order_id?: string | null;
-  cashfree_payment_session_id?: string | null;
-};
+/** Orders that can still be paid. */
+const OPEN = ["pending", "processing"];
+const isConfirmed = (order: Pick<OrderRow, "status">) => order.status === "verified" || order.status === "reconciled";
 
-async function updateOrder(admin: SupabaseClient<Database>, id: string, patch: LooseUpdate) {
+async function updateOrder(admin: Admin, id: string, patch: Orders["Update"]) {
   const { error } = await admin
     .from("event_payment_orders")
-    .update({ ...patch, updated_at: new Date().toISOString() } as never)
+    .update({ ...patch, updated_at: new Date().toISOString() })
     .eq("id", id);
   if (error) throw new Error(`Order update failed: ${error.message}`);
 }
@@ -42,13 +46,9 @@ export interface CashfreeCheckoutSession {
  * time. Resumed orders reuse the stored session, and an order Cashfree already knows is read back
  * instead of being created twice.
  */
-export async function ensureCashfreeCheckout(
-  admin: SupabaseClient<Database>,
-  order: OrderRow,
-): Promise<CashfreeCheckoutSession> {
-  const stored = order as OrderRow & CashfreeColumns;
-  if (stored.cashfree_payment_session_id && stored.cashfree_order_id) {
-    return { paymentSessionId: stored.cashfree_payment_session_id, cashfreeOrderId: stored.cashfree_order_id };
+export async function ensureCashfreeCheckout(admin: Admin, order: OrderRow): Promise<CashfreeCheckoutSession> {
+  if (order.cashfree_payment_session_id && order.cashfree_order_id) {
+    return { paymentSessionId: order.cashfree_payment_session_id, cashfreeOrderId: order.cashfree_order_id };
   }
 
   let cf: CashfreeOrder;
@@ -84,47 +84,75 @@ export async function ensureCashfreeCheckout(
   return { paymentSessionId: cf.payment_session_id, cashfreeOrderId: String(cf.cf_order_id) };
 }
 
-/** Find our order for a Cashfree order (we use our order reference as Cashfree's order id). */
-export async function findOrderForPayment(
-  admin: SupabaseClient<Database>,
-  ref: { orderReference?: string | null; cashfreeOrderId?: string | null },
-): Promise<OrderRow | null> {
-  const lookups: Array<[string, string]> = [];
-  if (ref.orderReference) lookups.push(["order_reference", ref.orderReference]);
-  if (ref.cashfreeOrderId) lookups.push(["cashfree_order_id", ref.cashfreeOrderId]);
+/** Our order for a Cashfree order. Our order reference is Cashfree's order id. */
+export async function findOrderForPayment(admin: Admin, orderReference: string): Promise<OrderRow | null> {
+  const { data } = await admin.from("event_payment_orders").select("*").eq("order_reference", orderReference).maybeSingle();
+  return data;
+}
 
-  for (const [column, value] of lookups) {
-    const { data } = await admin
-      .from("event_payment_orders")
-      .select("*")
-      .eq(column as never, value as never)
-      .maybeSingle();
-    if (data) return data as OrderRow;
+/**
+ * Closes an order, here and at Cashfree, so that it can no longer be paid. Answers `paid` when the money had already
+ * arrived: the order then stays as it is and must be confirmed.
+ */
+export async function closeOrder(
+  admin: Admin,
+  order: Pick<OrderRow, "id" | "order_reference">,
+  status: "cancelled" | "expired" = "cancelled",
+): Promise<{ paid: boolean }> {
+  try {
+    if ((await closeCashfreeOrder(order.order_reference)).paid) return { paid: true };
+  } catch (err) {
+    // Cashfree is out of reach. If the order is paid after all, the payment is confirmed or reported like any other.
+    console.warn("[cashfree] order not closed at Cashfree:", order.order_reference, err instanceof Error ? err.message : err);
   }
-  return null;
+  const { error } = await admin
+    .from("event_payment_orders")
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq("id", order.id)
+    .in("status", OPEN);
+  if (error) console.error("[cashfree] order not closed:", order.order_reference, error.message);
+  return { paid: false };
+}
+
+/** Closes every open order of an event. Used when the event is cancelled: nobody may pay for it any more. */
+export async function closeOrdersOfEvent(admin: Admin, eventId: string): Promise<void> {
+  const { data } = await admin.from("event_payment_orders").select("*").eq("event_id", eventId).in("status", OPEN).limit(200);
+  for (const order of data ?? []) {
+    // Someone paid in the last moment: the payment is reported to the organisers, who refund it.
+    if ((await closeOrder(admin, order)).paid) await settleCashfreePayment(admin, order, "recheck");
+  }
 }
 
 export type SettleResult =
-  | { ok: true; alreadyFulfilled?: boolean }
-  | { ok: false; error: string; retryable: boolean; state: "not_paid" | "pending" | "error" };
+  | { ok: true }
+  | {
+      ok: false;
+      error: string;
+      retryable: boolean;
+      /** `review`: the money arrived but the ticket could not be issued. The organisers have been told. */
+      state: "not_paid" | "pending" | "refunded" | "review" | "error";
+    };
 
 /**
- * Settle a Cashfree payment. Never trusts the caller: the order and its payments are re-read from
- * Cashfree, and the order must be PAID, with a successful payment in INR for at least the exact
- * order amount. It is then recorded as payment evidence and fulfilled through the same RPC as UPI
- * (registration, passes, emails).
+ * Confirms a Cashfree payment. Never trusts the caller: the order and its payments are read again from Cashfree, the
+ * order must be PAID, and a successful payment in INR must cover the exact price. The payment is then recorded and the
+ * order becomes a booking with a ticket for every person.
  */
-export async function settleCashfreePayment(
-  admin: SupabaseClient<Database>,
-  order: OrderRow,
-  source: "webhook" | "return" | "recheck",
-): Promise<SettleResult> {
+export async function settleCashfreePayment(admin: Admin, order: OrderRow, source: "webhook" | "return" | "recheck"): Promise<SettleResult> {
+  if (isConfirmed(order)) {
+    if (order.paid_registration_id) await queueTicketEmails(admin, order, order.paid_registration_id);
+    return { ok: true };
+  }
+
   let cfOrder: CashfreeOrder;
   let payments: CashfreePayment[];
+  let refunds: CashfreeRefund[];
   try {
-    [cfOrder, payments] = await Promise.all([
+    [cfOrder, payments, refunds] = await Promise.all([
       fetchCashfreeOrder(order.order_reference),
       fetchCashfreePayments(order.order_reference),
+      // Only a payment that is looked at again later can have been refunded.
+      source === "recheck" || !OPEN.includes(order.status) ? fetchCashfreeRefunds(order.order_reference) : [],
     ]);
   } catch (err) {
     // Cashfree does not know this order at all: nothing was ever paid.
@@ -158,88 +186,141 @@ export async function settleCashfreePayment(
     return { ok: false, error: `Order is not PAID yet (status: ${cfOrder.order_status})`, retryable: true, state: "pending" };
   }
 
+  // The money went back, so it no longer buys a ticket.
+  if (refunds.some((refund) => refund.refund_status !== "CANCELLED")) {
+    if (order.status !== "cancelled") {
+      await updateOrder(admin, order.id, { status: "cancelled" });
+      await admin.from("event_payment_events").insert({ order_id: order.id, event_type: "payment_refunded", details: {} });
+    }
+    return { ok: false, error: "The payment was refunded.", retryable: false, state: "refunded" };
+  }
+
+  // From here on the money has arrived. Whatever stops the ticket now is reported to the organisers.
+  const paymentId = String(success.cf_payment_id);
+  const method = success.payment_group ?? "online";
+  const completedAt = new Date(success.payment_completion_time || success.payment_time || Date.now()).toISOString();
+
+  // Recorded on the order first: the receipt and the invoice emailed with the ticket read it. A repeated report writes the
+  // same values, and a unique index keeps one payment from belonging to two orders.
+  await updateOrder(admin, order.id, {
+    cashfree_payment_id: paymentId,
+    cashfree_payment_method: method,
+    cashfree_captured_at: completedAt,
+  }).catch((e) => console.warn("[cashfree] could not record payment on the order:", e));
+
   const expectedPaise = Number(order.amount_paise);
-  const orderPaise = rupeesToPaise(Number(cfOrder.order_amount));
   const paidPaise = rupeesToPaise(Number(success.payment_amount));
   if (
     cfOrder.order_currency !== "INR" ||
     success.payment_currency !== "INR" ||
-    orderPaise !== expectedPaise ||
+    rupeesToPaise(Number(cfOrder.order_amount)) !== expectedPaise ||
     paidPaise < expectedPaise
   ) {
-    return {
-      ok: false,
-      error: `Amount mismatch: paid ${success.payment_amount} ${success.payment_currency}, expected ${expectedPaise / 100} INR`,
-      retryable: false,
-      state: "error",
-    };
+    return reportUnissuedTicket(admin, order, `The amount does not match: ${success.payment_amount} ${success.payment_currency} was paid, ${expectedPaise / 100} INR was expected.`);
   }
 
-  const paymentId = String(success.cf_payment_id);
-  const method = success.payment_group ?? "online";
-  const completedAt = success.payment_completion_time || success.payment_time;
-
-  // Record evidence. utr is UNIQUE, so a replay finds the same row.
-  const evidenceRow = {
-    bank: "OTHER" as const,
-    direction: "CREDIT" as const,
-    currency: "INR",
-    amount_paise: paidPaise,
-    // The RPC requires the suffix to match the order's; Cashfree settles to the account linked in
-    // the Cashfree dashboard, not a suffix we can observe.
-    receiving_account_suffix: order.expected_account_suffix,
-    utr: `CF${paymentId}`,
-    transaction_time: completedAt ? new Date(completedAt).toISOString() : new Date().toISOString(),
-    // Must contain the order reference for the RPC's attribution check.
-    transaction_info_raw: `CASHFREE ${method} CF${paymentId} ${success.bank_reference ?? ""} ${order.order_reference}`.replace(/\s+/g, " "),
-    payer_name: null,
-    sender_email: "cashfree.com",
-    message_id: `cashfree:${paymentId}`,
-    subject: `Cashfree payment ${paymentId}`,
-    auth_status: "authenticated" as const,
-    auth_details: { source: `cashfree_${source}`, verified: "api_refetch", method },
-  };
-
-  let evidenceId: string | undefined;
-  const ins = await admin.from("event_payment_evidence").insert(evidenceRow).select("id").single();
-  if (ins.data) {
-    evidenceId = ins.data.id;
-  } else {
-    const { data: existing } = await admin
-      .from("event_payment_evidence")
-      .select("id")
-      .eq("utr", evidenceRow.utr)
-      .maybeSingle();
-    evidenceId = existing?.id;
-  }
+  // `utr` is unique, so a payment that is reported twice finds the same row.
+  const utr = `CF${paymentId}`;
+  const inserted = await admin
+    .from("event_payment_evidence")
+    .insert({
+      bank: "OTHER",
+      direction: "CREDIT",
+      currency: "INR",
+      // The price of the order. The customer may have paid a card fee on top of it.
+      amount_paise: expectedPaise,
+      receiving_account_suffix: "CASHFREE",
+      utr,
+      transaction_time: completedAt,
+      // The database confirms an order only when the payment names its reference.
+      transaction_info_raw: `CASHFREE ${method} ${utr} ${success.bank_reference ?? ""} ${order.order_reference}`.replace(/\s+/g, " "),
+      payer_name: null,
+      sender_email: "cashfree.com",
+      message_id: `cashfree:${paymentId}`,
+      subject: `Cashfree payment ${paymentId}`,
+      auth_status: "authenticated",
+      auth_details: { source: `cashfree_${source}`, verified: "api_refetch", method, paid_paise: paidPaise },
+    })
+    .select("id")
+    .single();
+  const evidenceId = inserted.data?.id ?? (await admin.from("event_payment_evidence").select("id").eq("utr", utr).maybeSingle()).data?.id;
   if (!evidenceId) {
-    return { ok: false, error: `Could not record payment evidence: ${ins.error?.message ?? "unknown"}`, retryable: true, state: "error" };
+    return { ok: false, error: `Could not record payment evidence: ${inserted.error?.message ?? "unknown"}`, retryable: true, state: "error" };
   }
 
-  const { data: evidence } = await admin.from("event_payment_evidence").select("*").eq("id", evidenceId).single();
-  if (!evidence) return { ok: false, error: "Evidence row missing after insert", retryable: true, state: "error" };
-
-  // Record the payment on the order first: the receipt and invoice emailed during fulfilment read it.
-  // Replays write the same values, and the unique index keeps one payment from binding to two orders.
-  await updateOrder(admin, order.id, {
-    cashfree_payment_id: paymentId,
-    cashfree_payment_method: method,
-    cashfree_captured_at: completedAt ? new Date(completedAt).toISOString() : new Date().toISOString(),
-  }).catch((e) => console.warn("[cashfree] could not record payment on the order:", e));
-
-  const result = await fulfillConfirmedPayment(
-    admin,
-    order,
-    evidence,
-    "automated_worker",
-    `Cashfree ${method} payment CF${paymentId}, ₹${paidPaise / 100} (${source})`,
-  );
+  const result = await confirmPaidOrder(admin, order, evidenceId, `Cashfree ${method} payment ${utr}, ${formatINR(paidPaise)} (${source})`);
   if (!result.ok) {
-    // Money was captured but fulfillment failed (e.g. event full / expired). Needs a human.
-    return { ok: false, error: result.error ?? "Fulfillment failed", retryable: false, state: "error" };
+    // A short outage: Cashfree reports the payment again. If the daily check meets the same problem, a person has to look.
+    if (!result.refused && source !== "recheck") return { ok: false, error: result.error, retryable: true, state: "error" };
+    return reportUnissuedTicket(admin, order, result.error);
   }
 
+  // A second order the same person opened, for example in another tab, must not be paid as well.
+  const { data: others } = await admin
+    .from("event_payment_orders")
+    .select("id,order_reference")
+    .eq("event_id", order.event_id)
+    .eq("email", order.email)
+    .in("status", OPEN)
+    .neq("id", order.id);
+  for (const other of others ?? []) await closeOrder(admin, other);
   return { ok: true };
+}
+
+/**
+ * The money has arrived, but the ticket could not be issued. The order is marked, the reason is kept for the payments page,
+ * and the organisers are told by email and WhatsApp, once for each reason.
+ */
+async function reportUnissuedTicket(admin: Admin, order: OrderRow, reason: string): Promise<SettleResult> {
+  const result: SettleResult = { ok: false, error: reason, retryable: false, state: "review" };
+  const { data: last } = await admin
+    .from("event_payment_events")
+    .select("details")
+    .eq("order_id", order.id)
+    .eq("event_type", "ticket_not_issued")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  // Fails when the person has a newer open order: there is only one open order per person. The page still shows the reason.
+  await updateOrder(admin, order.id, { status: "needs_review" }).catch((e) => console.warn("[cashfree] order not marked:", order.order_reference, e));
+  if ((last?.details as { reason?: string } | null | undefined)?.reason === reason) return result;
+
+  await admin.from("event_payment_events").insert({ order_id: order.id, event_type: "ticket_not_issued", details: { reason } });
+  const { data: event } = await admin.from("events").select("title").eq("id", order.event_id).maybeSingle();
+  const eventTitle = event?.title ?? "CSC Circle Event";
+  const { error } = await admin.from("notifications").insert({
+    type: "email",
+    channel: "email",
+    audience: "admin",
+    template_key: "PaymentNeedsAttention",
+    status: "queued",
+    payload: {
+      eventTitle,
+      name: order.full_name,
+      reference: order.order_reference,
+      email: order.email,
+      phone: order.whatsapp,
+      priceMinor: Number(order.amount_paise),
+      reviewNote: reason,
+    },
+  });
+  if (error) console.error("[cashfree] the administrators were not emailed:", order.order_reference, error.message);
+  void dispatchTeamWhatsAppAlert({
+    type: "payment_needs_attention",
+    title: "Payment received, ticket not issued",
+    fields: {
+      Event: eventTitle,
+      Name: order.full_name,
+      Phone: order.whatsapp,
+      Amount: formatINR(Number(order.amount_paise)),
+      Order: order.order_reference,
+      Reason: reason,
+    },
+    actionUrl: `${siteConfig.url}/admin/payments`,
+  }).catch(() => undefined);
+  scheduleNotificationDelivery();
+  return result;
 }
 
 export interface CashfreeRecheckSummary {
@@ -254,14 +335,14 @@ const RECHECK_LIMIT = 100;
 
 /**
  * Safety net for a payment whose notification never reached us: asks Cashfree about every recent order
- * that is still open and confirms the ones that were paid. Settling twice is harmless.
+ * that is not confirmed and confirms the ones that were paid. Settling twice is harmless.
  */
-export async function recheckOpenCashfreeOrders(admin: SupabaseClient<Database>): Promise<CashfreeRecheckSummary> {
+export async function recheckOpenCashfreeOrders(admin: Admin): Promise<CashfreeRecheckSummary> {
   const startedAt = new Date().toISOString();
   const { data, error } = await admin
     .from("event_payment_orders")
     .select("*")
-    .eq("payment_gateway" as never, "cashfree" as never)
+    .eq("payment_gateway", "cashfree")
     .not("status", "in", "(verified,reconciled)")
     .gte("created_at", new Date(Date.now() - RECHECK_DAYS * 86_400_000).toISOString())
     .order("created_at", { ascending: false })
@@ -269,7 +350,7 @@ export async function recheckOpenCashfreeOrders(admin: SupabaseClient<Database>)
 
   const errors: string[] = error ? [`Could not read open orders: ${error.message}`] : [];
   let ordersMatched = 0;
-  for (const order of (data ?? []) as OrderRow[]) {
+  for (const order of data ?? []) {
     const result = await settleCashfreePayment(admin, order, "recheck");
     if (result.ok) ordersMatched += 1;
     else if (result.state === "error") errors.push(`${order.order_reference}: ${result.error}`);

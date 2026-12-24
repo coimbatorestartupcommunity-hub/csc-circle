@@ -184,14 +184,4 @@ describe("refund and fee lookups", () => {
       { refund_id: "c", refund_amount: 100.5, refund_status: "SUCCESS" },
     ])).toBe(89_950); // 799 + 100.50 rupees
   });
-
-  it("reads the fee and its tax from the settlement record, and says null when none is reported yet", async () => {
-    const { fetchCashfreeOrderFees } = await load({ CASHFREE_APP_ID: "a", CASHFREE_SECRET_KEY: "s", CASHFREE_ENV: "sandbox" });
-    readReply = { status: 200, json: [{ service_charge: 15.82, service_tax: 2.85 }] };
-    expect(await fetchCashfreeOrderFees("ORD-1")).toEqual({ feePaise: 1582, taxPaise: 285 });
-    readReply = { status: 200, json: [{ settlement_amount: 780 }] };
-    expect(await fetchCashfreeOrderFees("ORD-1")).toBeNull();
-    readReply = { status: 404, json: { code: "order_not_found", message: "none" } };
-    expect(await fetchCashfreeOrderFees("ORD-1")).toBeNull();
-  });
 });

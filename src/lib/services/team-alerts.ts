@@ -10,7 +10,7 @@ const ADMIN_ALERT_PHONES = ["919342877474"];
 export type TeamAlertType =
   | "member_id_claimed"
   | "event_rsvp"
-  | "payment_utr_claimed"
+  | "payment_needs_attention"
   | "collaboration_proposed"
   | "opportunity_submitted"
   | "contact_inquiry"

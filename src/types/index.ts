@@ -128,17 +128,11 @@ export interface EventRecord {
   status: PublicationStatus;
   admission: "free" | "paid";
   registrationState: EventRegistrationState;
-  registrationMode?: "rsvp" | "paid_upi";
   pricePerAttendee?: number;
   maxAttendeesPerRegistration?: number;
-  upiPayeeName?: string;
-  upiVpa?: string;
-  upiQrImage?: string;
-  paymentNote?: string;
   summary?: string;
   organizer?: string;
   mapsUrl?: string;
-  onlineInfo?: string;
   format?: "offline" | "online" | "hybrid";
   featured?: boolean;
   timeTba?: boolean;
@@ -147,8 +141,6 @@ export interface EventRecord {
   /** Admin "Special instructions": shown to visitors once registration has closed. */
   specialInstructions?: string;
   isFixture?: boolean;
-  isTestEvent?: boolean;
-  testRunId?: string;
 }
 
 /* -------------------------------------------------------------------------- */

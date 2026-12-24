@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  isSharedStartupDirectoryImagePath,
   isStartupDirectoryImagePath,
   isStartupLogoPath,
 } from "@/lib/startups/media-paths";
@@ -21,10 +20,8 @@ describe("startup media references", () => {
     expect(isStartupDirectoryImagePath(`${owner}/${startup}-revision-${revision}-directory-startup.png`, owner, startup)).toBe(false);
   });
 
-  it("permits legacy member-photo crops only through the shared-image fallback validator", () => {
+  it("does not accept a member's photo as a startup image", () => {
     expect(isStartupDirectoryImagePath(`${owner}/${revision}-directory.webp`, owner, startup)).toBe(false);
-    expect(isSharedStartupDirectoryImagePath(`${owner}/${revision}-directory.webp`, owner, startup)).toBe(true);
-    expect(isSharedStartupDirectoryImagePath(`${revision}/${revision}-directory.webp`, owner, startup)).toBe(false);
   });
 
   it("accepts new owner/startup-bound and legacy owner-scoped logos", () => {

@@ -25,10 +25,8 @@ export async function GET(request: NextRequest) {
   const limited = await distributedRateLimit(admin, "cashfree-callback-ip", clientIp(request), 30, 300_000);
   if (!limited.allowed) return back(request, reference, "processing");
 
-  const order = await findOrderForPayment(admin, { orderReference: reference });
-  if (!order || (order as { payment_gateway?: string }).payment_gateway !== "cashfree") {
-    return back(request, reference, "unverified");
-  }
+  const order = await findOrderForPayment(admin, reference);
+  if (!order) return back(request, reference, "unverified");
 
   const result = await settleCashfreePayment(admin, order, "return");
   if (result.ok) return back(request, order.order_reference, "paid");
@@ -36,6 +34,6 @@ export async function GET(request: NextRequest) {
   console.error("[cashfree] callback settle:", order.order_reference, result.state, result.error);
   // The webhook can still settle a pending payment, so that is shown as "confirming", not "failed".
   if (result.state === "pending") return back(request, order.order_reference, "processing");
-  if (result.state === "not_paid") return back(request, order.order_reference, "failed");
+  if (result.state === "not_paid" || result.state === "refunded") return back(request, order.order_reference, "failed");
   return back(request, order.order_reference, result.retryable ? "processing" : "review");
 }

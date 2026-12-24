@@ -14,7 +14,8 @@ export type EventMessageInput = {
   venue?: string;
   reference?: string;
   email?: string;
-  isMember?: boolean;
+  /** An online event: the pass is used for the online check-in, not at an entrance. */
+  online?: boolean;
 };
 
 /** p•••@example.com: enough for the person to recognise their address, not enough to expose it. */
@@ -47,9 +48,7 @@ export function buildRegistrationConfirmedMessage(i: EventMessageInput): string 
     "",
     ...detailLines(i),
     "",
-    masked
-      ? `🎟️ Your QR entry pass has been emailed to ${masked}. Please show it at the entrance for check-in.`
-      : "🎟️ Your QR entry pass has been emailed to you. Please show it at the entrance for check-in.",
+    `🎟️ Your QR entry pass has been emailed to ${masked || "you"}. ${i.online ? "Please use it for the online check-in, which opens one hour before the session." : "Please show it at the entrance for check-in."}`,
     `The same pass can be viewed and downloaded any time at ${SITE}/profile/events (sign in with the same email).`,
     "",
     `Questions? Reply here or write to ${CONTACT_EMAIL}.`,

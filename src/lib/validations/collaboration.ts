@@ -57,5 +57,3 @@ export const collaborationOrganizationSchema = z.object({
   websiteUrl: z.string().url().refine((value) => value.startsWith("https://")).or(z.literal("")),
   publicationApproved: z.literal(true),
 });
-
-export type CollaborationOrganizationValues = z.infer<typeof collaborationOrganizationSchema>;

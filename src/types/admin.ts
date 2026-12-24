@@ -5,12 +5,10 @@
 
 import type {
   ConsultationStatus,
-  EventRegistration,
   MembershipStatus,
   RegistrationStatus,
   ReviewModerationStatus,
 } from "@/types/member";
-import type { AdminRole } from "@/lib/admin/permissions";
 
 export type { MembershipStatus, RegistrationStatus, ConsultationStatus, ReviewModerationStatus };
 
@@ -92,29 +90,6 @@ export interface AdminEventRow {
   isCompleted?: boolean;
 }
 
-export type PaymentStatusAdmin =
-  | "awaiting_payment"
-  | "pending_verification"
-  | "verified"
-  | "failed"
-  | "rejected"
-  | "refunded"
-  | "partially_refunded";
-
-export interface AdminPaymentRow {
-  id: string;
-  reference: string;
-  registrationReference: string;
-  attendee: string;
-  event: string;
-  amount: number;
-  currency: string;
-  method?: string;
-  status: PaymentStatusAdmin;
-  verifiedAt?: string;
-  verifiedBy?: string;
-}
-
 export interface AdminReviewRow {
   id: string;
   reviewer: string;
@@ -151,19 +126,6 @@ export type MediaCategory =
   | "speaker"
   | "gallery";
 
-export interface MediaAsset {
-  id: string;
-  filename: string;
-  altText?: string;
-  type: string;
-  width?: number;
-  height?: number;
-  sizeBytes?: number;
-  category: MediaCategory;
-  visibility: "public" | "private";
-  createdAt: string;
-}
-
 export type NotificationStatus = "queued" | "processing" | "sent" | "available" | "superseded" | "failed" | "retrying" | "failed_retryable" | "failed_permanent";
 
 export interface NotificationRecord {
@@ -189,11 +151,3 @@ export interface ContentBlock {
   visibleUntil?: string;
   deletedAt?: string;
 }
-
-export interface AdminRoleAssignment {
-  userId: string;
-  email: string;
-  roles: AdminRole[];
-  assignedAt: string;
-}
-

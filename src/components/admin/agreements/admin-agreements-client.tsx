@@ -15,7 +15,6 @@ import {
   Plus,
   Send,
   Trash2,
-  Upload,
 } from "lucide-react";
 import { DownloadButton, Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";

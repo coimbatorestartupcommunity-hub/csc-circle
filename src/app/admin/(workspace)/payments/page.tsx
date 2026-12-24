@@ -11,7 +11,7 @@ import { loadEventFinance, toFinancePanelEvent } from "@/lib/finance/event-repor
 import { isCashfreeConfigured, isWebhookSecretConfigured } from "@/lib/payments/cashfree";
 import { formatRupees } from "@/lib/finance/event-finance";
 import { CheckoutSelfTestButton } from "@/components/admin/payments/checkout-selftest-button";
-import { CheckCircle2, FileText, ShieldCheck, Webhook } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FileText, ShieldCheck, Webhook } from "lucide-react";
 
 export const metadata = { title: "Payments" };
 // This page reads the signed-in admin session, so it is rendered per request and always shows fresh payments.
@@ -48,9 +48,8 @@ async function loadFinanceEvents(): Promise<FinancePanelEvent[]> {
 
 async function lastWebhookAt(): Promise<string | null> {
   try {
-    const db = createAdminClient() as unknown as LooseClient;
-    const { data } = await db.from("cashfree_webhook_events").select("created_at").order("created_at", { ascending: false }).limit(1).maybeSingle();
-    return (data as { created_at?: string } | null)?.created_at ?? null;
+    const { data } = await createAdminClient().from("cashfree_webhook_events").select("created_at").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    return data?.created_at ?? null;
   } catch {
     return null;
   }
@@ -69,23 +68,21 @@ export default async function AdminPaymentsPage() {
     lastWebhookAt(),
   ]);
 
-  // Only payments collected through the platform checkout are shown here.
-  const checkoutRows = (res.ok ? res.data : []).filter((r) => r.gateway === "cashfree" || r.gateway === "razorpay");
-
-  const canVerify = can(ctx, "payments.verify") || can(ctx, "registrations.approve");
-
-  const confirmed = checkoutRows.filter((r) => r.status === "verified" || r.status === "reconciled");
-  const confirmedPaise = Math.round(confirmed.reduce((sum, r) => sum + r.amount * 100, 0));
+  const payments = res.ok ? res.data : [];
+  const canVerify = can(ctx, "payments.verify");
+  const confirmed = payments.filter((payment) => payment.status === "confirmed");
+  const confirmedPaise = confirmed.reduce((sum, payment) => sum + payment.amountPaise, 0);
+  const attention = payments.filter((payment) => payment.status === "needs_attention");
   const attendeeCount = financeEvents.reduce((sum, event) => sum + event.attendeeCount, 0);
   const platformFeePaise = financeEvents.reduce((sum, event) => sum + event.summary.gatewayFeePaise, 0);
-  const awaiting = checkoutRows.filter((r) => r.status === "pending_verification").length;
+  const awaiting = payments.filter((payment) => payment.status === "awaiting_payment").length;
   const checkoutReady = isCashfreeConfigured() && isWebhookSecretConfigured();
 
   return (
     <>
       <AdminPageHeader
         title="Payments"
-        description="Confirmed ticket payments from the CSC Circle platform checkout, the event revenue split and expenses, and the audit trail behind every payment."
+        description="Every ticket payment, the finances of each event, and what happened to every order."
         isDemo={ctx.mode === "preview"}
         action={
           <Button variant="outline" render={<Link href="/admin/studio?view=payments" />} className="gap-2">
@@ -94,7 +91,21 @@ export default async function AdminPaymentsPage() {
         }
       />
 
-      {/* Platform checkout overview */}
+      {!res.ok ? <p role="alert" className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">The payments could not be loaded. Please refresh the page.</p> : null}
+
+      {attention.length ? (
+        <div role="alert" className="mb-6 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-900 sm:p-5">
+          <AlertTriangle className="mt-0.5 size-5 shrink-0 text-rose-600" aria-hidden />
+          <div className="min-w-0 text-sm leading-6">
+            <p className="font-semibold">{attention.length === 1 ? "One payment needs" : `${attention.length} payments need`} your attention</p>
+            <p>
+              The money has arrived, but the ticket could not be issued. The reason is shown in the list below. Solve it, for example by adding a seat to a full event, and press <strong>Check</strong>. If no ticket can be given, refund the payment in the Cashfree dashboard.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Overview */}
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
           <div className="flex items-center gap-2 text-slate-500 text-xs font-medium">
@@ -141,8 +152,8 @@ export default async function AdminPaymentsPage() {
       {/* Event money ledger and equal revenue split */}
       <EventFinancePanel events={financeEvents} canEdit={canVerify} />
 
-      {/* Every order, with its audit timeline */}
-      <AdminPaymentsClient initialRows={checkoutRows} canVerify={canVerify} />
+      {/* Every order, with what happened to it */}
+      <AdminPaymentsClient initialRows={payments} />
     </>
   );
 }

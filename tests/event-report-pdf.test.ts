@@ -4,7 +4,7 @@ import { PDFDocument } from "pdf-lib";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ storage: { from: () => ({ download: async () => ({ data: null, error: { message: "none" } }) }) } }) }));
-vi.mock("@/lib/payments/cashfree", () => ({ fetchCashfreeOrderFees: vi.fn(), fetchCashfreeRefunds: vi.fn(), refundedPaise: vi.fn() }));
+vi.mock("@/lib/payments/cashfree", () => ({ fetchCashfreeRefunds: vi.fn(), refundedPaise: vi.fn() }));
 
 import { buildFinancialReportPdf, buildInvoicePdf, buildReceiptPdf, ISSUER, type EventFinance } from "../src/lib/finance/event-report";
 import { computeFinancials } from "../src/lib/finance/event-finance";

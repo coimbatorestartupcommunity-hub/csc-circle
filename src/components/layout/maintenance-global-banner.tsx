@@ -2,8 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Wrench, Clock, ShieldAlert, X } from "lucide-react";
-import Link from "next/link";
+import { Wrench, Clock } from "lucide-react";
 
 export function MaintenanceGlobalBanner() {
   const pathname = usePathname();

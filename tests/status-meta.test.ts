@@ -5,14 +5,14 @@ import {
   consultationStatusMeta,
   reviewModerationMeta,
 } from "@/lib/content/member-taxonomy";
-import { paymentStatusMeta, notificationStatusMeta, notificationIssueLabel } from "@/lib/admin/status-meta";
+import { notificationStatusMeta, notificationIssueLabel } from "@/lib/admin/status-meta";
 import { membershipTransitions } from "@/types/member";
 import type {
   RegistrationStatus,
   ConsultationStatus,
   ReviewModerationStatus,
 } from "@/types/member";
-import type { PaymentStatusAdmin, NotificationStatus } from "@/types/admin";
+import type { NotificationStatus } from "@/types/admin";
 
 // Guards against runtime "undefined.label" crashes when a status has no meta.
 describe("status meta completeness", () => {
@@ -42,14 +42,6 @@ describe("status meta completeness", () => {
   it("covers every review moderation status", () => {
     const all: ReviewModerationStatus[] = ["draft", "submitted", "under_review", "approved", "rejected"];
     for (const s of all) expect(reviewModerationMeta[s]).toBeDefined();
-  });
-
-  it("covers every payment status", () => {
-    const all: PaymentStatusAdmin[] = [
-      "awaiting_payment", "pending_verification", "verified",
-      "failed", "rejected", "refunded", "partially_refunded",
-    ];
-    for (const s of all) expect(paymentStatusMeta[s]).toBeDefined();
   });
 
   it("covers every notification status", () => {

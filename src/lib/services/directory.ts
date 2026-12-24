@@ -1,10 +1,4 @@
-/**
- * Directory data provider.
- *
- * A typed abstraction over the directory data source. Today it serves the
- * development fixtures (when enabled); Phase 1 swaps the body for Supabase
- * queries without changing these signatures or the consuming UI.
- */
+/** Search, filters and pages of the public startup directory. */
 
 import type {
   DirectoryFilters,
@@ -12,18 +6,6 @@ import type {
   Startup,
 } from "@/types";
 import { industryLabel, collaborationLabels } from "@/lib/content/taxonomy";
-import { startupFixtures, USE_FIXTURES } from "@/lib/services/fixtures";
-
-/** All approved, published startups eligible for the public directory. */
-export function getPublishedStartups(): Startup[] {
-  const source = USE_FIXTURES ? startupFixtures : [];
-  return source.filter((s) => s.status === "published");
-}
-
-/** A small approved subset for the Home page preview. */
-export function getFeaturedStartups(limit = 3): Startup[] {
-  return getPublishedStartups().slice(0, limit);
-}
 
 function matchesSearch(startup: Startup, query: string): boolean {
   const q = query.trim().toLowerCase();

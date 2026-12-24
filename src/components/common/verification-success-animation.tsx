@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 
 /**
  * Plays a crisp, satisfying, soft two-tone "tick" chime using the Web Audio API.

@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { revalidatePath, revalidateTag } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -6,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { authResponse, isSafeOrigin, readAuthBody } from "@/lib/auth/http";
 import { invalidatePublicContent } from "@/lib/redis/cache";
 import { scheduleNotificationDelivery } from "@/lib/notifications/schedule";
+import { closeOrdersOfEvent } from "@/lib/payments/cashfree-orders";
 
 const schema = z.object({ confirmTitle: z.string().max(300) });
 
@@ -62,6 +64,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
   revalidatePath("/events");
   if (event.slug) revalidatePath(`/events/${event.slug}`);
   await invalidatePublicContent("events");
+  // Nobody may pay for a cancelled event any more. A payment that is on its way is reported to the organisers for a refund.
+  after(() => closeOrdersOfEvent(createAdminClient(), event.id).catch((err) => console.error("[events] open checkouts not closed:", err instanceof Error ? err.message : err)));
   scheduleNotificationDelivery();
 
   return authResponse({ ok: true, registrations: Number(affected ?? 0) });

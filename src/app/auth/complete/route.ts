@@ -30,9 +30,10 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL("/maintenance?error=admin_only", url.origin));
   }
 
+  const rawNext = url.searchParams.get("next");
   if (isAdmin) {
-    const requested = safeNext(url.searchParams.get("next"));
-    const adminTarget = requested === "/admin" || requested.startsWith("/admin/") ? requested : (maintenance.enabled ? "/admin" : "/profile/account");
+    // Back to the page that was asked for, for example an event pass or a registration that was started.
+    const adminTarget = rawNext ? safeNext(rawNext) : maintenance.enabled ? "/admin" : "/profile/account";
     // First verified login queues a welcome in an auth.users trigger. Drain
     // it after successful auth completion instead of waiting for daily cron.
     scheduleNotificationDelivery();
@@ -43,17 +44,12 @@ export async function GET(request: Request) {
     sb.from("profiles").select("id").eq("id", user.id).maybeSingle(),
   ]);
   if (membershipError || profileError) return NextResponse.redirect(new URL("/access-denied", url.origin));
-  if (membership && ["suspended", "revoked", "rejected"].includes(membership.status))
+  // A declined application does not lock anybody out: the person can still open event passes and apply again.
+  if (membership && ["suspended", "revoked"].includes(membership.status))
     return NextResponse.redirect(new URL("/access-denied", url.origin));
-  // If the user was signing in from an event page (e.g. /events/[slug]), respect that requested target
-  // so they return to complete their event registration rather than being sent to membership claim.
-  const rawNext = url.searchParams.get("next");
-  const requested = safeNext(rawNext, "/profile/claim");
-  const isEventReturn = requested.startsWith("/events/") || requested === "/events";
-
-  const next = isEventReturn
-    ? requested
-    : (rawNext && rawNext !== "/profile/account" ? requested : "/profile/claim");
+  // Whoever asked for a page gets it: an event to register for, or the pass from the confirmation email. Without one,
+  // a new account starts with the membership claim.
+  const next = rawNext && rawNext !== "/profile/account" ? safeNext(rawNext, "/profile/claim") : "/profile/claim";
   // Incomplete profiles are completed on the profile page itself; avoid
   // splitting first-time members into an unrelated empty onboarding screen.
   if (!profile) return NextResponse.redirect(new URL("/access-denied", url.origin));

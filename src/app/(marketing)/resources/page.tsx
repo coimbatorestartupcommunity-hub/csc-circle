@@ -1,22 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
 import {
-  Lightbulb,
-  Rocket,
-  Presentation,
-  Cpu,
-  Briefcase,
-  GraduationCap,
-  Users,
   FileText,
-  Building2,
   CheckCircle2,
-  ArrowRight,
-  ExternalLink,
-  ShieldCheck,
-  Download,
-  FileSpreadsheet,
 } from "lucide-react";
 import { PageHero } from "@/components/common/page-hero";
 import { Container } from "@/components/common/container";

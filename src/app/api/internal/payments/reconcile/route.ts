@@ -4,21 +4,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const maxDuration = 300;
 
-function verifyAuth(request: Request): boolean {
-  return hasCronSecret(
-    request,
-    [
-      // Vercel Cron (vercel.json) authenticates with the project's CRON_SECRET.
-      { value: process.env.CRON_SECRET, minLength: 16 },
-      // Any other scheduler uses the dedicated reconciliation secret.
-      { value: process.env.CSC_PAYMENT_RECONCILE_SECRET || process.env.RECONCILIATION_CRON_SECRET, minLength: 32 },
-    ],
-    ["x-reconcile-secret"],
-  );
-}
-
+/** The daily check of open orders (vercel.json): a payment whose notification got lost is found here. */
 export async function GET(request: Request) {
-  if (!verifyAuth(request)) {
+  if (!hasCronSecret(request, [{ value: process.env.CRON_SECRET, minLength: 16 }])) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -30,12 +18,8 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     return Response.json(
-      { error: "Payment reconciliation process failed", details: error instanceof Error ? error.message : String(error) },
+      { error: "The payments could not be checked.", details: error instanceof Error ? error.message : String(error) },
       { status: 500, headers: { "Cache-Control": "no-store" } }
     );
   }
-}
-
-export async function POST(request: Request) {
-  return GET(request);
 }

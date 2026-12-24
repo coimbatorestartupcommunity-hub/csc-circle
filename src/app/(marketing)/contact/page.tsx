@@ -1,16 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import {
-  Mail,
-  Globe,
-  LifeBuoy,
-  ShieldCheck,
-  CalendarDays,
   Sparkles,
   Clock,
   MapPin,
-  Building2,
-  CheckCircle2,
   MessageSquare,
   ArrowRight,
   PhoneCall,
@@ -20,7 +12,7 @@ import { PageHero } from "@/components/common/page-hero";
 import { Container } from "@/components/common/container";
 import { CircularSocialIcon } from "@/components/common/brand-icons";
 import { siteConfig } from "@/lib/content/site";
-import { ConsultationForm } from "@/components/events/rsvp-form";
+import { ConsultationForm } from "@/components/consultations/consultation-form";
 import { ContactForm } from "@/components/contact/contact-form";
 
 export const metadata: Metadata = {

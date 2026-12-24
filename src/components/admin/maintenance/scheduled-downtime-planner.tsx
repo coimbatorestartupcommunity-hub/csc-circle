@@ -2,11 +2,8 @@
 
 import * as React from "react";
 import {
-  Calendar,
   Clock,
   Bell,
-  CheckCircle2,
-  AlertCircle,
   Loader2,
   CalendarCheck,
   Eye,

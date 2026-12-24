@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAdminContext, can } from "@/lib/admin/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authResponse, isSafeOrigin, readAuthBody } from "@/lib/auth/http";
+import { seatsLeft } from "@/lib/events/seats";
 import { newWaitlistInviteToken, WAITLIST_INVITE_TTL_MS } from "@/lib/events/waitlist";
 import { sendCommunityEmail } from "@/lib/notifications/email";
 import { waitlistSeatMessage } from "@/lib/events/waitlist-email";
@@ -36,7 +37,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
   const admin = createAdminClient() as unknown as SupabaseClient;
   const [{ data: entry }, { data: event }] = await Promise.all([
     admin.from("event_waitlist").select("id,event_id,full_name,email,whatsapp,status").eq("id", entryId).eq("event_id", eventId).maybeSingle(),
-    admin.from("events").select("id,slug,title,status,starts_at,ends_at,venue,location,price_per_attendee,price_minor,admission").eq("id", eventId).maybeSingle(),
+    admin.from("events").select("id,slug,title,status,starts_at,ends_at,venue,location,price_per_attendee,price_minor,admission,capacity").eq("id", eventId).maybeSingle(),
   ]);
   if (!entry || !event) return authResponse({ error: "Waitlist entry not found." }, 404);
 
@@ -47,16 +48,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
     return authResponse({ ok: true });
   }
 
-  if (event.status !== "published" || Date.parse(String(event.starts_at)) <= Date.now()) {
-    return authResponse({ error: "This event has already started or is not published." }, 409);
+  if (event.status !== "published" || Date.parse(String(event.ends_at)) <= Date.now()) {
+    return authResponse({ error: "This event is over or not published." }, 409);
   }
   if (entry.status === "cancelled") return authResponse({ error: "This person was removed from the waitlist." }, 409);
+  // An offer without a free seat would end in an error for the person who gets it.
+  const left = await seatsLeft(createAdminClient(), { id: eventId, capacity: event.capacity as number | null }).catch(() => undefined);
+  if (left === undefined) return authResponse({ error: "The free seats could not be counted. Please try again." }, 503);
+  if (left === 0) return authResponse({ error: "No seat is free. Raise the capacity of the event or cancel a registration first." }, 409);
 
   const { token, hash } = newWaitlistInviteToken();
   const expiresAt = new Date(Date.now() + WAITLIST_INVITE_TTL_MS);
   // Never let the link outlive the event itself.
-  const startsAt = new Date(String(event.starts_at));
-  const linkExpiry = expiresAt < startsAt ? expiresAt : startsAt;
+  const endsAt = new Date(String(event.ends_at));
+  const linkExpiry = expiresAt < endsAt ? expiresAt : endsAt;
 
   const { error } = await admin
     .from("event_waitlist")
@@ -81,10 +86,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
     where ? `📍 ${where}` : "",
     price ? `🎟️ Entry fee: ${price} per person` : "",
     "",
-    "👉 *Complete your registration and payment here:*",
+    price ? "👉 *Complete your registration and payment here:*" : "👉 *Complete your registration here:*",
     link,
     "",
-    `Please sign in with *${entry.email}* when you register. This link is only for you and works until *${expiryText} IST*. Your QR entry pass will be emailed as soon as the payment is confirmed.`,
+    `Please sign in with *${entry.email}* when you register. This link is only for you and works until *${expiryText} IST*. Your QR entry pass will be emailed as soon as ${price ? "the payment is confirmed" : "you have registered"}.`,
     "",
     `Questions? Reply here or write to ${CONTACT_EMAIL}.`,
     "",

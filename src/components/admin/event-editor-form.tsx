@@ -81,15 +81,6 @@ export function EventEditorForm({
   const coverInput = React.useRef<HTMLInputElement>(null);
   const values = useWatch({ control }) as Partial<EventEditorValues>;
 
-  const isCashfree = values.paymentGateway === "cashfree";
-
-  // Every paid event uses the online checkout, which confirms payments by itself.
-  React.useEffect(() => {
-    if (values.admission === "paid" && !isCashfree) {
-      setValue("paymentGateway", "cashfree", { shouldDirty: true });
-      setValue("registrationMode", "rsvp", { shouldDirty: true });
-    }
-  }, [values.admission, isCashfree, setValue]);
   const coverImagePreview = values.coverImage?.startsWith("event-covers/")
     ? coverPreview || (eventId ? `/api/admin/events/cover?event=${eventId}` : "")
     : values.coverImage || undefined;
@@ -109,7 +100,6 @@ export function EventEditorForm({
     status: values.status === "published" ? "published" : "draft",
     admission: values.admission || "free",
     registrationState: values.completed ? "completed" : values.status === "published" ? "open" : "coming-soon",
-    onlineInfo: values.onlineInfo,
     isFixture: false,
   };
 
@@ -158,7 +148,7 @@ export function EventEditorForm({
           return;
         }
       }
-      notifySubmissionSuccess({ title: v.status === "published" ? "Event published across CSC" : "Event draft saved", message: v.status === "published" ? "The event, Featured Event Notice and linked Update are now available from the same event content." : "The event draft was saved." });
+      notifySubmissionSuccess({ title: v.status === "published" ? "Event published across CSC" : v.status === "archived" ? "Changes saved" : "Event draft saved", message: v.status === "published" ? "The event, Featured Event Notice and linked Update are now available from the same event content." : v.status === "archived" ? "The event stays hidden from the website. Everybody with a pass can still attend." : "The event draft was saved." });
       router.push(`/admin/events/${data.id}`); router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not save the event.");
@@ -168,11 +158,9 @@ export function EventEditorForm({
   }
 
   const onFormError = (formErrors: Record<string, unknown>) => {
-    const errorKeys = Object.keys(formErrors);
-    if (errorKeys.length > 0) {
-      const firstError = Object.values(formErrors)[0] as { message?: string } | undefined;
-      toast.error(`Please review the form: ${errorKeys.join(", ")}. ${firstError?.message || ""}`);
-    }
+    const [first, ...others] = Object.values(formErrors) as { message?: string }[];
+    if (!first) return;
+    toast.error(`${first.message || "Please check the marked fields."}${others.length ? ` ${others.length} more ${others.length === 1 ? "field needs" : "fields need"} your attention.` : ""}`);
   };
 
   return (
@@ -186,7 +174,7 @@ export function EventEditorForm({
               {errors.title ? <FieldError>{errors.title.message}</FieldError> : null}
             </Field>
             <Field>
-              <FieldLabel htmlFor="e-slug">Slug</FieldLabel>
+              <FieldLabel htmlFor="e-slug">Web address name (small letters and hyphens)</FieldLabel>
               <Input id="e-slug" placeholder="founder-meetup" {...register("slug")} aria-invalid={!!errors.slug} />
               {errors.slug ? <FieldError>{errors.slug.message}</FieldError> : null}
             </Field>
@@ -364,15 +352,8 @@ export function EventEditorForm({
               <Input id="e-cap" type="number" min={0} {...register("capacity")} />
             </Field>
             <Field>
-              <FieldLabel htmlFor="e-approval">Approval</FieldLabel>
-              <select id="e-approval" className={selectClass} {...register("approvalMode")}>
-                <option value="automatic">Automatic</option>
-                <option value="manual">Manual</option>
-              </select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="e-canc">Cancellation deadline</FieldLabel>
-              <Input id="e-canc" type="date" {...register("cancellationDeadline")} />
+              <FieldLabel htmlFor="e-max-attendees">Seats one person may book</FieldLabel>
+              <Input id="e-max-attendees" type="number" min={1} max={10} {...register("maxAttendeesPerRegistration", { valueAsNumber: true })} />
             </Field>
             <label className="flex items-center gap-2 pt-7 text-sm text-brand-secondary">
               <input type="checkbox" {...register("allowWaitlist")} className="size-4 accent-[var(--brand-accent)]" />
@@ -386,101 +367,37 @@ export function EventEditorForm({
         </Section>
 
         <Section title="G · Payments">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="e-adm">Admission</FieldLabel>
-              <select
-                id="e-adm"
-                className={selectClass}
-                {...register("admission", {
-                  onChange: (e) => {
-                    if (e.target.value === "free") {
-                      setValue("price", "0");
-                      setValue("currency", "INR");
-                      setValue("pricePerAttendee", "0");
-                      setValue("registrationMode", "rsvp");
-                    } else {
-                      setValue("registrationMode", "rsvp");
-                      setValue("currency", "INR");
-                    }
-                  },
-                })}
-              >
+              <select id="e-adm" className={selectClass} {...register("admission")}>
                 <option value="free">Free</option>
                 <option value="paid">Paid</option>
               </select>
             </Field>
             {values.admission === "paid" ? (
-              <>
-                <Field>
-                  <FieldLabel htmlFor="e-price">Ticket price (₹)</FieldLabel>
-                  <Input
-                    id="e-price"
-                    type="number"
-                    min={0}
-                    placeholder="e.g. 299"
-                    {...register("price", {
-                      onChange: (e) => {
-                        setValue("pricePerAttendee", e.target.value, { shouldDirty: true, shouldValidate: true });
-                      },
-                    })}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="e-cur">Currency</FieldLabel>
-                  <Input id="e-cur" defaultValue="INR" {...register("currency")} />
-                </Field>
-              </>
+              <Field>
+                <FieldLabel htmlFor="e-price">Ticket price per person (₹)</FieldLabel>
+                <Input id="e-price" type="number" min="1" step="0.01" placeholder="e.g. 299" {...register("pricePerAttendee")} aria-invalid={!!errors.pricePerAttendee} />
+                {errors.pricePerAttendee ? <FieldError>{errors.pricePerAttendee.message}</FieldError> : null}
+              </Field>
             ) : null}
           </div>
 
           {values.admission === "paid" ? (
-            <div className="flex flex-col gap-4 rounded-xl border border-brand-border bg-white p-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="e-price-attendee">Price per attendee (₹)</FieldLabel>
-                  <Input
-                    id="e-price-attendee"
-                    type="number"
-                    min="1"
-                    step="0.01"
-                    {...register("pricePerAttendee", {
-                      onChange: (e) => {
-                        setValue("price", e.target.value, { shouldDirty: true, shouldValidate: true });
-                      },
-                    })}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="e-max-attendees">Maximum attendees per registration</FieldLabel>
-                  <Input id="e-max-attendees" type="number" min="1" max="10" {...register("maxAttendeesPerRegistration", { valueAsNumber: true })} />
-                </Field>
+            <div className="rounded-xl border border-brand-border bg-brand-cloud p-4">
+              <div className="flex items-center gap-2 text-sm font-semibold text-brand-ink">
+                <CheckCircle2 className="size-4 text-brand-accent" />
+                <span>Secure online checkout</span>
               </div>
-
-                <div className="rounded-xl border border-brand-border bg-brand-cloud p-4">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-brand-ink">
-                    <CheckCircle2 className="size-4 text-brand-accent" />
-                    <span>Online checkout active</span>
-                  </div>
-                  <p className="mt-1 text-xs leading-relaxed text-brand-secondary">
-                    Attendees pay on a secure payment page. Payment is verified server-side before the QR entry pass is issued. No UPI ID or QR is needed.
-                  </p>
-                </div>
-              <Field>
-                <FieldLabel htmlFor="e-payinfo">Payment instructions</FieldLabel>
-                <Textarea id="e-payinfo" rows={2} placeholder="Explain payment steps to attendees" {...register("paymentInstructions")} />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="e-pay-note">Payment note</FieldLabel>
-                <Textarea id="e-pay-note" rows={2} placeholder="Transaction reference requirements or remarks" {...register("paymentNote")} />
-              </Field>
+              <p className="mt-1 text-xs leading-relaxed text-brand-secondary">
+                People pay by UPI, card, netbanking or wallet. Every payment is checked with the payment provider, and the QR entry pass, receipt and invoice are sent by themselves.
+              </p>
             </div>
           ) : (
             <div className="rounded-xl bg-brand-cloud p-4 text-sm text-brand-secondary ring-1 ring-brand-border">
-              <p className="font-semibold text-brand-ink">Free Admission · ₹0 INR</p>
-              <p className="mt-1 text-xs text-brand-muted">
-                Price per attendee and online payment details are omitted for free events. Attendees RSVP directly without payment.
-              </p>
+              <p className="font-semibold text-brand-ink">Free admission</p>
+              <p className="mt-1 text-xs text-brand-muted">People register directly and get their QR entry pass by email. Nothing is paid.</p>
             </div>
           )}
         </Section>
@@ -495,6 +412,7 @@ export function EventEditorForm({
             <select id="e-status" className={selectClass} {...register("status")}>
               <option value="draft">Draft</option>
               <option value="published" disabled={!canPublishSurfaces}>Published</option>
+              {initial?.status === "archived" ? <option value="archived">Hidden from the website</option> : null}
             </select>
           </Field>
           {values.status === "published" ? (
@@ -557,7 +475,7 @@ export function EventEditorForm({
       {/* Live preview */}
       <div className="lg:sticky lg:top-20">
         <div className="mb-2 flex items-center gap-1.5 text-sm font-medium text-brand-muted">
-          <Eye className="size-4" /> Live preview (public EventCard)
+          <Eye className="size-4" /> Live preview
         </div>
         <div className="max-w-sm">
           <EventCard event={previewEvent} />

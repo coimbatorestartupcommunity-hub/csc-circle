@@ -80,7 +80,7 @@ describe("WhatsApp booking", () => {
     const params = createPaymentOrder.mock.calls[0][1];
     expect(params).toMatchObject({
       eventId: "e-women", fullName: "Priya Sharma", email: "priya@example.com",
-      whatsapp: "+919876543210", organization: "Guest", gateway: "cashfree", attendeeCount: 1, consentPaymentTerms: true,
+      whatsapp: "+919876543210", organization: "Guest", attendeeCount: 1, consentPaymentTerms: true, whatsappVerified: true, linkValidForMinutes: 1440,
     });
     expect(params.userId).toBeUndefined();
     expect(reply).toContain("/pay/CSC-ABC123");

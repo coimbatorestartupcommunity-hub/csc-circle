@@ -2,6 +2,7 @@ import "server-only";
 import { LISTED_EVENTS } from "@/lib/events/listed";
 import { isWhatsAppUserId } from "@/lib/whatsapp/meta-webhook";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { seatsLeft } from "@/lib/events/seats";
 import { phoneKey } from "@/lib/phone/key";
 import { createPaymentOrder } from "@/lib/payments/orders";
 import { ensureCashfreeCheckout } from "@/lib/payments/cashfree-orders";
@@ -58,7 +59,7 @@ export async function handleWhatsAppBooking(
 
   const { data: published, error: eventsError } = await admin
     .from("events")
-    .select("id, title, slug, starts_at, venue, location, admission, price_minor, registration_state, registration_deadline")
+    .select("id, title, slug, starts_at, venue, location, admission, price_minor, capacity, registration_state, registration_deadline")
     .eq("status", "published")
     .or(LISTED_EVENTS)
     .gte("starts_at", new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString())
@@ -72,9 +73,12 @@ export async function handleWhatsAppBooking(
   }
 
   // Only events that still accept registrations: a closed or full event would fail at the payment step.
-  const events = (published ?? []).filter(
+  const open = (published ?? []).filter(
     (e) => (e.registration_state ?? "open") === "open" && (!e.registration_deadline || Date.parse(e.registration_deadline) > Date.now()),
   );
+  // When the seats cannot be counted the event stays in the list, and the booking itself checks them again.
+  const free = await Promise.all(open.map((e) => seatsLeft(admin, e).catch(() => null)));
+  const events = open.filter((_, index) => free[index] !== 0);
 
   if (events.length === 0) {
     const closed = (published ?? []).length > 0;
@@ -134,12 +138,12 @@ export async function handleWhatsAppBooking(
         ? `*Ungal seat-a reserve panna*\n` +
           `• *CSC member*: *BOOK ${index} CONFIRM* nu reply pannunga. Ungal membership details-a use panni, secure payment link-a udane anuppuvom.\n` +
           `• *Member illana*: ungal peyar + email-oda reply pannunga:\n  *BOOK ${index} CONFIRM Priya Sharma, priya@example.com*\n\n` +
-          `Payment link 24 mani neram valid. Payment mudinjadum, ungal entry pass & receipt andha email address-ku anuppapadum.\n\n` +
+          `Payment link 24 mani neram varai valid. Payment mudinjadum, ungal entry pass & receipt andha email address-ku anuppapadum.\n\n` +
           `CONFIRM nu reply pannuvadhan moolam, event registration & payment terms-a accept panreenga: ${SITE}/terms\n\n`
         : `*To reserve your seat*\n` +
           `• *CSC member*: reply *BOOK ${index} CONFIRM*. We will use your membership details and send your secure payment link right away.\n` +
           `• *Not a member yet*: reply with your name and email:\n  *BOOK ${index} CONFIRM Priya Sharma, priya@example.com*\n\n` +
-          `Your payment link stays valid for 24 hours. Once payment is complete, your entry pass and receipt are delivered to your registered email address.\n\n` +
+          `Your payment link stays valid for up to 24 hours. Once payment is complete, your entry pass and receipt are delivered to your registered email address.\n\n` +
           `By replying CONFIRM, you accept the event registration and payment terms: ${SITE}/terms\n\n`) +
       `${CSC_WHATSAPP_FOOTER}`
     );
@@ -185,8 +189,8 @@ export async function handleWhatsAppBooking(
     consentContact: true,
     consentPaymentTerms: true,
     userId: member?.userId,
-    gateway: "cashfree",
-    expiresInMinutes: 24 * 60,
+    whatsappVerified: true,
+    linkValidForMinutes: 24 * 60,
   });
   if (!created.ok) {
     return `Sorry, this booking can't be created: ${created.error}`;
@@ -200,7 +204,7 @@ export async function handleWhatsAppBooking(
       `✅ *${ta ? "Ungal booking ready" : "Your booking is ready"}: ${event.title}*\n\n` +
       `💰 ${ta ? "Thogai" : "Amount"}: *${formatINR(Number(created.order.amount_paise))}*\n` +
       `💳 ${ta ? "Secure-a pay panna (UPI / card / netbanking)" : "Pay securely (UPI / card / netbanking)"}:\n${payUrl}\n\n` +
-      `🧾 Reference: ${created.order.order_reference}\n⏳ ${ta ? "Link 24 mani neram valid." : "This link is valid for 24 hours."}\n\n` +
+      `🧾 Reference: ${created.order.order_reference}\n⏳ ${ta ? `Indha link ${fmtDate(created.order.expires_at)} varai valid.` : `This link is valid until ${fmtDate(created.order.expires_at)}.`}\n\n` +
       (ta
         ? `Payment mudinjadum, ungal entry pass thaanaave issue aagum${member ? ". *PASS* nu reply panni, inge WhatsApp-layum edukkalam" : ", receipt-oda email-ku varum"}.`
         : `Your seat is confirmed once the payment is complete. Your entry pass is issued automatically${member ? ". Reply *PASS* to receive it here on WhatsApp as well" : " and emailed to you with your receipt"}.`) +

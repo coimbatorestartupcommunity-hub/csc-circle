@@ -22,8 +22,8 @@ export async function GET(request: Request) {
   const [event, paid, others] = await Promise.all([
     db.from("events").select("title").eq("id", eventId).maybeSingle(),
     db.from("paid_event_registrations").select("created_at,full_name,email,whatsapp,organization,role,attendee_count,additional_attendee_names,referral_source,dietary_accessibility_notes,total_amount_paid,upi_transaction_ref,status,review_note").eq("event_id", eventId).order("created_at", { ascending: true }),
-    // Free registrations and people imported from a Google Form have no booking of their own.
-    db.from("event_registrations").select("created_at,attendee_name,source_email,reference,status,source,payment").eq("event_id", eventId).or("and(source.eq.platform,payment.eq.not_required),source.eq.google_form_import").order("created_at", { ascending: true }),
+    // Older free registrations and people imported from a Google Form have no booking of their own.
+    db.from("event_registrations").select("created_at,attendee_name,source_email,reference,status,source,payment").eq("event_id", eventId).is("paid_registration_id", null).or("and(source.eq.platform,payment.eq.not_required),source.eq.google_form_import").order("created_at", { ascending: true }),
   ]);
   const failed = event.error ?? paid.error ?? others.error;
   if (failed) {

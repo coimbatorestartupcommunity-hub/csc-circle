@@ -10,12 +10,10 @@ import {
   KeyRound,
   Fingerprint,
   Layers,
-  ArrowRight,
   Shield,
 } from "lucide-react";
 import { PageHero } from "@/components/common/page-hero";
 import { Container } from "@/components/common/container";
-import { siteConfig } from "@/lib/content/site";
 
 export const metadata: Metadata = {
   title: "Security and Responsible Disclosure | CSC Circle",
