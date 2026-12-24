@@ -75,7 +75,7 @@ export default async function MemberProfilePage() {
           {profile.designations.map((designation) => <span key={designation} className="rounded-full bg-brand-purple px-3 py-1 text-xs font-medium text-brand-ink">{designationLabels[designation]}</span>)}
         </div>
         <p className="max-w-full break-all text-sm text-brand-muted">{identityEmail}{emailVerified ? " · Verified account" : " · Account email not verified"}</p>
-        <Button variant="outline" render={<Link href="/profile/settings#account-security" />} className="mt-1 gap-2"><ShieldCheck className="size-4" />Account Security</Button>
+        <Button variant="outline" render={<Link href="/profile/settings" />} className="mt-1 gap-2"><ShieldCheck className="size-4" />Account Security</Button>
       </header>
 
       {!(["claim_submitted", "pending_verification", "approved", "active"].includes(profile.membership.status)) ? (

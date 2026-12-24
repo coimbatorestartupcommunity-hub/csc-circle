@@ -1,190 +1,108 @@
 import "server-only";
-import crypto from "node:crypto";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { randomUUID } from "node:crypto";
+import { createOneTimeCode, redeemOneTimeCode } from "@/lib/auth/one-time-codes";
 import { sendCommunityEmail } from "@/lib/notifications/email";
 import { emailConfiguration } from "@/lib/notifications/config";
 import { renderMerakiEditorialEmail } from "@/lib/notifications/template-meraki";
-import { getRedisClient, withRedisTimeout } from "@/lib/redis/client";
-import { isRedisEnabled } from "@/lib/redis/config";
+import { escapeHtml } from "@/lib/notifications/email-components";
 
-/** Shape of the JSON stored in whatsapp_message_outbox.message_payload for one-time codes. */
-type OutboxCodePayload = {
-  verified_at?: unknown;
-  code?: string | number | null;
-  otp?: string | number | null;
-  [key: string]: unknown;
-};
-
-// In-memory cache fallback for environments without Redis
-const memoryCodeStore = new Map<string, { code: string; expiresAt: number; attempts: number }>();
-
-function cleanExpiredCodes() {
-  const now = Date.now();
-  for (const [key, val] of memoryCodeStore.entries()) {
-    if (val.expiresAt < now) {
-      memoryCodeStore.delete(key);
-    }
-  }
+/** Creates a 6-digit code that lets this member change the password. Valid for 10 minutes, works once. */
+export function generateSecurityCode(userId: string): Promise<string> {
+  return createOneTimeCode({ kind: "auth_security_code", key: `password:${userId}` });
 }
 
-/**
- * Generates and stores a cryptographically secure 6-digit security code for a user.
- * Valid for 10 minutes.
- */
-export async function generateSecurityCode(userId: string): Promise<string> {
-  cleanExpiredCodes();
-  const code = crypto.randomInt(100000, 999999).toString();
-  const ttlSeconds = 600; // 10 minutes
-
-  // 1. Store in memory fallback
-  memoryCodeStore.set(userId, {
-    code,
-    expiresAt: Date.now() + ttlSeconds * 1000,
-    attempts: 0,
-  });
-
-  // 2. Store in Supabase Postgres (Persistent across all Vercel Serverless Function instances)
-  try {
-    const admin = createAdminClient();
-    await admin.from("whatsapp_message_outbox").insert({
-      contact_id: userId.includes("-") ? userId : "00000000-0000-0000-0000-000000000000",
-      recipient_phone: "system",
-      recipient_chat_id: `user:${userId}`,
-      message_type: "auth_security_code",
-      message_payload: {
-        code,
-        userId,
-        expires_at: new Date(Date.now() + ttlSeconds * 1000).toISOString(),
-      },
-      status: "delivered",
-      idempotency_key: `sec-${userId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    });
-  } catch (dbErr) {
-    console.warn("[security-code] Supabase persistence note:", dbErr);
-  }
-
-  // 3. Store in Redis if available
-  if (isRedisEnabled()) {
-    try {
-      const client = getRedisClient();
-      if (client) {
-        await withRedisTimeout(
-          Promise.resolve(client.set(`auth:sec_code:${userId}`, code, { ex: ttlSeconds }))
-        );
-      }
-    } catch (err) {
-      console.warn("[security-code] Redis store deferred to memory fallback:", err);
-    }
-  }
-
-  return code;
-}
-
-/**
- * Verifies a 6-digit security code for a user. Single-use: deletes upon successful match.
- */
 export async function verifySecurityCode(userId: string, inputCode: string): Promise<boolean> {
-  const cleanInput = (inputCode || "").trim();
-  if (!cleanInput || cleanInput.length < 6) return false;
+  return (await redeemOneTimeCode({ kind: "auth_security_code", key: `password:${userId}`, code: inputCode })) !== null;
+}
 
-  let storedCode: string | null = null;
+function codeBox(code: string, note: string): string {
+  return `
+    <div style="background-color: #FAF8F5; border-radius: 16px; border: 2px dashed #94A3B8; padding: 22px 16px; text-align: center; margin: 20px 0; box-sizing: border-box;">
+      <span style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 36px; font-weight: 900; letter-spacing: 10px; color: #0F172A; display: block;">
+        ${code}
+      </span>
+      <span style="display: block; font-size: 11px; color: #64748B; margin-top: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">
+        Valid for 10 minutes · Single-use authorization code
+      </span>
+    </div>
+    <p style="font-size: 12px; line-height: 1.6; color: #64748B; margin: 0 0 16px 0; text-align: center;">
+      ${note}
+    </p>
+  `;
+}
 
-  // 1. Try Redis first
-  if (isRedisEnabled()) {
-    try {
-      const client = getRedisClient();
-      if (client) {
-        const val = await withRedisTimeout(
-          Promise.resolve(client.get<string>(`auth:sec_code:${userId}`))
-        );
-        if (typeof val === "string") {
-          storedCode = val.trim();
-        }
-      }
-    } catch {
-      // fallback to memory
-    }
-  }
+/** The code that proves an address belongs to the person who is adding it. The person may be a stranger, so no name is used. */
+async function sendEmailConfirmationCode({ email, code }: { email: string; code: string }): Promise<void> {
+  const config = emailConfiguration();
+  const warning =
+    "Never share this code. Whoever has it can use this email address with their own CSC Circle account. If you did not ask for it, you can ignore this email and nothing will change.";
+  await sendCommunityEmail({
+    to: email,
+    subject: `Confirm Your Email Address: ${code} — CSC Circle`,
+    html: renderMerakiEditorialEmail({
+      base: config.base,
+      support: config.support,
+      badgeText: "CSC ACCOUNT SECURITY",
+      headline: "Confirm Your Email Address",
+      headlineItalic: "Email Verification Code",
+      greeting: "Hello,",
+      body: "Use the 6-digit code below to confirm this email address for your Coimbatore Startup Community (CSC Circle) account:",
+      customMarkup: codeBox(code, warning),
+      buttonText: "Open CSC Circle",
+      buttonUrl: `${config.base}/profile/settings`,
+      thumbtackNote: "Valid for 10 minutes. Enter it only on the CSC Circle page where you asked for it.",
+    }),
+    text: [
+      "CSC Circle — Email Verification Code",
+      "",
+      "Hello,",
+      "",
+      `Your 6-digit code to confirm this email address is: ${code}`,
+      "",
+      "It is valid for 10 minutes and works once.",
+      warning,
+      "",
+      "— Coimbatore Startup Community",
+    ].join("\n"),
+    notificationId: `mail-code-${randomUUID()}`,
+  });
+}
 
-  // 2. Try in-memory store
-  if (!storedCode) {
-    const mem = memoryCodeStore.get(userId);
-    if (mem && mem.expiresAt > Date.now()) {
-      mem.attempts++;
-      if (mem.attempts > 5) {
-        memoryCodeStore.delete(userId);
-        return false;
-      }
-      storedCode = mem.code;
-    }
-  }
-
-  // 3. Try Supabase Postgres (Persistent source of truth across all Vercel Serverless Function instances)
-  if (!storedCode) {
-    try {
-      const admin = createAdminClient();
-      const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-      const { data: records } = await admin
-        .from("whatsapp_message_outbox")
-        .select("id, message_payload, status, created_at")
-        .eq("recipient_chat_id", `user:${userId}`)
-        .eq("message_type", "auth_security_code")
-        .gte("created_at", tenMinutesAgo)
-        .neq("status", "cancelled")
-        .order("created_at", { ascending: false })
-        .limit(5);
-
-      if (records && records.length > 0) {
-        const matchingRecord = records.find((r) => {
-          const payload = r.message_payload as OutboxCodePayload | null;
-          if (payload?.verified_at) return false;
-          const payloadCode = payload?.code;
-          return payloadCode && payloadCode.toString().trim() === cleanInput;
-        });
-
-        if (matchingRecord) {
-          storedCode = cleanInput;
-          const existingPayload = (matchingRecord.message_payload as OutboxCodePayload) || {};
-          void admin
-            .from("whatsapp_message_outbox")
-            .update({
-              status: "cancelled",
-              last_error_message: `Verified and consumed at ${new Date().toISOString()}`,
-              message_payload: {
-                ...existingPayload,
-                verified_at: new Date().toISOString(),
-              },
-            })
-            .eq("id", matchingRecord.id);
-        }
-      }
-    } catch (dbErr) {
-      console.warn("[verifySecurityCode] Supabase lookup note:", dbErr);
-    }
-  }
-
-  if (!storedCode) return false;
-
-  const matches = crypto.timingSafeEqual(
-    Buffer.from(cleanInput.padEnd(6, "0").slice(0, 6)),
-    Buffer.from(storedCode.padEnd(6, "0").slice(0, 6))
-  );
-
-  if (matches) {
-    // Invalidate immediately upon successful use
-    memoryCodeStore.delete(userId);
-    if (isRedisEnabled()) {
-      try {
-        const client = getRedisClient();
-        if (client) {
-          void withRedisTimeout(Promise.resolve(client.del(`auth:sec_code:${userId}`)));
-        }
-      } catch {}
-    }
-    return true;
-  }
-
-  return false;
+/** Tells the previous address that the account now uses another one, so a change nobody asked for is noticed at once. */
+export async function sendEmailChangedNotice({ previousEmail, newEmail, name }: { previousEmail: string; newEmail: string; name?: string | null }): Promise<void> {
+  const config = emailConfiguration();
+  const recipientName = name?.trim() || "CSC Circle Member";
+  const [local, domain] = newEmail.split("@");
+  const masked = `${local.slice(0, 2)}${"•".repeat(4)}@${domain}`;
+  const changedAt = new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date());
+  await sendCommunityEmail({
+    to: previousEmail,
+    subject: "Your CSC Circle Email Address Was Changed — CSC Circle",
+    html: renderMerakiEditorialEmail({
+      base: config.base,
+      support: config.support,
+      badgeText: "CSC ACCOUNT SECURITY",
+      headline: "Your Email Address Was Changed",
+      headlineItalic: "Account Security Notice",
+      greeting: `Hello ${recipientName},`,
+      body: `The sign-in email address of your Coimbatore Startup Community (CSC Circle) account was changed to <strong>${escapeHtml(masked)}</strong> on ${changedAt} (IST). If you made this change, you do not need to do anything.`,
+      customMarkup: `<p style="font-size: 13px; line-height: 1.6; color: #0F172A; margin: 0 0 16px 0;"><strong>If you did not make this change</strong>, write to <a href="mailto:${config.support}">${config.support}</a> immediately so that we can secure your account.</p>`,
+      buttonText: "Open CSC Circle",
+      buttonUrl: `${config.base}/login`,
+      thumbtackNote: "From now on, sign in with the new email address. Your membership, passes and bookings are unchanged.",
+    }),
+    text: [
+      `Hello ${recipientName},`,
+      "",
+      `The sign-in email address of your CSC Circle account was changed to ${masked} on ${changedAt} (IST).`,
+      "If you made this change, you do not need to do anything.",
+      "",
+      `If you did not make this change, write to ${config.support} immediately so that we can secure your account.`,
+      "",
+      "— Coimbatore Startup Community",
+    ].join("\n"),
+    notificationId: `mail-changed-${randomUUID()}`,
+  });
 }
 
 /**
@@ -199,33 +117,23 @@ export async function sendSecurityCodeEmail({
   email: string;
   code: string;
   name?: string | null;
-  purpose?: "login" | "password_change" | "security_code";
+  purpose?: "login" | "password_change" | "email_change";
 }): Promise<void> {
   const config = emailConfiguration();
   const recipientName = name?.trim() || "CSC Circle Member";
   const isLogin = purpose === "login";
+  if (purpose === "email_change") return sendEmailConfirmationCode({ email, code });
 
   const subject = isLogin
     ? `Your CSC Circle Login Verification Code: ${code} — CSC Circle`
     : `Your Security Verification Code: ${code} — CSC Circle`;
 
-  const codeBoxMarkup = `
-    <div style="background-color: #FAF8F5; border-radius: 16px; border: 2px dashed #94A3B8; padding: 22px 16px; text-align: center; margin: 20px 0; box-sizing: border-box;">
-      <span style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 36px; font-weight: 900; letter-spacing: 10px; color: #0F172A; display: block;">
-        ${code}
-      </span>
-      <span style="display: block; font-size: 11px; color: #64748B; margin-top: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">
-        Valid for 10 minutes · Single-use authorization code
-      </span>
-    </div>
-    <p style="font-size: 12px; line-height: 1.6; color: #64748B; margin: 0 0 16px 0; text-align: center;">
-      ${
-        isLogin
-          ? "If you did not attempt to sign in to CSC Circle, you can safely ignore this email or contact support."
-          : "If you did not request to change your password, please sign in to your CSC Circle account immediately, check your recent activity, or contact support."
-      }
-    </p>
-  `;
+  const codeBoxMarkup = codeBox(
+    code,
+    isLogin
+      ? "If you did not attempt to sign in to CSC Circle, you can safely ignore this email or contact support."
+      : "If you did not request to change your password, please sign in to your CSC Circle account immediately, check your recent activity, or contact support.",
+  );
 
   const html = renderMerakiEditorialEmail({
     base: config.base,
@@ -281,6 +189,39 @@ If you did not request this code, please ignore this email or review your accoun
     text,
     html,
     notificationId: `sec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+  });
+}
+
+/** The confirmation link for a new account, used when the sign-in service could not send its own email. */
+export async function sendSignupConfirmationEmail({ email, confirmUrl, name }: { email: string; confirmUrl: string; name?: string | null }): Promise<void> {
+  const config = emailConfiguration();
+  const recipientName = name?.trim() || "CSC Circle Member";
+  await sendCommunityEmail({
+    to: email,
+    subject: "Confirm Your CSC Circle Account",
+    html: renderMerakiEditorialEmail({
+      base: config.base,
+      support: config.support,
+      badgeText: "WELCOME TO CSC CIRCLE",
+      headline: "Confirm Your Email Address",
+      headlineItalic: "One Last Step",
+      greeting: `Hello ${recipientName},`,
+      body: "Thank you for creating a Coimbatore Startup Community (CSC Circle) account. Please confirm your email address with the button below. After that you can sign in.",
+      buttonText: "Confirm My Email",
+      buttonUrl: confirmUrl,
+      thumbtackNote: "This link works once. If you did not create this account, you can ignore this email.",
+    }),
+    text: [
+      `Hello ${recipientName},`,
+      "",
+      "Thank you for creating a CSC Circle account. Please confirm your email address by opening this link:",
+      confirmUrl,
+      "",
+      "This link works once. If you did not create this account, you can ignore this email.",
+      "",
+      "— Coimbatore Startup Community",
+    ].join("\n"),
+    notificationId: `mail-confirm-${randomUUID()}`,
   });
 }
 

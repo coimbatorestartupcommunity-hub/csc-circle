@@ -62,6 +62,9 @@ export const changePasswordSchema = z
   });
 export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
 
+/** The address a member adds to the account. Always compared and saved in lower case. */
+export const linkEmailAddressSchema = z.string().trim().toLowerCase().max(254, "Enter a valid email address.").email("Enter a valid email address.");
+
 /** Live strength signal for the password UI. */
 export function passwordChecks(pw: string) {
   return {

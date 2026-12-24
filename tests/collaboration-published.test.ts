@@ -43,7 +43,7 @@ it("tells each attendee once, with the full name and the page link", async () =>
     templateName: "csc_event_recap",
     templateVariables: ["S Vikash", "She Connects"],
     templateButtonParameter: "she-connects",
-    idempotencyKey: "collaboration-c1-9876543210",
+    idempotencyKey: "collaboration-c1-919876543210",
     text: expect.stringContaining("/collaborations/she-connects"),
   });
 });

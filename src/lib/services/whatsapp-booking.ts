@@ -2,6 +2,7 @@ import "server-only";
 import { LISTED_EVENTS } from "@/lib/events/listed";
 import { isWhatsAppUserId } from "@/lib/whatsapp/meta-webhook";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { phoneKey } from "@/lib/phone/key";
 import { createPaymentOrder } from "@/lib/payments/orders";
 import { ensureCashfreeCheckout } from "@/lib/payments/cashfree-orders";
 import { formatINR, isCashfreeConfigured } from "@/lib/payments/cashfree";
@@ -13,42 +14,19 @@ const SITE = process.env.APP_BASE_URL || process.env.NEXT_PUBLIC_SITE_URL || "ht
 
 export type WhatsAppMember = { userId: string; fullName: string; email: string };
 
-/** Provisional accounts created by phone login carry this placeholder address instead of a real email. */
-const PROVISIONAL_EMAIL = /@login\.csc\.internal$/i;
-
 /**
- * Finds the CSC member who owns a WhatsApp number. The number is compared on its last 10 digits and ignores
- * spaces, dashes and a +91 prefix, so "+91 97914 81609" and "9791481609" are the same person.
- * Looks at membership claims first (excluding rejected ones), then at member profiles, because some verified
- * members have their number on the profile only.
+ * The CSC member who owns a WhatsApp number. WhatsApp has already proved that the person writing owns it. The account on
+ * which the number was confirmed comes first, then the oldest account that lists it. The whole number is compared, with
+ * its country code, and the email address is always the account's own sign-in address.
  */
 export async function findMemberByWhatsApp(
   admin: ReturnType<typeof createAdminClient>,
   phone: string,
 ): Promise<WhatsAppMember | null> {
   if (isWhatsAppUserId(phone)) return null;
-  const tenDigit = phone.replace(/\D/g, "").slice(-10);
-  if (tenDigit.length < 10) return null;
-  const pattern = `${tenDigit.split("").join("[^0-9]*")}[^0-9]*$`;
-
-  const { data: claims } = await admin
-    .from("membership_claims")
-    .select("user_id, full_name, linked_account_email, status")
-    .filter("whatsapp", "imatch", pattern)
-    .neq("status", "rejected")
-    .order("submitted_at", { ascending: false })
-    .limit(5);
-  const claim = (claims ?? []).find((c) => c.user_id && c.full_name && c.linked_account_email);
-  if (claim) return { userId: claim.user_id as string, fullName: claim.full_name as string, email: claim.linked_account_email as string };
-
-  const { data: profiles } = await admin
-    .from("profiles")
-    .select("id, full_name, email")
-    .filter("whatsapp", "imatch", pattern)
-    .limit(5);
-  const profile = (profiles ?? []).find((p) => p.id && p.full_name && p.email && !PROVISIONAL_EMAIL.test(p.email as string));
-  if (profile) return { userId: profile.id as string, fullName: profile.full_name as string, email: profile.email as string };
-  return null;
+  const { data } = await admin.rpc("csc_accounts_for_phone", { p_phone: phone });
+  const account = (data ?? []).find((row) => !row.phone_only && row.full_name?.trim());
+  return account ? { userId: account.account_id, fullName: account.full_name!.trim(), email: account.email } : null;
 }
 
 /**
@@ -177,7 +155,6 @@ export async function handleWhatsAppBooking(
       : `WhatsApp hides your phone number, so we cannot book your seat here. Please book on the website: ${eventUrl}`;
   }
 
-  const tenDigit = phone.replace(/\D/g, "").slice(-10);
   const member = await findMemberByWhatsApp(admin, phone);
   const guest = member ? null : parseGuestDetails(args.slice(2).join(" "));
   if (!member && !guest) {
@@ -196,7 +173,7 @@ export async function handleWhatsAppBooking(
     eventId: event.id,
     fullName: member ? member.fullName : (guest as { name: string }).name,
     email: member ? member.email : (guest as { email: string }).email,
-    whatsapp: `+91${tenDigit}`,
+    whatsapp: `+${phoneKey(phone)}`,
     organization: member ? "CSC Member" : "Guest",
     role: "Other",
     attendeeCount: 1,

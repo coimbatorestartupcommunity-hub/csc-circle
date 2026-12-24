@@ -25,6 +25,7 @@ import {
   registrationStatusMeta,
 } from "@/lib/content/member-taxonomy";
 import { isPassEligible } from "@/types/member";
+import { hasConfirmedPhone } from "@/lib/phone/confirmed";
 import { formatEventDate } from "@/lib/format";
 import { CircularSocialIcon } from "@/components/common/brand-icons";
 import { siteConfig } from "@/lib/content/site";
@@ -114,10 +115,7 @@ export default async function MemberDashboard() {
   );
   const passes = regs.filter((r) => isPassEligible(r.status));
 
-  const isPhoneVerified = Boolean(
-    (profile?.consent as Record<string, unknown> | undefined)?.phone_verified ||
-    (profile as { phone_verified?: boolean | null } | null)?.phone_verified
-  );
+  const isPhoneVerified = hasConfirmedPhone(profile);
 
   const isEmailVerified = Boolean(
     profile?.email && !profile.email.endsWith("@login.csc.internal")

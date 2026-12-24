@@ -7,7 +7,10 @@ import { MemberUnavailable } from "@/components/member/member-unavailable";
 import { DemoBanner } from "@/components/member/demo-banner";
 import { PhoneVerificationModal } from "@/components/member/phone-verification-modal";
 import { MembershipClaimInterceptor } from "@/components/member/membership-claim-interceptor";
+import { LinkEmailModal } from "@/components/auth/link-email-modal";
 import { membershipStatusMeta } from "@/lib/content/member-taxonomy";
+import { hasConfirmedPhone } from "@/lib/phone/confirmed";
+import { isPhoneOnlyEmail } from "@/lib/auth/phone-auth";
 
 export const metadata: Metadata = {
   title: { default: "Profile", template: "%s · CSC Circle Profile" },
@@ -40,24 +43,20 @@ export default async function MemberLayout({
   // server-side permission checks independently.
   const isAdmin = ownAdminRole !== null && !ownAdminRole.error && Boolean(ownAdminRole.data);
   const status = profile?.membership.status ?? "not_started";
+  // Someone who signed in with a mobile number adds the email address first. It may lead to an account they already have.
+  if (ctx.mode === "live" && isPhoneOnlyEmail(ctx.user?.email)) return <LinkEmailModal isOpen />;
   if (ctx.mode === "live" && (status === "not_started" || status === "profile_incomplete")) {
     return <MembershipClaimInterceptor displayName={profile?.displayName || profile?.fullName} />;
   }
   const meta = membershipStatusMeta[status];
   const memberNumber = profile?.membership.memberNumber;
 
-  // Phone verification check for live authenticated users
-  const isPhoneVerified = Boolean(
-    (profile?.consent as Record<string, unknown> | undefined)?.phone_verified ||
-    ctx.user?.user_metadata?.phone_verified
-  );
-
   return (
     <>
       {ctx.mode === "preview" ? <DemoBanner /> : null}
       {ctx.mode === "live" ? (
         <PhoneVerificationModal
-          isVerified={isPhoneVerified}
+          isVerified={hasConfirmedPhone(profile)}
           initialPhone={profile?.whatsapp || ""}
         />
       ) : null}

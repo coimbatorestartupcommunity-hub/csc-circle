@@ -36,7 +36,6 @@ export function isSafeOrigin(request: Request): boolean {
     }
 
     if (allowedHosts.has(originUrl.host)) return true;
-    if (originUrl.hostname.endsWith(".vercel.app")) return true;
   } catch {
     return false;
   }

@@ -3,7 +3,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { authResponse, readAuthBody } from "@/lib/auth/http";
 import { hasRecovery, clearRecovery } from "@/lib/auth/recovery";
 import { loginSchema, signupSchema, forgotPasswordSchema, resetPasswordSchema, changePasswordSchema } from "@/lib/validations/auth";
-import { rateLimit, clientIp } from "@/lib/rate-limit";
+import { rateLimit, clientIp, distributedRateLimit } from "@/lib/rate-limit";
+import { isPhoneOnlyEmail } from "@/lib/auth/phone-auth";
+import { phoneKey } from "@/lib/phone/key";
 import { z } from "zod";
 import { safeNext } from "@/lib/auth/redirects";
 import {
@@ -11,7 +13,28 @@ import {
   sendSecurityCodeEmail,
   verifySecurityCode,
   sendPasswordRecoveryEmail,
+  sendSignupConfirmationEmail,
 } from "@/lib/auth/security-code";
+
+type AuthFailure = { code?: string; message: string; status?: number };
+
+function isAlreadyRegistered(error: AuthFailure): boolean {
+  return error.code === "user_already_exists" || error.code === "email_exists" || /already\s+(?:been\s+)?(?:registered|exists)|email\s+(?:address\s+)?already/i.test(error.message);
+}
+
+/** The account service accepted the request but could not send its email. Only then do we send the same link ourselves. */
+function couldNotSendMail(error: AuthFailure): boolean {
+  return ["over_email_send_rate_limit", "email_address_not_authorized", "unexpected_failure"].includes(error.code ?? "") || /sending .*(e?mail)/i.test(error.message);
+}
+
+/** Our own confirmation page checks the token. The link never signs anybody in without it. */
+function confirmLink(origin: string, tokenHash: string, type: "signup" | "recovery" | "email", next?: string): string {
+  const url = new URL("/auth/confirm", origin);
+  url.searchParams.set("token_hash", tokenHash);
+  url.searchParams.set("type", type);
+  if (next) url.searchParams.set("next", next);
+  return url.toString();
+}
 
 export async function POST(request: Request, context: { params: Promise<{ action: string }> }) {
   const { action } = await context.params;
@@ -48,161 +71,69 @@ export async function POST(request: Request, context: { params: Promise<{ action
       const parsed = signupSchema.safeParse(body);
       if (!parsed.success) return authResponse({ error: "Check your details, mobile number, and password requirements." }, 422);
       const v = parsed.data;
-      const cleanPhone = v.phone.replace(/\D/g, "");
-      let userId: string | undefined;
+      const phone = phoneKey(v.phone);
+      const next = safeNext(typeof body.next === "string" ? body.next : null);
+      const details = { full_name: v.fullName, name: v.fullName, phone, whatsapp: phone, accepted_terms: true };
 
-      const { data: signUpData, error } = await sb.auth.signUp({
+      const { data, error } = await sb.auth.signUp({
         email: v.email,
         password: v.password,
-        options: {
-          captchaToken,
-          emailRedirectTo: `${origin}/auth/confirm?next=${encodeURIComponent(safeNext(typeof body.next === "string" ? body.next : null))}`,
-          data: {
-            full_name: v.fullName,
-            name: v.fullName,
-            phone: cleanPhone,
-            whatsapp: cleanPhone,
-            accepted_terms: true,
-          },
-        },
+        options: { captchaToken, emailRedirectTo: `${origin}/auth/confirm?next=${encodeURIComponent(next)}`, data: details },
       });
+      // An existing member gets no new account. The service answers with an empty identity list instead of an error.
+      const taken = error ? isAlreadyRegistered(error) : Boolean(data.user && data.user.identities?.length === 0);
+      if (taken) return authResponse({ error: "An account with this email already exists. Please sign in instead." }, 409);
 
+      let userId = data?.user?.id;
       if (error) {
-        const isAlreadyRegistered =
-          error.code === "user_already_exists" ||
-          error.code === "email_exists" ||
-          /already\s+(?:been\s+)?(?:registered|exists)/i.test(error.message) ||
-          /email\s+(?:address\s+)?already/i.test(error.message);
-
-        if (isAlreadyRegistered) {
-          return authResponse({ error: "An account with this email already exists. Please sign in or use WhatsApp login." }, 409);
-        }
-        // Resilient fallback: Create user via admin API with email_confirm: true when Supabase SMTP fails
-        try {
-          const admin = createAdminClient();
-          const { data: createdData, error: adminErr } = await admin.auth.admin.createUser({
-            email: v.email,
-            password: v.password,
-            email_confirm: true,
-            user_metadata: {
-              full_name: v.fullName,
-              name: v.fullName,
-              phone: cleanPhone,
-              whatsapp: cleanPhone,
-              accepted_terms: true,
-            },
-          });
-          if (adminErr) {
-            const adminIsRegistered =
-              adminErr.code === "user_already_exists" ||
-              adminErr.code === "email_exists" ||
-              /already\s+(?:been\s+)?(?:registered|exists)/i.test(adminErr.message) ||
-              /email\s+(?:address\s+)?already/i.test(adminErr.message);
-
-            if (adminIsRegistered) {
-              return authResponse({ error: "An account with this email already exists. Please sign in or use WhatsApp login." }, 409);
-            }
-            console.error("[signup] Admin user creation fallback failed:", adminErr);
-            return authResponse({ error: "Unable to complete signup. Try again later or sign in if you already have an account." }, 400);
-          }
-          userId = createdData?.user?.id;
-        } catch (adminEx) {
-          console.error("[signup] Admin user creation fallback exception:", adminEx);
-          return authResponse({ error: "Unable to complete signup. Try again later or sign in if you already have an account." }, 400);
-        }
-      } else {
-        userId = signUpData?.user?.id;
+        const failed = "Your account could not be created right now. Please try again in a few minutes.";
+        if (!couldNotSendMail(error)) return authResponse({ error: error.code === "weak_password" ? "Please choose a stronger password." : failed }, 400);
+        // The account stays closed until the person opens the link in this email.
+        const { data: link, error: linkError } = await createAdminClient().auth.admin.generateLink({
+          type: "signup", email: v.email, password: v.password, options: { data: details },
+        });
+        if (linkError && isAlreadyRegistered(linkError)) return authResponse({ error: "An account with this email already exists. Please sign in instead." }, 409);
+        const token = link?.properties?.hashed_token;
+        if (linkError || !token) return authResponse({ error: failed }, 400);
+        await sendSignupConfirmationEmail({ email: v.email, confirmUrl: confirmLink(origin, token, "signup", next), name: v.fullName });
+        userId = link.user?.id;
       }
 
-      // Sync user profile phone to profiles
+      // Keep the number on the profile as "not confirmed yet". A profile that already has a number keeps it.
       if (userId) {
-        try {
-          const admin = createAdminClient();
-          await admin.from("profiles").upsert(
-            {
-              id: userId,
-              full_name: v.fullName,
-              whatsapp: cleanPhone,
-              email: v.email,
-            },
-            { onConflict: "id" }
-          );
-        } catch (profileErr) {
-          console.warn("[signup] Profile phone sync non-fatal warning:", profileErr);
-        }
+        const { error: profileError } = await createAdminClient().from("profiles").update({ whatsapp: phone }).eq("id", userId).is("whatsapp", null);
+        if (profileError) console.error("[signup] number could not be saved:", profileError.code ?? "unknown");
       }
-
       return authResponse({ ok: true });
     }
     if (action === "recover" || action === "resend") {
       const parsed = forgotPasswordSchema.safeParse(body);
       if (!parsed.success) return authResponse({ error: "Enter a valid email address." }, 422);
+      const email = parsed.data.email.toLowerCase();
 
-      let sent = false;
-      if (action === "recover") {
+      const { error } = action === "recover"
+        ? await sb.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/auth/confirm`, captchaToken })
+        : await sb.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${origin}/auth/confirm`, captchaToken } });
+
+      if (error && couldNotSendMail(error)) {
         try {
-          const result = await sb.auth.resetPasswordForEmail(parsed.data.email, { redirectTo: `${origin}/auth/confirm`, captchaToken });
-          if (!result.error) {
-            sent = true;
+          const admin = createAdminClient();
+          // Only for accounts that exist, and a confirmation link only while the address is unconfirmed.
+          const { data: accountId } = await admin.rpc("csc_account_id_by_email", { p_email: email });
+          const { data: account } = accountId ? await admin.auth.admin.getUserById(accountId) : { data: null };
+          const wanted = account?.user && !isPhoneOnlyEmail(email) && (action === "recover" || !account.user.email_confirmed_at);
+          if (wanted) {
+            const { data: link } = await admin.auth.admin.generateLink({ type: action === "recover" ? "recovery" : "magiclink", email });
+            const token = link?.properties?.hashed_token;
+            const name = (account.user?.user_metadata?.full_name as string) || null;
+            if (token && action === "recover") await sendPasswordRecoveryEmail({ email, actionLink: confirmLink(origin, token, "recovery"), name });
+            else if (token) await sendSignupConfirmationEmail({ email, confirmUrl: confirmLink(origin, token, "email"), name });
           }
-        } catch {
-          // Continue to resilient fallback
-        }
-
-        // Resilient fallback: Generate recovery link via admin and dispatch directly via community email
-        if (!sent) {
-          try {
-            const admin = createAdminClient();
-            const linkRes = await admin.auth.admin.generateLink({
-              type: "recovery",
-              email: parsed.data.email,
-              options: { redirectTo: `${origin}/auth/confirm` },
-            });
-            if (linkRes.data?.properties?.action_link) {
-              await sendPasswordRecoveryEmail({
-                email: parsed.data.email,
-                actionLink: linkRes.data.properties.action_link,
-                name: (linkRes.data.user?.user_metadata?.full_name as string) || null,
-              });
-              sent = true;
-            }
-          } catch (recoveryErr) {
-            console.error("[recover] Resilient recovery email failed:", recoveryErr);
-          }
-        }
-      } else {
-        try {
-          const result = await sb.auth.resend({ type: "signup", email: parsed.data.email, options: { emailRedirectTo: `${origin}/auth/confirm`, captchaToken } });
-          if (!result.error) {
-            sent = true;
-          }
-        } catch {
-          // Continue to resilient fallback
-        }
-
-        // Resilient fallback: Generate signup link via admin and dispatch directly via community email
-        if (!sent) {
-          try {
-            const admin = createAdminClient();
-            const linkRes = await admin.auth.admin.generateLink({
-              type: "magiclink",
-              email: parsed.data.email,
-              options: { redirectTo: `${origin}/auth/confirm` },
-            });
-            if (linkRes.data?.properties?.action_link) {
-              await sendPasswordRecoveryEmail({
-                email: parsed.data.email,
-                actionLink: linkRes.data.properties.action_link,
-                name: (linkRes.data.user?.user_metadata?.full_name as string) || null,
-              });
-              sent = true;
-            }
-          } catch (resendErr) {
-            console.error("[resend] Resilient signup link failed:", resendErr);
-          }
+        } catch (mailError) {
+          console.error(`[${action}] email could not be sent:`, mailError instanceof Error ? mailError.message : "unknown error");
         }
       }
-
+      // The same answer for every address, so nobody can find out who has an account.
       return authResponse({ ok: true });
     }
 
@@ -210,35 +141,21 @@ export async function POST(request: Request, context: { params: Promise<{ action
     if (userError || !user) return authResponse({ error: "Sign in again to continue." }, 401);
 
     if (action === "reauthenticate") {
-      let codeDispatched = false;
-
-      // 1. Attempt native Supabase reauthenticate
+      if (!user.email || isPhoneOnlyEmail(user.email)) return authResponse({ error: "Please add your email address first. The security code is sent to it." }, 409);
+      const admin = createAdminClient();
+      if (!(await distributedRateLimit(admin, "password-code-gap", user.id, 1, 30_000)).allowed) {
+        return authResponse({ error: "A code was sent a moment ago. Please wait 30 seconds before asking for another one." }, 429);
+      }
+      if (!(await distributedRateLimit(admin, "password-code-hour", user.id, 6, 3_600_000)).allowed) {
+        return authResponse({ error: "Too many codes were requested. Please try again in an hour." }, 429);
+      }
       try {
-        const { error: reauthErr } = await sb.auth.reauthenticate();
-        if (!reauthErr) {
-          codeDispatched = true;
-        }
-      } catch (err) {
-        console.warn("[reauthenticate] Supabase reauthenticate returned error, using direct email fallback:", err);
-      }
-
-      // 2. Resilient fallback: Generate and send security code directly to user's email
-      if (!codeDispatched && user.email) {
-        try {
-          const code = await generateSecurityCode(user.id);
-          await sendSecurityCodeEmail({
-            email: user.email,
-            code,
-            name: (user.user_metadata?.full_name as string) || (user.user_metadata?.name as string) || null,
-          });
-          codeDispatched = true;
-        } catch (mailErr) {
-          console.error("[reauthenticate] Direct security code email failed:", mailErr);
-        }
-      }
-
-      if (!codeDispatched) {
-        return authResponse({ error: "Could not send the security code. Try again later." }, 400);
+        const code = await generateSecurityCode(user.id);
+        const name = (user.user_metadata?.full_name as string) || (user.user_metadata?.name as string) || null;
+        await sendSecurityCodeEmail({ email: user.email, code, name, purpose: "password_change" });
+      } catch (mailError) {
+        console.error("[reauthenticate] security code:", mailError instanceof Error ? mailError.message : "unknown error");
+        return authResponse({ error: "We could not send the security code. Please try again in a moment." }, 502);
       }
       return authResponse({ ok: true });
     }
@@ -255,37 +172,19 @@ export async function POST(request: Request, context: { params: Promise<{ action
     }
 
     const parsed = changePasswordSchema.safeParse(body);
-    const nonce = z.string().regex(/^\d{6,10}$/).safeParse(body.nonce);
+    const nonce = z.string().regex(/^\d{6}$/).safeParse(body.nonce);
     if (!parsed.success || !nonce.success) return authResponse({ error: "Check the password, confirmation, and emailed security code." }, 422);
 
-    let updated = false;
-
-    // 1. Verify custom verification code if one was issued
-    const isCustomValid = await verifySecurityCode(user.id, nonce.data);
-    if (isCustomValid) {
-      try {
-        const admin = createAdminClient();
-        const { error: adminErr } = await admin.auth.admin.updateUserById(user.id, {
-          password: parsed.data.newPassword,
-        });
-        if (!adminErr) {
-          updated = true;
-        }
-      } catch (adminUpdateErr) {
-        console.error("[change-password] Admin password update failed:", adminUpdateErr);
-      }
+    const admin = createAdminClient();
+    if (!(await distributedRateLimit(admin, "password-code-verify", user.id, 6, 600_000)).allowed) {
+      return authResponse({ error: "Too many attempts. Please wait 10 minutes and request a new code." }, 429);
     }
-
-    // 2. If not custom, try Supabase native updateUser with nonce
-    if (!updated) {
-      const { error } = await sb.auth.updateUser({ password: parsed.data.newPassword, nonce: nonce.data });
-      if (!error) {
-        updated = true;
-      }
+    if (!(await verifySecurityCode(user.id, nonce.data))) {
+      return authResponse({ error: "The security code is wrong or has expired. Please check it or request a new one." }, 401);
     }
-
-    if (!updated) {
-      return authResponse({ error: "Could not update your password. The security code may be invalid or expired. Request a new code and try again." }, 400);
+    const { error: passwordError } = await admin.auth.admin.updateUserById(user.id, { password: parsed.data.newPassword });
+    if (passwordError) {
+      return authResponse({ error: passwordError.code === "weak_password" ? "Please choose a stronger password." : "Your password could not be saved. Please request a new code and try again." }, 400);
     }
 
     const { error: signoutError } = await sb.auth.signOut({ scope: "global" });

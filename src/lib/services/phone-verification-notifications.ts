@@ -22,7 +22,7 @@ const SUPPORT_EMAIL = process.env.CSC_SUPPORT_EMAIL || "coimbatorestartupcommuni
 export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotificationInput) {
   const admin = createAdminClient();
   const { userId, phone, email, name } = input;
-  const displayName = (name && name.trim()) || "Founder";
+  const displayName = name?.trim() || "CSC Member";
   const { e164 } = normalizePhoneForWhatsApp(phone);
 
   const results = {
@@ -199,120 +199,4 @@ export async function notifyPhoneVerifiedSuccess(input: PhoneVerificationNotific
   await Promise.allSettled(jobs);
 
   return results;
-}
-
-/**
- * Sends an In-App Inbox Notification to members who haven't verified their phone number yet.
- */
-export async function sendUnverifiedPhoneReminder(userId: string, name?: string | null) {
-  const admin = createAdminClient();
-  const displayName = (name && name.trim()) || "Founder";
-  const dedupeKey = `phone-verify-prompt-${userId}`;
-
-  try {
-    const { error } = await admin.from("notifications").upsert(
-      {
-        channel: "in_app",
-        type: "account",
-        recipient_user_id: userId,
-        title: "Verify Your Mobile Number",
-        message: `Vanakkam ${displayName}! Verify your phone number with 30s OTP to unlock instant WhatsApp event tickets, Coimbatore Startup Community Membership ID Card, and priority community updates.`,
-        action_url: "/profile/settings",
-        status: "available",
-        delivered_at: new Date().toISOString(),
-        dedupe_key: dedupeKey,
-        audience: "member",
-      },
-      { onConflict: "dedupe_key" }
-    );
-
-    return { success: !error, error: error?.message };
-  } catch (err) {
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : String(err),
-    };
-  }
-}
-
-/**
- * Backfills verification confirmations to all currently verified members,
- * and sends verification reminders to all unverified members.
- */
-export async function backfillPhoneVerificationNotifications() {
-  const admin = createAdminClient();
-  const { data: profiles, error } = await admin
-    .from("profiles")
-    .select("id, full_name, display_name, email, whatsapp, consent");
-
-  if (error || !profiles) {
-    throw new Error(`Failed to load profiles: ${error?.message || "Unknown error"}`);
-  }
-
-  const verifiedMembers: Array<{ id: string; name: string; email: string; phone: string }> = [];
-  const unverifiedMembers: Array<{ id: string; name: string }> = [];
-
-  for (const p of profiles) {
-    const consent = (p.consent as Record<string, unknown>) || {};
-    const isVerified = Boolean(
-      consent.phone_verified ||
-      (p as { phone_verified?: boolean | null }).phone_verified ||
-      (p.whatsapp && p.whatsapp.trim().length >= 10)
-    );
-
-    const name = p.full_name || p.display_name || "Founder";
-    const email = p.email || "";
-    const phone = p.whatsapp || "";
-
-    if (isVerified && (phone || email)) {
-      verifiedMembers.push({ id: p.id, name, email, phone });
-    } else {
-      unverifiedMembers.push({ id: p.id, name });
-    }
-  }
-
-  const summary = {
-    totalProfiles: profiles.length,
-    verifiedCount: verifiedMembers.length,
-    unverifiedCount: unverifiedMembers.length,
-    verifiedDispatches: [] as Array<{ id: string; name: string; phone: string; email: string; results: unknown }>,
-    reminderDispatches: [] as Array<{ id: string; name: string; success: boolean }>,
-  };
-
-  // 1. Dispatch confirmations to verified members
-  for (const member of verifiedMembers) {
-    if (
-      member.email.toLowerCase() === "logicintelligencetechnologies@gmail.com" ||
-      /5558231801$/.test(member.phone.replace(/\D/g, ""))
-    ) {
-      continue;
-    }
-
-    const res = await notifyPhoneVerifiedSuccess({
-      userId: member.id,
-      phone: member.phone,
-      email: member.email,
-      name: member.name,
-      force: true,
-    });
-    summary.verifiedDispatches.push({
-      id: member.id,
-      name: member.name,
-      phone: member.phone,
-      email: member.email,
-      results: res,
-    });
-  }
-
-  // 2. Dispatch reminders to unverified members
-  for (const member of unverifiedMembers) {
-    const res = await sendUnverifiedPhoneReminder(member.id, member.name);
-    summary.reminderDispatches.push({
-      id: member.id,
-      name: member.name,
-      success: res.success,
-    });
-  }
-
-  return summary;
 }

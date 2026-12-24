@@ -2109,6 +2109,10 @@ export type Database = {
       csc_release_payment_worker_lease: { Args: { p_lease_holder: string; p_status?: string; p_message_count?: number; p_matched_count?: number; p_last_uid?: number | null; p_error?: string | null; p_uid_validity?: number | null; p_mailbox_name?: string | null }; Returns: boolean }
       csc_fulfill_confirmed_payment: { Args: { p_order_id: string; p_evidence_id: string; p_matched_by?: string; p_notes?: string | null; p_user_id?: string | null }; Returns: Json }
       csc_check_rate_limit: { Args: { p_scope: string; p_key: string; p_limit: number; p_window_seconds: number }; Returns: Json }
+      csc_accounts_for_phone: { Args: { p_phone: string }; Returns: { account_id: string; email: string; full_name: string | null; verified: boolean; phone_only: boolean }[] }
+      csc_account_id_by_email: { Args: { p_email: string }; Returns: string | null }
+      csc_join_phone_account: { Args: { p_phone_account: string; p_email_account: string }; Returns: undefined }
+      csc_confirm_phone: { Args: { p_account: string; p_phone: string }; Returns: string }
       csc_list_member_survey_responses: {
         Args: {
           p_category?: string

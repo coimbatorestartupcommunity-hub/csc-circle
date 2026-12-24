@@ -15,7 +15,8 @@ import {
   VerificationSuccessView,
   AnimatedOtpInput,
 } from "@/components/common/verification-success-animation";
-import { apiFetch } from "@/lib/client/request";
+import { apiFetch, errorText } from "@/lib/client/request";
+import { indianMobileDigits } from "@/lib/phone/key";
 
 export interface PhoneVerificationModalProps {
   isVerified: boolean;
@@ -28,7 +29,7 @@ export function PhoneVerificationModal({
 }: PhoneVerificationModalProps) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
-  const [phone, setPhone] = React.useState(initialPhone);
+  const [phone, setPhone] = React.useState(indianMobileDigits(initialPhone));
   const [otpCode, setOtpCode] = React.useState("");
   const [otpSent, setOtpSent] = React.useState(false);
   const [sending, setSending] = React.useState(false);
@@ -82,15 +83,15 @@ export function PhoneVerificationModal({
 
       const data = await res.json();
       if (!res.ok || data.error) {
-        setError(data.error || "Failed to dispatch verification code.");
+        setError(data.error || "The code could not be sent. Please try again.");
         return;
       }
 
       setOtpSent(true);
       setCountdown(30); // 30-second resend cooldown requested by user
-      toast.success("Verification code dispatched to your WhatsApp! (Resend available in 30s)");
-    } catch {
-      setError("Network error while dispatching code. Please try again.");
+      toast.success("The code is on its way to your WhatsApp.");
+    } catch (cause) {
+      setError(errorText(cause, "The code could not be sent. Please try again."));
     } finally {
       setSending(false);
     }
@@ -120,13 +121,13 @@ export function PhoneVerificationModal({
       }
 
       setIsSuccess(true);
-      toast.success("Mobile number verified successfully! Your account is secured.");
+      toast.success("Your mobile number is verified.");
       setTimeout(() => {
         setOpen(false);
         router.refresh();
       }, 1800);
-    } catch {
-      setError("Network error during verification. Please try again.");
+    } catch (cause) {
+      setError(errorText(cause, "Your number could not be verified. Please try again."));
     } finally {
       setVerifying(false);
     }
@@ -162,8 +163,8 @@ export function PhoneVerificationModal({
 
         {isSuccess ? (
           <VerificationSuccessView
-            title="Verification Confirmed"
-            description="Your mobile number has been successfully verified & secured with Coimbatore Startup Community."
+            title="Mobile Number Verified"
+            description="Your mobile number is now part of your CSC Circle account."
             badgeLabel="Official CSC Member"
           />
         ) : !otpSent ? (
@@ -181,7 +182,7 @@ export function PhoneVerificationModal({
                   type="tel"
                   placeholder="98765 43210"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => setPhone(indianMobileDigits(e.target.value) || e.target.value.replace(/\D/g, "").slice(0, 10))}
                   className="h-11 pl-12 text-sm font-medium tracking-wide rounded-xl"
                   autoFocus
                 />
@@ -193,7 +194,7 @@ export function PhoneVerificationModal({
 
             <Button
               type="submit"
-              disabled={sending || !phone.trim()}
+              disabled={sending || phone.length !== 10}
               className="h-11 w-full gap-2 rounded-xl text-sm font-semibold"
             >
               {sending ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}
@@ -228,7 +229,7 @@ export function PhoneVerificationModal({
                 />
               </div>
               <div className="flex items-center justify-between text-[11px] text-slate-500">
-                <span>Dispatched to +91 {phone.replace(/\D/g, "").slice(-10)}</span>
+                <span>Sent to +91 {phone}</span>
                 {countdown > 0 ? (
                   <span className="font-medium text-slate-400">Resend in {countdown}s</span>
                 ) : (
@@ -249,7 +250,7 @@ export function PhoneVerificationModal({
               className="h-11 w-full gap-2 rounded-xl text-sm font-semibold"
             >
               {verifying ? <Loader2 className="size-4 animate-spin" /> : <ArrowRight className="size-4" />}
-              Verify & Secure Account
+              Verify Number
             </Button>
           </form>
         )}

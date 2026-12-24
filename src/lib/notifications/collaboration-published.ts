@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
 import { buildCollaborationPublishedMessage } from "@/lib/notifications/whatsapp-event-messages";
 import { getSubsystemMaintenanceConfig } from "@/lib/services/system-settings";
+import { phoneKey } from "@/lib/phone/key";
 
 /**
  * Tells the people who attended an event that its collaboration page is online. Only checked-in attendees are told, and
@@ -36,10 +37,9 @@ export async function notifyAttendeesOfCollaboration(input: { id: string; slug: 
     // Someone who did not agree to be contacted when booking is left out.
     if (booking && !booking.consent_contact) continue;
     const profile = attendee.user_id ? profileById.get(attendee.user_id) : undefined;
-    const phone = (booking?.whatsapp || profile?.whatsapp || "").replace(/\D/g, "");
-    const key = phone.slice(-10);
-    if (key.length < 10 || seen.has(key)) continue;
-    seen.add(key);
+    const phone = phoneKey(booking?.whatsapp || profile?.whatsapp);
+    if (phone.length < 11 || seen.has(phone)) continue;
+    seen.add(phone);
     const name = attendee.attendee_name?.trim() || profile?.full_name?.trim() || "there";
     const result = await enqueueWhatsAppNotification({
       recipientPhone: phone,
@@ -49,7 +49,7 @@ export async function notifyAttendeesOfCollaboration(input: { id: string; slug: 
       templateName: "csc_event_recap",
       templateVariables: [name, input.title],
       templateButtonParameter: input.slug,
-      idempotencyKey: `collaboration-${input.id}-${key}`,
+      idempotencyKey: `collaboration-${input.id}-${phone}`,
     });
     if (result.delivered) sent++;
   }

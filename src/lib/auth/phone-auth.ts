@@ -1,744 +1,243 @@
 import "server-only";
-import crypto from "node:crypto";
+import { randomBytes } from "node:crypto";
+import { distributedRateLimit } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { enqueueWhatsAppNotification, normalizePhoneForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
-export { normalizePhoneForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
+import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
+import { createOneTimeCode, redeemOneTimeCode } from "@/lib/auth/one-time-codes";
 import { sendSecurityCodeEmail } from "@/lib/auth/security-code";
-import { getRedisClient, withRedisTimeout } from "@/lib/redis/client";
-import { isRedisEnabled } from "@/lib/redis/config";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { siteConfig } from "@/lib/content/site";
+import { phoneKey } from "@/lib/phone/key";
 
-/** Shape of the JSON stored in whatsapp_message_outbox.message_payload for one-time codes. */
-type OutboxCodePayload = {
-  verified_at?: unknown;
-  code?: string | number | null;
-  otp?: string | number | null;
-  [key: string]: unknown;
+/** Accounts created by a WhatsApp sign-in carry this placeholder until the member adds an email address. */
+const PHONE_ONLY_EMAIL = /^phone_\d+@login\.csc\.internal$/i;
+export function isPhoneOnlyEmail(email: string | null | undefined): boolean {
+  return PHONE_ONLY_EMAIL.test(email ?? "");
+}
+
+export type PhoneCodeMatch = {
+  /** The account whose own email address received the code. Null when the code went to the number itself on WhatsApp. */
+  accountId: string | null;
 };
 
-// In-memory fallback code store
-const memoryOtpStore = new Map<string, { code: string; expiresAt: number; attempts: number }>();
+type PhoneAccount = { accountId: string; email: string; name: string | null; verified: boolean; phoneOnly: boolean };
 
-function cleanExpiredOtpCodes() {
-  const now = Date.now();
-  for (const [key, val] of memoryOtpStore.entries()) {
-    if (val.expiresAt < now) {
-      memoryOtpStore.delete(key);
-    }
-  }
+/** Accounts that list this number, best match first. The number is compared as a whole, including the country code. */
+async function accountsForPhone(phone: string): Promise<PhoneAccount[]> {
+  const { data, error } = await createAdminClient().rpc("csc_accounts_for_phone", { p_phone: phone });
+  if (error) throw new Error(`Accounts for this number could not be read (${error.code ?? "unknown"}).`);
+  return (data ?? []).map((row) => ({
+    accountId: row.account_id,
+    email: row.email,
+    name: row.full_name,
+    verified: row.verified,
+    phoneOnly: row.phone_only,
+  }));
 }
 
 /**
- * Generates and stores a cryptographically secure 6-digit OTP for a phone number.
- * Email codes only ever go to the address already linked to the number, never to one supplied by the caller:
- * whoever receives the code is signed in to the account that owns the number.
+ * One code per number every 30 seconds and eight an hour. Counted in the database, because the website, the member area
+ * and the WhatsApp LOGIN message run on different servers.
+ */
+export async function phoneCodeLimit(phone: string): Promise<"allowed" | "wait" | "too_many"> {
+  const admin = createAdminClient();
+  const number = phoneKey(phone);
+  if (!(await distributedRateLimit(admin, "phone-code-gap", number, 1, 30_000)).allowed) return "wait";
+  if (!(await distributedRateLimit(admin, "phone-code-hour", number, 8, 3_600_000)).allowed) return "too_many";
+  return "allowed";
+}
+
+/**
+ * Creates a 6-digit code for a phone number and sends it.
+ *
+ * WhatsApp: the code goes to the number. Whoever enters it has the phone in their hands.
+ * Email: the code goes only to the address of an account that lists the number, never to an address given by the caller,
+ * and it opens that one account. It says nothing about who owns the number.
  */
 export async function sendPhoneOtp({
   phone,
   channel = "whatsapp",
 }: {
   phone: string;
-  channel?: "whatsapp" | "email" | "both";
+  channel?: "whatsapp" | "email";
 }): Promise<{ success: boolean; phone: string; error?: string; whatsappDelivered?: boolean | null }> {
-  cleanExpiredOtpCodes();
-  const { e164 } = normalizePhoneForWhatsApp(phone);
-  if (!e164 || e164.length < 10) {
+  const number = phoneKey(phone);
+  if (number.length < 11) {
     return { success: false, phone: "", error: "Please enter a valid 10-digit mobile number." };
   }
 
-  const raw10 = e164.slice(-10);
-  const code = crypto.randomInt(100000, 999999).toString();
-  const ttlSeconds = 600; // 10 minutes
+  const account = channel === "email" ? (await accountsForPhone(number)).find((a) => !a.phoneOnly) : undefined;
+  // The caller is told the same thing whether or not an account exists, so this page cannot be used to look people up.
+  if (channel === "email" && !account) return { success: true, phone: number, whatsappDelivered: null };
 
-  // 1. Store in memory fallback
-  memoryOtpStore.set(e164, {
-    code,
-    expiresAt: Date.now() + ttlSeconds * 1000,
-    attempts: 0,
+  let code: string;
+  try {
+    code = await createOneTimeCode({ kind: "phone_login_otp", key: number, accountId: account?.accountId ?? null });
+  } catch (saveError) {
+    console.error("[phone-auth]", saveError instanceof Error ? saveError.message : "code could not be saved");
+    return { success: false, phone: number, error: "We could not create a code right now. Please try again in a moment." };
+  }
+
+  if (account) {
+    try {
+      await sendSecurityCodeEmail({ email: account.email, code, name: account.name, purpose: "login" });
+    } catch (mailError) {
+      console.error("[phone-auth] code email failed:", mailError instanceof Error ? mailError.message : "unknown error");
+      return { success: false, phone: number, error: "We could not send the email right now. Please try again in a moment." };
+    }
+    return { success: true, phone: number, whatsappDelivered: null };
+  }
+
+  const sent = await enqueueWhatsAppNotification({
+    recipientPhone: number,
+    text:
+      `🔐 *CSC Circle Login Verification*\n\n` +
+      `Your 6-digit verification code is: *${code}*\n\n` +
+      `Use this code to sign in to your Coimbatore Startup Community account.\n` +
+      `Valid for 10 minutes. Please do not share this code with anyone.\n\n` +
+      `*Coimbatore Startup Community*`,
+    messageType: "phone_login_otp",
+    // Authentication template (Meta requires this category for one-time codes). Plain text is the fallback.
+    templateName: "csc_login_otp",
+    templateVariables: [code],
+    templateButtonParameter: code,
   });
-  if (raw10 !== e164) {
-    memoryOtpStore.set(raw10, {
-      code,
-      expiresAt: Date.now() + ttlSeconds * 1000,
-      attempts: 0,
-    });
-  }
+  return { success: true, phone: number, whatsappDelivered: sent.success && sent.delivered !== false };
+}
 
-  // 2. Store in Supabase Postgres (Persistent across all Vercel Serverless Function instances)
-  try {
-    const admin = createAdminClient();
-    await admin.from("whatsapp_message_outbox").insert({
-      contact_id: "00000000-0000-0000-0000-000000000000",
-      recipient_phone: e164,
-      recipient_chat_id: `${e164}@c.us`,
-      message_type: "phone_login_otp",
-      message_payload: {
-        code,
-        raw10,
-        expires_at: new Date(Date.now() + ttlSeconds * 1000).toISOString(),
-        sentAt: new Date().toISOString(),
-      },
-      status: "delivered",
-      idempotency_key: `otp-${e164}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    });
-  } catch (dbErr) {
-    console.warn("[phone-auth] Supabase OTP persistence note:", dbErr);
-  }
-
-  // 3. Store in Redis if enabled
-  if (isRedisEnabled()) {
-    try {
-      const client = getRedisClient();
-      if (client) {
-        await withRedisTimeout(
-          Promise.all([
-            client.set(`auth:phone_otp:${e164}`, code, { ex: ttlSeconds }),
-            client.set(`auth:phone_otp:raw:${raw10}`, code, { ex: ttlSeconds }),
-          ])
-        );
-      }
-    } catch (err) {
-      console.warn("[phone-auth] Redis OTP store deferred to memory fallback:", err);
-    }
-  }
-
-  // 4. STRICT CHANNEL PARTITIONING (WhatsApp vs. Email Verification Codes)
-  // When WhatsApp is chosen, code is dispatched ONLY to WhatsApp.
-  // When Email is chosen, code is dispatched ONLY to Email.
-  // No cross-channel leakage or unrequested email/whatsapp delivery.
-  const text =
-    `🔐 *CSC Circle Login Verification*\n\n` +
-    `Your 6-digit verification code is: *${code}*\n\n` +
-    `Use this code to sign in to your Coimbatore Startup Community account.\n` +
-    `Valid for 10 minutes. Please do not share this code with anyone.\n\n` +
-    `Connect. Build. Grow.\n` +
-    `Coimbatore Startup Community (CSC Circle)`;
-
-  const dispatchJobs: Promise<unknown>[] = [];
-  let whatsappDelivered: boolean | null = null;
-
-  const sendCodeOnWhatsApp = async (): Promise<unknown> => {
-    try {
-      const res = await enqueueWhatsAppNotification({
-        recipientPhone: e164,
-        text,
-        messageType: "phone_login_otp",
-        // Authentication template (Meta requires this category for one-time codes). Plain text is the fallback.
-        templateName: "csc_login_otp",
-        templateVariables: [code],
-        templateButtonParameter: code,
-      });
-      whatsappDelivered = res.success && res.delivered !== false;
-      return res;
-    } catch (waErr) {
-      console.warn("[phone-auth] WhatsApp notification enqueue notice:", waErr);
-      whatsappDelivered = false;
-      return { success: false };
-    }
-  };
-
-  const sendCodeByEmail = async (): Promise<void> => {
-    try {
-      const admin = createAdminClient();
-      const { data: profiles } = await admin
-        .from("profiles")
-        .select("email, full_name, display_name")
-        .or(`whatsapp.eq.${e164},whatsapp.eq.+${e164},whatsapp.ilike.%${raw10}%`);
-      // Same choice as resolveOrCreatePhoneUser: the first profile with a real address is the account being signed in to.
-      const profile = profiles?.find((p) => p.email?.includes("@") && !p.email.endsWith("@login.csc.internal"));
-      if (!profile?.email) return;
-      await sendSecurityCodeEmail({
-        email: profile.email,
-        code,
-        name: profile.full_name || profile.display_name || null,
-        purpose: "login",
-      });
-    } catch (emailErr) {
-      console.warn("[phone-auth] Email dispatch error:", emailErr);
-    }
-  };
-
-  if (channel !== "email") dispatchJobs.push(sendCodeOnWhatsApp());
-  if (channel !== "whatsapp") dispatchJobs.push(sendCodeByEmail());
-
-  // Await all dispatch channels concurrently
-  await Promise.allSettled(dispatchJobs);
-
-  return { success: true, phone: e164, whatsappDelivered };
+/** Checks a code for this number and uses it up. Returns null when it is wrong, expired or already used. */
+export async function verifyPhoneOtpCode(phone: string, code: string): Promise<PhoneCodeMatch | null> {
+  const number = phoneKey(phone);
+  return number.length < 11 ? null : redeemOneTimeCode({ kind: "phone_login_otp", key: number, code });
 }
 
 /**
- * Verifies a 6-digit phone OTP code.
+ * An address that was never confirmed may have been registered by somebody else, together with a password of their choice.
+ * The owner of the address has just proved it, so the address is confirmed and that password stops working. The member can
+ * set a new one with "Forgot password" or in the profile settings.
  */
-export async function verifyPhoneOtpCode(phone: string, inputCode: string): Promise<boolean> {
-  const { e164 } = normalizePhoneForWhatsApp(phone);
-  const raw10 = e164.slice(-10);
-  const cleanInput = (inputCode || "").trim();
-  if (!cleanInput || cleanInput.length < 6) return false;
-
-  let storedCode: string | null = null;
-
-  // 1. Try Redis
-  if (isRedisEnabled()) {
-    try {
-      const client = getRedisClient();
-      if (client) {
-        const [valFull, valRaw] = await withRedisTimeout(
-          Promise.all([
-            client.get<string>(`auth:phone_otp:${e164}`),
-            client.get<string>(`auth:phone_otp:raw:${raw10}`),
-          ])
-        );
-        if (typeof valFull === "string" && valFull.trim()) {
-          storedCode = valFull.trim();
-        } else if (typeof valRaw === "string" && valRaw.trim()) {
-          storedCode = valRaw.trim();
-        }
-      }
-    } catch {
-      // fallback to memory
-    }
-  }
-
-  // 2. Try in-memory store
-  if (!storedCode) {
-    const mem = memoryOtpStore.get(e164) || memoryOtpStore.get(raw10);
-    if (mem && mem.expiresAt > Date.now()) {
-      mem.attempts++;
-      if (mem.attempts > 5) {
-        memoryOtpStore.delete(e164);
-        memoryOtpStore.delete(raw10);
-        return false;
-      }
-      storedCode = mem.code;
-    }
-  }
-
-  // 3. Try Supabase Postgres (Persistent source of truth across all Vercel Serverless Function instances)
-  if (!storedCode) {
-    try {
-      const admin = createAdminClient();
-      const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-      const { data: records } = await admin
-        .from("whatsapp_message_outbox")
-        .select("id, message_payload, status, created_at")
-        .or(`recipient_phone.eq.${e164},recipient_phone.eq.${raw10}`)
-        .eq("message_type", "phone_login_otp")
-        .gte("created_at", tenMinutesAgo)
-        .neq("status", "cancelled")
-        .order("created_at", { ascending: false })
-        .limit(5);
-
-      if (records && records.length > 0) {
-        // Find if cleanInput matches any active, unconsumed code for this phone
-        const matchingRecord = records.find((r) => {
-          const payload = r.message_payload as OutboxCodePayload | null;
-          if (payload?.verified_at) return false;
-          const payloadCode =
-            payload?.code ||
-            payload?.otp ||
-            (typeof payload?.text === "string" ? payload.text.match(/\b(\d{6})\b/)?.[1] : undefined);
-          return payloadCode && payloadCode.toString().trim() === cleanInput;
-        });
-
-        if (matchingRecord) {
-          storedCode = cleanInput;
-          // Invalidate single-use code immediately (mark status as cancelled and stamp verified_at)
-          const existingPayload = (matchingRecord.message_payload as OutboxCodePayload) || {};
-          void admin
-            .from("whatsapp_message_outbox")
-            .update({
-              status: "cancelled",
-              last_error_message: `Verified and consumed at ${new Date().toISOString()}`,
-              message_payload: {
-                ...existingPayload,
-                verified_at: new Date().toISOString(),
-              },
-            })
-            .eq("id", matchingRecord.id);
-        }
-      }
-    } catch (dbErr) {
-      console.warn("[verifyPhoneOtpCode] Supabase OTP lookup note:", dbErr);
-    }
-  }
-
-  // 3b. Cross-channel check: if code was dispatched via security code to linked profile email
-  if (!storedCode) {
-    try {
-      const admin = createAdminClient();
-      const { data: profile } = await admin
-        .from("profiles")
-        .select("id, email")
-        .or(`whatsapp.eq.${e164},whatsapp.eq.+${e164},whatsapp.ilike.%${raw10}%`)
-        .maybeSingle();
-
-      if (profile) {
-        const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-        const { data: secRecords } = await admin
-          .from("whatsapp_message_outbox")
-          .select("id, message_payload, status")
-          .eq("recipient_chat_id", `user:${profile.id}`)
-          .eq("message_type", "auth_security_code")
-          .gte("created_at", tenMinutesAgo)
-          .neq("status", "cancelled")
-          .limit(3);
-
-        const match = secRecords?.find((r) => {
-          const payload = r.message_payload as OutboxCodePayload | null;
-          return !payload?.verified_at && payload?.code?.toString().trim() === cleanInput;
-        });
-
-        if (match) {
-          storedCode = cleanInput;
-          const existingPayload = (match.message_payload as OutboxCodePayload) || {};
-          void admin
-            .from("whatsapp_message_outbox")
-            .update({
-              status: "cancelled",
-              last_error_message: `Verified and consumed via phone auth at ${new Date().toISOString()}`,
-              message_payload: {
-                ...existingPayload,
-                verified_at: new Date().toISOString(),
-              },
-            })
-            .eq("id", match.id);
-        }
-      }
-    } catch (crossErr) {
-      console.warn("[verifyPhoneOtpCode] Cross-channel code lookup note:", crossErr);
-    }
-  }
-
-  if (!storedCode) return false;
-
-  const matches = crypto.timingSafeEqual(
-    Buffer.from(cleanInput.padEnd(6, "0").slice(0, 6)),
-    Buffer.from(storedCode.padEnd(6, "0").slice(0, 6))
-  );
-
-  if (matches) {
-    memoryOtpStore.delete(e164);
-    memoryOtpStore.delete(raw10);
-    // The code is saved in more than one place. Close the saved copy too, so a used code can never work twice.
-    try {
-      await createAdminClient()
-        .from("whatsapp_message_outbox")
-        .update({ status: "cancelled", last_error_message: "Code used" })
-        .eq("recipient_phone", e164)
-        .eq("message_type", "phone_login_otp")
-        .is("openwa_message_id", null)
-        .neq("status", "cancelled");
-    } catch (closeErr) {
-      console.warn("[phone-auth] used code could not be closed:", closeErr instanceof Error ? closeErr.message : "unknown error");
-    }
-    if (isRedisEnabled()) {
-      try {
-        const client = getRedisClient();
-        if (client) {
-          void withRedisTimeout(
-            Promise.all([
-              client.del(`auth:phone_otp:${e164}`),
-              client.del(`auth:phone_otp:raw:${raw10}`),
-            ])
-          );
-        }
-      } catch {}
-    }
-    return true;
-  }
-
-  return false;
-}
-
-/**
- * Resolves an existing member account by phone, or provisions a new one.
- * Prioritizes real accounts (with verified non-provisional emails) and cleans up orphaned provisional accounts.
- */
-export async function resolveOrCreatePhoneUser(phone: string): Promise<{
-  userId: string;
-  email: string;
-  isNewUser: boolean;
-  needsEmailPrompt: boolean;
-}> {
-  const { e164 } = normalizePhoneForWhatsApp(phone);
-  const admin = createAdminClient();
-  const last10 = e164.slice(-10);
-
-  // 1. Check profiles table for all profiles matching this phone
-  const { data: profiles } = await admin
-    .from("profiles")
-    .select("id, email, whatsapp, full_name, consent, created_at, updated_at")
-    .or(`whatsapp.eq.${e164},whatsapp.eq.+${e164},whatsapp.ilike.%${last10}%`);
-
-  if (profiles && profiles.length > 0) {
-    // 1a. Priority 1: Check for a real account (non-provisional email)
-    const realProfile = profiles.find(
-      (p) => p.email && !p.email.endsWith("@login.csc.internal")
-    );
-
-    if (realProfile) {
-      const { data: userData } = await admin.auth.admin.getUserById(realProfile.id);
-      const email = userData?.user?.email || realProfile.email || `phone_${e164}@login.csc.internal`;
-
-      // Clean up any orphaned duplicate provisional accounts with this phone so they never collide
-      const provisionalDups = profiles.filter(
-        (p) => p.id !== realProfile.id && p.email?.endsWith("@login.csc.internal")
-      );
-      for (const dup of provisionalDups) {
-        try {
-          await admin.from("profiles").delete().eq("id", dup.id);
-          await admin.auth.admin.deleteUser(dup.id);
-        } catch {}
-      }
-
-      // Ensure profile has canonical e164 and phone_verified consent
-      const existingConsent = (realProfile.consent as Record<string, unknown>) || {};
-      await admin
-        .from("profiles")
-        .update({
-          whatsapp: e164,
-          consent: { ...existingConsent, phone_verified: true, phone_verified_at: new Date().toISOString() },
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", realProfile.id);
-
-      return {
-        userId: realProfile.id,
-        email,
-        isNewUser: false,
-        needsEmailPrompt: false,
-      };
-    }
-
-    // 1b. If only provisional profile(s) exist, sort by updated_at / created_at descending
-    const sortedProvisional = [...profiles].sort((a, b) => {
-      const timeA = new Date(a.updated_at || a.created_at || 0).getTime();
-      const timeB = new Date(b.updated_at || b.created_at || 0).getTime();
-      return timeB - timeA;
-    });
-
-    const primaryProvisional = sortedProvisional[0];
-    // Clean up older provisional duplicates
-    for (let i = 1; i < sortedProvisional.length; i++) {
-      try {
-        await admin.from("profiles").delete().eq("id", sortedProvisional[i].id);
-        await admin.auth.admin.deleteUser(sortedProvisional[i].id);
-      } catch {}
-    }
-
-    const { data: userData } = await admin.auth.admin.getUserById(primaryProvisional.id);
-    const email = userData?.user?.email || primaryProvisional.email || `phone_${e164}@login.csc.internal`;
-
-    return {
-      userId: primaryProvisional.id,
-      email,
-      isNewUser: false,
-      needsEmailPrompt: true,
-    };
-  }
-
-  // 2. Check csc_members survey respondents table for matching phone
-  try {
-    const { data: cscMembers } = await (admin as unknown as SupabaseClient)
-      .from("csc_members")
-      .select("email, full_name, contact_number")
-      .or(`contact_number.ilike.%${last10}%,contact_number.eq.${e164}`);
-
-    const cscMember = cscMembers && cscMembers.length > 0 ? (cscMembers[0] as { email?: string; full_name?: string }) : null;
-
-    if (cscMember?.email) {
-      const cleanEmail = cscMember.email.trim().toLowerCase();
-      const { data: userList } = await admin.auth.admin.listUsers();
-      const existingAuth = userList?.users?.find(
-        (u) => u.email?.toLowerCase() === cleanEmail
-      );
-
-      if (existingAuth) {
-        // Automatically bind this phone to their existing account!
-        await admin.from("profiles").upsert({
-          id: existingAuth.id,
-          whatsapp: e164,
-          email: existingAuth.email,
-          full_name: cscMember.full_name || "CSC Member",
-          display_name: cscMember.full_name || "Member",
-          consent: { phone_verified: true, phone_verified_at: new Date().toISOString() },
-          updated_at: new Date().toISOString(),
-        });
-
-        await admin.auth.admin.updateUserById(existingAuth.id, {
-          user_metadata: {
-            ...existingAuth.user_metadata,
-            phone: e164,
-            whatsapp: e164,
-            phone_verified: true,
-          },
-        });
-
-        return {
-          userId: existingAuth.id,
-          email: existingAuth.email!,
-          isNewUser: false,
-          needsEmailPrompt: false,
-        };
-      }
-    }
-  } catch (cscErr) {
-    console.warn("[phone-auth] csc_members lookup note:", cscErr);
-  }
-
-  // 3. Check membership_claims for matching phone
-  const { data: claims } = await admin
-    .from("membership_claims")
-    .select("user_id, linked_account_email")
-    .or(`whatsapp.eq.${e164},whatsapp.eq.+${e164},whatsapp.ilike.%${last10}%`);
-
-  const claim = claims && claims.length > 0 ? claims[0] : null;
-
-  if (claim?.user_id && claim.linked_account_email) {
-    await admin.from("profiles").update({ whatsapp: e164 }).eq("id", claim.user_id);
-
-    return {
-      userId: claim.user_id,
-      email: claim.linked_account_email,
-      isNewUser: false,
-      needsEmailPrompt: claim.linked_account_email.endsWith("@login.csc.internal"),
-    };
-  }
-
-  // 4. New User: Provision user account with phone alias
-  const provisionalEmail = `phone_${e164}@login.csc.internal`;
-  const { data: newUser, error: createErr } = await admin.auth.admin.createUser({
-    email: provisionalEmail,
+async function claimUnconfirmedAccount(user: { id: string; email_confirmed_at?: string | null }): Promise<void> {
+  if (user.email_confirmed_at) return;
+  const { error } = await createAdminClient().auth.admin.updateUserById(user.id, {
     email_confirm: true,
-    user_metadata: {
-      phone: e164,
-      whatsapp: e164,
-      full_name: "CSC Member",
-      provisional: true,
-      phone_verified: true,
-    },
+    password: randomBytes(36).toString("base64url"),
   });
-
-  if (createErr || !newUser.user) {
-    // If user already exists in auth.users with this provisional email
-    if (createErr?.code === "user_already_exists" || createErr?.message?.includes("already registered")) {
-      const { data: userList } = await admin.auth.admin.listUsers();
-      const existing = userList?.users?.find((u) => u.email === provisionalEmail);
-      if (existing) {
-        return {
-          userId: existing.id,
-          email: provisionalEmail,
-          isNewUser: false,
-          needsEmailPrompt: true,
-        };
-      }
-    }
-    throw new Error(`Could not provision account: ${createErr?.message || "Unknown error"}`);
-  }
-
-  // Upsert profile record
-  await admin.from("profiles").upsert({
-    id: newUser.user.id,
-    whatsapp: e164,
-    email: provisionalEmail,
-    full_name: "CSC Member",
-    display_name: "Member",
-    consent: { phone_verified: true, phone_verified_at: new Date().toISOString() },
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  });
-
-  return {
-    userId: newUser.user.id,
-    email: provisionalEmail,
-    isNewUser: true,
-    needsEmailPrompt: true,
-  };
+  if (error) throw new Error(`The account could not be confirmed (${error.code ?? "unknown"}).`);
 }
 
-/**
- * Generates an exchange token hash for automatic SSR cookie establishment.
- */
-export async function createPhoneSessionToken(userEmail: string): Promise<string> {
-  const admin = createAdminClient();
-  const linkRes = await admin.auth.admin.generateLink({
-    type: "magiclink",
-    email: userEmail,
-  });
+export type PhoneSignIn = { userId: string; email: string; isNewUser: boolean; needsEmailPrompt: boolean };
 
-  const tokenHash = linkRes.data?.properties?.hashed_token;
-  if (!tokenHash) {
-    throw new Error("Failed to generate secure authentication token");
+/**
+ * The account a checked code opens, or null when there is none yet.
+ * An emailed code opens the account it was sent to. A WhatsApp code opens the account on which this number was confirmed.
+ * A number that somebody only typed (in a profile, a membership claim or the survey) proves nothing and opens nothing:
+ * the person adds their email address next, confirms it with a code, and is taken to their existing account.
+ */
+export async function findPhoneSignIn(phone: string, match: PhoneCodeMatch): Promise<PhoneSignIn | null> {
+  if (match.accountId) {
+    const { data, error } = await createAdminClient().auth.admin.getUserById(match.accountId);
+    if (error || !data.user?.email) return null;
+    await claimUnconfirmedAccount(data.user);
+    return { userId: data.user.id, email: data.user.email, isNewUser: false, needsEmailPrompt: false };
+  }
+  const account = (await accountsForPhone(phone)).find((a) => a.verified);
+  if (!account) return null;
+  return { userId: account.accountId, email: account.email, isNewUser: false, needsEmailPrompt: account.phoneOnly };
+}
+
+/** Creates the account for a number that was just confirmed with a WhatsApp code and has no account yet. */
+export async function createPhoneAccount(phone: string): Promise<PhoneSignIn> {
+  const number = phoneKey(phone);
+  const admin = createAdminClient();
+  const email = `phone_${number}@login.csc.internal`;
+
+  const { data: created, error: createError } = await admin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    user_metadata: { full_name: "CSC Member", phone: number, whatsapp: number },
+  });
+  let userId = created?.user?.id ?? null;
+  if (!userId) {
+    // The placeholder address is already there when an earlier sign-in with this number was never finished.
+    const { data: existing, error: lookupError } = await admin.rpc("csc_account_id_by_email", { p_email: email });
+    if (lookupError || !existing) throw new Error(`Account could not be created: ${createError?.message ?? "unknown error"}`);
+    userId = existing;
   }
 
+  const { error: profileError } = await admin
+    .from("profiles")
+    .upsert({ id: userId, email, full_name: "CSC Member", display_name: "Member" }, { onConflict: "id", ignoreDuplicates: true });
+  if (profileError) throw new Error(`Profile could not be created (${profileError.code ?? "unknown"}).`);
+  await confirmPhone(userId, number);
+  return { userId, email, isNewUser: Boolean(created?.user), needsEmailPrompt: true };
+}
+
+/** Saves a number that was proved with a WhatsApp code. It then belongs to this account only. */
+export async function confirmPhone(accountId: string, phone: string): Promise<string> {
+  const { data, error } = await createAdminClient().rpc("csc_confirm_phone", { p_account: accountId, p_phone: phone });
+  if (error || !data) throw new Error(`The number could not be saved (${error?.code ?? "unknown"}).`);
+  return data;
+}
+
+/** One-time token that the server exchanges for the member's session cookies. */
+export async function createPhoneSessionToken(email: string): Promise<string> {
+  const { data, error } = await createAdminClient().auth.admin.generateLink({ type: "magiclink", email });
+  const tokenHash = data?.properties?.hashed_token;
+  if (error || !tokenHash) throw new Error("The sign-in could not be completed.");
   return tokenHash;
 }
 
+export type LinkEmailResult =
+  | { ok: true; userId: string; email: string; previousEmail: string | null; joined: boolean }
+  | { ok: false; status: number; error: string };
+
 /**
- * Links a real email address and optional password to the phone-authenticated account.
- * When an account already exists with this email, performs a clean migration/merge,
- * purges the provisional duplicate, and returns a session token hash to switch the active session!
+ * Gives an account an email address that its owner has just proved with a code sent to that address.
+ *
+ * Address not in use: it becomes the account's sign-in email.
+ * Address in use by another account: a phone-only account is joined to it. A full account is never merged into another
+ * one, so nobody can lose or take over an account here.
  */
-export async function linkUserEmailAndCredentials({
-  userId,
-  email,
-  password,
-}: {
-  userId: string;
-  email: string;
-  password?: string;
-}): Promise<{
-  success: boolean;
-  error?: string;
-  unifiedUserId?: string;
-  unifiedEmail?: string;
-  sessionTokenHash?: string;
-}> {
-  try {
-    const cleanEmail = email.trim().toLowerCase();
-    const admin = createAdminClient();
+export async function linkConfirmedEmail(user: { id: string; email: string | null }, newEmail: string): Promise<LinkEmailResult> {
+  const email = newEmail.trim().toLowerCase();
+  const admin = createAdminClient();
+  const phoneOnly = isPhoneOnlyEmail(user.email);
 
-    // 1. Fetch current provisional profile data
-    const { data: currentProfile } = await admin
-      .from("profiles")
-      .select("whatsapp, full_name, display_name, city, designations, startup, consent")
-      .eq("id", userId)
-      .maybeSingle();
+  const { data: ownerId, error: lookupError } = await admin.rpc("csc_account_id_by_email", { p_email: email });
+  if (lookupError) return { ok: false, status: 503, error: "Your email address could not be saved right now. Please try again." };
 
-    const phoneE164 = currentProfile?.whatsapp || "";
-
-    // 2. Check if another real account already exists with this email
-    const { data: userList } = await admin.auth.admin.listUsers();
-    const existingWithEmail = userList?.users?.find(
-      (u) => u.email?.toLowerCase() === cleanEmail && u.id !== userId
-    );
-
-    if (existingWithEmail) {
-      // MERGE PATH: The user already has an existing account under this email!
-      // 2a. Update the existing account's profile with this phone number
-      const { data: existingProfile } = await admin
-        .from("profiles")
-        .select("id, whatsapp, full_name, consent")
-        .eq("id", existingWithEmail.id)
-        .maybeSingle();
-
-      const existingConsent = (existingProfile?.consent as Record<string, unknown>) || {};
-      const mergedConsent = {
-        ...existingConsent,
-        phone_verified: true,
-        phone_verified_at: new Date().toISOString(),
-      };
-
-      await admin
-        .from("profiles")
-        .update({
-          whatsapp: phoneE164,
-          consent: mergedConsent,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", existingWithEmail.id);
-
-      // 2b. Update existing auth user metadata
-      await admin.auth.admin.updateUserById(existingWithEmail.id, {
-        user_metadata: {
-          ...existingWithEmail.user_metadata,
-          phone: phoneE164,
-          whatsapp: phoneE164,
-          phone_verified: true,
-          phone_verified_at: new Date().toISOString(),
-        },
-      });
-
-      // 2c. Migrate any registrations or records created under the provisional account
-      try {
-        await admin
-          .from("event_registrations")
-          .update({ user_id: existingWithEmail.id })
-          .eq("user_id", userId);
-
-        await admin
-          .from("directory_startups")
-          .update({ user_id: existingWithEmail.id })
-          .eq("user_id", userId);
-
-        await (admin as unknown as SupabaseClient)
-          .from("digital_agreements")
-          .update({ user_id: existingWithEmail.id })
-          .eq("user_id", userId);
-      } catch (migErr) {
-        console.warn("[linkUserEmailAndCredentials] Record migration notice:", migErr);
-      }
-
-      // 2d. Clean up the provisional user from profiles and auth.users so no ghost duplicates exist!
-      try {
-        await admin.from("profiles").delete().eq("id", userId);
-        await admin.auth.admin.deleteUser(userId);
-      } catch (delErr) {
-        console.warn("[linkUserEmailAndCredentials] Provisional account cleanup notice:", delErr);
-      }
-
-      // 2e. Generate session token hash for the existing account so the user is immediately switched!
-      const sessionTokenHash = await createPhoneSessionToken(existingWithEmail.email!);
-
+  if (ownerId && ownerId !== user.id) {
+    if (!phoneOnly) {
       return {
-        success: true,
-        unifiedUserId: existingWithEmail.id,
-        unifiedEmail: existingWithEmail.email!,
-        sessionTokenHash,
+        ok: false,
+        status: 409,
+        error: "This email address already belongs to another CSC Circle account. Sign in with that address, or choose a different one.",
       };
     }
-
-    // 3. NEW EMAIL PATH: No existing account with this email, so assign it directly to current account
-    const updatePayload: { email: string; email_confirm: boolean; password?: string; user_metadata?: Record<string, unknown> } = {
-      email: cleanEmail,
-      email_confirm: true,
-      user_metadata: {
-        phone: phoneE164,
-        whatsapp: phoneE164,
-        phone_verified: true,
-        email_verified: true,
-        provisional: false,
-      },
-    };
-    if (password && password.length >= 8) {
-      updatePayload.password = password;
+    try {
+      const { data: owner, error: ownerError } = await admin.auth.admin.getUserById(ownerId);
+      if (ownerError || !owner.user) throw new Error("account not found");
+      await claimUnconfirmedAccount(owner.user);
+      const { error } = await admin.rpc("csc_join_phone_account", { p_phone_account: user.id, p_email_account: ownerId });
+      if (error?.code === "CSC02") {
+        return {
+          ok: false,
+          status: 409,
+          error: `Both of your accounts already have a membership, so our team will join them for you. Please write to ${siteConfig.social.adminEmail}.`,
+        };
+      }
+      if (error) throw new Error(error.code ?? "unknown");
+    } catch (joinError) {
+      console.error("[link-email] accounts could not be joined:", joinError instanceof Error ? joinError.message : "unknown");
+      return { ok: false, status: 503, error: "Your mobile number could not be added to your existing account. Please try again." };
     }
-
-    const { error: updateErr } = await admin.auth.admin.updateUserById(userId, updatePayload);
-    if (updateErr) {
-      return { success: false, error: updateErr.message };
-    }
-
-    // 4. Update profile table
-    const existingConsent = (currentProfile?.consent as Record<string, unknown>) || {};
-    await admin
-      .from("profiles")
-      .update({
-        email: cleanEmail,
-        consent: {
-          ...existingConsent,
-          phone_verified: true,
-          email_verified: true,
-          phone_verified_at: new Date().toISOString(),
-        },
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", userId);
-
-    // 5. Generate fresh session token
-    const sessionTokenHash = await createPhoneSessionToken(cleanEmail);
-
-    return {
-      success: true,
-      unifiedUserId: userId,
-      unifiedEmail: cleanEmail,
-      sessionTokenHash,
-    };
-  } catch (err) {
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : String(err),
-    };
+    return { ok: true, userId: ownerId, email, previousEmail: null, joined: true };
   }
+
+  // The profile and the membership claim follow the sign-in email by themselves (database trigger).
+  const { error } = await admin.auth.admin.updateUserById(user.id, { email, email_confirm: true });
+  if (error) {
+    console.error("[link-email] email could not be changed:", error.code ?? "unknown");
+    return { ok: false, status: 503, error: "Your email address could not be saved right now. Please try again." };
+  }
+  return { ok: true, userId: user.id, email, previousEmail: phoneOnly ? null : user.email, joined: false };
 }

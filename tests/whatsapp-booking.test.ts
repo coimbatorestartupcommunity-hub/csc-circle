@@ -5,30 +5,22 @@ vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-10T06:00:00Z") });
 vi.mock("server-only", () => ({}));
 
 const FUTURE = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString();
+type Account = { account_id: string; email: string; full_name: string | null; verified: boolean; phone_only: boolean };
 const state = {
   events: [] as Array<Record<string, unknown>>,
-  claims: [] as Array<Record<string, unknown>>,
-  profiles: [] as Array<Record<string, unknown>>,
+  /** What the database answers for the sender's number, best match first (tests/account-linking-database.test.ts covers that function). */
+  accounts: [] as Account[],
 };
+const rpc = vi.fn(async (_name: string, _args: Record<string, unknown>) => ({ data: state.accounts, error: null }));
 const createPaymentOrder = vi.fn();
 const ensureCashfreeCheckout = vi.fn();
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (table: string) => {
-      // Applies the same filters the real query uses, so number-format and status rules are really exercised.
-      let rows = [...(table === "events" ? state.events : table === "profiles" ? state.profiles : state.claims)];
-      const chain: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "or", "gte", "order", "limit", "ilike"]) chain[m] = () => chain;
-      chain.filter = (col: string, op: string, val: string) => {
-        if (op === "imatch") rows = rows.filter((r) => new RegExp(val, "i").test(String(r[col] ?? "")));
-        return chain;
-      };
-      chain.neq = (col: string, val: unknown) => {
-        rows = rows.filter((r) => r[col] !== val);
-        return chain;
-      };
-      chain.then = (resolve: (v: unknown) => unknown) => resolve({ data: rows });
+    rpc,
+    from: () => {
+      const chain: Record<string, unknown> = { then: (resolve: (v: unknown) => unknown) => resolve({ data: state.events }) };
+      for (const m of ["select", "eq", "or", "gte", "order", "limit"]) chain[m] = () => chain;
       return chain;
     },
   }),
@@ -48,8 +40,8 @@ const TENANT = "919876543210";
 
 beforeEach(() => {
   state.events = [other, women];
-  state.claims = [];
-  state.profiles = [];
+  state.accounts = [];
+  rpc.mockClear();
   createPaymentOrder.mockReset().mockResolvedValue({ ok: true, order: { amount_paise: 79900, order_reference: "CSC-ABC123" } });
   ensureCashfreeCheckout.mockReset().mockResolvedValue({ paymentSessionId: "session_test", cashfreeOrderId: "1" });
 });
@@ -98,7 +90,7 @@ describe("WhatsApp booking", () => {
   });
 
   it("books a member with their saved details", async () => {
-    state.claims = [{ user_id: "u1", full_name: "Asha Member", linked_account_email: "asha@example.com", whatsapp: "+91 98765 43210", status: "active" }];
+    state.accounts = [{ account_id: "u1", full_name: "Asha Member", email: "asha@example.com", verified: true, phone_only: false }];
     const reply = await handleWhatsAppBooking(TENANT, "BOOK 2 CONFIRM");
     expect(createPaymentOrder.mock.calls[0][1]).toMatchObject({ fullName: "Asha Member", email: "asha@example.com", organization: "CSC Member", userId: "u1" });
     expect(reply).toContain("Reply *PASS*");
@@ -123,30 +115,18 @@ describe("WhatsApp booking", () => {
     expect(ensureCashfreeCheckout).not.toHaveBeenCalled();
   });
 
-  it("matches a member whose stored number has spaces or a +91 prefix", async () => {
-    state.claims = [{ user_id: "u1", full_name: "Asha Member", linked_account_email: "asha@example.com", whatsapp: "+91 98765-43210", status: "active" }];
-    await handleWhatsAppBooking("919876543210", "BOOK 2 CONFIRM");
-    expect(createPaymentOrder.mock.calls[0][1]).toMatchObject({ userId: "u1", email: "asha@example.com" });
+  it("looks the member up with the whole number, including the country code", async () => {
+    await handleWhatsAppBooking("449876543210", "BOOK 2 CONFIRM");
+    expect(rpc).toHaveBeenCalledWith("csc_accounts_for_phone", { p_phone: "449876543210" });
+    await handleWhatsAppBooking("449876543210", "BOOK 2 CONFIRM Jo Smith, jo@example.com");
+    expect(createPaymentOrder.mock.calls[0][1]).toMatchObject({ whatsapp: "+449876543210", organization: "Guest" });
   });
 
-  it("finds a verified member who only has a profile number, not a membership claim", async () => {
-    state.profiles = [{ id: "p1", full_name: "Meena Profile", email: "meena@example.com", whatsapp: "9876543210" }];
-    const reply = await handleWhatsAppBooking(TENANT, "BOOK 2 CONFIRM");
-    expect(createPaymentOrder.mock.calls[0][1]).toMatchObject({ fullName: "Meena Profile", email: "meena@example.com", userId: "p1", organization: "CSC Member" });
-    expect(reply).toContain("Reply *PASS*");
-  });
-
-  it("does not treat a rejected claim as a membership", async () => {
-    state.claims = [{ user_id: "u9", full_name: "Rejected Person", linked_account_email: "r@example.com", whatsapp: "9876543210", status: "rejected" }];
+  it("does not treat an account without an email address as a member", async () => {
+    state.accounts = [{ account_id: "p2", full_name: "CSC Member", email: "phone_919876543210@login.csc.internal", verified: true, phone_only: true }];
     const reply = await handleWhatsAppBooking(TENANT, "BOOK 2 CONFIRM");
     expect(createPaymentOrder).not.toHaveBeenCalled();
     expect(reply).toContain("name and email");
-  });
-
-  it("does not treat a provisional phone-login profile as a member", async () => {
-    state.profiles = [{ id: "p2", full_name: "Temp", email: "phone_919876543210@login.csc.internal", whatsapp: "9876543210" }];
-    await handleWhatsAppBooking(TENANT, "BOOK 2 CONFIRM");
-    expect(createPaymentOrder).not.toHaveBeenCalled();
   });
 
   it("explains a missing membership politely and offers support", async () => {

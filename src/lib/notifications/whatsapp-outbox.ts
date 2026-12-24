@@ -2,6 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isTemplateApproved, sendWhatsAppTemplate, sendWhatsAppTextMessage, type WhatsAppSendResult } from "@/lib/services/whatsapp-gateway";
 import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
+import { phoneKey } from "@/lib/phone/key";
 
 export const SYSTEM_NOTIFICATION_CONTACT_ID = "00000000-0000-0000-0000-000000000000";
 
@@ -66,13 +67,8 @@ export function formatForWhatsApp(text: string): string {
  * Converts 10-digit Indian numbers to 91XXXXXXXXXX.
  */
 export function normalizePhoneForWhatsApp(input: string): { e164: string; chatId: string } {
-  let cleaned = (input || "").replace(/\D/g, "");
-  // If user entered 10 digits without country code, assume India +91
-  if (cleaned.length === 10) {
-    cleaned = "91" + cleaned;
-  }
-  const chatId = `${cleaned}@c.us`;
-  return { e164: cleaned, chatId };
+  const e164 = phoneKey(input);
+  return { e164, chatId: `${e164}@c.us` };
 }
 
 /**

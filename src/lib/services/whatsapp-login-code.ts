@@ -1,7 +1,7 @@
 import "server-only";
 import { isWhatsAppUserId } from "@/lib/whatsapp/meta-webhook";
-import { rateLimit } from "@/lib/rate-limit";
-import { sendPhoneOtp } from "@/lib/auth/phone-auth";
+import { phoneCodeLimit, sendPhoneOtp } from "@/lib/auth/phone-auth";
+import { isIndianMobile } from "@/lib/phone/key";
 import { getWhatsAppLockConfig } from "@/lib/services/system-settings";
 import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
 
@@ -36,10 +36,7 @@ export async function handleWhatsAppLoginRequest(cleanPhone: string): Promise<Lo
       "Please sign in with *email* or *Google*: https://csc.logicintelligencetechnologies.in/login",
     ]);
   }
-  const last10 = cleanPhone.slice(-10);
-
-  // Codes are looked up by the last ten digits, so a foreign number with the same ending must never get one.
-  if (!/^91\d{10}$/.test(cleanPhone)) {
+  if (!isIndianMobile(cleanPhone)) {
     return reply([
       "📱 *Login codes work with Indian (+91) numbers only*",
       "",
@@ -57,9 +54,16 @@ export async function handleWhatsAppLoginRequest(cleanPhone: string): Promise<Lo
     ]);
   }
 
-  // Same 30 second limit as the website, so this cannot be used to flood a number.
-  const limit = rateLimit(`auth:phone:throttle:${last10}`, 1, 30_000);
-  if (!limit.allowed) {
+  // The website and this command share one limit, so together they cannot be used to flood a number.
+  const limit = await phoneCodeLimit(cleanPhone);
+  if (limit === "too_many") {
+    return reply([
+      "⏳ *Too many login codes were requested*",
+      "",
+      "Please try again in an hour, or sign in with *Google* or your *email and password*: https://csc.logicintelligencetechnologies.in/login",
+    ]);
+  }
+  if (limit === "wait") {
     return reply([
       "⏳ *A code was just sent to you*",
       "",

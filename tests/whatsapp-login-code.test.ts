@@ -4,7 +4,8 @@ const sendPhoneOtp = vi.fn();
 const getWhatsAppLockConfig = vi.fn();
 const sendWhatsAppTextMessage = vi.fn().mockResolvedValue({ success: true, message: "queued" });
 
-vi.mock("../src/lib/auth/phone-auth", () => ({ sendPhoneOtp: (...a: unknown[]) => sendPhoneOtp(...a) }));
+const phoneCodeLimit = vi.fn();
+vi.mock("../src/lib/auth/phone-auth", () => ({ sendPhoneOtp: (...a: unknown[]) => sendPhoneOtp(...a), phoneCodeLimit: (...a: unknown[]) => phoneCodeLimit(...a) }));
 vi.mock("../src/lib/services/system-settings", () => ({ getWhatsAppLockConfig: () => getWhatsAppLockConfig() }));
 vi.mock("../src/lib/services/whatsapp-gateway", () => ({
   sendWhatsAppTextMessage: (...a: unknown[]) => sendWhatsAppTextMessage(...a),
@@ -17,7 +18,6 @@ import { LOGIN_COMMAND, handleWhatsAppLoginRequest } from "../src/lib/services/w
 import { routeInboundWhatsAppMessage } from "../src/lib/services/whatsapp-inbound-router";
 
 let counter = 0;
-/** A fresh number per test so the 30 second throttle never leaks between tests. */
 function freshPhone() {
   counter += 1;
   return `91900000${String(counter).padStart(4, "0")}`;
@@ -25,6 +25,7 @@ function freshPhone() {
 
 beforeEach(() => {
   sendPhoneOtp.mockReset();
+  phoneCodeLimit.mockReset().mockResolvedValue("allowed");
   sendWhatsAppTextMessage.mockClear();
   getWhatsAppLockConfig.mockResolvedValue({ locked: false, unlockEpochMs: 0, reason: "" });
 });
@@ -51,14 +52,21 @@ describe("WhatsApp-started login", () => {
     expect(out.replyText).not.toMatch(/[஀-௿]/);
   });
 
-  it("throttles a second request within 30 seconds", async () => {
-    sendPhoneOtp.mockResolvedValue({ success: true, phone: "x", whatsappDelivered: true });
+  it("shares the website's limit for the number and says how long to wait", async () => {
+    phoneCodeLimit.mockResolvedValueOnce("wait").mockResolvedValueOnce("too_many");
     const phone = freshPhone();
-    await handleWhatsAppLoginRequest(phone);
-    const second = await handleWhatsAppLoginRequest(phone);
-    expect(sendPhoneOtp).toHaveBeenCalledTimes(1);
-    expect(second.sendReply).toBe(true);
-    expect(second.replyText).toContain("A code was just sent");
+    const soon = await handleWhatsAppLoginRequest(phone);
+    const later = await handleWhatsAppLoginRequest(phone);
+    expect(phoneCodeLimit).toHaveBeenCalledWith(phone);
+    expect(sendPhoneOtp).not.toHaveBeenCalled();
+    expect(soon.replyText).toContain("A code was just sent");
+    expect(later.replyText).toContain("try again in an hour");
+  });
+
+  it("sends no code to a number from another country", async () => {
+    const out = await handleWhatsAppLoginRequest("15558231801");
+    expect(sendPhoneOtp).not.toHaveBeenCalled();
+    expect(out.sendReply).toBe(true);
   });
 
   it("does not send a code during a maintenance pause", async () => {

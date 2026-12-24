@@ -26,6 +26,7 @@ import {
   AnimatedOtpInput,
 } from "@/components/common/verification-success-animation";
 import { apiFetch } from "@/lib/client/request";
+import { indianMobileDigits } from "@/lib/phone/key";
 
 /** Opens WhatsApp with LOGIN ready to send. Our reply to a person who writes first always arrives. */
 const WHATSAPP_LOGIN_LINK = `${siteConfig.social.whatsappAgent.split("?")[0]}?text=LOGIN`;
@@ -131,7 +132,7 @@ export function LoginForm() {
           : "If this number is linked to an account, the code is on its way to that account's email. Check spam too.",
       );
     } catch {
-      setFormError("Network error while dispatching code. Please try again.");
+      setFormError("We could not reach the server. Please check your internet connection and try again.");
     } finally {
       setSendingOtp(false);
     }
@@ -173,7 +174,7 @@ export function LoginForm() {
         }
       }, 1600);
     } catch {
-      setFormError("Network error during verification. Please try again.");
+      setFormError("We could not reach the server. Please check your internet connection and try again.");
     } finally {
       setVerifyingOtp(false);
     }
@@ -329,7 +330,7 @@ export function LoginForm() {
                   />
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-slate-500">
-                  <span>{channel === "whatsapp" ? "Check WhatsApp on" : "Check the email linked to"} +91 {phone.replace(/\D/g, "").slice(-10)}</span>
+                  <span>{channel === "whatsapp" ? "Check WhatsApp on" : "Check the email linked to"} +91 {indianMobileDigits(phone) || phone}</span>
                   {countdown > 0 ? (
                     <span className="font-medium text-slate-400">Resend in {countdown}s</span>
                   ) : (
@@ -399,16 +400,8 @@ export function LoginForm() {
         </Link>
       </p>
 
-      {/* Link Email Modal on first phone login */}
-      <LinkEmailModal
-        isOpen={showEmailModal}
-        nextUrl={`/auth/complete?next=${encodeURIComponent(next)}`}
-        onSuccess={() => {
-          setShowEmailModal(false);
-          router.push(`/auth/complete?next=${encodeURIComponent(next)}`);
-          router.refresh();
-        }}
-      />
+      {/* A first sign-in with a mobile number asks for the email address, too. */}
+      <LinkEmailModal isOpen={showEmailModal} nextUrl={`/auth/complete?next=${encodeURIComponent(next)}`} />
     </div>
   );
 }

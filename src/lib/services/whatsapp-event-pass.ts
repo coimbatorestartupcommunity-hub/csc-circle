@@ -1,6 +1,7 @@
 import "server-only";
 import { isWhatsAppUserId } from "@/lib/whatsapp/meta-webhook";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { phoneKey } from "@/lib/phone/key";
 import { CSC_WHATSAPP_FOOTER } from "@/lib/services/community-pulse";
 import { formatEventDate, formatEventTime } from "@/lib/format";
 
@@ -16,19 +17,14 @@ export interface WhatsAppEventPass {
   qrImageUrl: string;
 }
 
-/** Last 10 digits of a phone number, so +91 97914 81609, 919791481609 and 9791481609 all match. */
-function tail10(phone: string): string {
-  return phone.replace(/\D/g, "").slice(-10);
-}
-
 /**
  * Finds the sender's newest confirmed upcoming event pass, by the WhatsApp number used at registration
  * (guest checkout) or on the member's profile. Returns null when nothing matches or on any lookup error.
  */
 export async function findEventPassForPhone(phone: string): Promise<WhatsAppEventPass | null> {
   if (isWhatsAppUserId(phone)) return null;
-  const last10 = tail10(phone);
-  if (last10.length < 10) return null;
+  const number = phoneKey(phone);
+  if (number.length < 11) return null;
   try {
     const admin = createAdminClient();
     const ids = new Set<string>();
@@ -36,16 +32,14 @@ export async function findEventPassForPhone(phone: string): Promise<WhatsAppEven
     const { data: paid } = await admin
       .from("paid_event_registrations")
       .select("id,whatsapp")
-      .ilike("whatsapp", `%${last10.slice(-5)}%`)
-      .limit(25);
-    const paidIds = (paid ?? []).filter((r) => tail10(String(r.whatsapp ?? "")) === last10).map((r) => r.id as string);
+      .ilike("whatsapp", `%${number.slice(-5)}%`)
+      .limit(100);
+    const paidIds = (paid ?? []).filter((r) => phoneKey(r.whatsapp) === number).map((r) => r.id);
 
-    const { data: profiles } = await admin
-      .from("profiles")
-      .select("id,whatsapp")
-      .ilike("whatsapp", `%${last10.slice(-5)}%`)
-      .limit(25);
-    const userIds = (profiles ?? []).filter((r) => tail10(String(r.whatsapp ?? "")) === last10).map((r) => r.id as string);
+    const { data: accounts } = await admin.rpc("csc_accounts_for_phone", { p_phone: number });
+    // Once a number is confirmed on an account, other accounts that merely list it do not count.
+    const confirmed = (accounts ?? []).filter((account) => account.verified);
+    const userIds = (confirmed.length ? confirmed : accounts ?? []).map((account) => account.account_id);
 
     if (!paidIds.length && !userIds.length) return null;
 
