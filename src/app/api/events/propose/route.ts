@@ -1,3 +1,4 @@
+import { ALREADY_SENT, hasOpenProposal } from "@/lib/services/already-sent";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -66,7 +67,9 @@ export async function POST(request: Request) {
   try {
     const adminSb = createAdminClient() as any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-    const { error } = await adminSb.from("events").insert({
+    if (await hasOpenProposal("events", `[Proposal] ${data.title}`, data.email)) return NextResponse.json({ error: ALREADY_SENT, already: true }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
+
+    const { data: saved, error } = await adminSb.from("events").insert({
       slug,
       title: `[Proposal] ${data.title}`,
       summary: data.description.slice(0, 200),
@@ -80,7 +83,7 @@ export async function POST(request: Request) {
       status: "draft",
       starts_at: startsAt,
       ends_at: endsAt,
-    });
+    }).select("id").maybeSingle();
 
     if (error) throw new Error(error.message);
 
@@ -104,6 +107,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: true,
+        id: saved?.id,
         referenceCode: refCode,
         message: "Event proposal submitted successfully and queued in admin dashboard.",
       },

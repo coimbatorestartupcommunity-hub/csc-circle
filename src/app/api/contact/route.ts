@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { normalizePhoneNumber, maskPhoneNumber } from "@/lib/phone/normalize";
 import { contactFormSchema } from "@/lib/validations/contact.schema";
+import { sameContactMessage } from "@/lib/services/already-sent";
 import { saveContactMessage } from "@/lib/services/contact-messages";
 import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
 
@@ -87,6 +88,11 @@ export async function POST(req: Request) {
 
   // 5. Save the message. Administrators read it on the Consultations page.
   try {
+    // The same message sent twice is saved once, and the team is told once.
+    const earlier = await sameContactMessage(phoneResult.e164, inquiry || null);
+    if (earlier) {
+      return NextResponse.json({ success: true, already: true, message: "We have already received this message.", contactId: earlier }, { status: 202, headers: { "Cache-Control": "no-store, max-age=0" } });
+    }
     const id = await saveContactMessage({ name, phone: phoneResult.e164, chatId: phoneResult.chatId, message: inquiry || null, whatsappConsent });
 
     // Tell the administrators on WhatsApp

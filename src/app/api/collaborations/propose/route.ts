@@ -1,3 +1,4 @@
+import { ALREADY_SENT, hasOpenProposal } from "@/lib/services/already-sent";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -58,7 +59,9 @@ export async function POST(request: Request) {
   try {
     const adminSb = createAdminClient() as any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-    const { error } = await adminSb.from("collaborations").insert({
+    if (await hasOpenProposal("collaborations", `${data.organizationName}: ${data.category}`, data.email)) return NextResponse.json({ error: ALREADY_SENT, already: true }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
+
+    const { data: saved, error } = await adminSb.from("collaborations").insert({
       slug,
       title: `${data.organizationName}: ${data.category}`,
       tagline: `Partnership proposal submitted by ${data.representativeName} (${data.designation || "Representative"})`,
@@ -80,7 +83,7 @@ export async function POST(request: Request) {
         supportRequested: data.supportRequested,
         submittedAt: now.toISOString(),
       },
-    });
+    }).select("id").maybeSingle();
 
     if (error) throw new Error(error.message);
 
@@ -103,6 +106,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: true,
+        id: saved?.id,
         referenceCode: refCode,
         message: "Collaboration proposal queued successfully for administrative review.",
       },

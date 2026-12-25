@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { AlreadySent } from "@/components/common/already-sent";
+import { rememberSent, sentOn, useSentState } from "@/lib/ui/sent-forms";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, Info, Loader2, Send } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
@@ -11,13 +13,17 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { errorText, jsonInit, requestJson } from "@/lib/client/request";
+import { ALREADY_REQUESTED } from "@/lib/ui/already-sent";
 import { notifySubmissionSuccess } from "@/lib/ui/submission-feedback";
 import { consultationSchema, type ConsultationInput } from "@/lib/validations/forms";
 
 /** Request for a one-to-one consultation, on the contact page and in the member area. */
 export function ConsultationForm({ person }: { person?: { fullName?: string; email?: string; whatsapp?: string; startup?: string } }) {
   const [reference, setReference] = React.useState<string | null>(null);
-  const { register, handleSubmit, control, reset, formState: { errors, isSubmitting } } = useForm<ConsultationInput, unknown, ReturnType<typeof consultationSchema.parse>>({
+  const { entry: earlier, state: answer } = useSentState("consultation");
+  const [another, setAnother] = React.useState(false);
+  const [already, setAlready] = React.useState<string | null>(null);
+  const { register, handleSubmit, control, formState: { errors, isSubmitting } } = useForm<ConsultationInput, unknown, ReturnType<typeof consultationSchema.parse>>({
     resolver: zodResolver(consultationSchema),
     defaultValues: {
       fullName: person?.fullName ?? "",
@@ -33,6 +39,8 @@ export function ConsultationForm({ person }: { person?: { fullName?: string; ema
     async (values) => {
       try {
         const saved = await requestJson<{ reference: string }>("/api/consultations", jsonInit("POST", values), "Your request could not be saved. Please try again.");
+        rememberSent("consultation", { id: saved.reference.replace(/^CON-/, "") });
+        setAnother(false);
         setReference(saved.reference);
         notifySubmissionSuccess({
           title: "Consultation request submitted",
@@ -40,11 +48,31 @@ export function ConsultationForm({ person }: { person?: { fullName?: string; ema
           reference: saved.reference,
         });
       } catch (error) {
-        toast.error(errorText(error, "Your request could not be saved. Please try again."));
+        const message = errorText(error, "Your request could not be saved. Please try again.");
+        if (message === ALREADY_REQUESTED) setAlready(message);
+        else toast.error(message);
       }
     },
     () => toast.error("Please check the marked fields."),
   );
+
+  if (already) {
+    return (
+      <div className="flex flex-col items-center gap-2 rounded-2xl bg-green-50 p-6 text-center ring-1 ring-green-200" role="status">
+        <CheckCircle2 className="size-7 text-green-700" aria-hidden />
+        <p className="font-semibold text-green-900">We already have your request</p>
+        <p className="max-w-md text-sm text-green-800">{already}</p>
+      </div>
+    );
+  }
+
+  if (earlier && answer === "waiting" && !another && !reference) {
+    return (
+      <AlreadySent title="We have your consultation request" onOther={() => setAnother(true)} otherLabel="Somebody else wants to send a request on this device">
+        <p>You sent a consultation request on {sentOn(earlier)}. The CSC team has it and will contact you. You do not need to send it again.</p>
+      </AlreadySent>
+    );
+  }
 
   if (reference) {
     return (
@@ -53,13 +81,6 @@ export function ConsultationForm({ person }: { person?: { fullName?: string; ema
         <p className="font-semibold text-green-900">We have received your request</p>
         <p className="text-sm break-all text-green-800">Reference: <span className="font-mono">{reference}</span></p>
         <p className="max-w-md text-sm text-green-800">The CSC team will contact you by email or WhatsApp to schedule your consultation.</p>
-        <button
-          type="button"
-          onClick={() => { reset(); setReference(null); }}
-          className="mt-2 text-sm font-semibold text-brand-accent underline-offset-4 hover:underline"
-        >
-          Send another request
-        </button>
       </div>
     );
   }

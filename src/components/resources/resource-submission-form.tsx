@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { AlreadySent } from "@/components/common/already-sent";
+import { rememberSent, sentOn, useSentState } from "@/lib/ui/sent-forms";
 import {
   FileText,
   Send,
@@ -82,6 +84,8 @@ export function ResourceSubmissionForm({
 }) {
   const [busy, setBusy] = React.useState(false);
   const [submittedRef, setSubmittedRef] = React.useState<string | null>(null);
+  const { entry: earlier, state: answer } = useSentState("resource");
+  const [another, setAnother] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   const [title, setTitle] = React.useState("");
@@ -139,6 +143,8 @@ export function ResourceSubmissionForm({
 
       // Success is shown only for a proposal the server saved and gave a reference to.
       if (!data.ok || !data.referenceCode) throw new Error("Your resource was not saved. Please try again.");
+      rememberSent("resource", { id: data.id });
+      setAnother(false);
       setSubmittedRef(data.referenceCode);
       if (onSuccess) onSuccess();
     } catch (err) {
@@ -146,6 +152,14 @@ export function ResourceSubmissionForm({
     } finally {
       setBusy(false);
     }
+  }
+
+  if (earlier && answer === "waiting" && !another && !submittedRef) {
+    return (
+      <AlreadySent title="We have your resource" onOther={() => setAnother(true)} otherLabel="Send a different resource">
+        <p>You sent a resource on {sentOn(earlier)}. The CSC team has it and will contact you. You do not need to send it again.</p>
+      </AlreadySent>
+    );
   }
 
   if (submittedRef) {
@@ -168,7 +182,8 @@ export function ResourceSubmissionForm({
             type="button"
             variant="outline"
             onClick={() => {
-              setSubmittedRef(null);
+              setAnother(true);
+            setSubmittedRef(null);
               setTitle("");
               setSummary("");
               setDetails("");

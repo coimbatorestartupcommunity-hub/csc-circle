@@ -222,6 +222,13 @@ export async function getCommunityExportRows(
   return { rows, total };
 }
 
+/** Whether this person has filled in the survey before. The same submission sent again, for example after a lost connection, does not count. */
+export async function hasEarlierSurvey(email: string, submissionToken: string): Promise<boolean> {
+  const { data, error } = await trustedClient().from("csc_members").select("id").ilike("email", email.trim().replace(/[\\%_]/g, "\\$&")).neq("submission_token", submissionToken).limit(1);
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
+}
+
 export async function insertMemberSurveySubmission(value: MemberSurveySubmission): Promise<{
   ok: true;
 } | {

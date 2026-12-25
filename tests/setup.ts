@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { afterEach } from "vitest";
+import { afterEach, beforeEach } from "vitest";
 import { cleanup } from "@testing-library/react";
 
 // Tests must be hermetic: never load .env.local / .env.production.local here. Those files hold
@@ -15,4 +15,9 @@ import { cleanup } from "@testing-library/react";
 // so each component's useEffect cleanup clears its timers and listeners.
 afterEach(() => {
   cleanup();
+});
+
+// Every test is a new visitor: nothing is remembered from forms of the test before.
+beforeEach(() => {
+  if (typeof window !== "undefined") window.localStorage.clear();
 });

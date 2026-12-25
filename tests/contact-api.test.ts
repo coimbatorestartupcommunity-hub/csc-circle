@@ -4,6 +4,8 @@ import { POST } from "@/app/api/contact/route";
 
 const save = vi.hoisted(() => vi.fn(async (input: Record<string, unknown>) => (input ? "c-12345" : "")));
 vi.mock("@/lib/services/contact-messages", () => ({ saveContactMessage: save }));
+const earlier = vi.hoisted(() => vi.fn(async (): Promise<string | null> => null));
+vi.mock("@/lib/services/already-sent", () => ({ sameContactMessage: earlier }));
 vi.mock("@/lib/services/team-alerts", () => ({ dispatchTeamWhatsAppAlert: vi.fn(async () => ({ success: true })) }));
 
 describe("POST /api/contact route handler", () => {

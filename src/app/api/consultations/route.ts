@@ -1,6 +1,7 @@
 import { scheduleNotificationDelivery } from "@/lib/notifications/schedule";
 import { NextResponse } from "next/server";
 import { createSubmissionClient } from "@/lib/supabase/submissions";
+import { ALREADY_REQUESTED, hasOpenConsultation } from "@/lib/services/already-sent";
 import { consultationSchema } from "@/lib/validations/forms";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 
@@ -41,6 +42,13 @@ export async function POST(req: Request) {
       { ok: false, error: "Too many consultation requests for this email. Please wait a few minutes." },
       { status: 429, headers: { "Retry-After": String(emailLimit.retryAfter || 600) } },
     );
+  }
+
+  try {
+    if (await hasOpenConsultation(v.email)) return NextResponse.json({ ok: false, already: true, error: ALREADY_REQUESTED }, { status: 409 });
+  } catch (cause) {
+    console.error("[consultations] earlier requests could not be read:", cause);
+    return NextResponse.json({ ok: false, error: "Could not save your request. Please try again." }, { status: 503 });
   }
 
   const supabase = createSubmissionClient();

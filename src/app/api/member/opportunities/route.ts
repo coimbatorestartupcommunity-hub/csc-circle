@@ -1,3 +1,4 @@
+import { ALREADY_SENT, hasOpenProposal } from "@/lib/services/already-sent";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getMemberContext } from "@/lib/services/member/context";
@@ -58,6 +59,8 @@ export async function POST(request: Request) {
 
   try {
     const adminSb = createAdminClient() as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+    if (await hasOpenProposal("opportunities", title, contact)) return NextResponse.json({ error: ALREADY_SENT, already: true }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
+
     const { data, error } = await adminSb
       .from("opportunities")
       .insert({
@@ -100,6 +103,7 @@ export async function POST(request: Request) {
       {
         ok: true,
         message: "Opportunity submitted successfully. It will be reviewed within 24 hours.",
+        id: data?.id,
         slug: data?.slug || slug,
       },
       {

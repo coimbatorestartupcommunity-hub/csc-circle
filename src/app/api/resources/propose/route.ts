@@ -1,3 +1,4 @@
+import { ALREADY_SENT, hasOpenProposal } from "@/lib/services/already-sent";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -69,7 +70,9 @@ ${data.externalUrl ? `- External Link: ${data.externalUrl}` : ""}
 ### Resource Content & Playbook
 ${data.details}`;
 
-    const { error } = await adminSb.from("resources").insert({
+    if (await hasOpenProposal("resources", `[Proposal] ${data.title}`, data.email)) return NextResponse.json({ error: ALREADY_SENT, already: true }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
+
+    const { data: saved, error } = await adminSb.from("resources").insert({
       slug,
       title: `[Proposal] ${data.title}`,
       category: data.category,
@@ -86,7 +89,7 @@ ${data.details}`;
       publication_consent: true,
       created_at: now.toISOString(),
       updated_at: now.toISOString(),
-    });
+    }).select("id").maybeSingle();
 
     if (error) {
       console.error("Failed to insert resource proposal:", error);
@@ -111,7 +114,8 @@ ${data.details}`;
 
     return NextResponse.json({
       ok: true,
-      referenceCode: refCode,
+      id: saved?.id,
+        referenceCode: refCode,
       message: "Resource submitted for editorial review.",
     });
   } catch (err) {

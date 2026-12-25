@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { AlreadySent } from "@/components/common/already-sent";
+import { rememberSent, sentOn, useSentState } from "@/lib/ui/sent-forms";
 import { Send, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +21,8 @@ const categories = [
 export function MemberOpportunityForm({ userEmail = "" }: { userEmail?: string }) {
   const [busy, setBusy] = React.useState(false);
   const [submitted, setSubmitted] = React.useState(false);
+  const { entry: earlier, state: answer } = useSentState("opportunity");
+  const [another, setAnother] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   const [title, setTitle] = React.useState("");
@@ -59,12 +63,22 @@ export function MemberOpportunityForm({ userEmail = "" }: { userEmail?: string }
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) throw new Error(data.error || "Your opportunity was not saved. Please try again.");
 
+      rememberSent("opportunity", { id: data.id });
+      setAnother(false);
       setSubmitted(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Your opportunity was not saved. Please try again.");
     } finally {
       setBusy(false);
     }
+  }
+
+  if (earlier && answer === "waiting" && !another && !submitted) {
+    return (
+      <AlreadySent title="We have your opportunity" onOther={() => setAnother(true)} otherLabel="Send a different opportunity">
+        <p>You sent an opportunity on {sentOn(earlier)}. The CSC team has it and will contact you. You do not need to send it again.</p>
+      </AlreadySent>
+    );
   }
 
   if (submitted) {
@@ -86,6 +100,7 @@ export function MemberOpportunityForm({ userEmail = "" }: { userEmail?: string }
           type="button"
           variant="outline"
           onClick={() => {
+            setAnother(true);
             setSubmitted(false);
             setTitle("");
             setSummary("");

@@ -3,14 +3,14 @@
 import { headers } from "next/headers";
 import { clientIp, distributedRateLimit } from "@/lib/rate-limit";
 import { memberSurveySubmissionSchema } from "@/lib/community-data/schema";
-import { insertMemberSurveySubmission } from "@/lib/community-data/service";
+import { hasEarlierSurvey, insertMemberSurveySubmission } from "@/lib/community-data/service";
 import { createSubmissionClient } from "@/lib/supabase/submissions";
 
 export type MemberSurveyActionResult =
   | { ok: true }
   | {
       ok: false;
-      code: "VALIDATION" | "BOT_CHECK" | "RATE_LIMIT" | "UNAVAILABLE" | "SAVE_FAILED";
+      code: "VALIDATION" | "BOT_CHECK" | "RATE_LIMIT" | "UNAVAILABLE" | "SAVE_FAILED" | "ALREADY";
       message: string;
       fieldErrors?: Record<string, string[]>;
       retryAfter?: number;
@@ -67,6 +67,9 @@ export async function submitMemberSurvey(input: unknown): Promise<MemberSurveyAc
   }
 
   try {
+    if (await hasEarlierSurvey(value.email, value.submission_token)) {
+      return { ok: false, code: "ALREADY", message: "You have already filled in this survey with this email address. The CSC team has your information. To change something, write to coimbatorestartupcommunity@gmail.com." };
+    }
     const result = await insertMemberSurveySubmission(value);
     if (!result.ok) {
       return {

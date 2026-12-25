@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { AlreadySent } from "@/components/common/already-sent";
+import { inDays, rememberSent, sentOn, useSentState } from "@/lib/ui/sent-forms";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -10,6 +12,8 @@ import { apiFetch } from "@/lib/client/request";
 
 export function ContactForm() {
   const [submissionSuccess, setSubmissionSuccess] = React.useState<{ contactId: string } | null>(null);
+  const { entry: earlier, state: answer } = useSentState("contact");
+  const [another, setAnother] = React.useState(false);
 
   const {
     register,
@@ -44,6 +48,8 @@ export function ContactForm() {
       const json = await res.json();
 
       if (res.status === 202 && json.success) {
+        rememberSent("contact", { id: json.contactId, until: inDays(14) });
+        setAnother(false);
         setSubmissionSuccess({ contactId: json.contactId });
         toast.success("Your message has reached the CSC team.");
         reset();
@@ -58,6 +64,14 @@ export function ContactForm() {
       toast.error("Could not send your inquiry. Please check your internet connection.");
     }
   };
+
+  if (earlier && answer === "waiting" && !another && !submissionSuccess) {
+    return (
+      <AlreadySent title="We have your message" onOther={() => setAnother(true)} otherLabel="Write a new message">
+        <p>You sent a message on {sentOn(earlier)}. The CSC team has it and will contact you. You do not need to send it again.</p>
+      </AlreadySent>
+    );
+  }
 
   if (submissionSuccess) {
     return (
@@ -75,7 +89,7 @@ export function ContactForm() {
         </p>
         <button
           type="button"
-          onClick={() => setSubmissionSuccess(null)}
+          onClick={() => { setAnother(true); setSubmissionSuccess(null); }}
           className="mt-6 rounded-xl border border-brand-border bg-brand-white px-5 py-2.5 text-xs font-semibold text-brand-ink shadow-xs transition hover:bg-brand-cloud"
         >
           Send another inquiry

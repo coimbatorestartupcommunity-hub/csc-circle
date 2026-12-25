@@ -28,6 +28,8 @@ import {
   type MemberSurveyFields,
   type MemberSurveyFieldsOutput,
 } from "@/lib/community-data/schema";
+import { AlreadySent } from "@/components/common/already-sent";
+import { rememberSent, sentOn, useSentForm } from "@/lib/ui/sent-forms";
 import { submitMemberSurvey } from "./actions";
 
 const inputClass = "h-11 rounded-xl border-brand-border bg-white px-3";
@@ -106,6 +108,8 @@ type SelectFieldName = "business_team_size" | "startup_team_structure" | "seekin
 
 export function SurveyForm() {
   const [status, setStatus] = useState<"form" | "success" | "error">("form");
+  const earlier = useSentForm("survey");
+  const [another, setAnother] = useState(false);
   const [serverMessage, setServerMessage] = useState("");
   const submissionToken = useRef<string | null>(null);
   const formStartedAt = useRef(0);
@@ -251,6 +255,7 @@ export function SurveyForm() {
     });
     const result = await submitMemberSurvey(payload);
     if (result.ok) {
+      rememberSent("survey");
       setStatus("success");
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
@@ -262,9 +267,19 @@ export function SurveyForm() {
         }
       }
     }
+    if (result.code === "ALREADY") rememberSent("survey");
     setServerMessage(result.message);
     setStatus("error");
   });
+
+  if (earlier && status !== "success" && !another) {
+    return (
+      <AlreadySent title="You have already filled in the survey" onOther={() => setAnother(true)} otherLabel="Somebody else wants to fill in the survey on this device">
+        <p>We received it on {sentOn(earlier)}. Thank you. The CSC team has your information, so you do not need to send it again.</p>
+        <p>To change something, write to coimbatorestartupcommunity@gmail.com.</p>
+      </AlreadySent>
+    );
+  }
 
   if (status === "success") {
     return (

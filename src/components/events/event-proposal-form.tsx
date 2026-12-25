@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { AlreadySent } from "@/components/common/already-sent";
+import { rememberSent, sentOn, useSentState } from "@/lib/ui/sent-forms";
 import { Send, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +28,8 @@ const eventFormats = [
 export function EventProposalForm() {
   const [busy, setBusy] = React.useState(false);
   const [submittedRef, setSubmittedRef] = React.useState<string | null>(null);
+  const { entry: earlier, state: answer } = useSentState("event");
+  const [another, setAnother] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   const [organizerName, setOrganizerName] = React.useState("");
@@ -78,12 +82,22 @@ export function EventProposalForm() {
 
       // Success is shown only for a proposal the server saved and gave a reference to.
       if (!data.ok || !data.referenceCode) throw new Error("Your event proposal was not saved. Please try again.");
+      rememberSent("event", { id: data.id });
+      setAnother(false);
       setSubmittedRef(data.referenceCode);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Your event proposal was not saved. Please try again.");
     } finally {
       setBusy(false);
     }
+  }
+
+  if (earlier && answer === "waiting" && !another && !submittedRef) {
+    return (
+      <AlreadySent title="We have your event proposal" onOther={() => setAnother(true)} otherLabel="Propose a different event">
+        <p>You sent an event proposal on {sentOn(earlier)}. The CSC team has it and will contact you. You do not need to send it again.</p>
+      </AlreadySent>
+    );
   }
 
   if (submittedRef) {
@@ -111,6 +125,7 @@ export function EventProposalForm() {
           type="button"
           variant="outline"
           onClick={() => {
+            setAnother(true);
             setSubmittedRef(null);
             setTitle("");
             setDescription("");
