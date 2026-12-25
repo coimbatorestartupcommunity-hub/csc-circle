@@ -17,9 +17,6 @@ const helpLinks = [
   { href: "/terms", label: "Terms and Conditions" },
 ];
 
-const socialLinkClass =
-  "flex size-11 items-center justify-center rounded-full bg-brand-white text-brand-ink ring-1 ring-brand-border transition-colors hover:bg-brand-purple focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink";
-
 export function SiteFooter() {
   const year = siteConfig.established;
   return (

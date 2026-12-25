@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read } from "@/lib/supabase/read";
 import type { CommunityUpdateSaveValues, ResourceSaveValues, OpportunitySaveValues } from "@/lib/validations/cms";
 import type { CommunityUpdateRecord, OpportunityRecord, ResourceRecord, UpdateGalleryImage } from "@/types/cms";
 import { mapResourceTopics } from "@/types/cms";
@@ -181,19 +182,19 @@ export async function setOpportunityStatus(id: string, action: Action, userId: s
 const s = (v: unknown) => (typeof v === "string" && v.length ? v : null);
 
 export async function listResourcesAdmin(): Promise<ResourceRecord[]> {
-  const { data } = await db().from("resources").select("*").order("updated_at", { ascending: false }).limit(200);
-  return ((data as Row[]) ?? []).map(mapResourceAdmin);
+  const data = await read(db().from("resources").select("*").order("updated_at", { ascending: false }).limit(200));
+  return (data as Row[]).map(mapResourceAdmin);
 }
 export async function getResourceAdmin(id: string): Promise<ResourceRecord | null> {
-  const { data } = await db().from("resources").select("*").eq("id", id).maybeSingle();
+  const data = await read(db().from("resources").select("*").eq("id", id).maybeSingle());
   return data ? mapResourceAdmin(data as Row) : null;
 }
 export async function listOpportunitiesAdmin(): Promise<OpportunityRecord[]> {
-  const { data } = await db().from("opportunities").select("*").order("updated_at", { ascending: false }).limit(200);
-  return ((data as Row[]) ?? []).map(mapOpportunityAdmin);
+  const data = await read(db().from("opportunities").select("*").order("updated_at", { ascending: false }).limit(200));
+  return (data as Row[]).map(mapOpportunityAdmin);
 }
 export async function getOpportunityAdmin(id: string): Promise<OpportunityRecord | null> {
-  const { data } = await db().from("opportunities").select("*").eq("id", id).maybeSingle();
+  const data = await read(db().from("opportunities").select("*").eq("id", id).maybeSingle());
   return data ? mapOpportunityAdmin(data as Row) : null;
 }
 
@@ -260,12 +261,12 @@ export async function setCommunityUpdateStatus(id: string, action: Action, userI
 }
 
 export async function listCommunityUpdatesAdmin(): Promise<CommunityUpdateRecord[]> {
-  const { data } = await db().from("community_updates").select("*").order("updated_at", { ascending: false }).limit(200);
-  return ((data as Row[]) ?? []).map(mapCommunityUpdateAdmin);
+  const data = await read(db().from("community_updates").select("*").order("updated_at", { ascending: false }).limit(200));
+  return (data as Row[]).map(mapCommunityUpdateAdmin);
 }
 
 export async function getCommunityUpdateAdmin(id: string): Promise<CommunityUpdateRecord | null> {
-  const { data } = await db().from("community_updates").select("*").eq("id", id).maybeSingle();
+  const data = await read(db().from("community_updates").select("*").eq("id", id).maybeSingle());
   return data ? mapCommunityUpdateAdmin(data as Row) : null;
 }
 

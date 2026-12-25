@@ -1,6 +1,7 @@
 import { can, requireAdminPagePermission } from "@/lib/admin/gate";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { agreementsTable, type DigitalAgreementRow } from "@/lib/agreements/db";
+import { read } from "@/lib/supabase/read";
 import { AdminAgreementsClient } from "@/components/admin/agreements/admin-agreements-client";
 import { ReservedNotice } from "@/components/admin/reserved";
 import { withSigningLink } from "@/lib/agreements/record";
@@ -14,11 +15,11 @@ export default async function AdminAgreementsPage() {
   const ctx = await requireAdminPagePermission("settings.read");
   let rows: DigitalAgreementRow[] = [];
   if (ctx.mode === "live") {
-    const { data } = await agreementsTable()
+    const data = await read(agreementsTable()
       .select("*")
       .order("created_at", { ascending: false })
-      .limit(100);
-    rows = ((data ?? []) as DigitalAgreementRow[]).map((row) => withSigningLink(row, can(ctx, "agreements.manage")));
+      .limit(100));
+    rows = (data as DigitalAgreementRow[]).map((row) => withSigningLink(row, can(ctx, "agreements.manage")));
   }
 
   // Only the person who creates agreements needs the choices of the form.

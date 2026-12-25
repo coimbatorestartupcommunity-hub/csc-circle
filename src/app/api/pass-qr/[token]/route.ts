@@ -19,7 +19,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const limited = await distributedRateLimit(admin, "pass-qr-ip", clientIp(request), 60, 300_000);
   if (!limited.allowed) return new NextResponse("Too many requests", { status: 429 });
 
-  const { data } = await admin.from("event_registrations").select("id").eq("pass_token", token).maybeSingle();
+  const { data, error } = await admin.from("event_registrations").select("id").eq("pass_token", token).maybeSingle();
+  if (error) return new NextResponse("Please try again", { status: 503, headers: { "Retry-After": "5" } });
   if (!data) return new NextResponse("Not found", { status: 404 });
 
   const png = await QRCode.toBuffer(buildEventPassQrPayload(token), { ...PASS_QR_STYLE, type: "png", width: 640 });

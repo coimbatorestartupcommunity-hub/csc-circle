@@ -1,5 +1,6 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read } from "@/lib/supabase/read";
 
 const PATH = /^(resource-media|opportunity-media|updates-media)\/[0-9a-f-]{36}\.webp$/i;
 const indiaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
@@ -22,20 +23,20 @@ export async function GET(request: Request) {
     // belongs to a published, publicly eligible record.
     let referenced = false;
     if (path.startsWith("resource-media/")) {
-      const { data } = await db.from("resources").select("id").eq("cover_image_path", path).eq("publication_status", "published").limit(1);
-      referenced = Boolean(data?.length);
+      const data = await read(db.from("resources").select("id").eq("cover_image_path", path).eq("publication_status", "published").limit(1));
+      referenced = data.length > 0;
     } else if (path.startsWith("updates-media/")) {
-      const [{ data: covers }, { data: galleries }] = await Promise.all([
-        db.from("community_updates").select("id").eq("cover_image_path", path).eq("publication_status", "published").limit(1),
-        db.from("community_updates").select("id").contains("gallery", [{ path }]).eq("publication_status", "published").limit(1),
+      const [covers, galleries] = await Promise.all([
+        read(db.from("community_updates").select("id").eq("cover_image_path", path).eq("publication_status", "published").limit(1)),
+        read(db.from("community_updates").select("id").contains("gallery", [{ path }]).eq("publication_status", "published").limit(1)),
       ]);
-      referenced = Boolean(covers?.length || galleries?.length);
+      referenced = covers.length > 0 || galleries.length > 0;
     } else {
-      const [{ data: banners }, { data: logos }] = await Promise.all([
-        db.from("opportunities").select("id").eq("banner_path", path).eq("publication_status", "published").or(`deadline.is.null,deadline.gte.${indiaToday()}`).limit(1),
-        db.from("opportunities").select("id").eq("org_logo_path", path).eq("publication_status", "published").or(`deadline.is.null,deadline.gte.${indiaToday()}`).limit(1),
+      const [banners, logos] = await Promise.all([
+        read(db.from("opportunities").select("id").eq("banner_path", path).eq("publication_status", "published").or(`deadline.is.null,deadline.gte.${indiaToday()}`).limit(1)),
+        read(db.from("opportunities").select("id").eq("org_logo_path", path).eq("publication_status", "published").or(`deadline.is.null,deadline.gte.${indiaToday()}`).limit(1)),
       ]);
-      referenced = Boolean(banners?.length || logos?.length);
+      referenced = banners.length > 0 || logos.length > 0;
     }
     if (!referenced) return new Response(null, { status: 404, headers: { "Cache-Control": "public, max-age=60" } });
 
@@ -63,6 +64,6 @@ export async function GET(request: Request) {
       },
     });
   } catch {
-    return new Response(null, { status: 404 });
+    return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }

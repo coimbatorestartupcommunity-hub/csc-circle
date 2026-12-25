@@ -130,6 +130,33 @@ describe("cachedPublic", () => {
   });
 });
 
+describe("the last good copy", () => {
+  const down = async () => { throw new Error("database is out of reach"); };
+
+  it("keeps events on the website while the database cannot be read, and not after they were unpublished", async () => {
+    vi.useFakeTimers();
+    try {
+      __setRedisTestDouble(new InMemoryRedis());
+      const { cachedPublic, invalidatePublicContent } = await import("@/lib/redis/cache");
+      await cachedPublic("events", "list", async () => [published("meet")]);
+      vi.advanceTimersByTime(10 * 60_000);
+      await expect(cachedPublic("events", "list", down)).resolves.toEqual([published("meet")]);
+      await invalidatePublicContent("events");
+      await expect(cachedPublic("events", "list", down)).rejects.toThrow("out of reach");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reports the failure when there is no copy, instead of saving an empty list", async () => {
+    const double = new InMemoryRedis();
+    __setRedisTestDouble(double);
+    const { cachedPublic } = await import("@/lib/redis/cache");
+    await expect(cachedPublic("events", "list", down)).rejects.toThrow("out of reach");
+    expect(double.keys()).toHaveLength(0);
+  });
+});
+
 describe("invalidatePublicContent", () => {
   it("deletes list + detail keys so new publishes appear and unpublishes vanish", async () => {
     const double = new InMemoryRedis();

@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
+import { read } from "@/lib/supabase/read";
 import { siteConfig } from "@/lib/content/site";
 import { scheduleNotificationDelivery } from "@/lib/notifications/schedule";
 import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
@@ -84,10 +85,9 @@ export async function ensureCashfreeCheckout(admin: Admin, order: OrderRow): Pro
   return { paymentSessionId: cf.payment_session_id, cashfreeOrderId: String(cf.cf_order_id) };
 }
 
-/** Our order for a Cashfree order. Our order reference is Cashfree's order id. */
+/** Our order for a Cashfree order. Our order reference is Cashfree's order id. A failed read throws: it must not look like an unknown order. */
 export async function findOrderForPayment(admin: Admin, orderReference: string): Promise<OrderRow | null> {
-  const { data } = await admin.from("event_payment_orders").select("*").eq("order_reference", orderReference).maybeSingle();
-  return data;
+  return read(admin.from("event_payment_orders").select("*").eq("order_reference", orderReference).maybeSingle());
 }
 
 /**
@@ -116,8 +116,8 @@ export async function closeOrder(
 
 /** Closes every open order of an event. Used when the event is cancelled: nobody may pay for it any more. */
 export async function closeOrdersOfEvent(admin: Admin, eventId: string): Promise<void> {
-  const { data } = await admin.from("event_payment_orders").select("*").eq("event_id", eventId).in("status", OPEN).limit(200);
-  for (const order of data ?? []) {
+  const orders = await read(admin.from("event_payment_orders").select("*").eq("event_id", eventId).in("status", OPEN).limit(200));
+  for (const order of orders) {
     // Someone paid in the last moment: the payment is reported to the organisers, who refund it.
     if ((await closeOrder(admin, order)).paid) await settleCashfreePayment(admin, order, "recheck");
   }

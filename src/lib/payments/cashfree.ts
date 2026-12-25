@@ -265,15 +265,6 @@ export function refundedPaise(refunds: CashfreeRefund[]): number {
     .reduce((sum, r) => sum + rupeesToPaise(Number(r.refund_amount) || 0), 0);
 }
 
-function numberAt(row: Record<string, unknown>, keys: string[]): number | null {
-  for (const key of keys) {
-    const value = row[key];
-    if (typeof value === "number" && Number.isFinite(value)) return value;
-    if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) return Number(value);
-  }
-  return null;
-}
-
 // ---------------------------------------------------------------------------
 // Admin self-test
 // ---------------------------------------------------------------------------

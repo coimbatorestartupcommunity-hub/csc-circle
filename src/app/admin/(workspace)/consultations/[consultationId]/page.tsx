@@ -5,6 +5,7 @@ import { ActionButton } from "@/components/admin/action-button";
 import { StatusBadge } from "@/components/member/status-badge";
 import { requireAdminPagePermission, can } from "@/lib/admin/gate";
 import { adminServices } from "@/lib/admin/services";
+import { dataOrNull } from "@/types/member";
 import { consultationStatusMeta } from "@/lib/content/member-taxonomy";
 import { formatEventDate } from "@/lib/format";
 
@@ -18,7 +19,7 @@ export default async function ConsultationDetail({
   const { consultationId } = await params;
   const ctx = await requireAdminPagePermission("consultations.manage");
   const list = await adminServices.listConsultations();
-  const c = list.ok ? list.data.find((x) => x.id === consultationId) : null;
+  const c = dataOrNull(list)?.find((x) => x.id === consultationId);
 
   if (!c) {
     return (

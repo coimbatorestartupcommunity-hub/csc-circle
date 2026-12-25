@@ -70,11 +70,12 @@ export async function loadEventFinance(eventId: string): Promise<EventFinance | 
   const admin = createAdminClient();
   const db = admin as unknown as LooseClient;
 
-  const { data: event } = await db
+  const { data: event, error: eventError } = await db
     .from("events")
     .select("id,title,starts_at,venue,include_financial_reporting_package,financial_reporting_package_paise")
     .eq("id", eventId)
     .maybeSingle();
+  if (eventError) throw new Error(`Could not load the event: ${eventError.message}`);
   if (!event) return null;
 
   const { data: orders, error: orderError } = await db

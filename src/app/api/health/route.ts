@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { isRedisConfigured, getRedisClient, withRedisTimeout } from "@/lib/redis/client";
 import { createSubmissionClient } from "@/lib/supabase/submissions";
 
-export async function GET(request: Request) {
-  const _url = request.url;
+export async function GET() {
   const services: Record<string, "ok" | "degraded" | "unavailable" | "not_connected"> = {
     application: "ok",
     database: "unavailable",

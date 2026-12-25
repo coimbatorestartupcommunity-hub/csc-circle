@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { LinkedInShareButton } from "@/components/member/linkedin-share-button";
 import { getMemberContext } from "@/lib/services/member/context";
 import { memberServices } from "@/lib/services/member/services";
+import { dataOrNull } from "@/types/member";
 import { getSubsystemMaintenanceConfig } from "@/lib/services/system-settings";
 import { fetchDiscoverableMember } from "@/lib/services/member/discoverable";
 import { eventPassViewModel } from "@/lib/member/event-pass-view-model";
@@ -25,7 +26,7 @@ export default async function IdCardPage() {
     getSubsystemMaintenanceConfig(),
   ]);
 
-  const profile = profileRes.ok ? profileRes.data : null;
+  const profile = dataOrNull(profileRes);
   const eventPasses = registrationsRes.ok
     ? registrationsRes.data.filter((registration) => isPassEligible(registration.status))
     : [];

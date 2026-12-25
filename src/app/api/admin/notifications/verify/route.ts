@@ -1,12 +1,13 @@
 import { getAdminContext } from "@/lib/admin/gate";
-import { authResponse } from "@/lib/auth/http";
+import { authResponse, isSafeOrigin } from "@/lib/auth/http";
 import { emailConfiguration } from "@/lib/notifications/config";
 import { verifyEmailTransport } from "@/lib/notifications/email";
 import { scheduleNotificationDelivery } from "@/lib/notifications/schedule";
 import { rateLimit } from "@/lib/rate-limit";
 
-export async function POST() {
+export async function POST(request: Request) {
   try {
+    if (!isSafeOrigin(request)) return authResponse({ error: "Request origin could not be verified." }, 403);
     const ctx = await getAdminContext();
     if (ctx.mode !== "live" || !ctx.userId || !ctx.permissions.has("notifications.manage")) {
       return authResponse({ error: "Permission denied." }, 403);

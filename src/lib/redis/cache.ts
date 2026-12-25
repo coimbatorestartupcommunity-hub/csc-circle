@@ -22,12 +22,31 @@ import {
  * - NEVER caches member PII, exports, PDFs, or secrets (callers pass only
  *   published projections; single-record reads re-verify published status).
  * - Any Redis failure falls back to the loader; cache never breaks the page.
+ * - A second copy is kept for some hours. It is used only when Supabase cannot
+ *   be read, so events stay on the website during an outage. Unpublishing
+ *   deletes both copies.
  */
 
 interface CacheEnvelope<T> {
   v: 1;
   storedAt: string;
   data: T;
+}
+
+const lastGoodKey = (key: string) => `${key}:last-good`;
+
+function parseEnvelope<T>(raw: string | CacheEnvelope<T> | null | undefined): CacheEnvelope<T> | null {
+  let envelope: CacheEnvelope<T> | null = null;
+  if (typeof raw === "string" && raw.length > 0) {
+    try {
+      envelope = JSON.parse(raw) as CacheEnvelope<T>;
+    } catch {
+      return null; // Corrupt entry: treated like a missing one.
+    }
+  } else if (raw && typeof raw === "object") {
+    envelope = raw; // Client already deserialized the envelope.
+  }
+  return envelope?.v === 1 ? envelope : null;
 }
 
 /** Single-instance stampede guard: concurrent misses for one key share a load. */
@@ -94,17 +113,8 @@ export async function cachedPublic<T>(
   const guard = guardFor(feature);
   try {
     const raw = await withRedisTimeout(Promise.resolve(client.get<string | CacheEnvelope<T>>(key)));
-    let envelope: CacheEnvelope<T> | null = null;
-    if (typeof raw === "string" && raw.length > 0) {
-      try {
-        envelope = JSON.parse(raw) as CacheEnvelope<T>;
-      } catch {
-        envelope = null; // Corrupt entry: fall through to reload.
-      }
-    } else if (raw && typeof raw === "object") {
-      envelope = raw; // Client already deserialized the envelope.
-    }
-    if (envelope && envelope.v === 1) {
+    const envelope = parseEnvelope(raw);
+    if (envelope) {
       const clean = sanitizeCached(envelope.data, guard);
       if (clean !== null) return clean;
     }
@@ -117,7 +127,16 @@ export async function cachedPublic<T>(
   if (pending) return pending as Promise<T>;
 
   const load = (async (): Promise<T> => {
-    const fresh = await loader();
+    let fresh: T;
+    try {
+      fresh = await loader();
+    } catch (error) {
+      const saved = await withRedisTimeout(Promise.resolve(client.get<string | CacheEnvelope<T>>(lastGoodKey(key)))).then(parseEnvelope<T>, () => null);
+      const clean = saved ? sanitizeCached(saved.data, guard) : null;
+      if (clean === null) throw error;
+      console.error(`[cache] ${feature} could not be read, the copy of ${saved!.storedAt} is shown:`, error instanceof Error ? error.message : error);
+      return clean;
+    }
     const clean = sanitizeFresh(fresh, guard);
     if (clean === null) {
       // Never cache nulls or unpublished records; still return the fresh value.
@@ -125,10 +144,12 @@ export async function cachedPublic<T>(
     }
     const envelope: CacheEnvelope<T> = { v: 1, storedAt: new Date().toISOString(), data: clean };
     try {
+      const value = JSON.stringify(envelope);
       await withRedisTimeout(
-        Promise.resolve(
-          client.set(key, JSON.stringify(envelope), { ex: clampContentTtl(options.ttlSeconds ?? REDIS_TTL.contentSeconds) }),
-        ),
+        Promise.all([
+          client.set(key, value, { ex: clampContentTtl(options.ttlSeconds ?? REDIS_TTL.contentSeconds) }),
+          client.set(lastGoodKey(key), value, { ex: REDIS_TTL.lastGoodSeconds }),
+        ]),
       );
     } catch (error) {
       recordRedisError(`cache:${feature}:write`, error);
@@ -164,7 +185,8 @@ export async function invalidatePublicContent(
   const keys: string[] = [];
   for (const id of new Set(["list", ...ids])) {
     try {
-      keys.push(publicCacheKey(feature, id));
+      const key = publicCacheKey(feature, id);
+      keys.push(key, lastGoodKey(key));
     } catch (error) {
       recordRedisError(`cache:${feature}:invalidate-key`, error);
     }

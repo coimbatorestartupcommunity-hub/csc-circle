@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { authResponse, readAuthBody } from "@/lib/auth/http";
 import { distributedRateLimit, clientIp } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read, readCount } from "@/lib/supabase/read";
 import { randomUUID } from "node:crypto";
 import type { Permission } from "@/lib/admin/permissions";
 import { recordActivity, reservedAccess } from "@/lib/admin/reserved-access";
@@ -48,11 +49,12 @@ export async function POST(request: Request) {
       if (parsed.data.decision !== "resend") return authResponse({ error: "Invalid pass action." }, 422);
       const admin = createAdminClient();
       // The list shows bookings as well as single passes. A booking stands for all of its passes.
-      const { data: passes } = await admin
+      const { data: passes, error: passesError } = await admin
         .from("event_registrations")
         .select("id, event:events(ends_at)")
         .or(`id.eq.${parsed.data.target},paid_registration_id.eq.${parsed.data.target}`)
         .eq("status", "confirmed");
+      if (passesError) return authResponse({ error: "The passes could not be read. Please try again." }, 503);
       if (!passes?.length) return authResponse({ error: "There is no confirmed pass to send for this registration." }, 409);
       if (passes.every((pass) => pass.event && Date.parse(pass.event.ends_at) <= Date.now())) return authResponse({ error: "This event is over, so its passes are not sent again." }, 409);
       const sent = await Promise.all(passes.map((pass) => admin.rpc("csc_resend_event_pass", { p_registration_id: pass.id })));
@@ -63,86 +65,41 @@ export async function POST(request: Request) {
     if (parsed.data.kind === "delete_registration") {
       const admin = createAdminClient();
       const targetId = parsed.data.target;
-
-      // 1. Check if target exists in paid_event_registrations
-      const { data: paidReg } = await admin
-        .from("paid_event_registrations")
-        .select("id, event_id, full_name, email, reference")
-        .eq("id", targetId)
-        .maybeSingle();
-
-      if (paidReg) {
-        // Cascade delete child passes in event_registrations
-        const { data: linkedPasses } = await admin
-          .from("event_registrations")
-          .select("id")
-          .eq("paid_registration_id", targetId);
-
-        if (linkedPasses && linkedPasses.length > 0) {
-          const passIds = linkedPasses.map((p) => p.id);
-          await admin.from("attendance_checkins").delete().in("registration_id", passIds);
-          await admin.from("notifications").delete().in("related_record_id", passIds);
-          await admin.from("event_registrations").delete().in("id", passIds);
-        }
-
-        // Unlink any order references
-        await admin
-          .from("event_payment_orders")
-          .update({ paid_registration_id: null })
-          .eq("paid_registration_id", targetId);
-
-        const { error: delPaidError } = await admin
-          .from("paid_event_registrations")
-          .delete()
-          .eq("id", targetId);
-
-        if (delPaidError) {
-          console.error("[admin-actions] registration not deleted:", delPaidError.message);
-          return authResponse({ error: "The registration could not be deleted. Please try again." }, 500);
-        }
-
-        await recordActivity({ ...ctx, userId: ctx.userId! }, "event.registration.deleted", { type: "paid_event_registrations", id: targetId }, { name: paidReg.full_name, reference: paidReg.reference, event_id: paidReg.event_id });
-
-        revalidateTag("registrations", "max");
-        return authResponse({ ok: true, message: "Registration deleted successfully." });
-      }
-
-      // 2. Check if target exists in event_registrations (free RSVP or imported registration)
-      const { data: eventReg } = await admin
-        .from("event_registrations")
-        .select("id, event_id, attendee_name, source_email, reference, paid_registration_id")
-        .eq("id", targetId)
-        .maybeSingle();
-
-      if (eventReg) {
-        await admin.from("event_registration_import_metadata").delete().eq("registration_id", targetId);
-        await admin.from("attendance_checkins").delete().eq("registration_id", targetId);
-        await admin.from("notifications").delete().eq("related_record_id", targetId);
-
-        const { error: delEventRegError } = await admin
-          .from("event_registrations")
-          .delete()
-          .eq("id", targetId);
-
-        if (delEventRegError) {
-          console.error("[admin-actions] registration not deleted:", delEventRegError.message);
-          return authResponse({ error: "The registration could not be deleted. Please try again." }, 500);
-        }
-
-        if (eventReg.paid_registration_id) {
-          const { count } = await admin
-            .from("event_registrations")
-            .select("id", { count: "exact", head: true })
-            .eq("paid_registration_id", eventReg.paid_registration_id);
-          if ((count ?? 0) === 0) {
-            await admin.from("paid_event_registrations").delete().eq("id", eventReg.paid_registration_id);
+      const deletePasses = async (ids: string[]) => {
+        if (!ids.length) return;
+        await read(admin.from("event_registration_import_metadata").delete().in("registration_id", ids));
+        await read(admin.from("attendance_checkins").delete().in("registration_id", ids));
+        await read(admin.from("notifications").delete().in("related_record_id", ids));
+        await read(admin.from("event_registrations").delete().in("id", ids));
+      };
+      const deleteBooking = async (id: string) => {
+        await read(admin.from("event_payment_orders").update({ paid_registration_id: null }).eq("paid_registration_id", id));
+        await read(admin.from("paid_event_registrations").delete().eq("id", id));
+      };
+      try {
+        // The list shows bookings as well as single passes. A booking goes with all of its passes.
+        const booking = await read(admin.from("paid_event_registrations").select("id, event_id, full_name, reference").eq("id", targetId).maybeSingle());
+        const pass = booking ? null : await read(admin.from("event_registrations").select("id, event_id, attendee_name, reference, paid_registration_id").eq("id", targetId).maybeSingle());
+        if (booking) {
+          const passes = await read(admin.from("event_registrations").select("id").eq("paid_registration_id", targetId));
+          await deletePasses(passes.map((row) => row.id));
+          await deleteBooking(targetId);
+          await recordActivity({ ...ctx, userId: ctx.userId! }, "event.registration.deleted", { type: "paid_event_registrations", id: targetId }, { name: booking.full_name, reference: booking.reference, event_id: booking.event_id });
+        } else if (pass) {
+          await deletePasses([targetId]);
+          // The booking goes too when this was its last pass.
+          if (pass.paid_registration_id && !(await readCount(admin.from("event_registrations").select("id", { count: "exact", head: true }).eq("paid_registration_id", pass.paid_registration_id)))) {
+            await deleteBooking(pass.paid_registration_id);
           }
+          await recordActivity({ ...ctx, userId: ctx.userId! }, "event.pass.deleted", { type: "event_registrations", id: targetId }, { name: pass.attendee_name, reference: pass.reference, event_id: pass.event_id });
         }
-
-        await recordActivity({ ...ctx, userId: ctx.userId! }, "event.pass.deleted", { type: "event_registrations", id: targetId }, { name: eventReg.attendee_name, reference: eventReg.reference, event_id: eventReg.event_id });
-
-        revalidateTag("registrations", "max");
-        return authResponse({ ok: true, message: "Registration deleted successfully." });
+        if (booking || pass) {
+          revalidateTag("registrations", "max");
+          return authResponse({ ok: true, message: "Registration deleted successfully." });
+        }
+      } catch (error) {
+        console.error("[admin-actions] registration not deleted:", error instanceof Error ? error.message : error);
+        return authResponse({ error: "The registration could not be deleted completely. Please try again." }, 500);
       }
 
       return authResponse({ error: "Registration record not found or already deleted." }, 404);

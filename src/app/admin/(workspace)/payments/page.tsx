@@ -7,6 +7,7 @@ import { AdminPaymentsClient } from "@/components/admin/payments/admin-payments-
 import { EventFinancePanel } from "@/components/admin/payments/event-finance-panel";
 import type { FinancePanelEvent } from "@/lib/finance/panel-types";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read } from "@/lib/supabase/read";
 import { loadEventFinance, toFinancePanelEvent } from "@/lib/finance/event-report";
 import { isCashfreeConfigured, isWebhookSecretConfigured } from "@/lib/payments/cashfree";
 import { formatRupees } from "@/lib/finance/event-finance";
@@ -19,17 +20,17 @@ export const metadata = { title: "Payments" };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type LooseClient = { from: (table: string) => any };
 
-/** Events collected through the platform checkout, with their money ledger. A failure here never hides the payment table. */
-async function loadFinanceEvents(): Promise<FinancePanelEvent[]> {
+/** Events collected through the platform checkout, with their money ledger. A failure here never hides the payment table; the page says what is missing. */
+async function loadFinanceEvents(): Promise<{ events: FinancePanelEvent[]; complete: boolean }> {
   try {
     const db = createAdminClient() as unknown as LooseClient;
-    const { data: events } = await db
+    const events = await read(db
       .from("events")
       .select("id,title,starts_at,settings")
       .eq("admission", "paid")
       .order("starts_at", { ascending: false })
-      .limit(20);
-    const checkoutEvents = ((events ?? []) as { id: string; settings: Record<string, unknown> | null }[])
+      .limit(20));
+    const checkoutEvents = (events as { id: string; settings: Record<string, unknown> | null }[])
       .filter((e) => e.settings?.paymentGateway === "cashfree");
     const loaded = await Promise.all(
       checkoutEvents.map((e) => loadEventFinance(e.id).catch((err) => {
@@ -37,12 +38,13 @@ async function loadFinanceEvents(): Promise<FinancePanelEvent[]> {
         return null;
       })),
     );
-    return loaded
-      .filter((f): f is NonNullable<typeof f> => f !== null)
-      .map(toFinancePanelEvent);
+    return {
+      events: loaded.filter((f): f is NonNullable<typeof f> => f !== null).map(toFinancePanelEvent),
+      complete: !loaded.includes(null),
+    };
   } catch (err) {
     console.error("[admin/payments] finance panel unavailable:", err);
-    return [];
+    return { events: [], complete: false };
   }
 }
 
@@ -62,13 +64,14 @@ function formatWhen(iso: string | null | undefined): string {
 
 export default async function AdminPaymentsPage() {
   const ctx = await requireAdminPagePermission("payments.verify");
-  const [res, financeEvents, webhookAt] = await Promise.all([
+  const [res, finance, webhookAt] = await Promise.all([
     adminServices.listPayments(),
     loadFinanceEvents(),
     lastWebhookAt(),
   ]);
 
   const payments = res.ok ? res.data : [];
+  const financeEvents = finance.events;
   const canVerify = can(ctx, "payments.verify");
   const confirmed = payments.filter((payment) => payment.status === "confirmed");
   const confirmedPaise = confirmed.reduce((sum, payment) => sum + payment.amountPaise, 0);
@@ -150,6 +153,7 @@ export default async function AdminPaymentsPage() {
       </div>
 
       {/* Event money ledger and equal revenue split */}
+      {!finance.complete ? <p role="alert" className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">The finances of at least one event could not be loaded, so the totals on this page are not complete. Please refresh the page.</p> : null}
       <EventFinancePanel events={financeEvents} canEdit={canVerify} />
 
       {/* Every order, with what happened to it */}

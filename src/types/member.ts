@@ -325,6 +325,16 @@ export function fail(code: ServiceErrorCode, message: string): ServiceResult<nev
   return { ok: false, error: { code, message } };
 }
 
+/**
+ * What a page needs from an answer: the data, or null when there is none. When the data exists but could not be read, this
+ * throws and the visitor sees "please try again" instead of a page that says there is nothing.
+ */
+export function dataOrNull<T>(result: ServiceResult<T>): T | null {
+  if (result.ok) return result.data;
+  if (result.error.code === "unknown") throw new Error(result.error.message);
+  return null;
+}
+
 /** Standard "backend not connected yet" result used before Phase 1. */
 export function unavailable(
   message = "This feature activates when secure backend services are connected (Phase 1).",

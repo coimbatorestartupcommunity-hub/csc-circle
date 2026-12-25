@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
+import { read } from "@/lib/supabase/read";
 import { ensureEventPassEmail } from "@/lib/admin/event-pass-email";
 import { scheduleNotificationDelivery } from "@/lib/notifications/schedule";
 
@@ -14,8 +15,8 @@ export async function queueBookingEmails(
   alert: { key: string; payload: { [key: string]: Json } },
 ): Promise<void> {
   try {
-    const { data: passes } = await admin.from("event_registrations").select("id").eq("paid_registration_id", bookingId);
-    for (const pass of passes ?? []) await ensureEventPassEmail(admin, pass.id);
+    const passes = await read(admin.from("event_registrations").select("id").eq("paid_registration_id", bookingId));
+    for (const pass of passes) await ensureEventPassEmail(admin, pass.id);
     const { error } = await admin.from("notifications").insert({
       type: "email",
       channel: "email",

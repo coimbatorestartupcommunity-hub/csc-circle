@@ -63,7 +63,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
   revalidatePath("/", "layout");
   revalidatePath("/events");
   if (event.slug) revalidatePath(`/events/${event.slug}`);
-  await invalidatePublicContent("events");
+  await invalidatePublicContent("events", event.slug ? [String(event.slug)] : undefined);
   // Nobody may pay for a cancelled event any more. A payment that is on its way is reported to the organisers for a refund.
   after(() => closeOrdersOfEvent(createAdminClient(), event.id).catch((err) => console.error("[events] open checkouts not closed:", err instanceof Error ? err.message : err)));
   scheduleNotificationDelivery();

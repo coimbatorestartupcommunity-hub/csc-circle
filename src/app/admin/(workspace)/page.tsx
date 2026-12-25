@@ -37,8 +37,10 @@ import { adminServices } from "@/lib/admin/services";
 import { roleLabels } from "@/lib/admin/permissions";
 import { listCommunityUpdatesAdmin } from "@/lib/admin/cms";
 import { countOpenContactMessages } from "@/lib/services/contact-messages";
+import { getCommunitySummary } from "@/lib/community-data/service";
 import { agreementsTable, type DigitalAgreementRow } from "@/lib/agreements/db";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read } from "@/lib/supabase/read";
 import { siteConfig } from "@/lib/content/site";
 import { formatDateTime, formatEventDate, formatEventTime } from "@/lib/format";
 import type { AdminEventRow } from "@/types/admin";
@@ -108,8 +110,20 @@ export default async function AdminOverview() {
   const ctx = await requireAdminPage();
   const isDemo = ctx.mode === "preview";
   const title = ctx.mode === "preview" ? "Super Admin Overview" : ctx.roles.map((role) => roleLabels[role]).join(" · ");
-  const add = <T,>(permission: Parameters<typeof can>[1], run: () => Promise<T>) =>
-    can(ctx, permission) ? run() : Promise.resolve(null);
+  // A number that could not be read is named above the figures. A silent zero would look like "nothing to do".
+  const missing: string[] = [];
+  const add = async <T,>(permission: Parameters<typeof can>[1], what: string, run: () => Promise<T>): Promise<T | null> => {
+    if (!can(ctx, permission)) return null;
+    try {
+      const result = await run();
+      if (result && typeof result === "object" && "ok" in result && !result.ok) missing.push(what);
+      return result;
+    } catch (error) {
+      console.error("[admin] dashboard:", what, error instanceof Error ? error.message : error);
+      missing.push(what);
+      return null;
+    }
+  };
 
   const adminClient = createAdminClient();
 
@@ -125,35 +139,28 @@ export default async function AdminOverview() {
     updates,
     audit,
     agreements,
-    subscribersRes,
-    subscribersListRes,
+    subscribers,
+    recentSubscribersList,
     openMessages,
   ] = await Promise.all([
-    add("members.read", () => adminServices.listMembers()),
-    add("members.approve", () => adminServices.listClaims()),
-    add("directory.manage", () => adminServices.listStartups()),
-    add("events.update", () => adminServices.listEvents()),
-    add("registrations.read", () => adminServices.listRegistrations()),
-    add("consultations.manage", () => adminServices.listConsultations()),
-    add("payments.verify", () => adminServices.listPayments()),
-    add("reviews.moderate", () => adminServices.listReviews()),
-    add("content.manage", () => listCommunityUpdatesAdmin()),
-    add("audit.read", () => loadActivity({ pageSize: 4 }).catch(() => null)),
-    add("settings.read", async () => {
-      try {
-        const { data } = await agreementsTable().select("*").order("created_at", { ascending: false });
-        return (data ?? []) as DigitalAgreementRow[];
-      } catch {
-        return [] as DigitalAgreementRow[];
-      }
-    }),
-    add("members.read", async () => adminClient.from("csc_members").select("id, member_category", { count: "exact" })),
-    add("members.read", async () => adminClient
+    add("members.read", "members", () => adminServices.listMembers()),
+    add("members.approve", "membership applications", () => adminServices.listClaims()),
+    add("directory.manage", "startups", () => adminServices.listStartups()),
+    add("events.update", "events", () => adminServices.listEvents()),
+    add("registrations.read", "registrations", () => adminServices.listRegistrations()),
+    add("consultations.manage", "consultations", () => adminServices.listConsultations()),
+    add("payments.verify", "payments", () => adminServices.listPayments()),
+    add("reviews.moderate", "reviews", () => adminServices.listReviews()),
+    add("content.manage", "updates", () => listCommunityUpdatesAdmin()),
+    add("audit.read", "the activity log", () => loadActivity({ pageSize: 4 })),
+    add("settings.read", "agreements", async () => (await read(agreementsTable().select("*").order("created_at", { ascending: false }))) as DigitalAgreementRow[]),
+    add("members.read", "community data", () => getCommunitySummary()),
+    add("members.read", "community data", () => read(adminClient
       .from("csc_members")
       .select("id, full_name, email, member_category, city, created_at")
       .order("created_at", { ascending: false })
-      .limit(6)),
-    add("consultations.manage", () => countOpenContactMessages()),
+      .limit(6))),
+    add("consultations.manage", "contact messages", () => countOpenContactMessages()),
   ]);
 
   // Member metrics
@@ -165,12 +172,11 @@ export default async function AdminOverview() {
     : 0;
 
   // Community Subscribers metrics
-  const totalSubscribers = subscribersRes?.count ?? 0;
-  const recentSubscribers = subscribersListRes?.data ?? [];
-  const allSubscribers = subscribersRes?.data ?? [];
-  const ideaStageSubs = allSubscribers.filter((s) => s.member_category === "Idea Stage").length;
-  const startupFounderSubs = allSubscribers.filter((s) => s.member_category === "Startup Founder").length;
-  const businessSubs = allSubscribers.filter((s) => s.member_category === "Established Business").length;
+  const totalSubscribers = subscribers?.total ?? 0;
+  const recentSubscribers = recentSubscribersList ?? [];
+  const ideaStageSubs = subscribers?.ideaStage ?? 0;
+  const startupFounderSubs = subscribers?.startupFounder ?? 0;
+  const businessSubs = subscribers?.establishedBusiness ?? 0;
 
   // Startup metrics
   const startupList = startups?.ok ? startups.data : [];
@@ -275,6 +281,11 @@ export default async function AdminOverview() {
       {/* SECTOR 1: EXECUTIVE TELEMETRY & GLOBAL KPIS                              */}
       {/* ========================================================================= */}
       <section className="mt-6 flex flex-col gap-6">
+        {missing.length ? (
+          <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            Some numbers could not be loaded: {[...new Set(missing)].join(", ")}. They are shown as 0 below. Please reload the page.
+          </p>
+        ) : null}
         {/* Moderation Queue Alert Banner */}
         <div>
           {totalActionRequired > 0 ? (

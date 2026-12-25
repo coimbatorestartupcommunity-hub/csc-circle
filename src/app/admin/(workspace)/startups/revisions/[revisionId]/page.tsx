@@ -6,6 +6,7 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { StartupRevisionActions } from "@/components/admin/startup-revision-actions";
 import { requireAdminPagePermission } from "@/lib/admin/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read } from "@/lib/supabase/read";
 
 export const metadata = { title: "Review Startup Changes" };
 
@@ -59,11 +60,11 @@ export default async function StartupRevisionDetailPage({ params }: { params: Pr
   }
 
   const admin = createAdminClient();
-  const { data: revision } = await admin.from("directory_startup_revisions").select("*").eq("id", revisionId).maybeSingle();
+  const revision = await read(admin.from("directory_startup_revisions").select("*").eq("id", revisionId).maybeSingle());
   if (!revision || revision.status !== "pending") notFound();
-  const [{ data: startup }, { data: privateDetails }] = await Promise.all([
-    admin.from("directory_startups").select("*").eq("id", revision.startup_id).maybeSingle(),
-    admin.from("directory_startup_private_details").select("details").eq("startup_id", revision.startup_id).maybeSingle(),
+  const [startup, privateDetails] = await Promise.all([
+    read(admin.from("directory_startups").select("*").eq("id", revision.startup_id).maybeSingle()),
+    read(admin.from("directory_startup_private_details").select("details").eq("startup_id", revision.startup_id).maybeSingle()),
   ]);
   if (!startup || startup.status !== "published") notFound();
 

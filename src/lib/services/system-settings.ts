@@ -69,7 +69,6 @@ const REDIS_KEY_WA_LOCK = "system:whatsapp:lock_config";
 const REDIS_KEY_MAINTENANCE = "system:platform:maintenance_config";
 const REDIS_KEY_SUBSYSTEMS = "system:subsystems:maintenance";
 const REDIS_KEY_DOWNTIME = "system:scheduled:downtime";
-const REDIS_KEY_AUDIT_LOGS = "system:maintenance:audit_logs";
 
 const CONTENT_KEY_WA_LOCK = "system.whatsapp_lock";
 const CONTENT_KEY_MAINTENANCE = "system.website_maintenance";

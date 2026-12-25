@@ -5,6 +5,7 @@ import { ActionButton } from "@/components/admin/action-button";
 import { StatusBadge } from "@/components/member/status-badge";
 import { requireAdminPagePermission, can } from "@/lib/admin/gate";
 import { adminServices } from "@/lib/admin/services";
+import { dataOrNull } from "@/types/member";
 import { registrationStatusMeta } from "@/lib/content/member-taxonomy";
 import { isPassEligible } from "@/types/member";
 import { formatEventRange } from "@/lib/format";
@@ -19,7 +20,7 @@ export default async function RegistrationDetail({
   const { registrationId } = await params;
   const ctx = await requireAdminPagePermission("registrations.read");
   const list = await adminServices.listRegistrations();
-  const reg = list.ok ? list.data.find((r) => r.id === registrationId) : null;
+  const reg = dataOrNull(list)?.find((r) => r.id === registrationId);
 
   if (!reg) {
     return (

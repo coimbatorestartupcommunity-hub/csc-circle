@@ -78,9 +78,10 @@ export async function POST(request: Request) {
     return authResponse({ error: "Logo upload failed: " + (uploadError.message || "Storage error") }, 503);
   }
 
-  await agreementsTable()
+  const { error: saveError } = await agreementsTable()
     .update({ partner_logo_path: storagePath, updated_at: new Date().toISOString() })
     .eq("id", agreement.id);
+  if (saveError) return authResponse({ error: "The logo could not be saved. Please try again." }, 503);
 
   return NextResponse.json({ ok: true });
 }
@@ -108,9 +109,10 @@ export async function DELETE(request: Request) {
     return authResponse({ error: "Cannot remove logo on an executed or voided agreement." }, 409);
   }
 
-  await agreementsTable()
+  const { error: removeError } = await agreementsTable()
     .update({ partner_logo_path: null, updated_at: new Date().toISOString() })
     .eq("id", agreement.id);
+  if (removeError) return authResponse({ error: "The logo could not be removed. Please try again." }, 503);
 
   return NextResponse.json({ ok: true, removed: true });
 }

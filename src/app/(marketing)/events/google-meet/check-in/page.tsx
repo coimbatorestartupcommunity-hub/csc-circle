@@ -7,6 +7,7 @@ import { eventCoverUrl } from "@/lib/events/cover";
 import { CHECK_IN_OPENS_BEFORE_MS } from "@/lib/events/google-meet";
 import { passKeyFromText } from "@/lib/events/pass-text";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read } from "@/lib/supabase/read";
 import { nowMs } from "@/lib/time";
 
 export const instant = false;
@@ -23,10 +24,10 @@ async function findSession(token: string | undefined): Promise<OnlineSession | n
   const admin = createAdminClient();
   const key = passKeyFromText(token);
   if (key && key.by !== "source_email") {
-    const { data } = await admin.from("event_registrations").select(`event:events(${EVENT_FIELDS})`).eq(key.by, key.value).limit(1).maybeSingle();
+    const data = await read(admin.from("event_registrations").select(`event:events(${EVENT_FIELDS})`).eq(key.by, key.value).limit(1).maybeSingle());
     if (data?.event) return toSession(data.event);
   }
-  const { data } = await admin
+  const events = await read(admin
     .from("events")
     .select(EVENT_FIELDS)
     .eq("status", "published")
@@ -34,8 +35,8 @@ async function findSession(token: string | undefined): Promise<OnlineSession | n
     .is("cancelled_at", null)
     .gt("ends_at", new Date(nowMs()).toISOString())
     .order("starts_at", { ascending: true })
-    .limit(10);
-  const next = (data ?? []).find((event) => (event.settings as { visibility?: string } | null)?.visibility !== "unlisted");
+    .limit(10));
+  const next = events.find((event) => (event.settings as { visibility?: string } | null)?.visibility !== "unlisted");
   return next ? toSession(next) : null;
 }
 

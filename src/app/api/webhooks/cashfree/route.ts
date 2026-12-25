@@ -69,7 +69,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, ignored: eventType });
   }
 
-  const order = await findOrderForPayment(admin, orderId);
+  let order;
+  try {
+    order = await findOrderForPayment(admin, orderId);
+  } catch (error) {
+    // Not the same as an unknown order: Cashfree is asked to report this payment again.
+    console.error("[cashfree] webhook:", orderId, error instanceof Error ? error.message : error);
+    return NextResponse.json({ ok: false }, { status: 503 });
+  }
   if (!order) {
     // Not one of ours (for example the admin self-test orders). Ack so Cashfree stops retrying.
     await markDone("no matching CSC order");

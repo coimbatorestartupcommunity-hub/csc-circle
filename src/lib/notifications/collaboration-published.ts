@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read } from "@/lib/supabase/read";
 import { enqueueWhatsAppNotification } from "@/lib/notifications/whatsapp-outbox";
 import { buildCollaborationPublishedMessage } from "@/lib/notifications/whatsapp-event-messages";
 import { getSubsystemMaintenanceConfig } from "@/lib/services/system-settings";
@@ -23,12 +24,13 @@ export async function notifyAttendeesOfCollaboration(input: { id: string; slug: 
 
   const paidIds = attendees.flatMap((a) => (a.paid_registration_id ? [a.paid_registration_id] : []));
   const userIds = attendees.flatMap((a) => (a.user_id ? [a.user_id] : []));
-  const [{ data: paid }, { data: profiles }] = await Promise.all([
-    paidIds.length ? admin.from("paid_event_registrations").select("id,whatsapp,consent_contact").in("id", paidIds) : Promise.resolve({ data: [] }),
-    userIds.length ? admin.from("profiles").select("id,full_name,whatsapp").in("id", userIds) : Promise.resolve({ data: [] }),
+  // The bookings hold the consent. When they cannot be read, nobody is messaged.
+  const [paid, profiles] = await Promise.all([
+    paidIds.length ? read(admin.from("paid_event_registrations").select("id,whatsapp,consent_contact").in("id", paidIds)) : [],
+    userIds.length ? read(admin.from("profiles").select("id,full_name,whatsapp").in("id", userIds)) : [],
   ]);
-  const paidById = new Map((paid ?? []).map((p) => [p.id, p]));
-  const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
+  const paidById = new Map(paid.map((p) => [p.id, p]));
+  const profileById = new Map(profiles.map((p) => [p.id, p]));
 
   let sent = 0;
   const seen = new Set<string>();

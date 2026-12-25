@@ -11,7 +11,8 @@ export const instant = false;
  */
 export default async function PassesLayout({ children }: { children: React.ReactNode }) {
   const profile = await memberServices.getProfile();
-  const status = profile.ok ? profile.data.membership.status : "not_started";
+  // Passes are shown even if the profile cannot be read. The hint about a membership then stays away.
+  const status = profile.ok ? profile.data.membership.status : profile.error.code === "unknown" ? null : "not_started";
   const withoutMembership = status === "not_started" || status === "profile_incomplete";
   return (
     <MemberFrame>

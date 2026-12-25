@@ -5,6 +5,7 @@ import { can, requireAdminPagePermission } from "@/lib/admin/gate";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { Button } from "@/components/ui/button";
 import { agreementsTable, type DigitalAgreementRow } from "@/lib/agreements/db";
+import { read } from "@/lib/supabase/read";
 import { AdminAgreementActions } from "@/components/admin/agreements/admin-agreement-actions";
 import { AgreementReviewPanel } from "@/components/admin/agreements/agreement-review-panel";
 import { DownloadButton, ReservedNotice } from "@/components/admin/reserved";
@@ -26,7 +27,7 @@ export default async function AdminAgreementDetailPage({
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
-  const { data } = await agreementsTable().select("*").eq("id", id).maybeSingle();
+  const data = await read(agreementsTable().select("*").eq("id", id).maybeSingle());
   if (!data) notFound();
   const agreement = withSigningLink(data as DigitalAgreementRow, mayManage);
   const signingUrl = mayManage ? `${siteConfig.url}/agreements/sign/${agreement.signing_token}` : "";

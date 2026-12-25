@@ -16,6 +16,7 @@ const schema = z.object({
 });
 
 const noStore = { "Cache-Control": "no-store" };
+const UNREADABLE = "We could not check the event just now. Please try again in a minute.";
 
 /**
  * Join the waitlist for an event that is full or whose registration has closed. No payment is taken.
@@ -37,11 +38,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
     return NextResponse.json({ ok: false, error: "Too many requests from this device. Please try again in a few minutes." }, { status: 429, headers: noStore });
   }
 
-  const { data: event } = await admin
+  const { data: event, error: eventError } = await admin
     .from("events")
     .select("id,status,registration_state,registration_deadline,ends_at,capacity,settings")
     .eq("id", eventId)
     .maybeSingle();
+  if (eventError) return NextResponse.json({ ok: false, error: UNREADABLE }, { status: 503, headers: noStore });
   if (!event || event.status !== "published") return NextResponse.json({ ok: false, error: "Event not found." }, { status: 404, headers: noStore });
 
   const settings = (event.settings as Record<string, unknown> | null) ?? {};
@@ -57,19 +59,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
   const { fullName, email, whatsapp, organization, notes } = body.data;
 
   // Someone who already holds a pass does not need the waitlist.
-  const { data: pass } = await admin.from("event_registrations").select("id").eq("event_id", eventId).eq("source_email", email).in("status", ["confirmed", "checked_in"]).limit(1).maybeSingle();
+  const { data: pass, error: passError } = await admin.from("event_registrations").select("id").eq("event_id", eventId).eq("source_email", email).in("status", ["confirmed", "checked_in"]).limit(1).maybeSingle();
+  if (passError) return NextResponse.json({ ok: false, error: UNREADABLE }, { status: 503, headers: noStore });
   if (pass) {
     return NextResponse.json({ ok: false, error: "You are already registered for this event. Your entry pass is in your confirmation email." }, { status: 409, headers: noStore });
   }
 
   // event_waitlist is newer than the generated database types, so use an untyped client for it.
   const waitlist = admin as unknown as SupabaseClient;
-  const { data: existing } = await waitlist
+  const { data: existing, error: existingError } = await waitlist
     .from("event_waitlist")
     .select("id,status")
     .eq("event_id", eventId)
     .eq("email", email)
     .maybeSingle();
+  if (existingError) return NextResponse.json({ ok: false, error: UNREADABLE }, { status: 503, headers: noStore });
   if (existing && existing.status !== "cancelled") {
     return NextResponse.json({ ok: true, alreadyListed: true }, { headers: noStore });
   }

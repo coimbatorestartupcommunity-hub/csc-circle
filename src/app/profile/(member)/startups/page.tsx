@@ -6,6 +6,7 @@ import { MemberUnavailable } from "@/components/member/member-unavailable";
 import { Button } from "@/components/ui/button";
 import { getMemberContext } from "@/lib/services/member/context";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read } from "@/lib/supabase/read";
 import { internalStartupMediaPath } from "@/lib/startups/member-media-paths";
 
 export const metadata = { title: "My Startups" };
@@ -18,9 +19,9 @@ export default async function MyStartupsPage() {
   if (error) return <section className="rounded-2xl bg-white p-6 text-sm text-red-700 ring-1 ring-brand-border">Your startup records could not be loaded. Refresh and try again.</section>;
   const items = startups ?? [];
   const full = items.length >= 4;
-  const { data: revisions } = items.length ? await admin.from("directory_startup_revisions").select("id,startup_id,status,submitted_at,updated_at,review_reason").in("startup_id", items.map((startup) => startup.id)).in("status", ["draft", "pending", "rejected"]).order("updated_at", { ascending: false }) : { data: [] };
-  const revisionByStartup = new Map<string, NonNullable<typeof revisions>[number]>();
-  for (const revision of revisions ?? []) if (!revisionByStartup.has(revision.startup_id)) revisionByStartup.set(revision.startup_id, revision);
+  const revisions = items.length ? await read(admin.from("directory_startup_revisions").select("id,startup_id,status,submitted_at,updated_at,review_reason").in("startup_id", items.map((startup) => startup.id)).in("status", ["draft", "pending", "rejected"]).order("updated_at", { ascending: false })) : [];
+  const revisionByStartup = new Map<string, (typeof revisions)[number]>();
+  for (const revision of revisions) if (!revisionByStartup.has(revision.startup_id)) revisionByStartup.set(revision.startup_id, revision);
   const rows = await Promise.all(items.map(async (s) => {
     const directoryPath = internalStartupMediaPath(s.directory_image_path);
     const logoPath = internalStartupMediaPath(s.logo_url);

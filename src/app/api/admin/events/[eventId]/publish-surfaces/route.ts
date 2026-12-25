@@ -5,6 +5,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { can, getAdminContext } from "@/lib/admin/gate";
 import { saveCommunityUpdate, setCommunityUpdateStatus } from "@/lib/admin/cms";
+import { invalidatePublicContent } from "@/lib/redis/cache";
 import { communityUpdateSaveSchema } from "@/lib/validations/cms";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -112,5 +113,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
   revalidatePath("/");
   revalidatePath("/updates");
   revalidatePath(`/updates/${saved.slug}`);
+  await invalidatePublicContent("events", [String(event.slug)]);
+  await invalidatePublicContent("updates", [saved.slug]);
   return NextResponse.json({ ok: true, eventUrl, noticeStatus: "published", updateUrl: `/updates/${saved.slug}` });
 }

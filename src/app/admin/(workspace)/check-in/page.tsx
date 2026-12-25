@@ -4,6 +4,7 @@ import { AdminUnavailable } from "@/components/admin/admin-unavailable";
 import { requireAdminPagePermission, can } from "@/lib/admin/gate";
 import { adminServices } from "@/lib/admin/services";
 import { createClient } from "@/lib/supabase/server";
+import { read } from "@/lib/supabase/read";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const metadata = { title: "Check-in" };
@@ -18,7 +19,7 @@ export default async function CheckInPage() {
     events = (res.ok ? res.data : []).map((event) => ({ id: event.id, title: event.title, startsAt: event.startsAt }));
   } else {
     const supabase = await createClient() as unknown as SupabaseClient;
-    const { data } = await supabase.rpc("csc_checkin_available_events");
+    const data = await read(supabase.rpc("csc_checkin_available_events"));
     events = ((data ?? []) as { id: string; title: string; starts_at: string }[]).map((event) => ({ id: event.id, title: event.title, startsAt: event.starts_at }));
   }
 

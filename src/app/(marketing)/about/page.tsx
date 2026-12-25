@@ -254,7 +254,7 @@ export default function AboutPage() {
           description="From an informal founders meetup to a structured regional innovation circle."
         />
         <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {milestones.map((m, idx) => (
+          {milestones.map((m) => (
             <div
               key={m.title}
               className="relative flex flex-col gap-3 rounded-3xl border border-brand-border bg-brand-white p-6 shadow-xs"

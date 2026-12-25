@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getAdminContext, can } from "@/lib/admin/gate";
 import { authResponse } from "@/lib/auth/http";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read, readCount } from "@/lib/supabase/read";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { scheduleNotificationDelivery } from "@/lib/notifications/schedule";
 import { issueImportedRegistrationPasses } from "@/lib/admin/imported-registration-pass";
@@ -46,16 +47,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
     const admin = createAdminClient();
 
     if (parsedBody.data.action === "approve_all") {
-      const { data: event } = await admin.from("events").select("status,ends_at,capacity").eq("id", eventId).maybeSingle();
+      const event = await read(admin.from("events").select("status,ends_at,capacity").eq("id", eventId).maybeSingle());
       if (!event || event.status !== "published" || Date.parse(event.ends_at) <= Date.now()) return authResponse({ error: "Imported passes can be issued only for a published upcoming event." }, 409);
       const { data: pending, error } = await admin.from("event_registrations").select("id,reference").eq("event_id", eventId).eq("source", "google_form_import").eq("status", "pending_review");
       if (error) return authResponse({ error: "Imported registrations could not be loaded." }, 503);
-      const { count: confirmedCount } = await admin.from("event_registrations").select("id", { count: "exact", head: true }).eq("event_id", eventId).in("status", ["confirmed", "checked_in"]);
+      const confirmedCount = await readCount(admin.from("event_registrations").select("id", { count: "exact", head: true }).eq("event_id", eventId).in("status", ["confirmed", "checked_in"]));
       let approved = 0;
       let passesIssued = 0;
       let full = false;
       for (const row of pending ?? []) {
-        if (event.capacity && (confirmedCount ?? 0) + passesIssued >= event.capacity) { full = true; break; }
+        if (event.capacity && confirmedCount + passesIssued >= event.capacity) { full = true; break; }
         const result = await issueImportedRegistrationPasses(admin, row.id);
         if (result.ok) {
           approved += 1;

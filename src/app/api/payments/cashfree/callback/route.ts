@@ -25,7 +25,11 @@ export async function GET(request: NextRequest) {
   const limited = await distributedRateLimit(admin, "cashfree-callback-ip", clientIp(request), 30, 300_000);
   if (!limited.allowed) return back(request, reference, "processing");
 
-  const order = await findOrderForPayment(admin, reference);
+  const order = await findOrderForPayment(admin, reference).catch((error: unknown) => {
+    console.error("[cashfree] callback:", reference, error instanceof Error ? error.message : error);
+    return "unreadable" as const;
+  });
+  if (order === "unreadable") return back(request, reference, "processing");
   if (!order) return back(request, reference, "unverified");
 
   const result = await settleCashfreePayment(admin, order, "return");

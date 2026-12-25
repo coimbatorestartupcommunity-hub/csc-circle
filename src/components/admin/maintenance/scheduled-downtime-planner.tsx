@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import type { ScheduledDowntimeConfig } from "@/lib/services/system-settings";
-import { nowMs } from "@/lib/time";
+import { fromIstInput, nowMs, toIstInput } from "@/lib/time";
 import { apiFetch } from "@/lib/client/request";
 
 export interface ScheduledDowntimePlannerProps {
@@ -29,14 +29,13 @@ export function ScheduledDowntimePlanner({ initialConfig }: ScheduledDowntimePla
 
   // Form State
   const [startDateTime, setStartDateTime] = React.useState(
-    config.startEpochMs ? new Date(config.startEpochMs).toISOString().slice(0, 16) : ""
+    toIstInput(config.startEpochMs)
   );
   const [endDateTime, setEndDateTime] = React.useState(
-    config.endEpochMs ? new Date(config.endEpochMs).toISOString().slice(0, 16) : ""
+    toIstInput(config.endEpochMs)
   );
   const [showNotice24h, setShowNotice24h] = React.useState(config.showNotice24h);
-  const [title, setTitle] = React.useState(config.title);
-  const [tamilTitle, setTamilTitle] = React.useState(config.tamilTitle);
+  const { title, tamilTitle } = config;
   const [message, setMessage] = React.useState(config.message);
   const [tamilMessage, setTamilMessage] = React.useState(config.tamilMessage);
 
@@ -49,8 +48,8 @@ export function ScheduledDowntimePlanner({ initialConfig }: ScheduledDowntimePla
         toast.error("Please specify both start and end times for the maintenance window.");
         return;
       }
-      const startMs = new Date(startDateTime).getTime();
-      const endMs = new Date(endDateTime).getTime();
+      const startMs = fromIstInput(startDateTime);
+      const endMs = fromIstInput(endDateTime);
       if (endMs <= startMs) {
         toast.error("End time must be after the start time.");
         return;
@@ -65,8 +64,8 @@ export function ScheduledDowntimePlanner({ initialConfig }: ScheduledDowntimePla
         body: JSON.stringify({
           action: "update_scheduled_downtime",
           scheduled: enable,
-          startEpochMs: enable ? new Date(startDateTime).getTime() : null,
-          endEpochMs: enable ? new Date(endDateTime).getTime() : null,
+          startEpochMs: enable ? fromIstInput(startDateTime) : null,
+          endEpochMs: enable ? fromIstInput(endDateTime) : null,
           showNotice24h,
           title,
           tamilTitle,

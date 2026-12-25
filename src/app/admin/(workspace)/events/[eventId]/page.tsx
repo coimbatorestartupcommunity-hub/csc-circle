@@ -24,6 +24,7 @@ import { CompleteContentButton } from "@/components/admin/complete-content-butto
 import { CancelEventButton } from "@/components/admin/cancel-event-button";
 import { DeleteContentButton } from "@/components/admin/delete-content-button";
 import { createClient } from "@/lib/supabase/server";
+import { read } from "@/lib/supabase/read";
 
 export const metadata = { title: "Event detail" };
 
@@ -36,17 +37,17 @@ export default async function AdminEventDetail({
   const ctx = await requireAdminPagePermission(["events.update", "events.publish"]);
   const sb = ctx.mode === "live" ? await createClient() : null;
 
-  const [res, { data: eventData }, { data: recentRegs }] = await Promise.all([
+  const [res, eventData, recentRegs] = await Promise.all([
     adminServices.getEvent(eventId),
-    sb ? sb.from("events").select("*").eq("id", eventId).maybeSingle() : Promise.resolve({ data: null }),
+    sb ? read(sb.from("events").select("*").eq("id", eventId).maybeSingle()) : null,
     sb && can(ctx, "registrations.read")
-      ? sb
+      ? read(sb
           .from("event_registrations")
           .select("id, reference, attendee_name, status, payment, attendance, created_at, source_email")
           .eq("event_id", eventId)
           .order("created_at", { ascending: false })
-          .limit(8)
-      : Promise.resolve({ data: [] }),
+          .limit(8))
+      : [],
   ]);
 
   if (!res.ok) {

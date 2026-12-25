@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isSafeOrigin } from "@/lib/auth/http";
 import { z } from "zod";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getAdminContext, can } from "@/lib/admin/gate";
@@ -6,6 +7,7 @@ import { recordActivity, reservedAccess } from "@/lib/admin/reserved-access";
 import { cleanProposalTitle, stripProposalContact } from "@/lib/proposals";
 import { invalidatePublicContent } from "@/lib/redis/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read } from "@/lib/supabase/read";
 
 const proposalActionSchema = z.object({
   kind: z.enum(["collaboration", "event", "opportunity", "resource"]),
@@ -26,39 +28,39 @@ export async function GET() {
     const adminSb = createAdminClient() as any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
     // 1. Collaboration Proposals (publication_status = 'draft')
-    const { data: collabData } = await adminSb
+    const collabData = await read(adminSb
       .from("collaborations")
       .select("id, slug, title, tagline, summary, story, category, status, publication_status, highlights, created_at")
       .eq("publication_status", "draft")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }));
 
     // 2. Event Proposals (title starts with [Proposal])
-    const { data: eventData } = await adminSb
+    const eventData = await read(adminSb
       .from("events")
       .select("id, slug, title, summary, description, category, format, venue, capacity, admission, status, starts_at, created_at")
       .ilike("title", "[Proposal]%")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }));
 
     // 3. Opportunity Intake (publication_status = 'draft' or source in ('community_submission','member_submission'))
-    const { data: oppData } = await adminSb
+    const oppData = await read(adminSb
       .from("opportunities")
       .select("id, slug, title, category, organization, location, participation_mode, contact, deadline, summary, description, source, publication_status, created_at")
       .or("publication_status.eq.draft,source.in.(community_submission,member_submission)")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }));
 
     // 4. Resource Submissions (publication_status = 'draft' or title ilike '[Proposal]%')
-    const { data: resData } = await adminSb
+    const resData = await read(adminSb
       .from("resources")
       .select("id, slug, title, category, resource_type, summary, description, external_url, author, source_name, publication_status, created_at")
       .or("publication_status.eq.draft,title.ilike.%[Proposal]%")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }));
 
     return NextResponse.json({
       ok: true,
-      collaborations: collabData || [],
-      events: eventData || [],
-      opportunities: oppData || [],
-      resources: resData || [],
+      collaborations: collabData,
+      events: eventData,
+      opportunities: oppData,
+      resources: resData,
     });
   } catch (err) {
     console.error("Error fetching proposals:", err);
@@ -67,6 +69,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!isSafeOrigin(request)) return NextResponse.json({ error: "Request origin could not be verified." }, { status: 403 });
   const ctx = await getAdminContext();
   if (ctx.mode === "closed") {
     return NextResponse.json({ error: "Admin system closed." }, { status: 403 });

@@ -131,6 +131,12 @@ async function fetchSummary(client: SupabaseClient<Database>): Promise<Community
   };
 }
 
+/** How many people answered the survey, in total and by category. */
+export async function getCommunitySummary(): Promise<CommunityDataSummary> {
+  await requireLiveReadAccess();
+  return fetchSummary(trustedClient());
+}
+
 export async function getCommunityDashboardData(filter: CommunityDataFilter): Promise<{
   page: CommunityMemberPage;
   summary: CommunityDataSummary;

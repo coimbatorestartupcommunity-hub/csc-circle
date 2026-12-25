@@ -9,6 +9,7 @@ import { AdminUnavailable } from "@/components/admin/admin-unavailable";
 import { CtaLink } from "@/components/common/cta-link";
 import { requireAdminPagePermission, can } from "@/lib/admin/gate";
 import { createClient } from "@/lib/supabase/server";
+import { read } from "@/lib/supabase/read";
 
 export const metadata = { title: "Collaborations" };
 
@@ -64,60 +65,55 @@ export default async function AdminCollaborationsPage() {
   let proposals: InboundProposal[] = [];
 
   if (ctx.mode === "live") {
-    try {
-      const sb = await createClient();
-      const { data } = await sb
-        .from("collaborations")
-        .select("id, slug, title, category, status, publication_status, highlights, summary, story, created_at, collaboration_partners(collaboration_organizations(name))")
-        .order("created_at", { ascending: false });
+    const sb = await createClient();
+    const data = await read(sb
+      .from("collaborations")
+      .select("id, slug, title, category, status, publication_status, highlights, summary, story, created_at, collaboration_partners(collaboration_organizations(name))")
+      .order("created_at", { ascending: false }));
 
-      rows = (data ?? []).map((r) => {
-        const row = r as Record<string, unknown>;
-        const partners = ((row.collaboration_partners as { collaboration_organizations?: { name?: string } }[]) ?? [])
-          .map((p) => p.collaboration_organizations?.name)
-          .filter(Boolean)
-          .join(" × ");
-        return {
-          id: String(row.id),
-          slug: String(row.slug ?? ""),
-          title: (row.title as string) ?? "—",
-          partners: partners || "—",
-          category: (row.category as string) ?? "",
-          status: (row.status as string) ?? "",
-          publicationStatus: (row.publication_status as string) ?? "draft",
-          createdAt: (row.created_at as string) ?? "",
-        };
-      });
+    rows = data.map((r) => {
+      const row = r as Record<string, unknown>;
+      const partners = ((row.collaboration_partners as { collaboration_organizations?: { name?: string } }[]) ?? [])
+        .map((p) => p.collaboration_organizations?.name)
+        .filter(Boolean)
+        .join(" × ");
+      return {
+        id: String(row.id),
+        slug: String(row.slug ?? ""),
+        title: (row.title as string) ?? "—",
+        partners: partners || "—",
+        category: (row.category as string) ?? "",
+        status: (row.status as string) ?? "",
+        publicationStatus: (row.publication_status as string) ?? "draft",
+        createdAt: (row.created_at as string) ?? "",
+      };
+    });
 
-      proposals = (data ?? [])
-        // Only proposals from the public form carry a reference code. Normal pages keep a list of highlights here.
-        .filter((p) => Boolean((p.highlights as { referenceCode?: string } | null)?.referenceCode))
-        .map((p) => {
-        const h = (p.highlights as Record<string, string | undefined> | null) || {};
-        return {
-          id: String(p.id),
-          slug: p.slug,
-          title: p.title || "Collaboration Proposal",
-          organization: h.organizationName || p.title?.split(/—|:/)[0]?.trim(),
-          representative: h.representativeName,
-          designation: h.designation,
-          email: h.email,
-          phone: h.phone,
-          website: h.website,
-          category: p.category,
-          summary: p.summary || p.story?.slice(0, 300),
-          benefits: h.benefits,
-          supportRequested: h.supportRequested,
-          referenceCode: h.referenceCode,
-          publicationStatus: p.publication_status ?? "draft",
-          pipelineStatus: p.status,
-          createdAt: p.created_at,
-        };
-      });
-    } catch {
-      rows = [];
-      proposals = [];
-    }
+    proposals = data
+      // Only proposals from the public form carry a reference code. Normal pages keep a list of highlights here.
+      .filter((p) => Boolean((p.highlights as { referenceCode?: string } | null)?.referenceCode))
+      .map((p) => {
+      const h = (p.highlights as Record<string, string | undefined> | null) || {};
+      return {
+        id: String(p.id),
+        slug: p.slug,
+        title: p.title || "Collaboration Proposal",
+        organization: h.organizationName || p.title?.split(/—|:/)[0]?.trim(),
+        representative: h.representativeName,
+        designation: h.designation,
+        email: h.email,
+        phone: h.phone,
+        website: h.website,
+        category: p.category,
+        summary: p.summary || p.story?.slice(0, 300),
+        benefits: h.benefits,
+        supportRequested: h.supportRequested,
+        referenceCode: h.referenceCode,
+        publicationStatus: p.publication_status ?? "draft",
+        pipelineStatus: p.status,
+        createdAt: p.created_at,
+      };
+    });
   } else {
     // Dev preview — show the seeded CSC × Outlier so the module is visible.
     rows = [

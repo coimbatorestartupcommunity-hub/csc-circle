@@ -6,6 +6,7 @@ import type { CommunityUpdateRecord, OpportunityRecord, ResourceRecord, UpdateGa
 import { mapResourceTopics } from "@/types/cms";
 import { stripProposalContact } from "@/lib/proposals";
 import { cachedPublic } from "@/lib/redis/cache";
+import { read } from "@/lib/supabase/read";
 
 /** Anon client WITHOUT the generated Database generic so the new CMS tables are
  *  queryable before types are regenerated. RLS restricts anon reads to published. */
@@ -26,6 +27,12 @@ const indiaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolk
 const RESOURCE_PUBLIC_FIELDS = "id,slug,title,category,resource_type,summary,description,tags,language,page_count,publication_date,topics,audience,cover_image_path,document_path,document_filename,document_mime,external_url,source_name,source_organization,source_url,author,license,attribution,seo_title,meta_description,publication_status,published_at,updated_at";
 const OPPORTUNITY_PUBLIC_FIELDS = "id,slug,title,category,summary,description,organization,audience,eligibility,skills,location,participation_mode,starts_on,deadline,ends_on,application_url,application_instructions,contact,banner_path,org_logo_path,source,seo_title,meta_description,publication_status,published_at,updated_at";
 const UPDATE_PUBLIC_FIELDS = "id,slug,title,category,summary,body,featured,cover_image_path,cover_image_alt,gallery,author,source,related_event_id,related_collaboration_id,seo_title,meta_description,publication_status,published_at,updated_at";
+
+/** A list that cannot be read is `null`, and its page or section says so. A single record throws: it must not look like a wrong address. */
+function unavailable(error: unknown): null {
+  console.error("[cms]", error instanceof Error ? error.message : error);
+  return null;
+}
 
 /** Build the public serving URL for a CMS media object (image stored privately). */
 export function cmsImageUrl(path: string | null | undefined): string | null {
@@ -106,12 +113,9 @@ export async function listPublishedResources(): Promise<ResourceRecord[] | null>
   return cachedPublic("resources", "list", async () => {
     const db = anon();
     if (!db) return null;
-    try {
-      const { data, error } = await db.from("resources").select(RESOURCE_PUBLIC_FIELDS).eq("publication_status", "published").order("published_at", { ascending: false }).limit(60);
-      if (error || !data) return null;
-      return (data as Row[]).map(mapResource);
-    } catch { return null; }
-  });
+    const data = await read(db.from("resources").select(RESOURCE_PUBLIC_FIELDS).eq("publication_status", "published").order("published_at", { ascending: false }).limit(60));
+    return (data as Row[]).map(mapResource);
+  }).catch(unavailable);
 }
 
 export async function getPublishedResource(slug: string): Promise<ResourceRecord | null> {
@@ -119,11 +123,8 @@ export async function getPublishedResource(slug: string): Promise<ResourceRecord
   return cachedPublic("resources", slug, async () => {
     const db = anon();
     if (!db) return null;
-    try {
-      const { data, error } = await db.from("resources").select(RESOURCE_PUBLIC_FIELDS).eq("slug", slug).eq("publication_status", "published").maybeSingle();
-      if (error || !data) return null;
-      return mapResource(data as Row);
-    } catch { return null; }
+    const data = await read(db.from("resources").select(RESOURCE_PUBLIC_FIELDS).eq("slug", slug).eq("publication_status", "published").maybeSingle());
+    return data ? mapResource(data as Row) : null;
   });
 }
 
@@ -133,13 +134,10 @@ export async function listPublishedOpportunities(): Promise<OpportunityRecord[] 
   return cachedPublic("opportunities", "list", async () => {
     const db = anon();
     if (!db) return null;
-    try {
-      const today = indiaToday();
-      const { data, error } = await db.from("opportunities").select(OPPORTUNITY_PUBLIC_FIELDS).eq("publication_status", "published").or(`deadline.is.null,deadline.gte.${today}`).order("deadline", { ascending: true, nullsFirst: false }).limit(60);
-      if (error || !data) return null;
-      return (data as Row[]).map(mapOpportunity);
-    } catch { return null; }
-  });
+    const today = indiaToday();
+    const data = await read(db.from("opportunities").select(OPPORTUNITY_PUBLIC_FIELDS).eq("publication_status", "published").or(`deadline.is.null,deadline.gte.${today}`).order("deadline", { ascending: true, nullsFirst: false }).limit(60));
+    return (data as Row[]).map(mapOpportunity);
+  }).catch(unavailable);
 }
 
 export async function getPublishedOpportunity(slug: string): Promise<OpportunityRecord | null> {
@@ -147,12 +145,9 @@ export async function getPublishedOpportunity(slug: string): Promise<Opportunity
   return cachedPublic("opportunities", slug, async () => {
     const db = anon();
     if (!db) return null;
-    try {
-      const today = indiaToday();
-      const { data, error } = await db.from("opportunities").select(OPPORTUNITY_PUBLIC_FIELDS).eq("slug", slug).eq("publication_status", "published").or(`deadline.is.null,deadline.gte.${today}`).maybeSingle();
-      if (error || !data) return null;
-      return mapOpportunity(data as Row);
-    } catch { return null; }
+    const today = indiaToday();
+    const data = await read(db.from("opportunities").select(OPPORTUNITY_PUBLIC_FIELDS).eq("slug", slug).eq("publication_status", "published").or(`deadline.is.null,deadline.gte.${today}`).maybeSingle());
+    return data ? mapOpportunity(data as Row) : null;
   });
 }
 
@@ -189,14 +184,11 @@ export async function listPublishedUpdates(limit = 30): Promise<CommunityUpdateR
   const full = await cachedPublic("updates", "list", async () => {
     const db = anon();
     if (!db) return null;
-    try {
-      const { data, error } = await db.from("community_updates").select(UPDATE_PUBLIC_FIELDS)
-        .eq("publication_status", "published").order("featured", { ascending: false })
-        .order("published_at", { ascending: false }).limit(60);
-      if (error || !data) return null;
-      return (data as Row[]).map(mapUpdate);
-    } catch { return null; }
-  });
+    const data = await read(db.from("community_updates").select(UPDATE_PUBLIC_FIELDS)
+      .eq("publication_status", "published").order("featured", { ascending: false })
+      .order("published_at", { ascending: false }).limit(60));
+    return (data as Row[]).map(mapUpdate);
+  }).catch(unavailable);
   if (!full) return null;
   return full.slice(0, bounded);
 }
@@ -206,11 +198,8 @@ export async function getPublishedUpdate(slug: string): Promise<CommunityUpdateR
   return cachedPublic("updates", slug, async () => {
     const db = anon();
     if (!db) return null;
-    try {
-      const { data, error } = await db.from("community_updates").select(UPDATE_PUBLIC_FIELDS)
-        .eq("slug", slug).eq("publication_status", "published").maybeSingle();
-      if (error || !data) return null;
-      return mapUpdate(data as Row);
-    } catch { return null; }
+    const data = await read(db.from("community_updates").select(UPDATE_PUBLIC_FIELDS)
+      .eq("slug", slug).eq("publication_status", "published").maybeSingle());
+    return data ? mapUpdate(data as Row) : null;
   });
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import { isWhatsAppUserId } from "@/lib/whatsapp/meta-webhook";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read } from "@/lib/supabase/read";
 import { phoneKey } from "@/lib/phone/key";
 import { CSC_WHATSAPP_FOOTER } from "@/lib/whatsapp/footer";
 import { formatEventDate, formatEventTime } from "@/lib/format";
@@ -19,9 +20,10 @@ export interface WhatsAppEventPass {
 
 /**
  * Finds the sender's newest confirmed upcoming event pass, by the WhatsApp number used at registration
- * (guest checkout) or on the member's profile. Returns null when nothing matches or on any lookup error.
+ * (guest checkout) or on the member's profile. Null when nothing matches. "unreadable" when the lookup failed: somebody who
+ * has booked must never be told that there is no pass.
  */
-export async function findEventPassForPhone(phone: string): Promise<WhatsAppEventPass | null> {
+export async function findEventPassForPhone(phone: string): Promise<WhatsAppEventPass | "unreadable" | null> {
   if (isWhatsAppUserId(phone)) return null;
   const number = phoneKey(phone);
   if (number.length < 11) return null;
@@ -29,17 +31,17 @@ export async function findEventPassForPhone(phone: string): Promise<WhatsAppEven
     const admin = createAdminClient();
     const ids = new Set<string>();
 
-    const { data: paid } = await admin
+    const paid = await read(admin
       .from("paid_event_registrations")
       .select("id,whatsapp")
       .ilike("whatsapp", `%${number.slice(-5)}%`)
-      .limit(100);
-    const paidIds = (paid ?? []).filter((r) => phoneKey(r.whatsapp) === number).map((r) => r.id);
+      .limit(100));
+    const paidIds = paid.filter((r) => phoneKey(r.whatsapp) === number).map((r) => r.id);
 
-    const { data: accounts } = await admin.rpc("csc_accounts_for_phone", { p_phone: number });
+    const accounts = (await read(admin.rpc("csc_accounts_for_phone", { p_phone: number }))) ?? [];
     // Once a number is confirmed on an account, other accounts that merely list it do not count.
-    const confirmed = (accounts ?? []).filter((account) => account.verified);
-    const userIds = (confirmed.length ? confirmed : accounts ?? []).map((account) => account.account_id);
+    const confirmed = accounts.filter((account) => account.verified);
+    const userIds = (confirmed.length ? confirmed : accounts).map((account) => account.account_id);
 
     if (!paidIds.length && !userIds.length) return null;
 
@@ -47,24 +49,24 @@ export async function findEventPassForPhone(phone: string): Promise<WhatsAppEven
     if (paidIds.length) filters.push(`paid_registration_id.in.(${paidIds.join(",")})`);
     if (userIds.length) filters.push(`user_id.in.(${userIds.join(",")})`);
 
-    const { data: regs } = await admin
+    const regs = await read(admin
       .from("event_registrations")
       .select("id,reference,attendee_name,pass_token,event_id,status,created_at")
       .or(filters.join(","))
       .eq("status", "confirmed")
       .not("pass_token", "is", null)
       .order("created_at", { ascending: false })
-      .limit(10);
-    regs?.forEach((r) => ids.add(r.event_id as string));
-    if (!regs?.length) return null;
+      .limit(10));
+    regs.forEach((r) => ids.add(r.event_id as string));
+    if (!regs.length) return null;
 
-    const { data: events } = await admin
+    const events = await read(admin
       .from("events")
       .select("id,title,starts_at,venue,status")
       .in("id", Array.from(ids))
-      .eq("status", "published");
+      .eq("status", "published"));
     const now = Date.now();
-    const upcoming = (events ?? []).filter((e) => Date.parse(String(e.starts_at)) > now - 6 * 3600_000);
+    const upcoming = events.filter((e) => Date.parse(String(e.starts_at)) > now - 6 * 3600_000);
     for (const reg of regs) {
       const event = upcoming.find((e) => e.id === reg.event_id);
       const token = String(reg.pass_token ?? "");
@@ -80,8 +82,9 @@ export async function findEventPassForPhone(phone: string): Promise<WhatsAppEven
       };
     }
     return null;
-  } catch {
-    return null;
+  } catch (error) {
+    console.error("[whatsapp] event pass:", error instanceof Error ? error.message : error);
+    return "unreadable";
   }
 }
 

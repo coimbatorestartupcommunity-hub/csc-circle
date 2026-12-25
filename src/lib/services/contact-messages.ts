@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { readCount } from "@/lib/supabase/read";
 
 /** Messages that people send with the form on the contact page. */
 export interface ContactMessage {
@@ -13,19 +14,8 @@ export interface ContactMessage {
   handledAt: string | null;
 }
 
-interface Row {
-  id: string;
-  name: string;
-  phone: string;
-  inquiry: string | null;
-  whatsapp_consent: boolean;
-  created_at: string;
-  handled_at: string | null;
-}
-
-// "handled_at" is newer than the generated types. The row of the source "system" only belongs to the message queue.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const table = () => (createAdminClient() as unknown as { from: (name: string) => any }).from("contact_submissions");
+/** The row of the source "system" only belongs to the message queue. */
+const table = () => createAdminClient().from("contact_submissions");
 
 /** Saves a message from the contact page and returns its number. */
 export async function saveContactMessage(input: { name: string; phone: string; chatId: string; message: string | null; whatsappConsent: boolean }): Promise<string> {
@@ -43,7 +33,7 @@ export async function saveContactMessage(input: { name: string; phone: string; c
     .select("id")
     .single();
   if (error || !data) throw new Error(error?.message ?? "no row was returned");
-  return data.id as string;
+  return data.id;
 }
 
 /** The newest messages, the ones without an answer first. */
@@ -55,18 +45,13 @@ export async function loadContactMessages(limit = 200): Promise<ContactMessage[]
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) throw new Error(`Contact messages could not be loaded: ${error.message}`);
-  return ((data ?? []) as Row[]).map((row) => ({
+  return data.map((row) => ({
     id: row.id, name: row.name, phone: row.phone, message: row.inquiry, whatsappConsent: row.whatsapp_consent, createdAt: row.created_at, handledAt: row.handled_at,
   }));
 }
 
 export async function countOpenContactMessages(): Promise<number> {
-  const { count, error } = await table().select("id", { count: "exact", head: true }).neq("source", "system").is("handled_at", null);
-  if (error) {
-    console.warn("[contact] open messages could not be counted:", error.message);
-    return 0;
-  }
-  return count ?? 0;
+  return readCount(table().select("id", { count: "exact", head: true }).neq("source", "system").is("handled_at", null));
 }
 
 /** Returns false when the message no longer exists. */

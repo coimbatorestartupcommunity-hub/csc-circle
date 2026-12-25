@@ -12,7 +12,6 @@ const resourceProposalSchema = z.object({
   details: z.string().min(20, "Details must be at least 20 characters.").max(8000, "Details must be 8,000 characters or fewer."),
   externalUrl: z.string().url().nullable().optional().or(z.literal("")),
   contributorName: z.string().min(2, "Enter your name.").max(120, "Name must be 120 characters or fewer."),
-  designation: z.string().max(120).optional(),
   startup: z.string().max(180).optional(),
   email: z.string().email("Enter a valid email address."),
   phone: z.string().min(8, "Enter a valid phone number.").max(25),
@@ -62,7 +61,7 @@ export async function POST(request: Request) {
     const adminSb = createAdminClient() as any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
     const description = `### Contributor & Context
-- Contributor: ${data.contributorName} (${data.designation || "Founder"} at ${data.startup || "Independent"})
+- Contributor: ${data.contributorName}${data.startup ? `, ${data.startup}` : ""}
 - Email: ${data.email} | Phone: ${data.phone}
 - Reference Code: ${refCode}
 ${data.externalUrl ? `- External Link: ${data.externalUrl}` : ""}
@@ -79,8 +78,8 @@ ${data.details}`;
       summary: data.summary,
       description,
       external_url: data.externalUrl || null,
-      source_name: data.startup || "Community Playbook",
-      source_organization: data.startup || "CSC Ecosystem",
+      source_name: data.startup || null,
+      source_organization: data.startup || null,
       source_url: data.externalUrl || null,
       author: data.contributorName,
       publication_status: "draft",

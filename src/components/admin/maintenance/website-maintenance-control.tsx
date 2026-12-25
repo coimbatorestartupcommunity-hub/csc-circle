@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { nowMs } from "@/lib/time";
+import { fromIstInput, nowMs, toIstInput } from "@/lib/time";
 import { apiFetch } from "@/lib/client/request";
 
 export interface WebsiteMaintenanceControlProps {
@@ -52,7 +52,7 @@ export function WebsiteMaintenanceControl({ initialConfig }: WebsiteMaintenanceC
   const [config, setConfig] = React.useState(initialConfig);
   const [loading, setLoading] = React.useState(false);
   const [customDateTime, setCustomDateTime] = React.useState(
-    config.unlockEpochMs ? new Date(config.unlockEpochMs).toISOString().slice(0, 16) : ""
+    toIstInput(config.unlockEpochMs)
   );
   const [countdownText, setCountdownText] = React.useState("");
 
@@ -96,7 +96,7 @@ export function WebsiteMaintenanceControl({ initialConfig }: WebsiteMaintenanceC
           enabled: newEnabledState,
           unlockEpochMs: newEnabledState
             ? customDateTime
-              ? new Date(customDateTime).getTime()
+              ? fromIstInput(customDateTime)
               : null
             : null,
           title: LOCKED_PRESETS.title,
@@ -137,7 +137,7 @@ export function WebsiteMaintenanceControl({ initialConfig }: WebsiteMaintenanceC
         body: JSON.stringify({
           action: "update_website_maintenance",
           enabled: config.enabled,
-          unlockEpochMs: customDateTime ? new Date(customDateTime).getTime() : null,
+          unlockEpochMs: customDateTime ? fromIstInput(customDateTime) : null,
           title: LOCKED_PRESETS.title,
           tamilTitle: LOCKED_PRESETS.tamilTitle,
           message: LOCKED_PRESETS.message,
@@ -259,7 +259,7 @@ export function WebsiteMaintenanceControl({ initialConfig }: WebsiteMaintenanceC
               Auto-Unlock Timer &amp; Schedule Window
             </h4>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Set an automated target time for the website to automatically re-open to the public.
+              Choose when the website opens again for everybody by itself (Indian time).
             </p>
           </div>
         </div>

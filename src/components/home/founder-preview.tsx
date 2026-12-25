@@ -9,7 +9,8 @@ import { getPublicFeaturedStartups } from "@/lib/services/public-data";
 import { founderPreview } from "@/lib/content/home";
 
 export async function FounderPreview() {
-  const startups = await getPublicFeaturedStartups(3);
+  const startups = await getPublicFeaturedStartups(3).catch(() => null);
+  if (!startups) return null;
   return (
     <Section className="bg-brand-cloud">
       <SectionHeading

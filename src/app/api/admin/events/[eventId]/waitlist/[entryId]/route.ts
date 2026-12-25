@@ -35,14 +35,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
   if (!ids.success || !body.success) return authResponse({ error: "Invalid request." }, 422);
 
   const admin = createAdminClient() as unknown as SupabaseClient;
-  const [{ data: entry }, { data: event }] = await Promise.all([
+  const [{ data: entry, error: entryError }, { data: event, error: eventError }] = await Promise.all([
     admin.from("event_waitlist").select("id,event_id,full_name,email,whatsapp,status").eq("id", entryId).eq("event_id", eventId).maybeSingle(),
     admin.from("events").select("id,slug,title,status,starts_at,ends_at,venue,location,price_per_attendee,price_minor,admission,capacity").eq("id", eventId).maybeSingle(),
   ]);
+  if (entryError || eventError) return authResponse({ error: "The waitlist could not be read. Please try again." }, 503);
   if (!entry || !event) return authResponse({ error: "Waitlist entry not found." }, 404);
 
   if (body.data.action === "remove") {
-    await admin.from("event_waitlist").update({ status: "cancelled", invite_token_hash: null, invite_expires_at: null, updated_at: new Date().toISOString() }).eq("id", entry.id);
+    const { error: removeError } = await admin.from("event_waitlist").update({ status: "cancelled", invite_token_hash: null, invite_expires_at: null, updated_at: new Date().toISOString() }).eq("id", entry.id);
+    if (removeError) return authResponse({ error: "The person could not be removed from the waitlist. Please try again." }, 503);
     await admin.from("audit_logs").insert({ action: "event.waitlist_removed", actor_id: ctx.userId, actor_role: ctx.roles[0] ?? "admin", target_type: "event_waitlist", target_id: entry.id, before: { status: entry.status }, after: { status: "cancelled" } });
     revalidatePath(`/admin/events/${eventId}/registrations`);
     return authResponse({ ok: true });

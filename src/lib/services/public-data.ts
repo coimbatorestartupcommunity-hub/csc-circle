@@ -5,6 +5,7 @@ import { stripProposalContact } from "@/lib/proposals";
 import { cacheLife, cacheTag } from "next/cache";
 import { cachedPublic } from "@/lib/redis/cache";
 import { createAnonClient } from "@/lib/supabase/anon";
+import { read } from "@/lib/supabase/read";
 import type { Collaboration } from "@/types/collaboration";
 import {
   USE_FIXTURES,
@@ -26,6 +27,7 @@ import { eventCoverUrl } from "@/lib/events/cover";
  * public site so admin-published events/startups/reviews appear automatically.
  * Cached with a short cacheLife and tagged so authorized publish actions can
  * invalidate the corresponding event, directory or review projection.
+ * A failed read throws. An empty list in the cache would hide every event for everybody.
  */
 
 type Row = Record<string, unknown>;
@@ -129,13 +131,13 @@ export async function getLivePublishedEvents(): Promise<EventRecord[]> {
   return cachedPublic("events", "list", async () => {
     const sb = createAnonClient();
     if (!sb) return [];
-    const { data } = await sb
+    const data = await read(sb
       .from("events")
       .select("*")
       .eq("status", "published")
-      .order("starts_at", { ascending: true });
+      .order("starts_at", { ascending: true }));
     const seen = new Set<string>();
-    return (data ?? [])
+    return data
       .filter((r) => {
         const s = (r.settings as Record<string, unknown> | null) ?? {};
         if (s.visibility === "unlisted") return false;
@@ -154,15 +156,15 @@ export async function getLivePublishedStartups(): Promise<Startup[]> {
   cacheTag("directory");
   const sb = createAnonClient();
   if (!sb) return [];
-  const { data } = await sb
+  const data = await read(sb
     .from("directory_startups")
     // Keep the query explicit. user_id is consumed only server-side to decide
     // whether a consent-gated founder image endpoint exists; it is discarded
     // by mapStartup and never sent to the client.
     .select("id,slug,name,logo_url,industry,description,collaboration,website,founder,status,user_id,updated_at,details,directory_image_path")
     .eq("status", "published")
-    .order("updated_at", { ascending: false });
-  return (data ?? []).map((r) => mapStartup(r as Row));
+    .order("updated_at", { ascending: false }));
+  return data.map((r) => mapStartup(r as Row));
 }
 
 export async function getLivePublishedTestimonials(): Promise<Testimonial[]> {
@@ -171,11 +173,11 @@ export async function getLivePublishedTestimonials(): Promise<Testimonial[]> {
   cacheTag("reviews");
   const sb = createAnonClient();
   if (!sb) return [];
-  const { data } = await sb
+  const data = await read(sb
     .from("public_testimonials")
     .select("*")
-    .order("created_at", { ascending: false });
-  return (data ?? []).map((r) => mapTestimonial(r as Row));
+    .order("created_at", { ascending: false }));
+  return data.map((r) => mapTestimonial(r as Row));
 }
 
 /* --- Merged reads: live content, with dev-only fixtures as a fallback ------ */
@@ -221,12 +223,12 @@ export async function getPublicEventBySlug(slug: string): Promise<EventRecord | 
   return cachedPublic("events", slug, async () => {
     const sb = createAnonClient();
     if (!sb) return null;
-    const { data } = await sb
+    const data = await read(sb
       .from("events")
       .select("*")
       .eq("slug", slug)
       .eq("status", "published")
-      .maybeSingle();
+      .maybeSingle());
     if (!data) return null;
     return mapEvent(data as Row);
   });
@@ -314,12 +316,12 @@ export async function getPublicCollaborations(): Promise<Collaboration[]> {
   return cachedPublic("collaborations", "list", async () => {
     const sb = createAnonClient();
     if (!sb) return [];
-    const { data } = await sb
+    const data = await read(sb
       .from("collaborations")
       .select(COLLAB_SELECT)
       .eq("publication_status", "published")
-      .order("published_at", { ascending: false });
-    return (data ?? []).map((r) => mapCollaboration(r as Row));
+      .order("published_at", { ascending: false }));
+    return data.map((r) => mapCollaboration(r as Row));
   });
 }
 
@@ -332,12 +334,12 @@ export async function getCollaborationBySlug(
   return cachedPublic("collaborations", slug, async () => {
     const sb = createAnonClient();
     if (!sb) return null;
-    const { data } = await sb
+    const data = await read(sb
       .from("collaborations")
       .select(COLLAB_SELECT)
       .eq("publication_status", "published")
       .eq("slug", slug)
-      .maybeSingle();
+      .maybeSingle());
     return data ? mapCollaboration(data as Row) : null;
   });
 }

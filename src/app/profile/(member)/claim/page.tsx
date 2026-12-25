@@ -5,6 +5,7 @@ import { ClaimForm } from "@/components/member/claim-form";
 import { ClaimCountdown } from "@/components/member/claim-countdown";
 import { getMemberContext } from "@/lib/services/member/context";
 import { memberServices } from "@/lib/services/member/services";
+import { dataOrNull } from "@/types/member";
 import { autoApproveDueMembershipClaims } from "@/lib/services/member/auto-approve";
 import { createClient } from "@/lib/supabase/server";
 import { membershipStatusMeta } from "@/lib/content/member-taxonomy";
@@ -77,23 +78,20 @@ export default async function ClaimPage() {
   await autoApproveDueMembershipClaims().catch(() => {});
 
   const res = await memberServices.getProfile();
-  const status = res.ok ? res.data.membership.status : "not_started";
+  const status = dataOrNull(res)?.membership.status ?? "not_started";
 
   let submittedAt: string | null = null;
   if (ctx.user?.id) {
-    try {
-      const sb = await createClient();
-      const { data: claim } = await sb
-        .from("membership_claims")
-        .select("submitted_at")
-        .eq("user_id", ctx.user.id)
-        .order("submitted_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (claim?.submitted_at) submittedAt = claim.submitted_at;
-    } catch {
-      // Fallback
-    }
+    const sb = await createClient();
+    // Only the date next to the status. The page works without it.
+    const { data: claim } = await sb
+      .from("membership_claims")
+      .select("submitted_at")
+      .eq("user_id", ctx.user.id)
+      .order("submitted_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    submittedAt = claim?.submitted_at ?? null;
   }
 
   const showForm = status === "not_started" || status === "profile_incomplete" || status === "rejected";

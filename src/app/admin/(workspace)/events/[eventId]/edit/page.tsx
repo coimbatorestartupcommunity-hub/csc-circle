@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { read } from "@/lib/supabase/read";
 import { eventEditorSchema } from "@/lib/validations/admin";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -7,6 +8,7 @@ import { EventEditorForm } from "@/components/admin/event-editor-form";
 import { AdminUnavailable } from "@/components/admin/admin-unavailable";
 import { requireAdminPagePermission, can } from "@/lib/admin/gate";
 import { adminServices } from "@/lib/admin/services";
+import { dataOrNull } from "@/types/member";
 import { loadOrganizerChoices } from "@/lib/finance/event-organizers";
 import { CSC_MEETING_ROOM } from "@/lib/events/google-meet";
 
@@ -22,10 +24,10 @@ export default async function EditEventPage({
   if (!can(ctx, "events.update")) return <AdminUnavailable forbidden />;
 
   const res = await adminServices.getEvent(eventId);
-  const e = res.ok ? res.data : null;
+  const e = dataOrNull(res);
   const sb = ctx.mode === "live" ? await createClient() : null;
-  const stored = sb ? await sb.from("events").select("*").eq("id", eventId).maybeSingle() : null;
-  const row = stored?.data;
+  // The editor saves what it shows, so it must never open with a part of the event missing.
+  const row = sb ? await read(sb.from("events").select("*").eq("id", eventId).maybeSingle()) : null;
   const rawSettings = (row?.settings as Record<string, unknown> | null) ?? {};
 
   const organizers = ctx.mode === "live" && row ? await loadOrganizerChoices(eventId).catch((err) => { console.error("[admin/events]", err); return null; }) : { organizations: [], selected: [], locked: false };

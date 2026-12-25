@@ -5,6 +5,7 @@ import { MemberUnavailable } from "@/components/member/member-unavailable";
 import { MemberStartupForm } from "@/components/member/member-startup-form";
 import { getMemberContext } from "@/lib/services/member/context";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read } from "@/lib/supabase/read";
 import type { MemberStartupInput } from "@/lib/validations/member-startup";
 
 export const metadata = { title: "Edit Startup" };
@@ -20,14 +21,15 @@ export default async function EditStartupPage({ params }: { params: Promise<{ st
   if (ctx.mode !== "live") return <MemberUnavailable />;
   const { startupId } = await params;
   const admin = createAdminClient();
-  const { data: row } = await admin.from("directory_startups").select("*").eq("id", startupId).eq("user_id", ctx.user!.id).maybeSingle();
+  const row = await read(admin.from("directory_startups").select("*").eq("id", startupId).eq("user_id", ctx.user!.id).maybeSingle());
   if (!row || !["draft", "pending", "published"].includes(row.status)) notFound();
 
-  const [{ data: privateRecord }, { data: revision }] = await Promise.all([
-    admin.from("directory_startup_private_details").select("details").eq("startup_id", row.id).eq("user_id", ctx.user!.id).maybeSingle(),
+  // The form saves what it shows, so it must never open with half of the details missing.
+  const [privateRecord, revision] = await Promise.all([
+    read(admin.from("directory_startup_private_details").select("details").eq("startup_id", row.id).eq("user_id", ctx.user!.id).maybeSingle()),
     row.status === "published"
-      ? admin.from("directory_startup_revisions").select("id,status,proposed_data,proposed_private_details,review_reason").eq("startup_id", row.id).in("status", ["draft", "pending", "rejected"]).order("updated_at", { ascending: false }).limit(1).maybeSingle()
-      : Promise.resolve({ data: null }),
+      ? read(admin.from("directory_startup_revisions").select("id,status,proposed_data,proposed_private_details,review_reason").eq("startup_id", row.id).in("status", ["draft", "pending", "rejected"]).order("updated_at", { ascending: false }).limit(1).maybeSingle())
+      : null,
   ]);
 
   const isPublished = row.status === "published";

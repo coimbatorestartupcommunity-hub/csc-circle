@@ -17,14 +17,15 @@ vi.mock("@/lib/supabase/admin", () => ({
         in: () => ({ lte: async (_: string, before: string) => ({ data: state.claims.filter((c) => c.status !== "active" && c.submitted_at <= before).map((c) => ({ ...c })), error: null }) }),
         eq: (_: string, user: string) => ({ maybeSingle: async () => ({ data: state.members[user] ?? null, error: null }) }),
       }),
-      update: (values: Record<string, string>) => ({
-        eq: async (_: string, id: string) => {
+      update: (values: Record<string, string>) => {
+        const save = (id: string, unless?: string) => {
           if (table === "membership_claims") Object.assign(state.claims.find((c) => c.id === id)!, values);
           else if (state.saveError) return { error: state.saveError };
-          else Object.assign(state.members[id], values);
+          else if (state.members[id].status !== unless) Object.assign(state.members[id], values);
           return { error: null };
-        },
-      }),
+        };
+        return { eq: (_: string, id: string) => ({ neq: async (_column: string, unless: string) => save(id, unless), then: (done: (v: unknown) => unknown) => Promise.resolve(save(id)).then(done) }) };
+      },
     }),
   }),
 }));
@@ -66,5 +67,12 @@ describe("automatic membership approval", () => {
     expect(await autoApproveDueMembershipClaims()).toBe(0);
     expect(state.claims[0].status).toBe("claim_submitted");
     expect(deliver).not.toHaveBeenCalled();
+  });
+
+  it("keeps the number and the QR code when two runs approve the same person at once", async () => {
+    state.claims = [claim("a", 600_000)];
+    state.members.a = { member_number: null, status: "claim_submitted" };
+    await Promise.all([autoApproveDueMembershipClaims(), autoApproveDueMembershipClaims()]);
+    expect(state.members.a).toMatchObject({ status: "active", member_number: "CSC-2026-000101" });
   });
 });

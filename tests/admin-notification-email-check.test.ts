@@ -27,7 +27,7 @@ describe("admin notification email check", () => {
   });
 
   it("verifies SMTP and schedules queued deliveries", async () => {
-    const response = await POST();
+    const response = await POST(new Request("https://csc.test/api/admin/notifications/verify", { method: "POST" }));
 
     expect(response.status).toBe(200);
     expect(mocks.verifyEmailTransport).toHaveBeenCalledOnce();
@@ -37,7 +37,7 @@ describe("admin notification email check", () => {
   it("does not process the queue when email notifications are disabled", async () => {
     mocks.emailConfiguration.mockReturnValue({ enabled: false });
 
-    const response = await POST();
+    const response = await POST(new Request("https://csc.test/api/admin/notifications/verify", { method: "POST" }));
 
     expect(response.status).toBe(409);
     expect(mocks.verifyEmailTransport).not.toHaveBeenCalled();
@@ -47,7 +47,7 @@ describe("admin notification email check", () => {
   it("denies non-admin users", async () => {
     mocks.getAdminContext.mockResolvedValue({ mode: "forbidden", userId: "member-1", permissions: new Set() });
 
-    const response = await POST();
+    const response = await POST(new Request("https://csc.test/api/admin/notifications/verify", { method: "POST" }));
 
     expect(response.status).toBe(403);
     expect(mocks.emailConfiguration).not.toHaveBeenCalled();
@@ -57,7 +57,7 @@ describe("admin notification email check", () => {
   it("does not let settings access alone trigger transactional email processing", async () => {
     mocks.getAdminContext.mockResolvedValue({ mode: "live", userId: "tech-admin", permissions: new Set(["settings.manage"]) });
 
-    const response = await POST();
+    const response = await POST(new Request("https://csc.test/api/admin/notifications/verify", { method: "POST" }));
 
     expect(response.status).toBe(403);
     expect(mocks.emailConfiguration).not.toHaveBeenCalled();
@@ -67,7 +67,7 @@ describe("admin notification email check", () => {
   it("does not expose provider errors or drain when SMTP verification fails", async () => {
     mocks.verifyEmailTransport.mockRejectedValue(new Error("sensitive provider detail"));
 
-    const response = await POST();
+    const response = await POST(new Request("https://csc.test/api/admin/notifications/verify", { method: "POST" }));
     const body = await response.json();
 
     expect(response.status).toBe(503);

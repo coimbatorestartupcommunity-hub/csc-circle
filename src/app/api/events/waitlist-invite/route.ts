@@ -15,7 +15,8 @@ export async function GET(request: Request) {
   const limited = await distributedRateLimit(admin, "waitlist-invite-check", clientIp(request), 20, 600_000);
   if (!limited.allowed) return NextResponse.json({ ok: false, error: "Too many requests." }, { status: 429, headers: noStore });
 
-  const entry = await findValidWaitlistInvite(admin as unknown as SupabaseClient, token);
+  const entry = await findValidWaitlistInvite(admin as unknown as SupabaseClient, token).catch(() => "unreadable" as const);
+  if (entry === "unreadable") return NextResponse.json({ ok: false, error: "The link could not be checked just now. Please reload the page." }, { status: 503, headers: noStore });
   if (!entry || (eventId && entry.event_id !== eventId)) {
     return NextResponse.json({ ok: false, error: "This payment link is invalid or has expired." }, { status: 404, headers: noStore });
   }

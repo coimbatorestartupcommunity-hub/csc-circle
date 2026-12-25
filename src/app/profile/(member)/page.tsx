@@ -17,6 +17,7 @@ import { MemberPageHeader } from "@/components/member/member-page-header";
 import { StatusBadge } from "@/components/member/status-badge";
 import { EmptyState } from "@/components/common/empty-state";
 import { memberServices } from "@/lib/services/member/services";
+import { dataOrNull } from "@/types/member";
 import {
   membershipStatusMeta,
   registrationStatusMeta,
@@ -100,10 +101,10 @@ export default async function MemberDashboard() {
     memberServices.listReviews(),
   ]);
 
-  const profile = profileRes.ok ? profileRes.data : null;
-  const regs = regsRes.ok ? regsRes.data : [];
-  const consults = consultRes.ok ? consultRes.data : [];
-  const reviews = reviewsRes.ok ? reviewsRes.data : [];
+  const profile = dataOrNull(profileRes);
+  const regs = dataOrNull(regsRes) ?? [];
+  const consults = dataOrNull(consultRes) ?? [];
+  const reviews = dataOrNull(reviewsRes) ?? [];
 
   const status = profile?.membership.status ?? "not_started";
   const statusMeta = membershipStatusMeta[status];

@@ -4,9 +4,11 @@ import { StatusBadge } from "@/components/member/status-badge";
 import { RatingStars } from "@/components/testimonials/rating-stars";
 import { getMemberContext } from "@/lib/services/member/context";
 import { memberServices } from "@/lib/services/member/services";
+import { dataOrNull } from "@/types/member";
 import { reviewModerationMeta } from "@/lib/content/member-taxonomy";
 import { formatEventDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
+import { read } from "@/lib/supabase/read";
 import { getPublicCollaborations } from "@/lib/services/public-data";
 import { eventHasConcluded } from "@/lib/events/completion";
 
@@ -19,14 +21,15 @@ export default async function MemberReviewsPage() {
   // Bookings made before the first sign-in are added to the account here, so the event can be rated.
   if (isLive) await memberServices.listRegistrations();
 
-  const [res, attendanceRes, collabs] = await Promise.all([
+  const [res, attended, collabs] = await Promise.all([
     memberServices.listReviews(),
-    isLive ? createClient().then((sb) => sb.from("event_registrations").select("event_id,events(id,title,ends_at,registration_state)").eq("user_id", userId!)) : Promise.resolve(null),
+    isLive ? createClient().then((sb) => read(sb.from("event_registrations").select("event_id,events(id,title,ends_at,registration_state)").eq("user_id", userId!))) : [],
     getPublicCollaborations(),
   ]);
-  const reviews = res.ok ? res.data : [];
+  // Without the list, events that are already rated would be offered again.
+  const reviews = dataOrNull(res) ?? [];
   const hasGeneral = reviews.some((r) => r.kind === "general");
-  const eligible = [...new Map((attendanceRes?.data ?? []).flatMap((row) => {
+  const eligible = [...new Map(attended.flatMap((row) => {
     const event = row.events as { id: string; title: string; ends_at: string; registration_state: string } | null;
     return event && eventHasConcluded(event) && !reviews.some((review) => review.eventId === event.id) ? [[event.id, event] as const] : [];
   })).values()];

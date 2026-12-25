@@ -23,6 +23,7 @@ class Query implements PromiseLike<Result> {
   private payload: Row | Row[] = {};
   private one: "single" | "maybe" | null = null;
   private max = Infinity;
+  private first = 0;
   private sorting: { column: string; ascending: boolean } | null = null;
   private counting = false;
   private returning = false;
@@ -41,6 +42,7 @@ class Query implements PromiseLike<Result> {
   gt(column: string, value: string) { return this.where((row) => String(row[column]) > value); }
   gte(column: string, value: string) { return this.where((row) => String(row[column]) >= value); }
   lt(column: string, value: string) { return this.where((row) => String(row[column]) < value); }
+  ilike(column: string, pattern: string) { const part = pattern.replace(/^%|%$/g, "").toLowerCase(); return this.where((row) => String(row[column] ?? "").toLowerCase().includes(part)); }
   not(column: string, operator: string, value: unknown) {
     if (operator === "in") return this.where((row) => !list(String(value)).includes(String(row[column])));
     if (operator === "is") return this.where((row) => (row[column] ?? null) !== value);
@@ -57,6 +59,7 @@ class Query implements PromiseLike<Result> {
   }
   order(column: string, options?: { ascending?: boolean }) { this.sorting ??= { column, ascending: options?.ascending !== false }; return this; }
   limit(count: number) { this.max = count; return this; }
+  range(from: number, to: number) { this.first = from; this.max = to - from + 1; return this; }
   single() { this.one = "single"; return this; }
   maybeSingle() { this.one = "maybe"; return this; }
 
@@ -88,7 +91,7 @@ class Query implements PromiseLike<Result> {
       const { column, ascending } = this.sorting;
       found = [...found].sort((a, b) => String(a[column] ?? "").localeCompare(String(b[column] ?? "")) * (ascending ? 1 : -1));
     }
-    found = found.slice(0, this.max).map((row) => ({ ...row }));
+    found = found.slice(this.first, this.first + this.max).map((row) => ({ ...row }));
     if (!this.one) return { data: this.counting ? null : found, error: null, count: this.counting ? count : undefined };
     if (found.length > 1) return { data: null, error: { code: "PGRST116", message: "more than one row" } };
     if (!found.length && this.one === "single") return { data: null, error: { code: "PGRST116", message: "no row" } };
@@ -99,7 +102,7 @@ class Query implements PromiseLike<Result> {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- stands in for the typed Supabase client
+ 
 export function fakeAdmin(tables: Tables, options: Options = {}): any {
   return {
     from: (table: string) => new Query(tables, table, options),

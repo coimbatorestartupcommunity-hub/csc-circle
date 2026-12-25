@@ -71,15 +71,17 @@ export async function POST(request: Request, context: { params: Promise<{ action
       const collaborationId = parsed.data.collaborationId;
       if (eventId && collaborationId) return authResponse({ error: "Choose one activity to review." }, 422);
       if (collaborationId) {
-        const { data: collaboration } = await sb.from("collaborations").select("id").eq("id", collaborationId).eq("status", "completed").eq("publication_status", "published").maybeSingle();
+        const { data: collaboration, error: collaborationError } = await sb.from("collaborations").select("id").eq("id", collaborationId).eq("status", "completed").eq("publication_status", "published").maybeSingle();
+        if (collaborationError) return authResponse({ error: "Your review could not be checked. Please try again." }, 503);
         if (!collaboration) return authResponse({ error: "This collaboration is not available for review." }, 403);
       }
       if (eventId) {
-        const [{ data: event }, { data: reg }, { data: paidReg }] = await Promise.all([
+        const [{ data: event, error: eventError }, { data: reg, error: regError }, { data: paidReg, error: paidError }] = await Promise.all([
           sb.from("events").select("ends_at,registration_state").eq("id", eventId).maybeSingle(),
           sb.from("event_registrations").select("id, attendance").eq("event_id", eventId).eq("user_id", user.id).limit(1),
           sb.from("paid_event_registrations").select("id, status").eq("event_id", eventId).eq("user_id", user.id).limit(1),
         ]);
+        if (eventError || regError || paidError) return authResponse({ error: "Your review could not be checked. Please try again." }, 503);
         const isConcluded = event && (Date.parse(event.ends_at) <= Date.now() || event.registration_state === "completed");
         const hasRegistration = Boolean(reg?.length || paidReg?.length);
         if (!event || !isConcluded || !hasRegistration) {
@@ -103,11 +105,12 @@ export async function POST(request: Request, context: { params: Promise<{ action
       if (!parsed.success) return authResponse({ error: "Check your profile details." }, 422);
       const v = parsed.data;
 
-      const [{ data: currentProfile }, { count: startupCount }] = await Promise.all([
+      const [{ data: currentProfile, error: currentError }, { count: startupCount, error: startupError }] = await Promise.all([
         sb.from("profiles").select("portrait_path, designations").eq("id", user.id).maybeSingle(),
         sb.from("directory_startups").select("id", { count: "exact", head: true }).eq("user_id", user.id).neq("status", "archived"),
       ]);
 
+      if (currentError || startupError) return authResponse({ error: "Your profile could not be read. Nothing was changed. Please try again." }, 503);
       const hasStartup = Boolean(v.startupName?.trim() || (startupCount ?? 0) > 0);
       const completionItems = [
         Boolean(v.fullName?.trim()),
@@ -156,13 +159,15 @@ export async function POST(request: Request, context: { params: Promise<{ action
         return authResponse({ code: "STARTUP_FIELD_INVALID", field: issue?.path.join(".") ?? "startup", error: issue?.message ?? "Check the highlighted startup information." }, 422);
       }
       const v = parsed.data;
-      const { data: profile } = await sb.from("profiles").select("display_name,consent").eq("id", user.id).maybeSingle();
+      const { data: profile, error: profileError } = await sb.from("profiles").select("display_name,consent").eq("id", user.id).maybeSingle();
+      if (profileError) return authResponse({ error: "Your profile could not be read. Nothing was changed. Please try again." }, 503);
       const consent = profile?.consent;
       if (!profile?.display_name?.trim() || !consent || typeof consent !== "object" || Array.isArray(consent) || consent.directoryParticipation !== true || consent.displayNamePublicly !== true) {
         return authResponse({ error: publishingChoicesNeeded }, 422);
       }
       const admin = createAdminClient();
-      const { data: existingStartup } = v.existingId ? await sb.from("directory_startups").select("id,status,directory_image_path,logo_url").eq("id", v.existingId).eq("user_id", user.id).maybeSingle() : { data: null };
+      const { data: existingStartup, error: existingError } = v.existingId ? await sb.from("directory_startups").select("id,status,directory_image_path,logo_url").eq("id", v.existingId).eq("user_id", user.id).maybeSingle() : { data: null, error: null };
+      if (existingError) return authResponse({ error: "Your startup could not be read. Nothing was changed. Please try again." }, 503);
       if (v.existingId && !existingStartup) return authResponse({ error: "That startup could not be found in your account." }, 404);
       const isPublishedEdit = existingStartup?.status === "published";
       if (isPublishedEdit && v.submitForApproval) {

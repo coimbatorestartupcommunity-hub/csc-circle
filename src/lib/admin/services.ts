@@ -31,6 +31,7 @@ import { getAdminContext, type AdminContext } from "@/lib/admin/gate";
 import type { Permission } from "@/lib/admin/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read, readAll } from "@/lib/supabase/read";
 import { notificationIssueLabel } from "@/lib/admin/status-meta";
 import {
   demoClaims,
@@ -61,8 +62,9 @@ async function guard<T>(
   if (ctx.mode === "preview") return ok(previewData);
   try {
     return await liveFn(ctx);
-  } catch {
-    return fail("unknown", "Could not load this data.");
+  } catch (error) {
+    console.error("[admin]", permission, error instanceof Error ? error.message : error);
+    return fail("unknown", "Could not load this data. Please reload the page.");
   }
 }
 
@@ -72,21 +74,11 @@ export const adminServices = {
       const admin = createAdminClient();
 
       // Fetch claims, memberships, profiles, and auth accounts in parallel
-      const [claimsRes, membershipsRes, profilesRes] = await Promise.all([
-        admin.from("membership_claims").select("*").order("submitted_at", { ascending: false }),
-        admin.from("memberships").select("*").order("created_at", { ascending: false }),
-        admin.from("profiles").select("id, full_name, display_name, email, whatsapp, designations, startup, created_at, updated_at").order("created_at", { ascending: false }),
+      const [claims, memberships, profiles] = await Promise.all([
+        readAll((from, to) => admin.from("membership_claims").select("*").order("submitted_at", { ascending: false }).order("id").range(from, to)),
+        readAll((from, to) => admin.from("memberships").select("*").order("created_at", { ascending: false }).order("id").range(from, to)),
+        readAll((from, to) => admin.from("profiles").select("id, full_name, display_name, email, whatsapp, designations, startup, created_at, updated_at").order("created_at", { ascending: false }).order("id").range(from, to)),
       ]);
-
-      // Half a list would look like a complete one, so any missing part is an error.
-      const failed = claimsRes.error ?? membershipsRes.error ?? profilesRes.error;
-      if (failed) {
-        console.error("[admin] members could not be loaded:", failed.message);
-        return fail("unknown", "Could not load the members. Please try again.");
-      }
-      const claims = claimsRes.data ?? [];
-      const memberships = membershipsRes.data ?? [];
-      const profiles = profilesRes.data ?? [];
 
       const membershipsByUser = new Map<string, Row>();
       for (const m of memberships) {
@@ -231,17 +223,15 @@ export const adminServices = {
         admin.from("profiles").select("portrait_path,profile_completion,email").eq("id", id).maybeSingle(),
       ]);
 
-      const registrations = registrationsResult.data ?? [];
+      // Half a member file would look like a complete one, so any missing part is an error.
+      if (claimsResult.error || startupsResult.error || registrationsResult.error || profileResult.error) return fail("unknown", "The member could not be loaded completely. Please try again.");
+      const registrations = registrationsResult.data;
       const eventIds = [...new Set(registrations.map((row) => row.event_id))];
-      const { data: events } = eventIds.length
-        ? await admin.from("events").select("id,title,starts_at").in("id", eventIds)
-        : { data: [] };
-      const eventById = new Map((events ?? []).map((event) => [event.id, event]));
+      const events = eventIds.length ? await read(admin.from("events").select("id,title,starts_at").in("id", eventIds)) : [];
+      const eventById = new Map(events.map((event) => [event.id, event]));
       const registrationIds = registrations.map((row) => row.id);
-      const { data: checkins } = registrationIds.length
-        ? await admin.from("attendance_checkins").select("registration_id,checked_in_at").in("registration_id", registrationIds)
-        : { data: [] };
-      const checkinByRegistration = new Map((checkins ?? []).map((row) => [row.registration_id, row.checked_in_at]));
+      const checkins = registrationIds.length ? await read(admin.from("attendance_checkins").select("registration_id,checked_in_at").in("registration_id", registrationIds)) : [];
+      const checkinByRegistration = new Map(checkins.map((row) => [row.registration_id, row.checked_in_at]));
 
       const profile = profileResult.data;
       let portraitUrl: string | undefined;
@@ -285,8 +275,8 @@ export const adminServices = {
         portraitUrl,
         profileCompletion: profile?.profile_completion ?? undefined,
         lastSignInAt: authResult.data.user?.last_sign_in_at ?? undefined,
-        claims: (claimsResult.data ?? []).map((row) => ({ id: row.id, status: row.status, submittedAt: row.submitted_at, applicantType: row.applicant_type, startup: row.startup_affiliation ?? undefined })),
-        startups: (startupsResult.data ?? []).map((row) => ({ id: row.id, name: row.name, slug: row.slug, industry: row.industry, status: row.status, updatedAt: row.updated_at })),
+        claims: claimsResult.data.map((row) => ({ id: row.id, status: row.status, submittedAt: row.submitted_at, applicantType: row.applicant_type, startup: row.startup_affiliation ?? undefined })),
+        startups: startupsResult.data.map((row) => ({ id: row.id, name: row.name, slug: row.slug, industry: row.industry, status: row.status, updatedAt: row.updated_at })),
         registrations: registrations.map((row) => {
           const event = eventById.get(row.event_id);
           return { id: row.id, eventTitle: event?.title ?? "Event", startsAt: event?.starts_at ?? "", reference: row.reference, status: row.status, payment: row.payment, attendance: row.attendance, checkedInAt: checkinByRegistration.get(row.id) ?? undefined, createdAt: row.created_at };
@@ -300,11 +290,11 @@ export const adminServices = {
   listClaims(): Promise<ServiceResult<AdminClaimRow[]>> {
     return guard("members.approve", demoClaims, async () => {
       const sb = await createClient();
-      const { data } = await sb
+      const data = await read(sb
         .from("membership_claims")
         .select("*")
-        .order("submitted_at", { ascending: false });
-      const rows: AdminClaimRow[] = (data ?? []).map((c) => {
+        .order("submitted_at", { ascending: false }));
+      const rows: AdminClaimRow[] = data.map((c) => {
         const r = c as Row;
         return {
           id: String(r.id),
@@ -333,8 +323,8 @@ export const adminServices = {
       if (error) return fail("unknown", "Startup submissions could not be loaded.");
       const adminDb = createAdminClient();
       const ids = (data ?? []).map((row) => row.id);
-      const { data: privateRows } = ids.length ? await adminDb.from("directory_startup_private_details").select("startup_id,details").in("startup_id", ids) : { data: [] };
-      const privateById = new Map((privateRows ?? []).map((row) => [row.startup_id, row.details as Record<string, unknown>]));
+      const privateRows = ids.length ? await read(adminDb.from("directory_startup_private_details").select("startup_id,details").in("startup_id", ids)) : [];
+      const privateById = new Map(privateRows.map((row) => [row.startup_id, row.details as Record<string, unknown>]));
       const rows: AdminStartupRow[] = (data ?? []).map((s) => {
         const r = s as Row;
         const founder = r.founder as { name?: string } | null;
@@ -383,12 +373,12 @@ export const adminServices = {
       const context = await getAdminContext();
       let query = sb.from("events").select("*").order("starts_at", { ascending: false });
       if (!context.permissions.has("events.update")) {
-        const { data: assignments } = await sb.from("event_staff").select("event_id").eq("user_id", context.userId!);
-        query = query.in("id", (assignments ?? []).map(a => a.event_id));
+        const assignments = await read(sb.from("event_staff").select("event_id").eq("user_id", context.userId!));
+        query = query.in("id", assignments.map(a => a.event_id));
       }
       const { data, error } = await query;
       if (error) return fail("unknown", "Could not load events.");
-      const { data: registrations } = context.permissions.has("registrations.read") ? await sb.from("event_registrations").select("event_id, status") : { data: [] };
+      const registrations = context.permissions.has("registrations.read") ? await readAll((from, to) => sb.from("event_registrations").select("event_id, status").order("id").range(from, to)) : [];
       const rows: AdminEventRow[] = (data ?? []).map((e) => {
         const r = e as Row;
         return {
@@ -399,8 +389,8 @@ export const adminServices = {
           startsAt: (r.starts_at as string) ?? "",
           venue: (r.venue as string) ?? undefined,
           capacity: (r.capacity as number) ?? undefined,
-          confirmed: (registrations ?? []).filter(x => x.event_id === r.id && ["confirmed", "checked_in"].includes(x.status)).length,
-          waitlisted: (registrations ?? []).filter(x => x.event_id === r.id && x.status === "waitlisted").length,
+          confirmed: registrations.filter(x => x.event_id === r.id && ["confirmed", "checked_in"].includes(x.status)).length,
+          waitlisted: registrations.filter(x => x.event_id === r.id && x.status === "waitlisted").length,
           status: (r.status as AdminEventRow["status"]) ?? "draft",
           admission: (r.admission as AdminEventRow["admission"]) ?? "free",
           registrationState: (r.registration_state as string) ?? undefined,
@@ -429,15 +419,14 @@ export const adminServices = {
   listRegistrations(): Promise<ServiceResult<EventRegistration[]>> {
     return guard("registrations.read", demoRegistrations, async () => {
       const sb = await createClient();
-      const [{ data, error }, { data: profiles }, { data: events }] = await Promise.all([
-        sb.from("event_registrations").select("*").order("created_at", { ascending: false }),
-        sb.from("profiles").select("id, display_name, full_name"),
-        sb.from("events").select("id, title, starts_at, ends_at, venue, location"),
+      const [data, profiles, events] = await Promise.all([
+        readAll((from, to) => sb.from("event_registrations").select("*").order("created_at", { ascending: false }).order("id").range(from, to)),
+        readAll((from, to) => sb.from("profiles").select("id, display_name, full_name").order("id").range(from, to)),
+        read(sb.from("events").select("id, title, starts_at, ends_at, venue, location")),
       ]);
-      if (error) return fail("unknown", "Could not load registrations.");
-      const rows: EventRegistration[] = (data ?? []).map(r => {
-        const e = (events ?? []).find(e => e.id === r.event_id);
-        const p = (profiles ?? []).find(p => p.id === r.user_id);
+      const rows: EventRegistration[] = data.map(r => {
+        const e = events.find(e => e.id === r.event_id);
+        const p = profiles.find(p => p.id === r.user_id);
         const venue = e?.venue?.trim() ?? "";
         const address = e?.location?.trim() ?? "";
         const location = [venue, address].filter(Boolean).filter((value, index, values) => values.indexOf(value) === index).join(", ");
@@ -451,11 +440,11 @@ export const adminServices = {
     return guard("consultations.manage", demoConsultations, async () => {
       // Public website consultation enquiries land in consultation_submissions.
       const sb = await createClient();
-      const { data } = await sb
+      const data = await read(sb
         .from("consultation_submissions")
         .select("*")
-        .order("created_at", { ascending: false });
-      const rows: AdminConsultationRow[] = (data ?? []).map((c) => {
+        .order("created_at", { ascending: false }));
+      const rows: AdminConsultationRow[] = data.map((c) => {
         const r = c as Row;
         return {
           id: String(r.id),
@@ -493,12 +482,12 @@ export const adminServices = {
   listReviews(): Promise<ServiceResult<AdminReviewRow[]>> {
     return guard("reviews.moderate", demoReviews, async () => {
       const sb = await createClient();
-      const { data: reviews } = await sb
+      const reviews = await read(sb
         .from("reviews")
         .select("id, user_id, kind, event_id, collaboration_id, rating, review, moderation, created_at")
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false }));
 
-      if (!reviews || reviews.length === 0) return ok([]);
+      if (reviews.length === 0) return ok([]);
 
       const userIds = [...new Set(reviews.map((r) => r.user_id).filter(Boolean))];
       const eventIds = [...new Set(reviews.map((r) => r.event_id).filter(Boolean))] as string[];

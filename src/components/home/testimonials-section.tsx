@@ -6,7 +6,7 @@ import { getPublicTestimonials } from "@/lib/services/public-data";
 import { CtaLink } from "@/components/common/cta-link";
 
 export async function TestimonialsSection() {
-  const testimonials = await getPublicTestimonials();
+  const testimonials = await getPublicTestimonials().catch(() => []);
   return (
     <Section id="testimonials" className="bg-brand-white">
       <SectionHeading

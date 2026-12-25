@@ -66,7 +66,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
   revalidatePath("/", "layout");
   revalidatePath("/events");
   if (event.slug) revalidatePath(`/events/${event.slug}`);
-  await invalidatePublicContent("events");
+  await invalidatePublicContent("events", event.slug ? [String(event.slug)] : undefined);
 
   return authResponse({ ok: true, registrationState: to });
 }

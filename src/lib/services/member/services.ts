@@ -33,6 +33,7 @@ import {
 import { getMemberContext } from "@/lib/services/member/context";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read } from "@/lib/supabase/read";
 import { membershipDesignationLabel } from "@/lib/member/membership-designation";
 import {
   demoCard,
@@ -153,9 +154,9 @@ export const memberServices = {
     if (ctx.mode === "preview") return ok(demoProfile);
     try {
       const sb = await createClient();
-      const [{ data: profile }, { data: membership }] = await Promise.all([
-        sb.from("profiles").select("*").eq("id", ctx.user!.id).maybeSingle(),
-        sb.from("memberships").select("*").eq("user_id", ctx.user!.id).maybeSingle(),
+      const [profile, membership] = await Promise.all([
+        read(sb.from("profiles").select("*").eq("id", ctx.user!.id).maybeSingle()),
+        read(sb.from("memberships").select("*").eq("user_id", ctx.user!.id).maybeSingle()),
       ]);
       if (!profile) return fail("not_found", "Profile not found.");
       return ok(mapProfile(profile as Row, (membership as Row) ?? null));
@@ -170,10 +171,10 @@ export const memberServices = {
     if (ctx.mode === "preview") return ok(demoCard);
     try {
       const sb = await createClient();
-      const [{ data: m }, { data: p }, { data: approvedClaim }] = await Promise.all([
-        sb.from("memberships").select("*").eq("user_id", ctx.user!.id).maybeSingle(),
-        sb.from("profiles").select("full_name, display_name, portrait_path, designations, designation_other, startup").eq("id", ctx.user!.id).maybeSingle(),
-        sb.from("membership_claims").select("designation,designation_other,startup_affiliation").eq("user_id", ctx.user!.id).eq("status", "active").order("submitted_at", { ascending: false }).limit(1).maybeSingle(),
+      const [m, p, approvedClaim] = await Promise.all([
+        read(sb.from("memberships").select("*").eq("user_id", ctx.user!.id).maybeSingle()),
+        read(sb.from("profiles").select("full_name, display_name, portrait_path, designations, designation_other, startup").eq("id", ctx.user!.id).maybeSingle()),
+        read(sb.from("membership_claims").select("designation,designation_other,startup_affiliation").eq("user_id", ctx.user!.id).eq("status", "active").order("submitted_at", { ascending: false }).limit(1).maybeSingle()),
       ]);
       const mm = m as Row | null;
       if (!mm || !mm.member_number || !mm.verification_token || mm.status !== "active" || (mm.expires_at && new Date(String(mm.expires_at)).getTime() <= Date.now())) {
@@ -277,11 +278,12 @@ export const memberServices = {
       const admin = createAdminClient();
       const userEmail = ctx.user?.email ? ctx.user.email.toLowerCase().trim() : "";
 
-      const { data: passData } = await admin
+      const { data: passData, error: passError } = await admin
         .from("event_registrations")
         .select("id,pass_token,payment,user_id,reference,source,source_email,paid_registration_id,source_parent_registration_id,events(format)")
         .eq("id", reg.id)
         .maybeSingle();
+      if (passError) return fail("unknown", "Your pass could not be loaded. Please refresh the page.");
 
       // getRegistration has already checked that this pass belongs to the person.
       if (!passData?.pass_token || !["paid", "not_required"].includes(passData.payment)) {
@@ -374,13 +376,13 @@ export const memberServices = {
     if (ctx.mode === "preview") return ok(demoReviews);
     try {
       const sb = await createClient();
-      const { data } = await sb
+      const data = await read(sb
         .from("reviews")
         .select("*, events(title), collaborations(title)")
         .eq("user_id", ctx.user!.id)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false }));
       return ok(
-        (data ?? []).map((v) => {
+        data.map((v) => {
           const r = v as Row;
           const ev = r.events as { title?: string } | null;
           const col = r.collaborations as { title?: string } | null;

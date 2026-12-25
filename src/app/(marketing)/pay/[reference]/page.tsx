@@ -8,6 +8,7 @@ import { Container } from "@/components/common/container";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { PayPageClient } from "@/components/payments/pay-page-client";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read } from "@/lib/supabase/read";
 import { ensureCashfreeCheckout } from "@/lib/payments/cashfree-orders";
 import { areEventPaymentsClosed } from "@/lib/payments/event-closed";
 import { getCashfreeMode, isCashfreeConfigured } from "@/lib/payments/cashfree";
@@ -118,14 +119,14 @@ export default async function PayPage({
   if (!/^CSC-ORD-[0-9A-Z]{8,32}$/.test(reference)) notFound();
 
   const admin = createAdminClient();
-  const { data: order } = await admin.from("event_payment_orders").select("*").eq("order_reference", reference).maybeSingle();
+  const order = await read(admin.from("event_payment_orders").select("*").eq("order_reference", reference).maybeSingle());
   if (!order) notFound();
 
-  const { data: event } = await admin
+  const event = await read(admin
     .from("events")
     .select("title, slug, starts_at, ends_at, venue, location, status, cancelled_at")
     .eq("id", order.event_id)
-    .maybeSingle();
+    .maybeSingle());
   if (!event) notFound();
   const eventPath = `/events/${event.slug}`;
 

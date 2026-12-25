@@ -92,7 +92,6 @@ export function ResourceSubmissionForm({
   const [externalUrl, setExternalUrl] = React.useState("");
   const [contributorName, setContributorName] = React.useState("");
   const [startup, setStartup] = React.useState("");
-  const [designation, setDesignation] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [phone, setPhone] = React.useState("");
   const [honeypot, setHoneypot] = React.useState("");
@@ -126,8 +125,7 @@ export function ResourceSubmissionForm({
           details: details.trim(),
           externalUrl: externalUrl.trim() || null,
           contributorName: contributorName.trim(),
-          startup: startup.trim() || "Independent Contributor",
-          designation: designation.trim() || "Founder / Specialist",
+          startup: startup.trim() || undefined,
           email: email.trim(),
           phone: phone.trim(),
           website_trap_field: honeypot,

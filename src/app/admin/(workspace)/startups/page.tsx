@@ -5,6 +5,7 @@ import { DataTable, type ActionDef, type Column, type Facet } from "@/components
 import { can, requireAdminPagePermission } from "@/lib/admin/gate";
 import { adminServices } from "@/lib/admin/services";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read } from "@/lib/supabase/read";
 import { formatEventDate } from "@/lib/format";
 import { cn } from "cn";
 
@@ -45,21 +46,19 @@ export default async function AdminStartupsPage({ searchParams }: AdminStartupsP
   const rows = res.ok ? res.data : [];
 
   const admin = createAdminClient();
-  const { data: revisions } = ctx.mode === "live" && can(ctx, "directory.manage")
-    ? await admin.from("directory_startup_revisions").select("id,startup_id,submitted_by,submitted_at,base_version").eq("status", "pending").order("submitted_at", { ascending: true })
-    : { data: [] };
-
-  const pendingRevisions = revisions ?? [];
+  const pendingRevisions = ctx.mode === "live" && can(ctx, "directory.manage")
+    ? await read(admin.from("directory_startup_revisions").select("id,startup_id,submitted_by,submitted_at,base_version").eq("status", "pending").order("submitted_at", { ascending: true }))
+    : [];
   const pendingCount = pendingRevisions.length;
 
   const startupIds = [...new Set(pendingRevisions.map((revision) => revision.startup_id))];
   const userIds = [...new Set(pendingRevisions.map((revision) => revision.submitted_by))];
-  const [{ data: revisionStartups }, { data: revisionProfiles }] = await Promise.all([
-    startupIds.length ? admin.from("directory_startups").select("id,name,industry,status").in("id", startupIds) : Promise.resolve({ data: [] }),
-    userIds.length ? admin.from("profiles").select("id,full_name,display_name").in("id", userIds) : Promise.resolve({ data: [] }),
+  const [revisionStartups, revisionProfiles] = await Promise.all([
+    startupIds.length ? read(admin.from("directory_startups").select("id,name,industry,status").in("id", startupIds)) : [],
+    userIds.length ? read(admin.from("profiles").select("id,full_name,display_name").in("id", userIds)) : [],
   ]);
-  const startupById = new Map((revisionStartups ?? []).map((startup) => [startup.id, startup]));
-  const profileById = new Map((revisionProfiles ?? []).map((profile) => [profile.id, profile]));
+  const startupById = new Map(revisionStartups.map((startup) => [startup.id, startup]));
+  const profileById = new Map(revisionProfiles.map((profile) => [profile.id, profile]));
 
   const actions: ActionDef[] | undefined = can(ctx, "directory.manage")
     ? [

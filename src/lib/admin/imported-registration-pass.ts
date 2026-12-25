@@ -13,20 +13,23 @@ export async function issueImportedRegistrationPasses(admin: SupabaseClient<Data
     return { ok: true as const, reference: lead.reference, passCount: 1 };
   }
   if (lead.status !== "pending_review") return { ok: false as const, error: `Imported registration is currently ${lead.status.replaceAll("_", " ")}.` };
-  const [{ data: event }, { data: saved }] = await Promise.all([
+  const [{ data: event, error: eventError }, { data: saved, error: savedError }] = await Promise.all([
     admin.from("events").select("status,ends_at,capacity,title").eq("id", lead.event_id).maybeSingle(),
     admin.from("event_registration_import_metadata").select("metadata").eq("registration_id", lead.id).maybeSingle(),
   ]);
+  // The other attendees of the group are in the saved details. Without them only one pass would be issued.
+  if (eventError || savedError) return { ok: false as const, error: "The registration could not be read completely. Please try again." };
   if (!event || event.status !== "published" || Date.parse(event.ends_at) <= Date.now()) return { ok: false as const, error: "Passes can be issued only for a published upcoming event." };
   const metadata = (saved?.metadata ?? {}) as Record<string, unknown>;
   const additional = typeof metadata.additionalAttendeeNames === "string" ? parseAdditionalAttendeeNames(metadata.additionalAttendeeNames) : [];
   const names = [...new Set([lead.attendee_name?.trim() || (typeof metadata.fullName === "string" ? metadata.fullName.trim() : ""), ...additional].filter(Boolean))].slice(0, 10);
   if (!names.length) return { ok: false as const, error: "Attendee names are missing." };
-  const { count: confirmedCount } = await admin.from("event_registrations").select("id", { count: "exact", head: true }).eq("event_id", lead.event_id).in("status", ["confirmed", "checked_in"]);
-  const { data: existing } = await admin.from("event_registrations").select("id,attendee_name,status").eq("source_parent_registration_id", lead.id);
-  const existingNames = new Set((existing ?? []).map((pass) => pass.attendee_name?.trim().toLocaleLowerCase("en")).filter(Boolean));
+  const { count: confirmedCount, error: countError } = await admin.from("event_registrations").select("id", { count: "exact", head: true }).eq("event_id", lead.event_id).in("status", ["confirmed", "checked_in"]);
+  const { data: existing, error: existingError } = await admin.from("event_registrations").select("id,attendee_name,status").eq("source_parent_registration_id", lead.id);
+  if (countError || confirmedCount === null || existingError) return { ok: false as const, error: "The seats could not be counted. Please try again." };
+  const existingNames = new Set(existing.map((pass) => pass.attendee_name?.trim().toLocaleLowerCase("en")).filter(Boolean));
   const needed = 1 + names.slice(1).filter((name) => !existingNames.has(name.toLocaleLowerCase("en"))).length;
-  if (event.capacity && (confirmedCount ?? 0) + needed > event.capacity) return { ok: false as const, error: "The remaining event capacity is too small for this registration." };
+  if (event.capacity && confirmedCount + needed > event.capacity) return { ok: false as const, error: "The remaining event capacity is too small for this registration." };
 
   const passToken = lead.pass_token || randomBytes(32).toString("hex");
   const { error: leadError } = await admin.from("event_registrations").update({ status: "confirmed", payment: "paid", attendee_name: names[0], pass_token: passToken }).eq("id", lead.id).eq("status", "pending_review");

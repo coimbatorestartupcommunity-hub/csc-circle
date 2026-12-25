@@ -72,6 +72,8 @@ export const REDIS_TTL = {
   contentSeconds: 60,
   contentMinSeconds: 30,
   contentMaxSeconds: 120,
+  /** The spare copy of public content, shown only while the database cannot be read. */
+  lastGoodSeconds: 6 * 60 * 60,
   /** Ephemeral hints / throttle windows / diagnostics probes. */
   hintSeconds: 30,
   hintMinSeconds: 5,

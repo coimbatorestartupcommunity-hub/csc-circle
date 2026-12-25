@@ -147,7 +147,7 @@ export default function MembershipPage() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {steps.map((s, idx) => (
+              {steps.map((s) => (
                 <div
                   key={s.title}
                   className="flex flex-col justify-between rounded-3xl border border-brand-border bg-brand-white p-6 shadow-xs"

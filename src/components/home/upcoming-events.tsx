@@ -9,7 +9,9 @@ import { getPublicUpcomingEvents } from "@/lib/services/public-data";
 import { upcomingEventsSection } from "@/lib/content/home";
 
 export async function UpcomingEvents() {
-  const events = await getPublicUpcomingEvents(3);
+  const events = await getPublicUpcomingEvents(3).catch(() => null);
+  // "No events" would be wrong when the list could not be read.
+  if (!events) return null;
   return (
     <Section className="bg-brand-white">
       <SectionHeading

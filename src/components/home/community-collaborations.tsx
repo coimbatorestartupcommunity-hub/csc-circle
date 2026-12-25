@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { getPublicCollaborations } from "@/lib/services/public-data";
 
 export async function CommunityCollaborations() {
-  const collaborations = await getPublicCollaborations();
+  const collaborations = await getPublicCollaborations().catch(() => []);
   const featured = collaborations[0];
   if (!featured) return null;
 

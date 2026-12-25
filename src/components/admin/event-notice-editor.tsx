@@ -10,6 +10,7 @@ import { ArrowUpRight, CalendarDays, ImagePlus, Plus, Trash2 } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { fromIstInput, toIstInput } from "@/lib/time";
 import { apiFetch } from "@/lib/client/request";
 import { fitForUpload } from "@/lib/client/upload";
 
@@ -18,18 +19,9 @@ type Notice = { id: string; eventId: string; eventTitle: string; eventStatus: st
 type Draft = { id: string; eventId: string; title: string; message: string; buttonLabel: string; bannerPath: string | null; startsAt: string | null; stopsAt: string | null; priority: number };
 type Data = { events: EventOption[]; notices: Notice[] };
 
-const KOLKATA_OFFSET_MS = 330 * 60_000;
 const emptyDraft = (): Draft => ({ id: crypto.randomUUID(), eventId: "", title: "", message: "", buttonLabel: "View Event", bannerPath: null, startsAt: null, stopsAt: null, priority: 0 });
 
-function dateValue(value?: string | null) {
-  if (!value) return "";
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? "" : new Date(date.valueOf() + KOLKATA_OFFSET_MS).toISOString().slice(0, 16);
-}
-
-function dateIso(value: string) {
-  return value ? new Date(`${value}:00+05:30`).toISOString() : null;
-}
+const istInputToIso = (value: string) => (value ? new Date(fromIstInput(value)).toISOString() : null);
 
 function eventTime(value: string) {
   return new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
@@ -209,8 +201,8 @@ export function EventNoticeEditor({ isDemo, canPublish, canEditEvents, initialEv
           <label className="grid min-w-0 gap-1.5 text-sm font-medium text-brand-ink sm:col-span-2">Notice message<Textarea rows={4} maxLength={500} value={draft.message} placeholder="Write a short announcement explaining why CSC members should attend." disabled={saving || !canPublish} onChange={(event) => update("message", event.target.value)} /></label>
           <label className="grid min-w-0 gap-1.5 text-sm font-medium text-brand-ink">Button label<Input value={draft.buttonLabel} maxLength={40} placeholder="View Event" disabled={saving || !canPublish} onChange={(event) => update("buttonLabel", event.target.value)} /></label>
           <label className="grid min-w-0 gap-1.5 text-sm font-medium text-brand-ink">Display priority<Input type="number" min={0} max={1000} value={draft.priority} disabled={saving || !canPublish} onChange={(event) => update("priority", Number(event.target.value))} /></label>
-          <label className="grid min-w-0 gap-1.5 text-sm font-medium text-brand-ink">Start Showing · Asia/Kolkata<Input type="datetime-local" value={dateValue(draft.startsAt)} disabled={saving || !canPublish} onChange={(event) => update("startsAt", dateIso(event.target.value))} /></label>
-          <label className="grid min-w-0 gap-1.5 text-sm font-medium text-brand-ink">Stop Showing · Asia/Kolkata<Input type="datetime-local" value={dateValue(draft.stopsAt)} disabled={saving || !canPublish} onChange={(event) => update("stopsAt", dateIso(event.target.value))} /><span className="text-xs font-normal text-brand-muted">Optional. The event itself stays available when its promotion ends.</span></label>
+          <label className="grid min-w-0 gap-1.5 text-sm font-medium text-brand-ink">Start Showing · Asia/Kolkata<Input type="datetime-local" value={toIstInput(draft.startsAt)} disabled={saving || !canPublish} onChange={(event) => update("startsAt", istInputToIso(event.target.value))} /></label>
+          <label className="grid min-w-0 gap-1.5 text-sm font-medium text-brand-ink">Stop Showing · Asia/Kolkata<Input type="datetime-local" value={toIstInput(draft.stopsAt)} disabled={saving || !canPublish} onChange={(event) => update("stopsAt", istInputToIso(event.target.value))} /><span className="text-xs font-normal text-brand-muted">Optional. The event itself stays available when its promotion ends.</span></label>
         </div>
 
         <div className="min-w-0 rounded-2xl bg-brand-cloud p-4 ring-1 ring-brand-border">

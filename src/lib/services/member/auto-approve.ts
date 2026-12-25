@@ -47,7 +47,8 @@ export async function autoApproveDueMembershipClaims(): Promise<number> {
         memberNumber = next;
       }
 
-      await admin.from("membership_claims").update({ status: "active" as Status }).eq("id", claim.id);
+      const { error: claimError } = await admin.from("membership_claims").update({ status: "active" as Status }).eq("id", claim.id);
+      if (claimError) continue;
       // Setting the membership to active also queues the email and the WhatsApp message.
       const { error: saveError } = await admin
         .from("memberships")
@@ -57,7 +58,9 @@ export async function autoApproveDueMembershipClaims(): Promise<number> {
           issued_at: new Date().toISOString(),
           verification_token: randomBytes(32).toString("hex"),
         })
-        .eq("user_id", claim.user_id);
+        .eq("user_id", claim.user_id)
+        // Another run may have approved it in the same second. The number and the QR code that were sent out stay.
+        .neq("status", "active");
       if (saveError) {
         // For example, two approvals took the same member number. Put the claim back so the next run tries again.
         await admin.from("membership_claims").update({ status: claim.status }).eq("id", claim.id);

@@ -2,6 +2,7 @@ import "server-only";
 import { LISTED_EVENTS } from "@/lib/events/listed";
 import { isWhatsAppUserId } from "@/lib/whatsapp/meta-webhook";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { read } from "@/lib/supabase/read";
 import { seatsLeft } from "@/lib/events/seats";
 import { phoneKey } from "@/lib/phone/key";
 import { createPaymentOrder } from "@/lib/payments/orders";
@@ -19,15 +20,15 @@ export type WhatsAppMember = { userId: string; fullName: string; email: string }
 /**
  * The CSC member who owns a WhatsApp number. WhatsApp has already proved that the person writing owns it. The account on
  * which the number was confirmed comes first, then the oldest account that lists it. The whole number is compared, with
- * its country code, and the email address is always the account's own sign-in address.
+ * its country code, and the email address is always the account's own sign-in address. Throws when the lookup fails.
  */
 export async function findMemberByWhatsApp(
   admin: ReturnType<typeof createAdminClient>,
   phone: string,
 ): Promise<WhatsAppMember | null> {
   if (isWhatsAppUserId(phone)) return null;
-  const { data } = await admin.rpc("csc_accounts_for_phone", { p_phone: phone });
-  const account = (data ?? []).find((row) => !row.phone_only && row.full_name?.trim());
+  const accounts = await read(admin.rpc("csc_accounts_for_phone", { p_phone: phone }));
+  const account = (accounts ?? []).find((row) => !row.phone_only && row.full_name?.trim());
   return account ? { userId: account.account_id, fullName: account.full_name!.trim(), email: account.email } : null;
 }
 
@@ -163,7 +164,15 @@ export async function handleWhatsAppBooking(
       : `WhatsApp hides your phone number, so we cannot book your seat here. Please book on the website: ${eventUrl}`;
   }
 
-  const member = await findMemberByWhatsApp(admin, phone);
+  const member = await findMemberByWhatsApp(admin, phone).catch((error: unknown) => {
+    console.error("[whatsapp-booking] member lookup failed:", error instanceof Error ? error.message : error);
+    return "unreadable" as const;
+  });
+  if (member === "unreadable") {
+    return ta
+      ? `⚠️ *Ungal booking-a ippo mudikka mudiyala.* Oru nimisham kazhichu marupadiyum anuppunga, illa inga book pannunga: ${eventUrl}`
+      : `⚠️ *We could not complete your booking just now.* Please send it again in a minute, or book here: ${eventUrl}`;
+  }
   const guest = member ? null : parseGuestDetails(args.slice(2).join(" "));
   if (!member && !guest) {
     return ta

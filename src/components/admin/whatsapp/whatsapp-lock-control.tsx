@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { nowMs } from "@/lib/time";
+import { fromIstInput, nowMs } from "@/lib/time";
 import { WHATSAPP_SENDING_ENABLED } from "@/lib/whatsapp/sending";
 import { apiFetch } from "@/lib/client/request";
 
@@ -99,7 +99,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
       return;
     }
 
-    const selectedEpoch = new Date(customDateTime).getTime();
+    const selectedEpoch = fromIstInput(customDateTime);
     if (isNaN(selectedEpoch) || selectedEpoch <= Date.now()) {
       toast.error("Unlock time must be in the future.");
       return;
@@ -299,7 +299,7 @@ export function WhatsAppLockControl({ initialConfig }: WhatsAppLockControlProps)
       {/* Custom Date & Time Picker */}
       <form onSubmit={handleCustomLock} className="space-y-3 pt-3 border-t border-zinc-100 dark:border-zinc-800 w-full min-w-0">
         <Label htmlFor="custom-lock-time" className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 uppercase tracking-wider block">
-          Or pause until a date and time
+          Or pause until a date and time (Indian time)
         </Label>
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full">
           <Input

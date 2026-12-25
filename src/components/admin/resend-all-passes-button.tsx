@@ -41,21 +41,13 @@ export function ResendAllPassesButton({
       );
       const data = await response.json();
       if (!response.ok) {
-        toast.error(
-          data.error || "Could not send event passes. Please try again.",
-        );
+        toast.error(data.error || "The passes could not be sent. Please try again.");
         return;
       }
-
-      toast.success(
-        data.message || `Queued passes for ${data.queuedCount} attendees.`,
-      );
-      setSentMessage(
-        data.message ||
-          `Successfully queued event passes with PDF attachments for ${data.queuedCount} attendees. Delivery is in progress.`,
-      );
+      toast.success(data.message);
+      setSentMessage(data.message);
     } catch {
-      toast.error("Failed to connect. Please check your network and retry.");
+      toast.error("There is no connection. Please check your internet and try again.");
     } finally {
       setSending(false);
     }
@@ -72,7 +64,7 @@ export function ResendAllPassesButton({
         }
       >
         <Mail className="size-4" />
-        Email Passes with PDF ({confirmedCount})
+        Send All Passes Again ({confirmedCount})
       </DialogTrigger>
 
       <DialogContent className="w-[calc(100%-1.25rem)] max-w-lg overflow-hidden rounded-[2rem] border border-white/80 bg-white/92 p-0 shadow-[0_25px_60px_-15px_rgba(20,25,45,0.25)] ring-1 ring-black/5 backdrop-blur-2xl">
@@ -86,28 +78,28 @@ export function ResendAllPassesButton({
               )}
             </div>
             <DialogTitle className="text-xl font-bold tracking-tight text-brand-ink">
-              {sentMessage ? "Passes Queued for Delivery" : "Send Event Passes to All Registered Participants"}
+              {sentMessage ? "The Passes Are on Their Way" : "Send All Event Passes Again"}
             </DialogTitle>
             <DialogDescription className="mt-1.5 text-xs sm:text-sm leading-relaxed text-brand-secondary">
               {sentMessage
                 ? sentMessage
-                : `This will generate each attendee's updated event pass PDF (with individual QR code, UID, and attendee details) and email it directly as an attachment to all ${confirmedCount} confirmed participants.`}
+                : `The confirmation email with the QR code is sent again to ${confirmedCount === 1 ? "the one person" : `all ${confirmedCount} people`} with a confirmed pass for this event, each to their own email address.`}
             </DialogDescription>
           </DialogHeader>
 
           {sentMessage ? (
             <div className="mt-5 rounded-2xl border border-emerald-200/80 bg-emerald-50/75 p-4 text-xs sm:text-sm font-medium text-emerald-900 shadow-xs ring-1 ring-emerald-300/40 backdrop-blur-md">
-              Delivery is in progress through the community email worker. Each participant will receive their official Event Pass PDF attachment directly in their inbox.
+              The emails go out one after another, so the last ones can take a few minutes.
             </div>
           ) : (
             <div className="mt-5 flex flex-col gap-2 rounded-2xl border border-white/80 bg-brand-cloud/60 p-4 text-xs text-brand-secondary ring-1 ring-brand-border/40 backdrop-blur-md">
               <p className="font-semibold text-brand-ink">
-                What each participant receives:
+                What each person receives:
               </p>
               <ul className="list-disc pl-4 space-y-1">
-                <li>Confirmation email with meeting / venue instructions</li>
-                <li>Individual Entrance Verification QR code image</li>
-                <li>Official printable Event Pass PDF attachment (ready to download &amp; open directly)</li>
+                <li>The confirmation with the date, the time and the place</li>
+                <li>Their own QR code for the check-in</li>
+                <li>A link to view and download the event pass, plus the receipt and the invoice for whoever paid</li>
               </ul>
             </div>
           )}
@@ -143,7 +135,7 @@ export function ResendAllPassesButton({
                 className="w-full sm:w-auto min-h-10 min-w-36 gap-2 rounded-xl bg-brand-ink px-6 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-brand-ink/90"
               >
                 {sending ? <Loader2 className="size-4 animate-spin" /> : null}
-                {sending ? "Queueing Emails…" : "Send Passes via Email"}
+                {sending ? "Sending…" : "Send the Emails"}
               </Button>
             </>
           )}

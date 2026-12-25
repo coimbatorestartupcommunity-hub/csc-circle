@@ -263,6 +263,13 @@ export async function routeInboundWhatsAppMessage(
   if (/^(pass|ticket|my pass|get my pass|my event pass|2)$/i.test(cmd)) {
     // An attendee asking for "pass" first gets their upcoming event pass (QR), found by this WhatsApp number.
     const eventPass = await findEventPassForPhone(cleanPhone);
+    if (eventPass === "unreadable") {
+      const retry = lang === "tanglish"
+        ? "⚠️ *Unga pass-a ippo load panna mudiyala.* Oru nimisham kazhichu */pass* nu marupadiyum anuppunga. Unga email-layum pass irukkum."
+        : "⚠️ *We could not load your pass just now.* Please send */pass* again in a minute. Your pass is also in your confirmation email.";
+      await sendReplySafely(cleanPhone, retry);
+      return { handled: true, replyText: retry, command: "PASS" };
+    }
     if (eventPass) {
       const passReply = formatEventPassReply(eventPass, lang === "tanglish");
       await sendReplySafely(cleanPhone, passReply);

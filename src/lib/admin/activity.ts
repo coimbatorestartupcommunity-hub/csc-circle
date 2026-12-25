@@ -72,6 +72,7 @@ const SENTENCES: Record<string, string> = {
   "event.registration_closed": "Closed the registration of an event",
   "event.registration.deleted": "Deleted a registration",
   "event.pass.deleted": "Deleted an event pass",
+  "event.passes_resent": "Sent all passes of an event again",
   "event.imported_registration.confirmed": "Confirmed an imported registration",
   "event.waitlist_removed": "Removed someone from a waiting list",
   "event.waitlist_payment_link_sent": "Offered a seat to someone on a waiting list",
@@ -146,6 +147,7 @@ function activityDetails(row: LogRow): string {
   const after = row.after ?? {};
   const parts: string[] = [];
   if (row.action.startsWith("export.") && row.target_type === "export" && row.target_id) parts.push(`${row.target_id.toUpperCase()} file`);
+  if (typeof after.passes === "number") parts.push(`${after.passes} ${after.passes === 1 ? "pass" : "passes"}`);
   if (typeof after.records === "number") parts.push(`${after.records} ${after.records === 1 ? "record" : "records"}`);
   if (after.filters && typeof after.filters === "object") parts.push(`Filters: ${Object.values(after.filters).join(", ")}`);
   if (row.action === "access.refused" && row.target_id) parts.push(permissionLabels[row.target_id as Permission] ?? row.target_id);

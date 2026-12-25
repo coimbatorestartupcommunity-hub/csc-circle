@@ -792,6 +792,8 @@ export type Database = {
           organizer: string
           price_minor: number
           price_per_attendee: number | null
+          include_financial_reporting_package: boolean
+          financial_reporting_package_paise: number
           registration_deadline: string | null
           registration_mode: Database["public"]["Enums"]["event_registration_mode"]
           registration_state: string
@@ -823,6 +825,8 @@ export type Database = {
           organizer?: string
           price_minor?: number
           price_per_attendee?: number | null
+          include_financial_reporting_package?: boolean
+          financial_reporting_package_paise?: number
           registration_deadline?: string | null
           registration_mode?: Database["public"]["Enums"]["event_registration_mode"]
           registration_state?: string
@@ -854,6 +858,8 @@ export type Database = {
           organizer?: string
           price_minor?: number
           price_per_attendee?: number | null
+          include_financial_reporting_package?: boolean
+          financial_reporting_package_paise?: number
           registration_deadline?: string | null
           registration_mode?: Database["public"]["Enums"]["event_registration_mode"]
           registration_state?: string
@@ -1283,7 +1289,7 @@ export type Database = {
         ]
       }
       cashfree_webhook_events: {
-        Row: { event_id: string; event_type: string; payload: Json; processed: boolean; processed_at: string | null; error_message: string | null; created_at: string }
+        Row: { id: string; event_id: string; event_type: string; payload: Json; processed: boolean; processed_at: string | null; error_message: string | null; created_at: string }
         Insert: { event_id: string; event_type: string; payload: Json; processed?: boolean; processed_at?: string | null; error_message?: string | null; created_at?: string }
         Update: { event_type?: string; payload?: Json; processed?: boolean; processed_at?: string | null; error_message?: string | null }
         Relationships: []
@@ -1558,48 +1564,9 @@ export type Database = {
         Relationships: []
       }
       contact_submissions: {
-        Row: {
-          id: string
-          full_name: string
-          phone: string
-          phone_e164: string
-          email: string | null
-          inquiry_type: string
-          message: string
-          status: string
-          ip_address: string | null
-          user_agent: string | null
-          created_at: string
-          updated_at: string
-        }
-        Insert: {
-          id?: string
-          full_name: string
-          phone: string
-          phone_e164: string
-          email?: string | null
-          inquiry_type?: string
-          message: string
-          status?: string
-          ip_address?: string | null
-          user_agent?: string | null
-          created_at?: string
-          updated_at?: string
-        }
-        Update: {
-          id?: string
-          full_name?: string
-          phone?: string
-          phone_e164?: string
-          email?: string | null
-          inquiry_type?: string
-          message?: string
-          status?: string
-          ip_address?: string | null
-          user_agent?: string | null
-          created_at?: string
-          updated_at?: string
-        }
+        Row: { id: string; name: string; phone: string; phone_chat_id: string | null; inquiry: string | null; whatsapp_consent: boolean; consent_timestamp: string | null; consent_notice_version: string; source: string; ip_hash: string | null; created_at: string; updated_at: string; handled_at: string | null; handled_by: string | null }
+        Insert: { id?: string; name: string; phone: string; phone_chat_id?: string | null; inquiry?: string | null; whatsapp_consent?: boolean; consent_timestamp?: string | null; consent_notice_version?: string; source?: string; ip_hash?: string | null; created_at?: string; updated_at?: string; handled_at?: string | null; handled_by?: string | null }
+        Update: { id?: string; name?: string; phone?: string; phone_chat_id?: string | null; inquiry?: string | null; whatsapp_consent?: boolean; consent_timestamp?: string | null; consent_notice_version?: string; source?: string; ip_hash?: string | null; created_at?: string; updated_at?: string; handled_at?: string | null; handled_by?: string | null }
         Relationships: []
       }
       whatsapp_message_outbox: {

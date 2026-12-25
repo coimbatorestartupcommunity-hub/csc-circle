@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { adminServices } from "@/lib/admin/services";
 import * as adminGate from "@/lib/admin/gate";
+import { fakeAdmin } from "./helpers/fake-admin";
 
 describe("admin member listings and startup revision unification", () => {
   beforeEach(() => {
@@ -13,78 +14,27 @@ describe("admin member listings and startup revision unification", () => {
       permissions: new Set(["members.read", "directory.manage"]),
     } as any);
 
-    // Mock createAdminClient
-    const mockClaims = Array.from({ length: 71 }, (_, i) => ({
-      id: `claim-${i + 1}`,
-      user_id: `user-${i + 1}`,
-      full_name: `Member ${i + 1}`,
-      linked_account_email: `member${i + 1}@example.com`,
-      whatsapp: `98765432${String(i).padStart(2, "0")}`,
-      applicant_type: "new_applicant",
-      reference: `CSC-2026-${String(i + 1).padStart(6, "0")}`,
-      designation: "startup_founder",
-      startup_affiliation: `Startup ${i + 1}`,
-      declaration_accurate: true,
-      status: "active",
-      submitted_at: new Date(Date.now() - i * 100000).toISOString(),
-    }));
-
-    const mockMemberships = Array.from({ length: 71 }, (_, i) => ({
-      id: `mem-${i + 1}`,
-      user_id: `user-${i + 1}`,
-      status: "active",
-      member_number: `CSC-2026-${String(i + 1).padStart(6, "0")}`,
-      issued_at: new Date(Date.now() - i * 100000).toISOString(),
-      created_at: new Date(Date.now() - i * 100000).toISOString(),
-    }));
-
-    // Mock createAdminClient to return 71 claims and memberships
+    // More people than Supabase returns for one read, which stops at 1,000 rows.
+    const time = (i: number) => new Date(Date.UTC(2026, 11, 1) - i * 100_000).toISOString();
+    const number = (i: number) => `CSC-2026-${String(i + 1).padStart(6, "0")}`;
+    const people = Array.from({ length: 1_071 }, (_, i) => i);
+    const db = fakeAdmin({
+      membership_claims: people.map((i) => ({ id: `claim-${i + 1}`, user_id: `user-${i + 1}`, full_name: `Member ${i + 1}`, linked_account_email: `member${i + 1}@example.com`, designation: "startup_founder", startup_affiliation: `Startup ${i + 1}`, status: "active", submitted_at: time(i) })),
+      memberships: people.map((i) => ({ id: `mem-${i + 1}`, user_id: `user-${i + 1}`, status: "active", member_number: number(i), issued_at: time(i), created_at: time(i) })),
+      profiles: [],
+    });
     const supabaseAdmin = await import("@/lib/supabase/admin");
-    vi.spyOn(supabaseAdmin, "createAdminClient").mockReturnValue({
-      from: vi.fn((table: string) => {
-        if (table === "membership_claims") {
-          return {
-            select: vi.fn().mockReturnValue({
-              order: vi.fn().mockResolvedValue({ data: mockClaims, error: null }),
-            }),
-          };
-        }
-        if (table === "memberships") {
-          return {
-            select: vi.fn().mockReturnValue({
-              order: vi.fn().mockResolvedValue({ data: mockMemberships, error: null }),
-            }),
-          };
-        }
-        if (table === "profiles") {
-          return {
-            select: vi.fn().mockReturnValue({
-              order: vi.fn().mockResolvedValue({ data: [], error: null }),
-            }),
-          };
-        }
-        return {
-          select: vi.fn().mockReturnValue({
-            order: vi.fn().mockResolvedValue({ data: [], error: null }),
-          }),
-        };
-      }),
-      auth: {
-        admin: {
-          listUsers: vi.fn().mockResolvedValue({ data: { users: [] }, error: null }),
-        },
-      },
-    } as any);
+    vi.spyOn(supabaseAdmin, "createAdminClient").mockReturnValue({ ...db, auth: { admin: { listUsers: async () => ({ data: { users: [] }, error: null }) } } });
 
     const res = await adminServices.listMembers();
     expect(res.ok).toBe(true);
     if (!res.ok) return;
 
-    expect(res.data).toHaveLength(71);
+    expect(res.data).toHaveLength(1_071);
     expect(res.data[0].fullName).toBe("Member 1");
     expect(res.data[0].memberNumber).toBe("CSC-2026-000001");
     expect(res.data[0].status).toBe("active");
-    expect(res.data[70].fullName).toBe("Member 71");
-    expect(res.data[70].memberNumber).toBe("CSC-2026-000071");
+    expect(res.data[1_070].fullName).toBe("Member 1071");
+    expect(res.data[1_070].memberNumber).toBe("CSC-2026-001071");
   });
 });

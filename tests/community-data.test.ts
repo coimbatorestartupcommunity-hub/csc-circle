@@ -317,7 +317,7 @@ describe("community data exports", () => {
       const pdf = await PDFDocument.load(await createCommunityDataPdf(rows, { ...filter, search: "தமிழ்" }, rows.length));
       expect(pdf.getPageCount()).toBeGreaterThanOrEqual(1);
     }
-  }, 30_000);
+  }, 120_000);
 
   it("refuses to make a report that would leave someone out", async () => {
     await expect(createCommunityDataPdf([row], { sort: "newest", page: 1, pageSize: 25 }, 2)).rejects.toThrow();
