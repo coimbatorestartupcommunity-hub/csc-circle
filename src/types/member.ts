@@ -243,32 +243,6 @@ export interface EventPass {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Consultations                                                             */
-/* -------------------------------------------------------------------------- */
-
-export type ConsultationStatus =
-  | "submitted"
-  | "under_review"
-  | "more_info_required"
-  | "approved"
-  | "scheduled"
-  | "completed"
-  | "declined"
-  | "cancelled";
-
-export interface ConsultationRequest {
-  id: string;
-  title: string;
-  submittedAt: string;
-  goal: string;
-  assignedRep?: string;
-  status: ConsultationStatus;
-  scheduledAt?: string;
-  mode?: "online" | "in_person";
-  memberNotes?: string;
-}
-
-/* -------------------------------------------------------------------------- */
 /*  Reviews                                                                   */
 /* -------------------------------------------------------------------------- */
 

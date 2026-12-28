@@ -15,7 +15,7 @@ import { FixtureNotice } from "@/components/common/empty-state";
 import { EventRegistration } from "@/components/events/event-registration";
 import { ReviewDialog } from "@/components/reviews/review-dialog";
 import { eventCategoryLabels } from "@/lib/content/taxonomy";
-import { ResourceContentRenderer } from "@/components/cms/resource-content-renderer";
+import { ContentRenderer } from "@/components/common/content-renderer";
 import { isPaidEvent, priceText } from "@/lib/events/registration-copy";
 import { formatEventDate, formatEventTime } from "@/lib/format";
 import type { EventRecord } from "@/types";
@@ -74,7 +74,7 @@ export function EventDetailsPanel({ event }: { event: EventRecord }) {
         </div>
         <h1 className="text-xl font-bold text-balance text-brand-ink sm:text-2xl">{event.title}</h1>
         <div className="text-sm leading-relaxed text-brand-secondary">
-          <ResourceContentRenderer content={event.description} />
+          <ContentRenderer content={event.description} />
         </div>
       </div>
 

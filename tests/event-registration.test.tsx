@@ -1,11 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ConsultationForm } from "@/components/consultations/consultation-form";
 import { EventRegistration } from "@/components/events/event-registration";
 import type { RegistrationStatusAnswer } from "@/lib/events/registration-copy";
 import type { EventRecord } from "@/types";
 
-/** What a visitor sees and can do on the event page, and the consultation form. */
+/** What a visitor sees and can do on the event page. */
 const push = vi.fn();
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
 const signIn = vi.hoisted(() => vi.fn());
@@ -189,29 +188,5 @@ describe("when there is nothing to fill in", () => {
     status = { seatsLeft: 3, signedIn: true, email: "priya@example.test", registered: null };
     fireEvent.click(again);
     expect(await screen.findByText("Only 3 seats left")).toBeInTheDocument();
-  });
-});
-
-describe("the consultation form", () => {
-  it("really sends the request, and shows the reference", async () => {
-    answer = { code: 200, body: { ok: true, reference: "CON-1" } };
-    render(<ConsultationForm person={{ fullName: "Priya Sharma", email: "priya@example.test", whatsapp: "+919876543210" }} />);
-    type("Startup name or idea", "Sharma Labs");
-    type("Your startup challenge or request", "How do I find my first ten customers?");
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Submit request" }));
-    expect(await screen.findByText("We have received your request")).toBeInTheDocument();
-    expect(sent).toEqual([{ url: "/api/consultations", body: { fullName: "Priya Sharma", startup: "Sharma Labs", whatsapp: "+919876543210", email: "priya@example.test", challenge: "How do I find my first ten customers?", consent: true } }]);
-  });
-
-  it("says so when it could not be saved, and keeps what was typed", async () => {
-    answer = { code: 500, body: { ok: false, error: "Could not save your request. Please try again." } };
-    render(<ConsultationForm person={{ fullName: "Priya Sharma", email: "priya@example.test", whatsapp: "+919876543210", startup: "Sharma Labs" }} />);
-    type("Your startup challenge or request", "How do I find my first ten customers?");
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Submit request" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Could not save your request. Please try again."));
-    expect(screen.queryByText("We have received your request")).toBeNull();
-    expect(screen.getByLabelText("Your startup challenge or request")).toHaveValue("How do I find my first ten customers?");
   });
 });

@@ -9,7 +9,6 @@
 import type {
   AuthenticatedUser,
   CommunityReview,
-  ConsultationRequest,
   EventRegistration,
   MemberCard,
   MemberProfile,
@@ -137,27 +136,6 @@ export const demoRegistrations: EventRegistration[] = [
     attendance: "not_attended",
     memberName: "Demo Member",
     createdAt: at(-1, 15),
-  },
-];
-
-export const demoConsultations: ConsultationRequest[] = [
-  {
-    id: "demo-con-1",
-    title: "Go-to-market guidance",
-    submittedAt: at(-10, 11),
-    goal: "Marketing Support",
-    assignedRep: "CSC Team (demo)",
-    status: "scheduled",
-    scheduledAt: at(5, 16),
-    mode: "online",
-    memberNotes: "Demo note: initial call to review positioning.",
-  },
-  {
-    id: "demo-con-2",
-    title: "Technical architecture review",
-    submittedAt: at(-3, 9),
-    goal: "Technical Support",
-    status: "under_review",
   },
 ];
 

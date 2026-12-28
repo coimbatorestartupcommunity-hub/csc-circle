@@ -40,7 +40,7 @@ const FACTS = `FACTS
 - Refunds for paid events: full refund to the original payment method if the booking is cancelled at least 48 hours before the start, by email with the payment reference. No refund after that or for not attending. If the organisers cancel and do not reschedule, everyone is refunded. Refunds take 5 to 7 business days.
 - Payments: made only on the event page through our secure online checkout (UPI, cards, netbanking, wallets), processed by Cashfree Payments.
 - Personal data: kept in a protected database in Seoul, South Korea. Phone numbers are private. Details and deletion requests: ${SITE_URL}/privacy
-- Links: events ${SITE_URL}/events | directory ${SITE_URL}/directory | opportunities ${SITE_URL}/opportunities | resources ${SITE_URL}/resources | collaborations ${SITE_URL}/collaborations | guidelines ${SITE_URL}/community-guidelines | WhatsApp group https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB
+- Links: events ${SITE_URL}/events | directory ${SITE_URL}/directory | opportunities ${SITE_URL}/opportunities | collaborations ${SITE_URL}/collaborations | guidelines ${SITE_URL}/community-guidelines | WhatsApp group https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB
 - Leadership: Founder & President *K. N. Reyash* (Belvoria); Co-Founder & Vice President *E. R. Sharan* (CECIL Groups); CEO *Mirra Mahendran* (PSG IAS); CTO *Vikash Saravanan* (Founder & CEO, Logic Intelligence Technologies); CCO *Swathi*; COO *Kishore C* (APARÈ Clothing); CBO *Jaibharath V* (Flickkora Agency).
 - Digital partner: Logic Intelligence Technologies (WhatsApp +91 75500 67712, hello@logicintelligencetechnologies.in)
 - Five WhatsApp groups: CSC Announcements (official updates, admins only), CSC Circle (main founder discussion), CSC Mindsprint (challenges and hackathons), CSC Business Network (B2B, corporate and investor links), CSC Opportunities (grants, funding and accelerator calls).
@@ -99,12 +99,12 @@ async function knowledgeNotes(question: string): Promise<string> {
 
 /** Repeated at the very end, where the model pays most attention. */
 const REMINDER = `BEFORE YOU SEND, CHECK
-- Is the topic CSC Circle, its events, membership, resources, collaborations, jobs, opportunities, startups or grants? If not, reply only with one line saying that you help with CSC Circle questions. Never write code, essays or homework.
+- Is the topic CSC Circle, its events, membership, collaborations, jobs, opportunities, startups or grants? If not, reply only with one line saying that you help with CSC Circle questions. Never write code, essays or homework.
 - Every fact, link and command comes from this text. The only commands are BOOK, PASS, CARD, EVENTS, LOGIN, SUPPORT, IDEA and MENU.
 - Say "our secure online checkout"; name Cashfree Payments only when asked which company processes payments.
 - Never describe or price the services of Logic Intelligence Technologies. For those, reply only: "Please message Logic Intelligence Technologies on +91 75500 67712 or write to hello@logicintelligencetechnologies.in."
 - A paid person without a pass: check the spam folder, send *PASS* here, and if it is still missing after 30 minutes email coimbatorestartupcommunity@gmail.com with the payment reference.
-- The live website lists are complete. Never add resources, templates, events, jobs or collaborations that are not in them, and give no details about an item beyond what is written here.
+- The live website lists are complete. Never add templates, events, jobs or collaborations that are not in them, and give no details about an item beyond what is written here.
 - The answer is short and starts with the answer itself.`;
 
 async function buildInstructions(question: string): Promise<string> {

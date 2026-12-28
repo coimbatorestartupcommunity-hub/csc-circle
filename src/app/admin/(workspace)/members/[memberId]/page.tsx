@@ -92,9 +92,6 @@ export default async function AdminMemberDetail({
               {history.registrations.filter((registration) => registration.attendance === "checked_in").map((registration) => <HistoryRow key={registration.id} title={registration.eventTitle} detail={`${registration.reference} · Checked in${registration.checkedInAt ? ` at ${formatEventDate(registration.checkedInAt)}` : ""}`} date={registration.checkedInAt ?? registration.createdAt} />)}
             </HistorySection>
 
-            <HistorySection title={`Consultation history (${history.consultations.length})`} empty="No consultation requests are linked to this account.">
-              {history.consultations.map((consultation) => <HistoryRow key={consultation.id} title={consultation.title} detail={`${consultation.status.replaceAll("_", " ")}${consultation.scheduledAt ? ` · Scheduled ${formatEventDate(consultation.scheduledAt)}` : ""}`} date={consultation.submittedAt} />)}
-            </HistorySection>
 
             {can(ctx, "audit.read") ? <HistorySection title="Member audit history" empty="No audit events are linked to this account.">
               {history.audit.map((entry, index) => <HistoryRow key={`${entry.action}-${entry.createdAt}-${index}`} title={entry.action.replaceAll(".", " ").replaceAll("_", " ")} detail={[entry.targetType, entry.actorRole].filter(Boolean).join(" · ")} date={entry.createdAt} />)}

@@ -8,7 +8,6 @@ import {
   IdCard,
   Ticket,
   UserCircle,
-  MessagesSquare,
   Settings,
   LogOut,
   Rocket,
@@ -16,6 +15,7 @@ import {
   Menu,
   Home,
   Briefcase,
+  Star,
 } from "lucide-react";
 import { cn } from "cn";
 import { Container } from "@/components/common/container";
@@ -29,12 +29,12 @@ import { MemberNotificationMenu } from "@/components/member/member-notification-
 const nav = [
   { href: "/profile", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/profile/id-card", label: "Member ID", icon: IdCard },
-  { href: "/profile/events", label: "Events Pass", icon: Ticket },
+  { href: "/profile/events", label: "Event Passes", icon: Ticket },
   { href: "/profile/account", label: "Account Profile", icon: UserCircle },
   { href: "/profile/startups", label: "My Startups", icon: Rocket },
+  { href: "/members", label: "CSC Profiles", icon: UsersRound },
   { href: "/profile/opportunities", label: "Post Opportunities", icon: Briefcase },
-  { href: "/members", label: "View CSC Profiles", icon: UsersRound },
-  { href: "/profile/consultations", label: "Consultations", icon: MessagesSquare },
+  { href: "/profile/reviews", label: "Event Reviews", icon: Star },
   { href: "/profile/settings", label: "Settings", icon: Settings },
 ];
 

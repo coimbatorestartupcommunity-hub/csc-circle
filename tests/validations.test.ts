@@ -3,7 +3,7 @@ import { reviewSchema } from "@/lib/validations/forms";
 import { claimSchema, onboardingStep2Schema } from "@/lib/validations/member";
 import { memberStartupSchema } from "@/lib/validations/member-startup";
 import { eventEditorSchema } from "@/lib/validations/admin";
-import { communityUpdateSaveSchema, opportunitySaveSchema, resourceSaveSchema } from "@/lib/validations/cms";
+import { opportunitySaveSchema } from "@/lib/validations/cms";
 
 describe("review schema", () => {
   it("requires rating 1-5, text and consent", () => {
@@ -76,67 +76,8 @@ describe("member startup schema", () => {
   });
 });
 
-describe("community update schema", () => {
-  const valid = {
-    slug: "community-builder-recap", title: "Community builder recap", category: "Event Highlights" as const,
-    summary: "A summary of an approved CSC event recap.", body: "A complete community article with approved details and useful context for members.",
-    publicationConsent: true, gallery: [{ path: "updates-media/11111111-1111-4111-8111-111111111111.webp", alt: "Founders at the community event" }],
-  };
-  it("accepts approved content and media metadata", () => {
-    expect(communityUpdateSaveSchema.safeParse(valid).success).toBe(true);
-  });
-  it("rejects invalid slugs, unsupported categories and images without alt text", () => {
-    expect(communityUpdateSaveSchema.safeParse({ ...valid, slug: "Unsafe slug" }).success).toBe(false);
-    expect(communityUpdateSaveSchema.safeParse({ ...valid, category: "Made up category" }).success).toBe(false);
-    expect(communityUpdateSaveSchema.safeParse({ ...valid, gallery: [{ path: valid.gallery[0].path, alt: "" }] }).success).toBe(false);
-  });
-});
-
-describe("resource save schema (full-content publishing)", () => {
-  const handbook = {
-    slug: "the-ai-economy-handbook",
-    title: "The AI Economy Handbook",
-    category: "Technology",
-    resourceType: "document" as const,
-    summary: "A 178-page practical handbook exploring AI, employment and income resilience.",
-    description: "Full handbook description. ".repeat(120).trim(),
-    tags: ["Artificial Intelligence", "AI Economy", "Future of Work", "Employment", "Career Development",
-      "Future-Ready Skills", "Financial Literacy", "Financial Resilience", "Entrepreneurship", "Startup Ecosystem",
-      "Business Resilience", "Business Continuity", "Income Security", "AI Agents", "Robotics",
-      "Economic Transformation", "Job Market", "Business Strategy", "Customer Acquisition", "Personal Finance",
-      "Startup Founders", "MSMEs", "India", "Coimbatore Startup Community", "Logic Intelligence Technologies", "CSC Circle"],
-    audience: "Students, professionals, founders, MSMEs and educators.",
-    externalUrl: "https://",
-    sourceUrl: "https://",
-    sourceOrganization: "Coimbatore Startup Community (CSC) × Logic Intelligence Technologies (LIT)",
-    author: "Coimbatore Startup Community & Logic Intelligence Technologies",
-    license: "Collaborative publication. ".repeat(14).trim(),
-    attribution: "Collaborative educational publication with institutional acknowledgments. ".repeat(7).trim(),
-    publicationConsent: true,
-  };
-
-  it("accepts the complete handbook payload without forcing content cuts", () => {
-    expect(handbook.tags).toHaveLength(26);
-    expect(handbook.license.length).toBeGreaterThan(300);
-    expect(handbook.attribution.length).toBeGreaterThan(400);
-    const parsed = resourceSaveSchema.safeParse(handbook);
-    expect(parsed.success).toBe(true);
-    if (parsed.success) {
-      expect(parsed.data.externalUrl).toBeNull();
-      expect(parsed.data.sourceUrl).toBeNull();
-      expect(parsed.data.tags).toHaveLength(26);
-    }
-  });
-
-  it("still rejects genuinely invalid URLs and oversized payloads", () => {
-    expect(resourceSaveSchema.safeParse({ ...handbook, externalUrl: "javascript:alert(1)" }).success).toBe(false);
-    expect(resourceSaveSchema.safeParse({ ...handbook, sourceUrl: "notaurl" }).success).toBe(false);
-    expect(resourceSaveSchema.safeParse({ ...handbook, tags: Array.from({ length: 31 }, (_, i) => `tag-${i}`) }).success).toBe(false);
-    expect(resourceSaveSchema.safeParse({ ...handbook, license: "L".repeat(2001) }).success).toBe(false);
-    expect(resourceSaveSchema.safeParse({ ...handbook, attribution: "A".repeat(2001) }).success).toBe(false);
-  });
-
-  it("forgives a bare scheme placeholder on opportunity URLs too", () => {
+describe("opportunity save schema", () => {
+  it("treats a bare https:// as an empty link, and refuses unsafe ones", () => {
     const base = {
       slug: "founder-office-hours", title: "Founder office hours", category: "Mentorship",
       description: "A complete opportunity description with enough detail to pass.",

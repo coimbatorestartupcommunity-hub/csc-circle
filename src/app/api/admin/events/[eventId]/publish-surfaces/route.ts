@@ -4,31 +4,23 @@ import { join } from "node:path";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { can, getAdminContext } from "@/lib/admin/gate";
-import { saveCommunityUpdate, setCommunityUpdateStatus } from "@/lib/admin/cms";
 import { invalidatePublicContent } from "@/lib/redis/cache";
-import { communityUpdateSaveSchema } from "@/lib/validations/cms";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { buildEventNoticeContent, buildEventUpdateContent } from "@/lib/events/publish-surfaces";
+import { buildEventNoticeContent } from "@/lib/events/publish-surfaces";
 import { sanitizeEventBanner } from "@/lib/media/images";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const EVENT_COVER = /^event-covers\/[0-9a-f-]{36}\.webp$/i;
 const PUBLIC_BASE = "https://csc.logicintelligencetechnologies.in";
 
-/**
- * Publication is idempotent: saving a published event again refreshes its linked
- * notice and Update from the authoritative event row. The request requires an
- * explicit editor confirmation because Updates carry a publication consent flag.
- */
+/** Shows the notice of a published event on the website. Saving the event again refreshes the notice from the event itself. */
 export async function POST(request: Request, { params }: { params: Promise<{ eventId: string }> }) {
   const ctx = await getAdminContext();
-  if (ctx.mode !== "live" || !ctx.userId || !can(ctx, "events.publish") || !can(ctx, "content.manage")) {
-    return NextResponse.json({ error: "Event publication and Updates permissions are required." }, { status: 403 });
+  if (ctx.mode !== "live" || !ctx.userId || !can(ctx, "events.publish")) {
+    return NextResponse.json({ error: "You do not have the permission to publish events." }, { status: 403 });
   }
   if (request.headers.get("origin") !== new URL(request.url).origin) return NextResponse.json({ error: "Request origin could not be verified." }, { status: 403 });
-  const body = await request.json().catch(() => null) as { publicationConsent?: unknown } | null;
-  if (body?.publicationConsent !== true) return NextResponse.json({ error: "Confirm permission to publish this event on the Updates surface." }, { status: 422 });
   const { eventId } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(eventId)) return NextResponse.json({ error: "Event not found." }, { status: 404 });
 
@@ -50,19 +42,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
       bytes = normalized.data;
     } catch { return NextResponse.json({ error: "The local event cover could not be prepared as a 4:3 banner." }, { status: 422 }); }
   }
-  const [{ data: existingNotice, error: noticeLookupError }, updateLookup] = await Promise.all([
-    admin.from("event_notices").select("id,banner_path").eq("event_id", eventId).is("deleted_at", null).maybeSingle(),
-    admin.from("community_updates").select("id,cover_image_path").eq("related_event_id", eventId).maybeSingle(),
-  ]);
+  const { data: existingNotice, error: noticeLookupError } = await admin.from("event_notices").select("id,banner_path").eq("event_id", eventId).is("deleted_at", null).maybeSingle();
   if (noticeLookupError) return NextResponse.json({ error: "The event notice could not be checked." }, { status: 503 });
-  if (updateLookup.error) return NextResponse.json({ error: "The linked Update could not be checked." }, { status: 503 });
   const noticeBanner = /^event-banners\/[0-9a-f-]{36}\.webp$/i.test(String(existingNotice?.banner_path ?? "")) ? String(existingNotice?.banner_path) : bytes ? `event-banners/${randomUUID()}.webp` : null;
-  const updateCover = /^updates-media\/[0-9a-f-]{36}\.webp$/i.test(String(updateLookup.data?.cover_image_path ?? "")) ? String(updateLookup.data?.cover_image_path) : bytes ? `updates-media/${randomUUID()}.webp` : null;
-  const freshPaths = [existingNotice?.banner_path === noticeBanner ? null : noticeBanner, updateLookup.data?.cover_image_path === updateCover ? null : updateCover].filter((path): path is string => Boolean(path));
+  const freshPaths = noticeBanner && existingNotice?.banner_path !== noticeBanner ? [noticeBanner] : [];
   const uploads = bytes ? await Promise.all(freshPaths.map((path) => storage.upload(path, bytes, { contentType: "image/webp", cacheControl: "3600", upsert: false }))) : [];
   if (uploads.some(({ error }) => error)) {
     await storage.remove(freshPaths);
-    return NextResponse.json({ error: "Event media could not be prepared for the public surfaces." }, { status: 503 });
+    return NextResponse.json({ error: "The picture of the notice could not be prepared." }, { status: 503 });
   }
 
   const db = await createClient() as unknown as SupabaseClient;
@@ -83,37 +70,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ eve
   }
 
   const eventUrl = `${PUBLIC_BASE}/events/${event.slug}`;
-  const updateContent = buildEventUpdateContent({
-    title: String(event.title), slug: String(event.slug), summary: String(event.summary ?? ""), description,
-    startsAt: String(event.starts_at), venue: event.venue ? String(event.venue) : null, location: event.location ? String(event.location) : null,
-  }, eventUrl);
-  const saveInput = communityUpdateSaveSchema.safeParse({
-    id: updateLookup.data?.id ?? null,
-    slug: updateContent.slug,
-    title: updateContent.title,
-    category: "Announcements",
-    summary: updateContent.summary,
-    body: updateContent.body,
-    featured: true,
-    coverImagePath: updateCover ?? "",
-    coverImageAlt: updateCover ? `${event.title} event banner` : "",
-    gallery: [], author: "Coimbatore Startup Community", source: eventUrl,
-    publicationConsent: true, relatedEventId: eventId, relatedCollaborationId: null,
-    seoTitle: updateContent.title, metaDescription: updateContent.summary.slice(0, 300),
-  });
-  if (!saveInput.success) return NextResponse.json({ error: "Event content could not be prepared for the Updates surface." }, { status: 422 });
-  const saved = await saveCommunityUpdate(saveInput.data, ctx.userId);
-  if ("error" in saved) return NextResponse.json({ error: saved.error }, { status: 409 });
-  const published = await setCommunityUpdateStatus(saved.id, "publish", ctx.userId);
-  if ("error" in published) return NextResponse.json({ error: published.error }, { status: 409 });
-
   revalidateTag("event-notices", { expire: 0 });
   revalidateTag("events", { expire: 0 });
   revalidatePath("/events");
   revalidatePath("/");
-  revalidatePath("/updates");
-  revalidatePath(`/updates/${saved.slug}`);
   await invalidatePublicContent("events", [String(event.slug)]);
-  await invalidatePublicContent("updates", [saved.slug]);
-  return NextResponse.json({ ok: true, eventUrl, noticeStatus: "published", updateUrl: `/updates/${saved.slug}` });
+  return NextResponse.json({ ok: true, eventUrl, noticeStatus: "published" });
 }

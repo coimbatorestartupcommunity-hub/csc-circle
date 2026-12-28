@@ -225,7 +225,7 @@ export function EventProposalForm() {
             id="evt-category"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="rounded-xl border border-brand-border bg-white p-3 text-sm text-brand-ink focus:outline-brand-ink min-w-0 max-w-full w-full"
+            className="h-9 rounded-xl border border-brand-border bg-white px-3 text-sm text-brand-ink focus:outline-brand-ink min-w-0 max-w-full w-full"
           >
             {eventCategories.map((c) => (
               <option key={c} value={c}>
@@ -243,7 +243,7 @@ export function EventProposalForm() {
             id="evt-format"
             value={format}
             onChange={(e) => setFormat(e.target.value)}
-            className="rounded-xl border border-brand-border bg-white p-3 text-sm text-brand-ink focus:outline-brand-ink min-w-0 max-w-full w-full"
+            className="h-9 rounded-xl border border-brand-border bg-white px-3 text-sm text-brand-ink focus:outline-brand-ink min-w-0 max-w-full w-full"
           >
             {eventFormats.map((f) => (
               <option key={f} value={f}>

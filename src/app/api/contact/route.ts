@@ -86,7 +86,7 @@ export async function POST(req: Request) {
     );
   }
 
-  // 5. Save the message. Administrators read it on the Consultations page.
+  // 5. Save the message. Administrators read it on the Contact Messages page.
   try {
     // The same message sent twice is saved once, and the team is told once.
     const earlier = await sameContactMessage(phoneResult.e164, inquiry || null);
@@ -105,7 +105,7 @@ export async function POST(req: Request) {
         "Inquiry": inquiry ? inquiry.slice(0, 200) : "General Inquiry",
         "WhatsApp Consent": whatsappConsent ? "Yes" : "No",
       },
-      actionUrl: "https://csc.logicintelligencetechnologies.in/admin/consultations?view=messages",
+      actionUrl: "https://csc.logicintelligencetechnologies.in/admin/messages",
     }).catch((alertErr) => console.warn("[POST /api/contact] Team alert note:", alertErr));
 
     return NextResponse.json(

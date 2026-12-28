@@ -24,7 +24,6 @@ import { ActionButton } from "@/components/admin/action-button";
 import {
   membershipStatusMeta,
   registrationStatusMeta,
-  consultationStatusMeta,
   reviewModerationMeta,
 } from "@/lib/content/member-taxonomy";
 import {
@@ -41,7 +40,6 @@ export type ColType =
   | "list"
   | "statusMembership"
   | "statusRegistration"
-  | "statusConsultation"
   | "statusReview"
   | "statusNotification"
   | "statusPublication"
@@ -94,8 +92,6 @@ function renderCell(value: unknown, type?: ColType): React.ReactNode {
       return meta(membershipStatusMeta);
     case "statusRegistration":
       return meta(registrationStatusMeta);
-    case "statusConsultation":
-      return meta(consultationStatusMeta);
     case "statusReview":
       return meta(reviewModerationMeta);
     case "statusNotification":

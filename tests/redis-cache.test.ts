@@ -30,8 +30,8 @@ describe("cachedPublic", () => {
     __setRedisTestDouble(double);
     const { cachedPublic } = await import("@/lib/redis/cache");
     const loader = vi.fn(async () => [published("a"), published("b")]);
-    const first = await cachedPublic("resources", "list", loader);
-    const second = await cachedPublic("resources", "list", loader);
+    const first = await cachedPublic("opportunities", "list", loader);
+    const second = await cachedPublic("opportunities", "list", loader);
     expect(first).toEqual(second);
     expect(loader).toHaveBeenCalledTimes(1);
     expect(double.calls.filter((c) => c.startsWith("get:"))).toHaveLength(2);
@@ -75,12 +75,12 @@ describe("cachedPublic", () => {
     const { cachedPublic } = await import("@/lib/redis/cache");
     // Poison the cache with an unpublished record as if invalidation raced.
     await double.set(
-      "csc:test:cache:content-resources:old-slug",
+      "csc:test:cache:content-opportunities:old-slug",
       JSON.stringify({ v: 1, storedAt: new Date().toISOString(), data: { slug: "old-slug", status: "draft" } }),
       { ex: 60 },
     );
     const loader = vi.fn(async () => null);
-    await expect(cachedPublic("resources", "old-slug", loader)).resolves.toBeNull();
+    await expect(cachedPublic("opportunities", "old-slug", loader)).resolves.toBeNull();
     expect(loader).toHaveBeenCalledTimes(1);
   });
 
@@ -123,8 +123,8 @@ describe("cachedPublic", () => {
     __setRedisTestDouble(double);
     const { cachedPublic } = await import("@/lib/redis/cache");
     const loader = vi.fn(async () => null);
-    await cachedPublic("resources", "missing", loader);
-    await cachedPublic("resources", "missing", loader);
+    await cachedPublic("opportunities", "missing", loader);
+    await cachedPublic("opportunities", "missing", loader);
     expect(loader).toHaveBeenCalledTimes(2);
     expect(double.keys()).toHaveLength(0);
   });
@@ -164,12 +164,12 @@ describe("invalidatePublicContent", () => {
     const { cachedPublic, invalidatePublicContent } = await import("@/lib/redis/cache");
     let rows = [published("v1")];
     const loader = vi.fn(async () => rows);
-    await cachedPublic("resources", "list", loader);
+    await cachedPublic("opportunities", "list", loader);
     // Publish a new row, then invalidate: the next read must reload.
     rows = [published("v1"), published("v2")];
-    const result = await invalidatePublicContent("resources");
+    const result = await invalidatePublicContent("opportunities");
     expect(result).toMatchObject({ attempted: true });
-    await expect(cachedPublic("resources", "list", loader)).resolves.toEqual(rows);
+    await expect(cachedPublic("opportunities", "list", loader)).resolves.toEqual(rows);
     expect(loader).toHaveBeenCalledTimes(2);
   });
 

@@ -6,10 +6,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sanitizeCollaborationImage, sanitizeCollaborationLogo } from "@/lib/media/images";
 
 const KINDS: Record<string, { prefix: string; mode: "image5x3" | "logo" }> = {
-  cover: { prefix: "resource-media", mode: "image5x3" },
   banner: { prefix: "opportunity-media", mode: "image5x3" },
   logo: { prefix: "opportunity-media", mode: "logo" },
-  updateImage: { prefix: "updates-media", mode: "image5x3" },
 };
 
 export async function POST(request: Request) {
@@ -39,6 +37,6 @@ export async function POST(request: Request) {
     if (error) return NextResponse.json({ error: "The image could not be stored." }, { status: 503 });
     return NextResponse.json({ ok: true, path, width: image.width, height: image.height });
   } catch {
-    return NextResponse.json({ error: "Choose a valid image (JPEG, PNG, or WebP) or a PDF document." }, { status: 422 });
+    return NextResponse.json({ error: "Choose a valid image (JPEG, PNG, or WebP)." }, { status: 422 });
   }
 }

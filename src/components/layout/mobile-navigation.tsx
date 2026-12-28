@@ -32,7 +32,7 @@ export function MobileNavigation({ account }: { account: { authenticated: boolea
             variant="outline"
             size="icon"
             aria-label="Open menu"
-            className="2xl:hidden"
+            className="xl:hidden"
           />
         }
       >
@@ -80,7 +80,7 @@ export function MobileNavigation({ account }: { account: { authenticated: boolea
                 <span className="min-w-0 truncate text-sm font-medium text-brand-ink">{account.name}</span>
               </Link>
               {account.isAdmin ? (
-                <CtaLink href="/profile" variant="outline" size="md" arrow={false} prefetch={true} className="h-9 w-full text-[13px]" onClick={() => setOpen(false)}>
+                <CtaLink href="/profile" size="md" arrow={false} prefetch={true} className="h-9 w-full text-[13px]" onClick={() => setOpen(false)}>
                   Profile
                 </CtaLink>
               ) : null}

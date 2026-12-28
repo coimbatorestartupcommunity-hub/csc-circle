@@ -1,20 +1,21 @@
 import type { ElementType } from "react";
 import {
   Bell,
-  BookOpen,
   Bot,
   Building2,
   CalendarDays,
+  CalendarRange,
+  Contact,
   CheckSquare,
   ClipboardList,
   CreditCard,
   FileCheck,
   FileSignature,
+  FileText,
   Handshake,
   LayoutDashboard,
   Mail,
   MessagesSquare,
-  Newspaper,
   ScanLine,
   ScrollText,
   Settings,
@@ -56,6 +57,7 @@ export const navGroups: { heading: string; items: NavItem[] }[] = [
     heading: "Events",
     items: [
       { href: "/admin/events", label: "Events", icon: CalendarDays, perm: "events.update" },
+      { href: "/admin/event-calendar", label: "Event Calendar", icon: CalendarRange, anyPerm: TEAM_MEETING_ACCESS },
       { href: "/admin/registrations", label: "Registrations", icon: ClipboardList, perm: "registrations.read" },
       { href: "/admin/check-in", label: "Check-in", icon: ScanLine, perm: "attendance.scan" },
       { href: "/admin/attendance", label: "Attendance", icon: CheckSquare, perm: "registrations.read" },
@@ -65,7 +67,8 @@ export const navGroups: { heading: string; items: NavItem[] }[] = [
     heading: "Operations",
     items: [
       { href: "/admin/team-meetings", label: "Team Meetings", icon: Video, anyPerm: TEAM_MEETING_ACCESS },
-      { href: "/admin/consultations", label: "Consultations", icon: MessagesSquare, perm: "consultations.manage" },
+      { href: "/admin/partners", label: "Partner Contacts", icon: Contact, anyPerm: TEAM_MEETING_ACCESS },
+      { href: "/admin/messages", label: "Contact Messages", icon: MessagesSquare, perm: "consultations.manage" },
       { href: "/admin/payments", label: "Payments", icon: CreditCard, perm: "payments.verify" },
       { href: "/admin/reviews", label: "Reviews", icon: Star, perm: "reviews.moderate" },
       { href: "/admin/whatsapp-agent", label: "WhatsApp Agent", icon: Bot, perm: "members.read" },
@@ -74,8 +77,7 @@ export const navGroups: { heading: string; items: NavItem[] }[] = [
   {
     heading: "Platform",
     items: [
-      { href: "/admin/updates", label: "Updates & Highlights", icon: Newspaper, perm: "content.manage" },
-      { href: "/admin/resources", label: "Resources", icon: BookOpen, perm: "content.manage" },
+      { href: "/admin/website-texts", label: "Website Texts", icon: FileText, perm: "content.manage" },
       { href: "/admin/opportunities", label: "Opportunities", icon: Target, perm: "content.manage" },
       { href: "/admin/notifications", label: "Notifications", icon: Bell, anyPerm: ["notifications.manage", "events.publish"] },
       { href: "/admin/agreements", label: "Digital Agreements", icon: FileSignature, perm: "settings.read" },

@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Sparkles } from "lucide-react";
 import { Container } from "@/components/common/container";
 import { PageHero } from "@/components/common/page-hero";
+import { ConfirmedDates } from "@/components/events/confirmed-dates";
 import { FeaturedEventNotices } from "@/components/events/featured-event-notices";
 import { EventsClient } from "@/components/events/events-client";
 import { EventProposalForm } from "@/components/events/event-proposal-form";
@@ -46,6 +48,8 @@ export default async function EventsPage() {
             </div>
             <EventsClient events={events} />
           </div>
+
+          <Suspense fallback={null}><ConfirmedDates /></Suspense>
 
           {/* Host or Organize an Event / Community Gathering Proposal Form */}
           <div

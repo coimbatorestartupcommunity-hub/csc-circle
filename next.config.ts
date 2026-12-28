@@ -29,7 +29,6 @@ const nextConfig: NextConfig = {
     ],
   },
   outputFileTracingIncludes: {
-    "/api/member/resume/pdf": ["./node_modules/dejavu-fonts-ttf/ttf/DejaVuSans*.ttf"],
     "/api/admin/community-data/export": ["./node_modules/dejavu-fonts-ttf/ttf/DejaVuSans*.ttf"],
     // Receipt, invoice, financial-report and agreement PDFs read their fonts and the logo from disk. They are built by the admin
     // routes and by the notification dispatcher (which several API routes and server actions call), so trace them for
@@ -64,11 +63,19 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      {
-        source: "/member/profile",
-        destination: "/profile/account",
-        permanent: true,
-      },
+      // The member area lives under /profile. Old links and bookmarks keep working.
+      { source: "/member/profile", destination: "/profile/account", permanent: true },
+      { source: "/member/startup", destination: "/profile/startups", permanent: true },
+      { source: "/member/consultations", destination: "/profile", permanent: true },
+      { source: "/member/resume", destination: "/profile", permanent: true },
+      { source: "/profile/startup", destination: "/profile/startups", permanent: true },
+      { source: "/profile/settings/security", destination: "/profile/settings#change-password", permanent: true },
+      { source: "/app/events/my-passes", destination: "/profile/events", permanent: true },
+      // Pages that no longer exist.
+      { source: "/profile/consultations", destination: "/contact", permanent: true },
+      { source: "/profile/resume", destination: "/profile", permanent: true },
+      { source: "/updates/:path*", destination: "/events", permanent: true },
+      { source: "/resources/:path*", destination: "/", permanent: true },
       {
         source: "/member",
         destination: "/profile",
@@ -92,7 +99,10 @@ const nextConfig: NextConfig = {
       // Admin pages that were merged into others. Old links and bookmarks keep working.
       { source: "/admin/email-preview", destination: "/admin/studio?view=emails", permanent: true },
       { source: "/admin/agreements/preview", destination: "/admin/studio?view=agreements", permanent: true },
-      { source: "/admin/content", destination: "/admin/updates?view=texts", permanent: true },
+      { source: "/admin/content", destination: "/admin/website-texts", permanent: true },
+      { source: "/admin/updates/:path*", destination: "/admin/website-texts", permanent: true },
+      { source: "/admin/resources/:path*", destination: "/admin", permanent: true },
+      { source: "/admin/consultations/:path*", destination: "/admin/messages", permanent: true },
     ];
   },
   cacheComponents: true,

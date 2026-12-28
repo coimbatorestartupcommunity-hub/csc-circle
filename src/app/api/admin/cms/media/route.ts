@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { can, getAdminContext } from "@/lib/admin/gate";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const PATH = /^(resource-media|opportunity-media|updates-media)\/[0-9a-f-]{36}\.webp$/i;
+const PATH = /^opportunity-media\/[0-9a-f-]{36}\.webp$/i;
 
 export async function GET(request: Request) {
   const context = await getAdminContext();

@@ -25,7 +25,7 @@ const directRouteChecks: Record<string, { allowed: string; denied?: string; seco
   event_manager: { allowed: "/admin/events", denied: "/admin/members" },
   checkin_staff: { allowed: "/admin/check-in", denied: "/admin/payments" },
   finance_reviewer: { allowed: "/admin/payments", denied: "/admin/events/new" },
-  content_manager: { allowed: "/admin/updates?view=texts", denied: "/admin/members" },
+  content_manager: { allowed: "/admin/website-texts", denied: "/admin/members" },
   tech_admin: { allowed: "/admin/settings", denied: "/admin/roles" },
 };
 

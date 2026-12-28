@@ -1,51 +1,31 @@
 // @vitest-environment node
-/** The pictures of updates disappeared once, because a question to the database was written in the wrong format. */
 import { existsSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ storage: { from: () => ({ download: async () => ({ data: new Blob(["picture"]), error: null }) }) } }) }));
 import { GET } from "@/app/api/cms/image/route";
 
-const PATH = "updates-media/2f10c9b7-9a36-4505-8751-e4d1ee20fda3.webp";
-const asked: URL[] = [];
-let covers: object[] = [];
-let galleries: object[] = [];
+let published: object[] = [];
 beforeEach(() => {
-  asked.length = 0;
-  covers = [];
-  galleries = [];
+  published = [];
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://db.example.test");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "key");
-  // The real client writes the question. Like the real database, this one refuses a gallery question that is not JSON.
-  vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
-    const url = new URL(input instanceof Request ? input.url : input);
-    asked.push(url);
-    const gallery = url.searchParams.get("gallery");
-    if (gallery === null) return Response.json(covers);
-    try {
-      JSON.parse(gallery.replace(/^cs\./, ""));
-    } catch {
-      return Response.json({ message: "invalid input syntax for type json" }, { status: 400 });
-    }
-    return Response.json(galleries);
-  }));
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json(published)));
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
-const open = () => GET(new Request(`https://csc.example/api/cms/image?path=${encodeURIComponent(PATH)}`));
+const open = (folder: string) => GET(new Request(`https://csc.example/api/cms/image?path=${folder}/2f10c9b7-9a36-4505-8751-e4d1ee20fda3.webp`));
 
-it("shows the cover of a published update", async () => {
-  covers = [{ id: "1" }];
-  const response = await open();
+it("shows a picture of a published opportunity, and hides one that belongs to nothing published", async () => {
+  expect((await open("opportunity-media")).status).toBe(404);
+  published = [{ id: "1" }];
+  const response = await open("opportunity-media");
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toBe("image/webp");
 });
 
-it("finds a picture that is only in the gallery, and hides one that belongs to nothing published", async () => {
-  galleries = [{ id: "1" }];
-  expect((await open()).status).toBe(200);
-  expect(asked[1].searchParams.get("gallery")).toBe(`cs.${JSON.stringify([{ path: PATH }])}`);
-  galleries = [];
-  expect((await open()).status).toBe(404);
+it("never opens other private folders", async () => {
+  published = [{ id: "1" }];
+  for (const folder of ["portraits", "team-documents", "updates-media"]) expect((await open(folder)).status, folder).toBe(404);
 });
 
 it("has a JPG for the shared link of the event whose cover is a file of the website", () => {

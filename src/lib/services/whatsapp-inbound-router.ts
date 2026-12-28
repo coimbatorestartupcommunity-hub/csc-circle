@@ -13,7 +13,7 @@ import { isWhatsAppUserId, whatsAppAddress } from "@/lib/whatsapp/meta-webhook";
 import { askLogic, upcomingEvents } from "@/lib/services/whatsapp-ai";
 import { LOGIN_COMMAND, handleWhatsAppLoginRequest } from "@/lib/services/whatsapp-login-code";
 import { findMemberCard, formatMemberCardReply } from "@/lib/services/whatsapp-member-card";
-import { latestHighlights } from "@/lib/services/whatsapp-live-content";
+import { latestPastEvent } from "@/lib/services/whatsapp-live-content";
 import { findEventPassForPhone, formatEventPassReply } from "@/lib/services/whatsapp-event-pass";
 import { hasOpenSupportRequest, saveSupportMessage, supportSender } from "@/lib/services/support-requests";
 
@@ -303,7 +303,7 @@ export async function routeInboundWhatsAppMessage(
     const events = await upcomingEvents();
     const list = (events ?? []).flatMap((e) => [`⭐ *${e.title}*`, `📅 ${e.when}`, `🔗 ${e.url}`, ""]);
     const none = Boolean(events && !events.length && !featured.length);
-    const recent = none ? await latestHighlights() : null;
+    const recent = none ? await latestPastEvent() : null;
     const bookable = events ? events.some((e) => e.open) : featured.length > 0;
     const replyText = [
       "📅 *Upcoming CSC Events*",
@@ -312,7 +312,7 @@ export async function routeInboundWhatsAppMessage(
       ...(none
         ? [
             tanglish ? "Ippo *pudhu event edhuvum* announce pannala." : "*No new event* has been announced yet.",
-            ...(recent ? ["", tanglish ? `*Kadaisi event highlights:* ${recent.title}` : `*Latest event highlights:* ${recent.title}`, recent.url] : []),
+            ...(recent ? ["", tanglish ? `*Kadaisi event:* ${recent.title}` : `*Our latest event:* ${recent.title}`, recent.url] : []),
             "",
             tanglish ? "Pudhu events inga varum:" : "New events are announced here:",
           ]

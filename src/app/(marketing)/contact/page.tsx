@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import {
-  Sparkles,
   Clock,
   MapPin,
   MessageSquare,
@@ -12,13 +11,12 @@ import { PageHero } from "@/components/common/page-hero";
 import { Container } from "@/components/common/container";
 import { CircularSocialIcon } from "@/components/common/brand-icons";
 import { siteConfig } from "@/lib/content/site";
-import { ConsultationForm } from "@/components/consultations/consultation-form";
 import { ContactForm } from "@/components/contact/contact-form";
 
 export const metadata: Metadata = {
   title: "Contact CSC Circle — 7 Leadership Desks, WhatsApp & Support",
   description:
-    "Direct communication channels for all 7 leadership desks, the 5 official community WhatsApp circles, response SLAs, and founder guidance request portal for Coimbatore Startup Community.",
+    "Direct communication channels for all 7 leadership desks, the 5 official community WhatsApp circles, response times and the message form of Coimbatore Startup Community.",
   alternates: { canonical: "/contact" },
 };
 
@@ -99,7 +97,7 @@ export default function ContactPage() {
       <PageHero
         eyebrow="Direct Desks & Guidance"
         title="Contact CSC Circle"
-        description="Connect with our 7 specialized leadership desks for rapid assistance, join the 5 official community WhatsApp circles, or request a 1:1 founder consultation."
+        description="Connect with our 7 specialized leadership desks for rapid assistance, join the 5 official community WhatsApp circles, or send us a message."
       />
 
       <section className="py-14 sm:py-16">
@@ -255,27 +253,10 @@ export default function ContactPage() {
               </span>
               <h2 className="text-xl sm:text-2xl font-bold text-brand-ink">Send Us an Inquiry</h2>
               <p className="text-sm leading-relaxed text-brand-secondary">
-                Have a question about our community, memberships, startup partnerships, or ecosystem initiatives? Send your message below and our team will get back to you.
+                Have a question about our community, memberships, startup partnerships, or ecosystem initiatives? Or do you need advice for your own startup? Send your message below and our team will get back to you.
               </p>
             </div>
             <ContactForm />
-          </div>
-
-          {/* Founder Guidance Consultation Form */}
-          <div
-            id="consultation"
-            className="flex flex-col gap-6 rounded-3xl border border-brand-border bg-brand-white p-6 sm:p-10 shadow-xs ring-1 ring-brand-border"
-          >
-            <div className="flex flex-col gap-2">
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-brand-cloud px-3 py-1 text-xs font-semibold text-brand-accent">
-                <Sparkles className="size-3.5" /> 1:1 Founder Guidance
-              </span>
-              <h2 className="text-xl sm:text-2xl font-bold text-brand-ink">Request a Founder Consultation</h2>
-              <p className="text-sm leading-relaxed text-brand-secondary">
-                Are you an early-stage founder navigating product architecture, technical validation, TANSEED grants, or investor pitch decks? Submit your details below. Our advisory committee evaluates requests weekly to schedule a complimentary 30-minute virtual guidance session.
-              </p>
-            </div>
-            <ConsultationForm />
           </div>
 
           {/* Social & Real-time Channels */}

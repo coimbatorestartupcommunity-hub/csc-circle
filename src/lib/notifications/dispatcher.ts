@@ -71,17 +71,6 @@ async function isCurrent(sb: Service, job: Job) {
     if (key === "MembershipMoreInformation") return ["pending_verification", "approved", "active"].includes(data.status);
     return true;
   }
-  if (job.related_record_type === "consultation_submissions" && key.startsWith("Consultation")) {
-    const data = await read(sb.from("consultation_submissions").select("status,scheduled_at").eq("id", id).maybeSingle());
-    if (!data) return false;
-    const expected: Record<string, string[]> = {
-      ConsultationApproved: ["approved", "scheduled"],
-      ConsultationMoreInformation: ["more_info_required"],
-      ConsultationScheduled: ["scheduled"],
-      ConsultationCancelled: ["cancelled", "declined"],
-    };
-    return key === "ConsultationReceived" || key === "ConsultationAdminAlert" || (expected[key]?.includes(data.status) === true && (key !== "ConsultationScheduled" || Boolean(data.scheduled_at)));
-  }
   if (job.related_record_type === "reviews" && ["CommunityReviewReceived", "ReviewAdminAlert", "ReviewModerationResult"].includes(key)) {
     const data = await read(sb.from("reviews").select("moderation").eq("id", id).maybeSingle());
     return Boolean(data) && (key !== "ReviewModerationResult" || ["approved", "rejected"].includes(data?.moderation ?? ""));
@@ -133,7 +122,6 @@ export async function dispatchNotifications(batch = 15) {
     const deliver = async (job: Job, lease: string, finish: (outcome: string, code: string) => Promise<void>) => {
       if (rateLimited) { await finish("failed_retryable","EMAIL_RATE_DEFERRED"); deferred++; return; }
       if (!job.template_key || !isTemplateKey(job.template_key)) { await finish("failed_permanent","UNKNOWN_TEMPLATE"); return; }
-      if (job.template_key === "ConsultationScheduled" && (!job.payload || typeof job.payload!=="object" || Array.isArray(job.payload) || !job.payload.scheduledAt)) { await finish("failed_permanent","MEETING_DETAILS_UNCONFIRMED"); return; }
       if (!await isCurrent(sb,job)) { await finish("superseded","SUPERSEDED_BUSINESS_STATE"); return; }
       let resolvedMemberEmail = "";
       let recordEmail = "";

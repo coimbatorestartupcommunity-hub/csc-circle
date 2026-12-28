@@ -14,7 +14,6 @@ export type TeamAlertType =
   | "collaboration_proposed"
   | "opportunity_submitted"
   | "contact_inquiry"
-  | "resource_proposed"
   | "event_proposed"
   | "mobile_verified"
   | "support_escalated"

@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { CollaborationProposalForm } from "../src/components/collaborations/collaboration-proposal-form";
 import { EventProposalForm } from "../src/components/events/event-proposal-form";
-import { ResourceSubmissionForm } from "../src/components/resources/resource-submission-form";
 import { apiFetch, OFFLINE_MESSAGE, requestJson } from "../src/lib/client/request";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -34,7 +33,6 @@ function fillAndSubmit(container: HTMLElement) {
 describe.each([
   ["collaboration proposal", CollaborationProposalForm],
   ["event proposal", EventProposalForm],
-  ["resource submission", ResourceSubmissionForm],
 ])("%s form", (_name, Form) => {
   it.each(failures)("shows only the failure when %s", async (_case, respond, message) => {
     const fetchMock = vi.fn(respond);

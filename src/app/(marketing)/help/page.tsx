@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
   ChevronDown,
   Mail,
-  Sparkles,
   PhoneCall,
 } from "lucide-react";
 import { PageHero } from "@/components/common/page-hero";
@@ -198,32 +197,6 @@ const faq: FAQCategory[] = [
     ],
   },
   {
-    category: "1:1 Founder Guidance & Consultations",
-    description: "Booking advice sessions with senior founders, mentors, and technology architects.",
-    items: [
-      {
-        q: "Who qualifies for a 1:1 Founder Guidance session?",
-        a: (
-          <>
-            Any registered CSC member actively validating an MVP or scaling a venture can request guidance. Submit your request via the{" "}
-            <Link href="/contact#consultation" className="font-semibold text-brand-accent underline underline-offset-2">
-              Founder Consultation Form
-            </Link>{" "}
-            specifying your current stage, domain, and specific technical or business bottlenecks.
-          </>
-        ),
-      },
-      {
-        q: "What topics can be covered during consultations?",
-        a: "Consultations cover software & AI architecture, tech stack selection, go-to-market strategies, TANSEED/grant applications, and angel investor pitch deck reviews.",
-      },
-      {
-        q: "What is the response SLA for consultation requests?",
-        a: "Our advisory committee reviews consultation briefs weekly and responds within 48 to 72 business hours to schedule a 30-minute virtual advisory session.",
-      },
-    ],
-  },
-  {
     category: "Startup Directory & Moderation",
     description: "Showcasing your venture, submission requirements, and moderation guidelines.",
     items: [
@@ -364,21 +337,6 @@ export default function HelpPage() {
               </Link>
             </div>
 
-            <div className="flex flex-col gap-2 rounded-3xl border border-brand-border bg-brand-white p-6 shadow-xs">
-              <span className="flex size-9 items-center justify-center rounded-full bg-brand-cloud text-brand-ink">
-                <Sparkles className="size-4" />
-              </span>
-              <h3 className="text-base font-bold text-brand-ink">Request Founder Consultation</h3>
-              <p className="text-xs leading-relaxed text-brand-secondary">
-                Need customized guidance on your tech stack, MVP roadmap, or TANSEED grant applications? Request a 1:1 advisory slot.
-              </p>
-              <Link
-                href="/contact#consultation"
-                className="mt-2 inline-flex items-center text-xs font-semibold text-brand-accent hover:underline"
-              >
-                Submit consultation form &rarr;
-              </Link>
-            </div>
           </div>
         </Container>
       </section>

@@ -64,7 +64,6 @@ function sampleEvent() {
 
 const booking = () => ({ name: NAME, reference: "CSC-EVT-SAMPLE", ...sampleEvent() });
 const claim = (status: string) => ({ name: NAME, reference: "CSC-CLAIM-SAMPLE", email: EMAIL, status, designation: "founder", applicantType: "new_applicant", startupAffiliation: "Sample Startup" });
-const consultation = (status: string) => ({ name: NAME, reference: "CSC-CONSULT-SAMPLE", status, startupName: "Sample Startup", goal: "Help with the first pitch" });
 const startup = (status: string) => ({ name: NAME, reference: "CSC-STARTUP-SAMPLE", status, startupName: "Sample Startup", industry: "Manufacturing", description: "Made-up startup used only for this preview." });
 const review = (status: string) => ({ name: NAME, reference: "CSC-REVIEW-SAMPLE", status, rating: 5, review: "A made-up review used only for this preview." });
 const agreement = () => ({
@@ -99,7 +98,6 @@ const ACCOUNT = "Account and Security";
 const MEMBERSHIP = "Membership";
 const EVENTS = "Events";
 const PAYMENTS = "Payments";
-const CONSULTATIONS = "Consultations";
 const STARTUPS = "Startups and Reviews";
 const AGREEMENTS = "Agreements and Administration";
 const TEAM = "Team Meetings";
@@ -158,11 +156,6 @@ const definitions: Definition[] = [
 
   queued("GuestEmailVerification", PAYMENTS, "Confirm Email Before Payment", "When a guest starts a paid booking without an account.", () => ({ verificationCode: CODE, verificationUrl: "/events" })),
 
-  queued("ConsultationReceived", CONSULTATIONS, "Request Received", "After a member asks for a consultation.", () => consultation("submitted")),
-  queued("ConsultationApproved", CONSULTATIONS, "Request Approved", "When the team approves the request.", () => consultation("approved")),
-  queued("ConsultationMoreInformation", CONSULTATIONS, "More Information Needed", "When the team needs more details.", () => consultation("pending")),
-  queued("ConsultationScheduled", CONSULTATIONS, "Meeting Scheduled", "When the team sets the date and time.", () => ({ ...consultation("scheduled"), scheduledAt: sampleEvent().startsAt, mode: "online", meetingLocation: "Google Meet" })),
-  queued("ConsultationCancelled", CONSULTATIONS, "Meeting Changed or Cancelled", "When the request is declined or cancelled.", () => consultation("cancelled")),
 
   queued("StartupSubmissionReceived", STARTUPS, "Startup Submission Received", "After a member sends a startup for the directory.", () => startup("submitted")),
   queued("StartupApproved", STARTUPS, "Startup Published", "When the startup appears in the directory.", () => startup("published")),
@@ -190,7 +183,6 @@ const definitions: Definition[] = [
     const { name, eventTitle } = booking();
     return { name, eventTitle, reference: "CSC-ORD-SAMPLE000001", email: EMAIL, phone: "+91 98765 43210", priceMinor: 79_900, reviewNote: "The event is full: 60 of 60 seats are taken and this booking needs 1." };
   }),
-  queued("ConsultationAdminAlert", ALERTS, "New Consultation Request", "When a member asks for a consultation.", () => consultation("submitted")),
   queued("StartupAdminAlert", ALERTS, "New Startup Submission", "When a member sends a startup for the directory.", () => startup("submitted")),
   queued("ReviewAdminAlert", ALERTS, "New Review", "When a member writes a review.", () => review("pending")),
   direct("AgreementSignedAlert", ALERTS, "Agreement Signed", "When someone signs an agreement.", () => agreementSignedAlertMessage(agreement())),

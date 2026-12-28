@@ -39,7 +39,7 @@ it("keeps auth-public pages available without initializing Supabase Auth", async
   expect(mocks.createServerClient).not.toHaveBeenCalled();
 });
 
-it.each(["/", "/maintenance", "/events", "/events/synthetic-event", "/events/google-meet/check-in", "/events/check-in", "/events/meet-access/token123", "/help", "/contact", "/community-guidelines", "/membership", "/updates", "/updates/synthetic-update", "/survey/member-onboarding"]) (
+it.each(["/", "/maintenance", "/events", "/events/synthetic-event", "/events/google-meet/check-in", "/events/check-in", "/events/meet-access/token123", "/help", "/contact", "/community-guidelines", "/membership", "/survey/member-onboarding"]) (
   "keeps public marketing route %s available without a session",
   async (path) => {
     configureLocalAuth();
@@ -62,7 +62,7 @@ it("allows social media crawlers through for OpenGraph link unfurling", async ()
   expect(response.headers.get("location")).toBeNull();
 });
 
-it.each(["/about", "/directory", "/resources", "/opportunities"]) (
+it.each(["/about", "/directory", "/opportunities"]) (
   "requires login for protected community route %s",
   async (path) => {
     configureLocalAuth();

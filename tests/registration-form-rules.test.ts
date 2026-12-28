@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { passKeyFromText } from "@/lib/events/pass-text";
 import { checkInNotice, priceText, registeredNotice, registrationCopy, registrationHeading } from "@/lib/events/registration-copy";
-import { consultationSchema } from "@/lib/validations/forms";
 import { registrationFormSchema, registrationRequestSchema } from "@/lib/validations/registration";
 
 const person = { fullName: "Priya Sharma", email: " Priya@Example.test ", whatsapp: "+91 (98765) 43210", organization: "Sharma Labs", role: "Student" as const };
@@ -40,15 +39,6 @@ describe("the registration form", () => {
     expect(registrationRequestSchema.safeParse({ ...valid, eventId }).success).toBe(true);
     expect(registrationRequestSchema.safeParse({ ...valid, eventId: "x" }).success).toBe(false);
     expect(registrationRequestSchema.safeParse({ ...valid, eventId, attendeeCount: 2 }).success).toBe(false);
-  });
-});
-
-describe("the consultation form", () => {
-  const request = { fullName: "Priya Sharma", startup: "Sharma Labs", whatsapp: "98765 43210", email: "priya@example.test", challenge: "How do I find my first customers?", consent: true };
-  it("can be sent with exactly the fields it shows", () => {
-    expect(consultationSchema.safeParse(request).success).toBe(true);
-    expect(consultationSchema.safeParse({ ...request, consent: false }).success).toBe(false);
-    expect(consultationSchema.safeParse({ ...request, challenge: "Too short" }).success).toBe(false);
   });
 });
 

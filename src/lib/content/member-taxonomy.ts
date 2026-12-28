@@ -1,6 +1,5 @@
 import type {
   CommunityGoal,
-  ConsultationStatus,
   MemberDesignation,
   MembershipStatus,
   RegistrationStatus,
@@ -120,23 +119,6 @@ export const registrationStatusMeta: Record<
   cancelled: { label: "Cancelled", tone: "bg-brand-cloud text-brand-muted" },
   refunded: { label: "Refunded", tone: "bg-brand-cloud text-brand-muted" },
   checked_in: { label: "Checked in", tone: "bg-green-100 text-green-700" },
-};
-
-export const consultationStatusMeta: Record<
-  ConsultationStatus,
-  { label: string; tone: string }
-> = {
-  submitted: { label: "Submitted", tone: "bg-brand-blue text-brand-ink" },
-  under_review: { label: "Under review", tone: "bg-brand-gold text-brand-ink" },
-  more_info_required: {
-    label: "More info required",
-    tone: "bg-brand-gold text-brand-ink",
-  },
-  approved: { label: "Approved", tone: "bg-brand-purple text-brand-ink" },
-  scheduled: { label: "Scheduled", tone: "bg-green-100 text-green-700" },
-  completed: { label: "Completed", tone: "bg-green-100 text-green-700" },
-  declined: { label: "Declined", tone: "bg-brand-red text-brand-ink" },
-  cancelled: { label: "Cancelled", tone: "bg-brand-cloud text-brand-muted" },
 };
 
 export const reviewModerationMeta: Record<

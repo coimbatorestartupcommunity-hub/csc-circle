@@ -2,7 +2,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { read } from "@/lib/supabase/read";
 
-const PATH = /^(resource-media|opportunity-media|updates-media)\/[0-9a-f-]{36}\.webp$/i;
+const PATH = /^opportunity-media\/[0-9a-f-]{36}\.webp$/i;
 const indiaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
 function anon() {
@@ -21,23 +21,11 @@ export async function GET(request: Request) {
 
     // Anon reads are RLS-limited to published rows, so a hit proves the image
     // belongs to a published, publicly eligible record.
-    let referenced = false;
-    if (path.startsWith("resource-media/")) {
-      const data = await read(db.from("resources").select("id").eq("cover_image_path", path).eq("publication_status", "published").limit(1));
-      referenced = data.length > 0;
-    } else if (path.startsWith("updates-media/")) {
-      const covers = await read(db.from("community_updates").select("id").eq("cover_image_path", path).eq("publication_status", "published").limit(1));
-      // The gallery is a JSON column: a list has to be written as JSON text, or the database refuses the question.
-      const galleries = covers.length ? [] : await read(db.from("community_updates").select("id").contains("gallery", JSON.stringify([{ path }])).eq("publication_status", "published").limit(1));
-      referenced = covers.length > 0 || galleries.length > 0;
-    } else {
-      const [banners, logos] = await Promise.all([
-        read(db.from("opportunities").select("id").eq("banner_path", path).eq("publication_status", "published").or(`deadline.is.null,deadline.gte.${indiaToday()}`).limit(1)),
-        read(db.from("opportunities").select("id").eq("org_logo_path", path).eq("publication_status", "published").or(`deadline.is.null,deadline.gte.${indiaToday()}`).limit(1)),
-      ]);
-      referenced = banners.length > 0 || logos.length > 0;
-    }
-    if (!referenced) return new Response(null, { status: 404, headers: { "Cache-Control": "public, max-age=60" } });
+    const [banners, logos] = await Promise.all([
+      read(db.from("opportunities").select("id").eq("banner_path", path).eq("publication_status", "published").or(`deadline.is.null,deadline.gte.${indiaToday()}`).limit(1)),
+      read(db.from("opportunities").select("id").eq("org_logo_path", path).eq("publication_status", "published").or(`deadline.is.null,deadline.gte.${indiaToday()}`).limit(1)),
+    ]);
+    if (!banners.length && !logos.length) return new Response(null, { status: 404, headers: { "Cache-Control": "public, max-age=60" } });
 
     const etag = `W/"${Buffer.from(path).toString("base64url")}"`;
     if (request.headers.get("if-none-match") === etag) {

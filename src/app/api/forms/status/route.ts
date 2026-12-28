@@ -3,7 +3,7 @@ import { z } from "zod";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { isWaiting, type SentKind } from "@/lib/services/already-sent";
 
-const Query = z.object({ form: z.enum(["consultation", "contact", "event", "collaboration", "resource", "opportunity"] satisfies [SentKind, ...SentKind[]]), id: z.string().uuid() });
+const Query = z.object({ form: z.enum(["contact", "event", "collaboration", "opportunity"] satisfies [SentKind, ...SentKind[]]), id: z.string().uuid() });
 
 /** "waiting" or "answered" for one entry. The random number is known only to the browser that sent it; nothing else is told. */
 export async function GET(request: Request) {

@@ -73,7 +73,7 @@ export default async function EditEventPage({
         eventId={eventId}
         mode="edit"
         isDemo={ctx.mode === "preview"}
-        canPublishSurfaces={can(ctx, "events.publish") && can(ctx, "content.manage")}
+        canPublish={can(ctx, "events.publish")}
         organizations={organizers.organizations}
         organizersLocked={organizers.locked}
         canManageOrganizations={can(ctx, "content.manage")}

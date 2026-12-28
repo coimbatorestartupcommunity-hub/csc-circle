@@ -17,7 +17,6 @@ import { cache } from "react";
 import {
   type AuthSession,
   type CommunityReview,
-  type ConsultationRequest,
   type EventPass,
   type EventRegistration,
   type MemberCard,
@@ -37,7 +36,6 @@ import { read } from "@/lib/supabase/read";
 import { membershipDesignationLabel } from "@/lib/member/membership-designation";
 import {
   demoCard,
-  demoConsultations,
   demoProfile,
   demoRegistrations,
   demoReviews,
@@ -343,33 +341,6 @@ export const memberServices = {
   },
 
   /** The person's own requests, found by the email address of the account. The form can also be used without an account. */
-  listConsultations: cache(async function listConsultations(): Promise<ServiceResult<ConsultationRequest[]>> {
-    const ctx = await getMemberContext();
-    if (ctx.mode === "closed") return unavailable();
-    if (ctx.mode === "preview") return ok(demoConsultations);
-    const email = ctx.user?.email?.toLowerCase().trim();
-    if (!email) return ok([]);
-    const { data, error } = await createAdminClient()
-      .from("consultation_submissions")
-      .select("id,challenge,status,assigned_rep,scheduled_at,member_notes,created_at")
-      .eq("email", email)
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (error) return fail("unknown", "Your consultation requests could not be loaded. Please refresh the page.");
-    return ok(
-      data.map((request) => ({
-        id: request.id,
-        title: "Consultation request",
-        submittedAt: request.created_at,
-        goal: request.challenge ?? "",
-        assignedRep: request.assigned_rep ?? undefined,
-        status: request.status as ConsultationRequest["status"],
-        scheduledAt: request.scheduled_at ?? undefined,
-        memberNotes: request.member_notes ?? undefined,
-      })),
-    );
-  }),
-
   listReviews: cache(async function listReviews(): Promise<ServiceResult<CommunityReview[]>> {
     const ctx = await getMemberContext();
     if (ctx.mode === "closed") return unavailable();

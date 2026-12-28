@@ -16,7 +16,6 @@ import {
 } from "@/types/member";
 import type {
   AdminClaimRow,
-  AdminConsultationRow,
   AdminEventRow,
   AdminMemberDetails,
   AdminMemberRow,
@@ -35,7 +34,6 @@ import { read, readAll } from "@/lib/supabase/read";
 import { notificationIssueLabel } from "@/lib/admin/status-meta";
 import {
   demoClaims,
-  demoConsultations,
   demoContent,
   demoEvents,
   demoMembers,
@@ -212,7 +210,7 @@ export const adminServices = {
 
   getMemberDetails(id: string): Promise<ServiceResult<AdminMemberDetails>> {
     return guard<AdminMemberDetails>("members.read", {
-      claims: [], startups: [], registrations: [], consultations: [], audit: [],
+      claims: [], startups: [], registrations: [], audit: [],
     }, async (context) => {
       const admin = createAdminClient();
       const sb = await createClient();
@@ -241,24 +239,7 @@ export const adminServices = {
       }
 
       const authResult = await admin.auth.admin.getUserById(id);
-      const consultations: AdminMemberDetails["consultations"] = [];
 
-      // Requests are stored with the contact email. Only those of this member's account email are shown, and only to
-      // people who handle consultations.
-      if (context.permissions.has("consultations.manage") && (profile?.email || authResult.data.user?.email)) {
-        const { data: requests, error } = await admin.from("consultation_submissions")
-          .select("id,challenge,goal,status,scheduled_at,created_at")
-          .eq("email", profile?.email || authResult.data.user!.email!)
-          .order("created_at", { ascending: false });
-        if (error) return fail("unknown", "Consultation history could not be loaded.");
-        for (const row of requests ?? []) consultations.push({
-          id: row.id,
-          title: row.goal || row.challenge || "Consultation request",
-          status: row.status,
-          scheduledAt: row.scheduled_at ?? undefined,
-          submittedAt: row.created_at,
-        });
-      }
 
       let audit: AdminMemberDetails["audit"] = [];
       if (context.permissions.has("audit.read")) {
@@ -281,7 +262,6 @@ export const adminServices = {
           const event = eventById.get(row.event_id);
           return { id: row.id, eventTitle: event?.title ?? "Event", startsAt: event?.starts_at ?? "", reference: row.reference, status: row.status, payment: row.payment, attendance: row.attendance, checkedInAt: checkinByRegistration.get(row.id) ?? undefined, createdAt: row.created_at };
         }),
-        consultations: consultations.sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)),
         audit,
       });
     });
@@ -431,34 +411,6 @@ export const adminServices = {
         const address = e?.location?.trim() ?? "";
         const location = [venue, address].filter(Boolean).filter((value, index, values) => values.indexOf(value) === index).join(", ");
         return { id: r.id, eventId: r.event_id, eventTitle: e?.title ?? "Event", startsAt: e?.starts_at ?? "", endsAt: e?.ends_at ?? "", location, venue: e?.venue ?? undefined, reference: r.reference || "UID pending", status: r.status, payment: r.payment, attendance: r.attendance, memberName: r.attendee_name?.trim() || p?.full_name?.trim() || p?.display_name?.trim() || "Name unavailable", createdAt: r.created_at };
-      });
-      return ok(rows);
-    });
-  },
-
-  listConsultations(): Promise<ServiceResult<AdminConsultationRow[]>> {
-    return guard("consultations.manage", demoConsultations, async () => {
-      // Public website consultation enquiries land in consultation_submissions.
-      const sb = await createClient();
-      const data = await read(sb
-        .from("consultation_submissions")
-        .select("*")
-        .order("created_at", { ascending: false }));
-      const rows: AdminConsultationRow[] = data.map((c) => {
-        const r = c as Row;
-        return {
-          id: String(r.id),
-          reference: `CON-${String(r.id).slice(0, 8).toUpperCase()}`,
-          fullName: (r.full_name as string) ?? "—",
-          startup: (r.startup as string) ?? undefined,
-          whatsapp: (r.whatsapp as string) ?? undefined,
-          email: (r.email as string) ?? undefined,
-          requested: (r.goal as string) ?? (r.challenge as string) ?? "",
-          submittedAt: (r.created_at as string) ?? "",
-          assignedTo: (r.assigned_rep as string) ?? undefined,
-          status: (r.status as AdminConsultationRow["status"]) ?? "submitted",
-          scheduledAt: (r.scheduled_at as string) ?? undefined,
-        };
       });
       return ok(rows);
     });

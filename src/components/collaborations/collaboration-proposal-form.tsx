@@ -10,14 +10,17 @@ import { Label } from "@/components/ui/label";
 import { apiFetch } from "@/lib/client/request";
 
 const categories = [
-  "Technology Business Incubator / Accelerator",
-  "Academic & University Innovation Partner",
-  "Venture Capital & Angel Syndicate",
-  "Corporate Innovation & Enterprise Sponsor",
-  "Ecosystem Community & Media Co-host",
-  "Hardware Maker Space & Prototyping Lab",
-  "Other Strategic Collaboration",
+  "College, E-Cell or innovation cell",
+  "Community in Coimbatore or another city",
+  "Incubator or accelerator",
+  "Sponsor of an event",
+  "Venue for an event",
+  "Company or industry association",
+  "Investor or angel network",
+  "Media partner",
+  "Something else",
 ];
+const districts = ["Coimbatore", "Tiruppur", "Erode", "Salem", "Karur", "Another place"];
 
 export function CollaborationProposalForm() {
   const [busy, setBusy] = React.useState(false);
@@ -32,6 +35,7 @@ export function CollaborationProposalForm() {
   const [email, setEmail] = React.useState("");
   const [phone, setPhone] = React.useState("");
   const [website, setWebsite] = React.useState("");
+  const [district, setDistrict] = React.useState(districts[0]);
   const [category, setCategory] = React.useState(categories[0]);
   const [reason, setReason] = React.useState("");
   const [benefits, setBenefits] = React.useState("");
@@ -59,6 +63,7 @@ export function CollaborationProposalForm() {
           phone: phone.trim(),
           website: website.trim() || null,
           category,
+          district,
           reason: reason.trim(),
           benefits: benefits.trim(),
           supportRequested: supportRequested.trim() || "Joint community initiative",
@@ -208,22 +213,36 @@ export function CollaborationProposalForm() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 w-full min-w-0 max-w-full">
+      <div className="grid gap-4 sm:grid-cols-3 w-full min-w-0 max-w-full">
         <div className="flex flex-col gap-1.5 min-w-0 max-w-full">
           <Label htmlFor="collab-category" className="text-xs font-semibold text-brand-ink">
-            Collaboration Nature <span className="text-red-500">*</span>
+            What Kind of Collaboration? <span className="text-red-500">*</span>
           </Label>
           <select
             id="collab-category"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="rounded-xl border border-brand-border bg-white p-3 text-sm text-brand-ink focus:outline-brand-ink min-w-0 max-w-full w-full"
+            className="h-9 rounded-xl border border-brand-border bg-white px-3 text-sm text-brand-ink focus:outline-brand-ink min-w-0 max-w-full w-full"
           >
             {categories.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>
             ))}
+          </select>
+        </div>
+
+        <div className="flex flex-col gap-1.5 min-w-0 max-w-full">
+          <Label htmlFor="collab-district" className="text-xs font-semibold text-brand-ink">
+            Your District
+          </Label>
+          <select
+            id="collab-district"
+            value={district}
+            onChange={(e) => setDistrict(e.target.value)}
+            className="h-9 rounded-xl border border-brand-border bg-white px-3 text-sm text-brand-ink focus:outline-brand-ink min-w-0 max-w-full w-full"
+          >
+            {districts.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
         </div>
 

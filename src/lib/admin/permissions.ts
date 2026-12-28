@@ -123,11 +123,11 @@ export const roleLabels: Record<AdminRole, string> = {
 export const roleDescriptions: Record<AdminRole, string> = {
   super_admin: "Full access to everything, including downloads, agreements, settings and administrator access.",
   admin: "For team members. Sees everything and does the daily work, without the actions reserved for the Super Admin.",
-  community_admin: "Members, startups, consultations and reviews.",
+  community_admin: "Members, startups, contact messages and reviews.",
   event_manager: "Events, registrations and check-in.",
   checkin_staff: "Scans event passes at the door.",
   finance_reviewer: "Payments and registrations.",
-  content_manager: "Updates, resources, opportunities, collaborations and reviews.",
+  content_manager: "Collaborations, opportunities, website texts and reviews.",
   tech_admin: "Views the settings, the maintenance page and the activity log.",
 };
 
@@ -145,10 +145,10 @@ export const permissionLabels: Record<Permission, string> = {
   "registrations.read": "View registrations",
   "registrations.approve": "Approve registrations and resend passes",
   "attendance.scan": "Scan passes and check attendees in",
-  "consultations.manage": "Answer consultations and contact messages",
+  "consultations.manage": "Answer contact messages",
   "payments.verify": "View payments and add event expenses",
   "reviews.moderate": "Moderate reviews",
-  "content.manage": "Manage updates, resources, opportunities and collaborations",
+  "content.manage": "Manage collaborations, opportunities and website texts",
   "media.manage": "Upload pictures and files",
   "notifications.manage": "View and resend notifications",
   "audit.read": "View the activity log",
@@ -162,7 +162,7 @@ export const permissionLabels: Record<Permission, string> = {
   "roles.manage": "Give, change and remove administrator access",
 };
 
-/** Everybody who looks after an area takes part in team meetings. Volunteers who only scan passes at the door do not. */
+/** Everybody who looks after an area takes part in team meetings and sees the plan of the year and the partners. Volunteers who only scan passes at the door do not. */
 export const TEAM_MEETING_ACCESS: Permission[] = ["members.read", "events.update", "payments.verify", "content.manage", "settings.read"];
 
 /** The person with full access, as named to other administrators. */

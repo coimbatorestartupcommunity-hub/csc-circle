@@ -2,14 +2,12 @@ import { describe, it, expect } from "vitest";
 import {
   membershipStatusMeta,
   registrationStatusMeta,
-  consultationStatusMeta,
   reviewModerationMeta,
 } from "@/lib/content/member-taxonomy";
 import { notificationStatusMeta, notificationIssueLabel } from "@/lib/admin/status-meta";
 import { membershipTransitions } from "@/types/member";
 import type {
   RegistrationStatus,
-  ConsultationStatus,
   ReviewModerationStatus,
 } from "@/types/member";
 import type { NotificationStatus } from "@/types/admin";
@@ -29,14 +27,6 @@ describe("status meta completeness", () => {
       "refunded", "checked_in",
     ];
     for (const s of all) expect(registrationStatusMeta[s]).toBeDefined();
-  });
-
-  it("covers every consultation status", () => {
-    const all: ConsultationStatus[] = [
-      "submitted", "under_review", "more_info_required", "approved",
-      "scheduled", "completed", "declined", "cancelled",
-    ];
-    for (const s of all) expect(consultationStatusMeta[s]).toBeDefined();
   });
 
   it("covers every review moderation status", () => {

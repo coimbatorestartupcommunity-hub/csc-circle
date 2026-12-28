@@ -7,7 +7,7 @@ import { invalidatePublicContent } from "@/lib/redis/cache";
 import type { PublicCacheFeature } from "@/lib/redis/config";
 
 const schema = z.object({
-  kind: z.enum(["event", "notice", "update", "collaboration", "opportunity", "resource"]),
+  kind: z.enum(["event", "notice", "collaboration", "opportunity"]),
   id: z.string().uuid(),
 });
 
@@ -34,22 +34,18 @@ export async function POST(request: Request) {
     return authResponse({ error: "Could not mark content completed." }, 500);
   }
 
-  for (const tag of ["events", "collaborations", "updates", "event-notices", "opportunities", "resources"]) {
+  for (const tag of ["events", "collaborations", "event-notices", "opportunities"]) {
     revalidateTag(tag, { expire: 0 });
   }
   revalidatePath("/", "layout");
   revalidatePath("/events");
   revalidatePath("/collaborations");
-  revalidatePath("/updates");
   revalidatePath("/opportunities");
-  revalidatePath("/resources");
   const featureForKind: Record<string, PublicCacheFeature> = {
     event: "events",
     notice: "events",
-    update: "updates",
     collaboration: "collaborations",
     opportunity: "opportunities",
-    resource: "resources",
   };
   const feature = featureForKind[kind];
   if (feature) await invalidatePublicContent(feature);

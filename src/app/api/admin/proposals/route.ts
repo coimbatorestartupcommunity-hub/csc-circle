@@ -10,7 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { read } from "@/lib/supabase/read";
 
 const proposalActionSchema = z.object({
-  kind: z.enum(["collaboration", "event", "opportunity", "resource"]),
+  kind: z.enum(["collaboration", "event", "opportunity"]),
   id: z.string().min(1),
   action: z.enum(["approve", "reject", "delete"]),
 });
@@ -48,19 +48,11 @@ export async function GET() {
       .or("publication_status.eq.draft,source.in.(community_submission,member_submission)")
       .order("created_at", { ascending: false }));
 
-    // 4. Resource Submissions (publication_status = 'draft' or title ilike '[Proposal]%')
-    const resData = await read(adminSb
-      .from("resources")
-      .select("id, slug, title, category, resource_type, summary, description, external_url, author, source_name, publication_status, created_at")
-      .or("publication_status.eq.draft,title.ilike.%[Proposal]%")
-      .order("created_at", { ascending: false }));
-
     return NextResponse.json({
       ok: true,
       collaborations: collabData,
       events: eventData,
       opportunities: oppData,
-      resources: resData,
     });
   } catch (err) {
     console.error("Error fetching proposals:", err);
@@ -98,7 +90,7 @@ export async function POST(request: Request) {
   if (!can(ctx, kind === "event" ? "events.publish" : "content.manage")) {
     return NextResponse.json({ error: "Unauthorized access." }, { status: 403 });
   }
-  const table = ({ collaboration: "collaborations", event: "events", opportunity: "opportunities", resource: "resources" } as const)[kind];
+  const table = ({ collaboration: "collaborations", event: "events", opportunity: "opportunities" } as const)[kind];
   const statusColumn = kind === "event" ? "status" : "publication_status";
 
   const refresh = async () => {
@@ -143,13 +135,8 @@ export async function POST(request: Request) {
     } else if (kind === "event") {
       // The date is only a placeholder and publishing emails members, so an approved event stays a draft for the editor.
       patch = { title, description: stripProposalContact(row.description), status: "draft" };
-    } else if (kind === "opportunity") {
-      patch = { publication_status: "published", publication_consent: true, organization_verified: true, published_at: now };
     } else {
-      if (row.resource_type !== "link" && row.resource_type !== "video" && !row.document_path) {
-        return NextResponse.json({ error: "Upload the PDF for this resource in the editor, then publish it there." }, { status: 409 });
-      }
-      patch = { title, description: stripProposalContact(row.description), publication_status: "published", published_at: now };
+      patch = { publication_status: "published", publication_consent: true, organization_verified: true, published_at: now };
     }
     await adminSb.from("audit_logs").insert({
       action: "proposal.approved",

@@ -12,8 +12,8 @@ import type { Permission } from "@/lib/admin/permissions";
 import { recordActivity, reservedAccess } from "@/lib/admin/reserved-access";
 import type { Database } from "@/lib/supabase/database.types";
 import { issueImportedRegistrationPasses } from "@/lib/admin/imported-registration-pass";
-const schema = z.object({ kind: z.enum(["claim", "member", "registration", "imported_registration", "manual_check_in", "resend_event_pass", "delete_registration", "review", "startup", "consultation"]), target: z.string().uuid(), decision: z.string().min(1).max(40), reason: z.string().max(1000).default("") });
-const permissions: Record<string, Permission> = { claim: "members.approve", member: "members.suspend", registration: "registrations.approve", imported_registration: "registrations.approve", manual_check_in: "attendance.scan", resend_event_pass: "registrations.approve", delete_registration: "records.delete", review: "reviews.moderate", startup: "directory.manage", consultation: "consultations.manage" };
+const schema = z.object({ kind: z.enum(["claim", "member", "registration", "imported_registration", "manual_check_in", "resend_event_pass", "delete_registration", "review", "startup"]), target: z.string().uuid(), decision: z.string().min(1).max(40), reason: z.string().max(1000).default("") });
+const permissions: Record<string, Permission> = { claim: "members.approve", member: "members.suspend", registration: "registrations.approve", imported_registration: "registrations.approve", manual_check_in: "attendance.scan", resend_event_pass: "registrations.approve", delete_registration: "records.delete", review: "reviews.moderate", startup: "directory.manage" };
 export async function POST(request: Request) {
   try {
     const ctx = await getAdminContext();

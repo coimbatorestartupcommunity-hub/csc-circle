@@ -44,7 +44,6 @@ export async function proxy(request: NextRequest) {
     "/login", "/signup", "/forgot-password", "/reset-password",
     "/privacy", "/terms", "/security", "/help", "/contact", "/community-guidelines", "/membership",
     "/maintenance",
-    "/updates",
     "/events",
     // Published collaborations are public, like events. WhatsApp and email link here for people without an account.
     "/collaborations",

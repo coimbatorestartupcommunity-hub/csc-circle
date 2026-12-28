@@ -11,10 +11,8 @@ const schema = z.object({
   kind: z.enum([
     "event",
     "notice",
-    "update",
     "collaboration",
     "opportunity",
-    "resource",
   ]),
   id: z.uuid(),
 });
@@ -30,7 +28,7 @@ export async function POST(request: Request) {
 
   const { kind, id } = parsed.data;
   const admin = createAdminClient() as unknown as SupabaseClient;
-  const table = { event: "events", notice: "event_notices", update: "community_updates", collaboration: "collaborations", opportunity: "opportunities", resource: "resources" }[kind];
+  const table = { event: "events", notice: "event_notices", collaboration: "collaborations", opportunity: "opportunities" }[kind];
   const { data: item } = await admin.from(table).select("title").eq("id", id).maybeSingle();
   const pathsToRevalidate: string[] = ["/", "/admin"];
   const cacheTagsToRevalidate: string[] = [];
@@ -61,21 +59,6 @@ export async function POST(request: Request) {
       pathsToRevalidate.push("/events", "/admin/event-notices");
       cacheTagsToRevalidate.push("events", "notices");
 
-    } else if (kind === "update") {
-      const { data: existing } = await admin
-        .from("community_updates")
-        .select("slug")
-        .eq("id", id)
-        .maybeSingle();
-
-      const { error } = await admin.from("community_updates").delete().eq("id", id);
-      if (error) throw new Error(`update: ${error.message}`);
-
-      pathsToRevalidate.push("/updates", "/admin/updates");
-      if (existing?.slug) pathsToRevalidate.push(`/updates/${existing.slug}`);
-      cacheTagsToRevalidate.push("updates");
-      redisInvalidations.push({ feature: "updates", keys: existing?.slug ? [existing.slug] : undefined });
-
     } else if (kind === "collaboration") {
       const { data: existing } = await admin
         .from("collaborations")
@@ -90,14 +73,6 @@ export async function POST(request: Request) {
       if (existing?.slug) pathsToRevalidate.push(`/collaborations/${existing.slug}`);
       cacheTagsToRevalidate.push("collaborations");
       redisInvalidations.push({ feature: "collaborations", keys: existing?.slug ? [existing.slug] : undefined });
-
-    } else if (kind === "resource") {
-      const { error } = await admin.from("resources").delete().eq("id", id);
-      if (error) throw new Error(`resource: ${error.message}`);
-
-      pathsToRevalidate.push("/resources", "/admin/resources");
-      cacheTagsToRevalidate.push("resources");
-      redisInvalidations.push({ feature: "resources" });
 
     } else if (kind === "opportunity") {
       const { error } = await admin.from("opportunities").delete().eq("id", id);

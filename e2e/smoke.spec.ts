@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-for (const route of ["/member/profile", "/member/startups", "/member/resume", "/admin", "/admin/startups", "/admin/invitations", "/admin/roles", "/auth/success", "/about", "/directory"]) {
+for (const route of ["/member/profile", "/member/startups", "/admin", "/admin/startups", "/admin/invitations", "/admin/roles", "/auth/success", "/about", "/directory"]) {
   test(`${route} requires a verified session`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(route);

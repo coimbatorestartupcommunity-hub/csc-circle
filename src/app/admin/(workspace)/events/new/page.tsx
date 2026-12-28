@@ -24,7 +24,7 @@ export default async function NewEventPage() {
       <EventEditorForm
         mode="create"
         isDemo={ctx.mode === "preview"}
-        canPublishSurfaces={can(ctx, "events.publish") && can(ctx, "content.manage")}
+        canPublish={can(ctx, "events.publish")}
         organizations={organizers.organizations}
         canManageOrganizations={can(ctx, "content.manage")}
         initial={{ organizerIds: organizers.selected }}

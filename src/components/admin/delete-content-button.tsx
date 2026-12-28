@@ -13,10 +13,8 @@ export interface DeleteContentButtonProps {
   kind:
     | "event"
     | "notice"
-    | "update"
     | "collaboration"
-    | "opportunity"
-    | "resource";
+    | "opportunity";
   id: string;
   slug?: string;
   title?: string;

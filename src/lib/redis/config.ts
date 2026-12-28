@@ -58,13 +58,11 @@ export function redisRestConfig(): { url: string; token: string } | null {
   return { url, token };
 }
 
-/** Public-content features cached in Redis. Homepage aggregates events/collaborations/updates. */
+/** Public-content features cached in Redis. Homepage aggregates events and collaborations. */
 export type PublicCacheFeature =
   | "events"
-  | "resources"
   | "opportunities"
-  | "collaborations"
-  | "updates";
+  | "collaborations";
 
 /** TTL policy (seconds). Content 30-120s, hints 5-120s, locks short-lived. */
 export const REDIS_TTL = {

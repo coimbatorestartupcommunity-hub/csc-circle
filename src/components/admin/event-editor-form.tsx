@@ -42,7 +42,7 @@ export function EventEditorForm({
   mode,
   isDemo,
   eventId,
-  canPublishSurfaces,
+  canPublish,
   organizations,
   organizersLocked = false,
   canManageOrganizations,
@@ -51,7 +51,7 @@ export function EventEditorForm({
   mode: "create" | "edit";
   isDemo: boolean;
   eventId?: string;
-  canPublishSurfaces: boolean;
+  canPublish: boolean;
   organizations: OrganizationOption[];
   /** True once the event's payments are closed. */
   organizersLocked?: boolean;
@@ -71,9 +71,6 @@ export function EventEditorForm({
   });
   const [saving, setSaving] = React.useState(false);
   const [uploadingCover, setUploadingCover] = React.useState(false);
-  const [publicationConsent, setPublicationConsent] = React.useState(
-    () => initial?.status === "published"
-  );
   const [coverPreview, setCoverPreview] = React.useState(() => {
     const value = initial?.coverImage ?? "";
     return value.startsWith("event-covers/") && eventId ? `/api/admin/events/cover?event=${eventId}` : value;
@@ -124,8 +121,7 @@ export function EventEditorForm({
 
   async function onSubmit(v: ParsedEventEditorValues) {
     if (isDemo) { toast.info("DEMO preview. No event was saved or published."); return; }
-    if (v.status === "published" && !canPublishSurfaces) { toast.error("You need event publishing and Updates permissions to publish across CSC."); return; }
-    if (v.status === "published" && !publicationConsent) { toast.error("Confirm that CSC may publish the event on the Updates surface."); return; }
+    if (v.status === "published" && !canPublish) { toast.error("You do not have the permission to publish events."); return; }
     setSaving(true);
     try {
       const res = await apiFetch("/api/admin/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: v, id: eventId }) });
@@ -138,17 +134,16 @@ export function EventEditorForm({
       }
       if (v.status === "published") {
         const surfaces = await apiFetch(`/api/admin/events/${data.id}/publish-surfaces`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ publicationConsent: true }),
+          method: "POST",
         });
         const surfacesResult = await surfaces.json();
         if (!surfaces.ok || !surfacesResult.ok) {
-          toast.error(`The event was saved, but its Event Notice and Update were not published: ${surfacesResult.error ?? "Try again from Edit event."}`);
+          toast.error(`The event was saved, but its Event Notice was not published: ${surfacesResult.error ?? "Try again from Edit event."}`);
           router.push(`/admin/events/${data.id}`); router.refresh();
           return;
         }
       }
-      notifySubmissionSuccess({ title: v.status === "published" ? "Event published across CSC" : v.status === "archived" ? "Changes saved" : "Event draft saved", message: v.status === "published" ? "The event, Featured Event Notice and linked Update are now available from the same event content." : v.status === "archived" ? "The event stays hidden from the website. Everybody with a pass can still attend." : "The event draft was saved." });
+      notifySubmissionSuccess({ title: v.status === "published" ? "Event published" : v.status === "archived" ? "Changes saved" : "Event draft saved", message: v.status === "published" ? "The event and its notice are now on the website." : v.status === "archived" ? "The event stays hidden from the website. Everybody with a pass can still attend." : "The event draft was saved." });
       router.push(`/admin/events/${data.id}`); router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not save the event.");
@@ -411,26 +406,13 @@ export function EventEditorForm({
             <FieldLabel htmlFor="e-status">Status</FieldLabel>
             <select id="e-status" className={selectClass} {...register("status")}>
               <option value="draft">Draft</option>
-              <option value="published" disabled={!canPublishSurfaces}>Published</option>
+              <option value="published" disabled={!canPublish}>Published</option>
               {initial?.status === "archived" ? <option value="archived">Hidden from the website</option> : null}
             </select>
           </Field>
-          {values.status === "published" ? (
-            <label className="flex items-start gap-2 rounded-xl bg-brand-cloud p-3 text-sm leading-5 text-brand-secondary">
-              <input
-                type="checkbox"
-                checked={publicationConsent}
-                onChange={(event) => setPublicationConsent(event.target.checked)}
-                className="mt-0.5 size-4 shrink-0 accent-[var(--brand-accent)]"
-              />
-              <span>
-                I confirm CSC may publish this event’s title, summary, description, date and venue on the Updates surface. The event cover will also be used for its Event Notice and Update.
-              </span>
-            </label>
-          ) : null}
-          {!canPublishSurfaces ? (
+          {!canPublish ? (
             <p className="text-xs text-brand-muted">
-              Publishing across Events, Event Notice and Updates requires event publishing and content management access.
+              Publishing an event needs the permission to publish events.
             </p>
           ) : null}
           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -445,7 +427,6 @@ export function EventEditorForm({
               onClick={() => {
                 setValue("completed", true, { shouldDirty: true });
                 setValue("status", "published", { shouldDirty: true });
-                setPublicationConsent(true);
                 void handleSubmit(onSubmit)();
               }}
               className="h-11 gap-2 border-emerald-600 text-emerald-800 hover:bg-emerald-50"

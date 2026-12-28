@@ -1,10 +1,10 @@
 const memberDestinations = new Set([
   "/profile", "/profile/claim", "/profile/id-card", "/profile/account", "/profile/settings",
-  "/profile/startups", "/profile/events", "/profile/reviews", "/profile/consultations",
+  "/profile/startups", "/profile/events", "/profile/reviews",
   "/member", "/member/claim", "/member/id-card", "/member/profile", "/member/settings",
-  "/member/startups", "/member/events", "/member/reviews", "/member/consultations",
+  "/member/startups", "/member/events", "/member/reviews",
   "/admin/membership-claims", "/admin/members", "/admin/startups", "/admin/reviews", "/admin/events",
-  "/admin/consultations", "/admin/registrations",
+  "/admin/registrations",
 ]);
 
 const actionLabels: Record<string, string> = {
@@ -28,7 +28,6 @@ const actionLabels: Record<string, string> = {
   EventCancelled: "View Event Update",
   StartupApproved: "View Startup",
   StartupChangesRequested: "Update Startup",
-  ConsultationScheduled: "View Consultation",
   "admin.invitation.received": "Review & Accept Invitation",
 };
 

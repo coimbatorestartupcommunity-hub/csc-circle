@@ -197,7 +197,7 @@ export async function POST(request: Request) {
 
     // Action 5: Emergency Cache Purge (Feature 4)
     if (action === "purge_cache") {
-      const pathsToRevalidate = ["/", "/events", "/directory", "/about", "/updates", "/membership"];
+      const pathsToRevalidate = ["/", "/events", "/directory", "/about", "/membership"];
       for (const path of pathsToRevalidate) {
         try {
           revalidatePath(path);

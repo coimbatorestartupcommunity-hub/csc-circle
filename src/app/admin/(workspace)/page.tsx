@@ -14,15 +14,14 @@ import {
   ClipboardList,
   ScrollText,
   ShieldCheck,
-  BookOpen,
   Target,
-  Newspaper,
   CheckCircle2,
   AlertCircle,
   PhoneCall,
   Sparkles,
   Activity,
   FileSignature,
+  FileText,
   ExternalLink,
   MapPin,
   Clock,
@@ -35,7 +34,6 @@ import { can, requireAdminPage } from "@/lib/admin/gate";
 import { loadActivity } from "@/lib/admin/activity";
 import { adminServices } from "@/lib/admin/services";
 import { roleLabels } from "@/lib/admin/permissions";
-import { listCommunityUpdatesAdmin } from "@/lib/admin/cms";
 import { countOpenContactMessages } from "@/lib/services/contact-messages";
 import { getCommunitySummary } from "@/lib/community-data/service";
 import { agreementsTable, type DigitalAgreementRow } from "@/lib/agreements/db";
@@ -72,10 +70,9 @@ const modules: WorkspaceModule[] = [
   { permission: "registrations.read", label: "Attendance", href: "/admin/attendance", Icon: ClipboardList, description: "Who came to each event, with the check-in time.", sector: "events" },
 
   // Sector 4: Operations & Content
-  { permission: "consultations.manage", label: "Consultations", href: "/admin/consultations", Icon: MessagesSquare, description: "Requests for a consultation. Approve them and set the meeting time.", sector: "operations" },
+  { permission: "consultations.manage", label: "Contact Messages", href: "/admin/messages", Icon: MessagesSquare, description: "Messages sent with the form on the contact page.", sector: "operations" },
   { permission: "reviews.moderate", label: "Reviews", href: "/admin/reviews", Icon: Star, description: "Member reviews. Only approved reviews appear on the website.", sector: "operations" },
-  { permission: "content.manage", label: "Updates & Highlights", href: "/admin/updates", Icon: Newspaper, description: "News, event highlights and announcements, plus the texts on the homepage and the About page.", sector: "operations" },
-  { permission: "content.manage", label: "Resources", href: "/admin/resources", Icon: BookOpen, description: "Guides and documents for founders.", sector: "operations" },
+  { permission: "content.manage", label: "Website Texts", href: "/admin/website-texts", Icon: FileText, description: "The announcement on the homepage and the texts on the About page.", sector: "operations" },
   { permission: "content.manage", label: "Opportunities", href: "/admin/opportunities", Icon: Target, description: "Openings, grants and programmes shown to members.", sector: "operations" },
   { permission: "content.manage", label: "Collaborations", href: "/admin/collaborations", Icon: Handshake, description: "Partner organizations and the collaboration pages on the website.", sector: "operations" },
 
@@ -133,10 +130,8 @@ export default async function AdminOverview() {
     startups,
     events,
     registrations,
-    consultations,
     payments,
     reviews,
-    updates,
     audit,
     agreements,
     subscribers,
@@ -148,10 +143,8 @@ export default async function AdminOverview() {
     add("directory.manage", "startups", () => adminServices.listStartups()),
     add("events.update", "events", () => adminServices.listEvents()),
     add("registrations.read", "registrations", () => adminServices.listRegistrations()),
-    add("consultations.manage", "consultations", () => adminServices.listConsultations()),
     add("payments.verify", "payments", () => adminServices.listPayments()),
     add("reviews.moderate", "reviews", () => adminServices.listReviews()),
-    add("content.manage", "updates", () => listCommunityUpdatesAdmin()),
     add("audit.read", "the activity log", () => loadActivity({ pageSize: 4 })),
     add("settings.read", "agreements", async () => (await read(agreementsTable().select("*").order("created_at", { ascending: false }))) as DigitalAgreementRow[]),
     add("members.read", "community data", () => getCommunitySummary()),
@@ -194,11 +187,6 @@ export default async function AdminOverview() {
   const confirmedRegistrations = regList.filter((r) => r.status === "confirmed" || r.status === "checked_in").length;
   const pendingRegistrations = regList.filter((r) => ["pending", "pending_approval"].includes(r.status)).length;
 
-  // Consultation metrics
-  const consultList = consultations?.ok ? consultations.data : [];
-  const totalConsultations = consultList.length;
-  const pendingConsultations = consultList.filter((c) => ["submitted", "under_review"].includes(c.status)).length;
-
   const pendingMessages = openMessages ?? 0;
 
   // Payment metrics
@@ -215,19 +203,17 @@ export default async function AdminOverview() {
   const totalAgreements = agreementList.length;
   const signedAgreements = agreementList.filter((a) => a.status === "signed").length;
 
-  // Updates & Highlights, and audit metrics
-  const publishedUpdates = (updates ?? []).filter((update) => update.status === "published").length;
+  // Audit metrics
   const auditList = audit?.entries ?? [];
   const auditCount = audit?.total ?? 0;
 
   // Total pending items requiring moderator review
   const totalActionRequired =
-    pendingClaims + pendingStartups + pendingRegistrations + pendingConsultations + pendingPayments + pendingReviews + pendingMessages;
+    pendingClaims + pendingStartups + pendingRegistrations + pendingPayments + pendingReviews + pendingMessages;
   // The first queue that has something waiting.
   const nextQueue = [
     { count: pendingClaims, href: "/admin/membership-claims" },
-    { count: pendingMessages, href: "/admin/consultations?view=messages" },
-    { count: pendingConsultations, href: "/admin/consultations" },
+    { count: pendingMessages, href: "/admin/messages" },
     { count: pendingStartups, href: "/admin/startups" },
     { count: pendingRegistrations, href: "/admin/registrations" },
     { count: pendingPayments, href: "/admin/payments" },
@@ -302,7 +288,6 @@ export default async function AdminOverview() {
                     {[
                       [pendingClaims, "membership application"],
                       [pendingMessages, "contact message"],
-                      [pendingConsultations, "consultation request"],
                       [pendingStartups, "startup"],
                       [pendingRegistrations, "event registration"],
                       [pendingPayments, "payment"],
@@ -349,7 +334,7 @@ export default async function AdminOverview() {
             <span className="text-xs text-brand-muted font-medium">Live</span>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {/* 1. Members */}
             {can(ctx, "members.read") ? (
               <Link
@@ -476,27 +461,6 @@ export default async function AdminOverview() {
               </Link>
             ) : null}
 
-            {/* 7. Consultations */}
-            {can(ctx, "consultations.manage") ? (
-              <Link
-                href="/admin/consultations"
-                className="group flex flex-col justify-between rounded-2xl bg-brand-white p-4 ring-1 ring-brand-border transition hover:bg-brand-purple/20 hover:shadow-xs"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-2xl sm:text-3xl font-extrabold text-brand-ink tabular-nums">
-                    {totalConsultations}
-                  </span>
-                  <MessagesSquare className="size-4 text-brand-muted group-hover:text-brand-accent transition-colors" />
-                </div>
-                <div className="mt-2">
-                  <span className="block text-xs font-bold text-brand-ink">Founder Consultations</span>
-                  <span className="text-[11px] text-brand-secondary font-medium">
-                    {pendingConsultations} Pending Review
-                  </span>
-                </div>
-              </Link>
-            ) : null}
-
             {/* 8. Payments */}
             {can(ctx, "payments.verify") ? (
               <Link
@@ -513,27 +477,6 @@ export default async function AdminOverview() {
                   <span className="block text-xs font-bold text-brand-ink">Payments Awaiting</span>
                   <span className="text-[11px] text-brand-secondary font-medium">
                     {verifiedPayments} Confirmed Payments
-                  </span>
-                </div>
-              </Link>
-            ) : null}
-
-            {/* 9. Updates & Highlights */}
-            {can(ctx, "content.manage") ? (
-              <Link
-                href="/admin/updates"
-                className="group flex flex-col justify-between rounded-2xl bg-brand-white p-4 ring-1 ring-brand-border transition hover:bg-brand-purple/20 hover:shadow-xs"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-2xl sm:text-3xl font-extrabold text-brand-ink tabular-nums">
-                    {publishedUpdates}
-                  </span>
-                  <Newspaper className="size-4 text-brand-muted group-hover:text-brand-accent transition-colors" />
-                </div>
-                <div className="mt-2">
-                  <span className="block text-xs font-bold text-brand-ink">Updates &amp; Highlights</span>
-                  <span className="text-[11px] text-brand-accent font-semibold">
-                    Shown on the website
                   </span>
                 </div>
               </Link>

@@ -81,7 +81,7 @@ export default async function CollaborationsPage() {
                 Propose a Strategic Collaboration with CSC Circle
               </h2>
               <p className="max-w-2xl text-xs sm:text-sm leading-relaxed text-brand-secondary">
-                Are you an incubator, university innovation cell, angel network, corporate accelerator, or maker space? Partner with Coimbatore Startup Community to co-host hackathons, mentorship tracks, pitch days, and founder fellowships. Proposals are reviewed directly by the Vice President &amp; Strategic Alliances Desk.
+                Are you a college or E-Cell, a community, an incubator, a sponsor, a venue or a company, in Coimbatore or in another district? Let us plan an event or a programme together. Every proposal is read by the Vice President &amp; Strategic Partnerships desk.
               </p>
             </div>
 

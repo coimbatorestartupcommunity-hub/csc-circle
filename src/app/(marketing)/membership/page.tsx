@@ -84,8 +84,8 @@ const benefits = [
     body: "Engage in noise-free circles for peer feedback, daily engineering sprints (Mind Sprint), B2B matchmaking, and capital intelligence.",
   },
   {
-    title: "1:1 Founder Guidance & Tech Clinics",
-    body: "Book 30-minute advisory sessions covering software architecture, MVP roadmaps, and investor pitch deck reviews with seasoned mentors.",
+    title: "Answers From the Community Team",
+    body: "Ask the team about your idea, your startup or the community, with the message form on the Contact page or on WhatsApp.",
   },
   {
     title: "Non-Dilutive Grant Radar (TANSEED / SISFS)",

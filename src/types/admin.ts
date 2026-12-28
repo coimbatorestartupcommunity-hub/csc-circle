@@ -4,13 +4,12 @@
  */
 
 import type {
-  ConsultationStatus,
   MembershipStatus,
   RegistrationStatus,
   ReviewModerationStatus,
 } from "@/types/member";
 
-export type { MembershipStatus, RegistrationStatus, ConsultationStatus, ReviewModerationStatus };
+export type { MembershipStatus, RegistrationStatus, ReviewModerationStatus };
 
 export interface AdminMemberRow {
   id: string;
@@ -32,7 +31,6 @@ export interface AdminMemberDetails {
   claims: { id: string; status: string; submittedAt: string; applicantType: string; startup?: string }[];
   startups: { id: string; name: string; slug: string; industry: string; status: string; updatedAt: string }[];
   registrations: { id: string; eventTitle: string; startsAt: string; reference: string; status: string; payment: string; attendance: string; checkedInAt?: string; createdAt: string }[];
-  consultations: { id: string; title: string; status: string; scheduledAt?: string; submittedAt: string }[];
   audit: { action: string; actorRole?: string; targetType?: string; createdAt: string }[];
 }
 
@@ -102,29 +100,6 @@ export interface AdminReviewRow {
   submittedAt: string;
   status: ReviewModerationStatus;
 }
-
-export interface AdminConsultationRow {
-  id: string;
-  reference: string;
-  fullName: string;
-  startup?: string;
-  whatsapp?: string;
-  email?: string;
-  requested: string;
-  submittedAt: string;
-  assignedTo?: string;
-  status: ConsultationStatus;
-  scheduledAt?: string;
-}
-
-export type MediaCategory =
-  | "branding"
-  | "team"
-  | "community"
-  | "startup_logo"
-  | "event_banner"
-  | "speaker"
-  | "gallery";
 
 export type NotificationStatus = "queued" | "processing" | "sent" | "available" | "superseded" | "failed" | "retrying" | "failed_retryable" | "failed_permanent";
 

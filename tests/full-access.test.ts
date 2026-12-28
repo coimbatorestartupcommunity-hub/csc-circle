@@ -51,14 +51,17 @@ const RESERVED: [route: string, method: "GET" | "POST" | "PATCH" | "DELETE", per
   ["delete-content", "POST", "records.delete", { body: { kind: "event", id: ID } }],
   ["contact-messages", "POST", "records.delete", { body: { id: ID, action: "delete" } }],
   ["whatsapp/support-requests", "POST", "records.delete", { body: { id: ID, action: "delete" } }],
-  ["resources/[id]", "POST", "records.delete", { body: { action: "delete" } }],
   ["opportunities/[id]", "POST", "records.delete", { body: { action: "delete" } }],
-  ["updates/[id]", "POST", "records.delete", { body: { action: "delete" } }],
+  ["event-calendar/export", "GET", "data.export", { query: "?year=2027" }],
+  ["partners/export", "GET", "data.export"],
+  ["partners", "POST", "records.delete", { body: { action: "delete", id: ID } }],
   ["actions", "POST", "records.delete", { body: { kind: "delete_registration", target: ID, decision: "delete" } }],
   ["agreements", "POST", "agreements.manage", { body: {} }],
   ["agreements/[id]", "PATCH", "agreements.manage", { body: { action: "send" } }],
   ["agreements/[id]", "DELETE", "agreements.manage"],
   ["maintenance", "POST", "settings.manage", { body: { action: "update_website_maintenance", enabled: true } }],
+  ["team-meetings", "POST", "meetings.manage", { body: { action: "send", id: ID } }],
+  ["team-meetings/file", "POST", "meetings.manage"],
   ["roles", "POST", "roles.manage", { body: { action: "change", userId: ID, role: "admin" } }],
   ["invitations", "POST", "roles.manage", { body: { email: "someone@example.test", role: "admin" } }],
   ["invitations/[invitationId]", "POST", "roles.manage", { body: { action: "resend" } }],
@@ -104,17 +107,18 @@ describe("full access belongs to one account", () => {
     const byInvitation = ["invitations/accept", "invitations/exchange"];
     for (const route of allRoutes) {
       if (byInvitation.includes(route)) continue;
-      expect(read(route), route).toMatch(/getAdminContext|reservedAccess|financeAccess/);
+      expect(read(route), route).toMatch(/getAdminContext|reservedAccess|financeAccess|teamAccessTo/);
     }
   });
 
   it("a route that hands out a report or a list is on the reserved list", () => {
     const listed = new Set(RESERVED.map(([route]) => route));
     // Samples with made-up data, and files that administrators have to look at for their daily work.
-    const harmless = ["agreements/preview-pdf", "payments/samples/[kind]", "events/registrations/proof", "resources/[id]/download"];
+    // The PDF of a team meeting opens only for the people who are invited to it.
+    const harmless = ["team-meetings/file", "agreements/preview-pdf", "payments/samples/[kind]", "events/registrations/proof"];
     for (const route of allRoutes) {
       const code = read(route);
-      if (!/attachment;|csvResponse|"Content-Type": "application\/pdf"/.test(code) || harmless.includes(route) || route === "maintenance") continue;
+      if (!/attachment;|csvResponse|pdfDownload|"Content-Type": "application\/pdf"/.test(code) || harmless.includes(route) || route === "maintenance") continue;
       expect(listed.has(route), route).toBe(true);
     }
   });

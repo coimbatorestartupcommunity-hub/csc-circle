@@ -16,7 +16,7 @@ export function CompleteContentButton({
   onCompleted,
   className,
 }: {
-  kind: "event" | "notice" | "update" | "collaboration" | "opportunity" | "resource";
+  kind: "event" | "notice" | "collaboration" | "opportunity";
   id: string;
   isCompleted?: boolean;
   label?: string;

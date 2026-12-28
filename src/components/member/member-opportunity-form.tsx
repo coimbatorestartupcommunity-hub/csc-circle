@@ -144,7 +144,7 @@ export function MemberOpportunityForm({ userEmail = "" }: { userEmail?: string }
             id="opp-cat"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="w-full rounded-xl border border-brand-border bg-white p-3 text-sm text-brand-ink focus:outline-hidden focus:ring-2 focus:ring-brand-ink"
+            className="w-full h-9 rounded-xl border border-brand-border bg-white px-3 text-sm text-brand-ink focus:outline-hidden focus:ring-2 focus:ring-brand-ink"
           >
             {categories.map((c) => (
               <option key={c} value={c}>

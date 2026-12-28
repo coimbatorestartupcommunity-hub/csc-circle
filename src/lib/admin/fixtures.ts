@@ -5,7 +5,6 @@
 
 import type {
   AdminClaimRow,
-  AdminConsultationRow,
   AdminEventRow,
   AdminMemberRow,
   AdminReviewRow,
@@ -52,11 +51,6 @@ export const demoRegistrations: EventRegistration[] = [
 export const demoReviews: AdminReviewRow[] = [
   { id: "rv1", reviewer: "Demo Member A", reviewerName: "Demo Member A", kind: "collaboration", kindLabel: "Collaboration", targetTitle: "CSC × TiE Coimbatore Founders Forum", rating: 5, excerpt: "Great community, lots of value…", submittedAt: d(8), status: "submitted" },
   { id: "rv2", reviewer: "Demo Member D", reviewerName: "Demo Member D", kind: "event", kindLabel: "Event", targetTitle: "CSC CONNECT — Edition 2", rating: 4, excerpt: "Helpful connections and events…", submittedAt: d(12), status: "approved" },
-];
-
-export const demoConsultations: AdminConsultationRow[] = [
-  { id: "co1", reference: "CON-DEMO-0001", fullName: "Demo Member C", startup: "Sample Fund", whatsapp: "+91 90000 00003", email: "c@example.com", requested: "Funding Opportunities", submittedAt: d(3), status: "under_review" },
-  { id: "co2", reference: "CON-DEMO-0002", fullName: "Demo Member A", startup: "Sample AI Studio", requested: "Technical Support", submittedAt: d(10), assignedTo: "Demo Community Admin", status: "scheduled", scheduledAt: d(-5) },
 ];
 
 export const demoNotifications: NotificationRecord[] = [

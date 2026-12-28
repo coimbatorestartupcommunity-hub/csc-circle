@@ -1,4 +1,4 @@
-/** The texts of the public website that administrators can change themselves (Updates & Highlights, Website Texts). */
+/** The texts of the public website that administrators can change themselves (Website Texts in the admin area). */
 export const WEBSITE_TEXTS = [
   { key: "homepage.announcement", label: "Homepage Announcement", place: "Homepage, at the very top", unused: "No announcement is shown." },
   { key: "community.introduction", label: "Community Introduction", place: "Homepage, below the main banner", unused: "Not shown at the moment." },
