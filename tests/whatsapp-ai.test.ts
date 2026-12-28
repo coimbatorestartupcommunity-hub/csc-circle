@@ -14,7 +14,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { askLogic, hasUnsupportedClaim } from "@/lib/services/whatsapp-ai";
+import { asksForOtherWork, askLogic, hasUnsupportedClaim, repairBold } from "@/lib/services/whatsapp-ai";
 import { formatForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
 
 const fetchMock = vi.fn();
@@ -95,5 +95,22 @@ describe("bold marks in answers", () => {
     expect(repairBold("To get a refund, *cancel at least*48 hours*before the event*.")).toBe("To get a refund, cancel at least 48 hours before the event.");
     expect(repairBold("Refunds take **5 to 7 business days**.")).toBe("Refunds take *5 to 7 business days*.");
     expect(repairBold("• *CSC CONNECT*: over")).toBe("• *CSC CONNECT*: over");
+  });
+});
+
+describe("the look of an answer", () => {
+  it("keeps bold words, and repairs bold inside bold", () => {
+    expect(repairBold("*No fixed price\u2014send *PARTNER* or *SPONSOR* here.*")).toBe("No fixed price, send *PARTNER* or *SPONSOR* here.");
+    expect(repairBold("Send *BOOK* or *PASS*.")).toBe("Send *BOOK* or *PASS*.");
+    expect(repairBold("*One line in bold*")).toBe("*One line in bold*");
+    expect(repairBold("*Digital partner*: LIT \u2013 WhatsApp, 10\u201312 am, \u2248 three, co\u2011founder")).toBe("*Digital partner*: LIT, WhatsApp, 10-12 am, about three, co-founder");
+  });
+  it("does no homework and writes no code, but still answers members", async () => {
+    for (const question of ["write python code for sorting", "Give me an essay about AI", "solve my homework please", "create a html page program"]) expect(asksForOtherWork(question), question).toBe(true);
+    for (const question of ["I need a login code", "create an event with you", "Need a developer who can write code for my startup", "What is the event story?", "How do I get the QR code"]) expect(asksForOtherWork(question), question).toBe(false);
+    expect(await askLogic("919876543210", "write python code for sorting")).toMatch(/only help with \*CSC Circle\*/);
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValueOnce(reply("```python\nprint(1)\n```")).mockResolvedValueOnce(reply("Our next event is on the events page."));
+    expect(await askLogic("919876543210", "sort something for me")).toBe("Our next event is on the events page.");
   });
 });

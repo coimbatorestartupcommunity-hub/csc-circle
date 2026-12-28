@@ -109,9 +109,16 @@ export async function cancelTimedEmail(id: string): Promise<boolean> {
   const resend = resendConfiguration();
   if (!resend) return false;
   try {
-    const response = await fetch(`https://api.resend.com/emails/${encodeURIComponent(id)}/cancel`, { method: "POST", headers: { Authorization: `Bearer ${resend.key}` }, signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) console.error(`[email] a timed email could not be stopped: ${response.status}`);
-    return response.ok;
+    // Resend answers 422 during the first seconds, until the email has its place in the timetable.
+    for (let attempt = 1; ; attempt++) {
+      const response = await fetch(`https://api.resend.com/emails/${encodeURIComponent(id)}/cancel`, { method: "POST", headers: { Authorization: `Bearer ${resend.key}` }, signal: AbortSignal.timeout(10_000) });
+      if (response.ok) return true;
+      if (response.status !== 422 || attempt === 5) {
+        console.error(`[email] a timed email could not be stopped: ${response.status}`);
+        return false;
+      }
+      await new Promise((resolve) => setTimeout(resolve, process.env.NODE_ENV === "test" ? 0 : 2_500));
+    }
   } catch {
     console.error("[email] a timed email could not be stopped: no answer");
     return false;

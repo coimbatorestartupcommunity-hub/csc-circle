@@ -43,6 +43,8 @@ const FACTS = `FACTS
 - CSC Profiles, open to everyone: ${SITE_URL}/members. Find members by what they look for, what they can help with, city and skills. Members fill in theirs at ${SITE_URL}/profile/account
 - At events: a guest says on the event pass page what they look for, and after check-in sees three guests to meet.
 - Partnerships, sponsorship, promotion, venues, speakers, press, volunteers: the CSC team decides. Ask the person to send *PARTNER* here or use ${SITE_URL}/collaborations. Never promise a price, a date or a yes.
+- Advice for a startup: there is no consultation to book. People write their question here or at ${SITE_URL}/contact, or find a member who can help at ${SITE_URL}/members.
+- News: the CSC Announcements group and the events page. There is no news page and no resource library.
 - Links: events ${SITE_URL}/events | directory ${SITE_URL}/directory | opportunities ${SITE_URL}/opportunities | collaborations ${SITE_URL}/collaborations | guidelines ${SITE_URL}/community-guidelines | WhatsApp group https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB
 - Leadership: Founder & President *K. N. Reyash* (Belvoria); Co-Founder & Vice President *E. R. Sharan* (CECIL Groups); CEO *Mirra Mahendran* (PSG IAS); CTO *Vikash Saravanan* (Founder & CEO, Logic Intelligence Technologies); CCO *Swathi*; COO *Kishore C* (APARÈ Clothing); CBO *Jaibharath V* (Flickkora Agency).
 - Digital partner: Logic Intelligence Technologies (WhatsApp +91 75500 67712, hello@logicintelligencetechnologies.in)
@@ -150,12 +152,23 @@ async function recentTurns(phone: string): Promise<Turn[]> {
 const TANGLISH =
   /\b(enna|yenna|epdi|eppadi|eppo|epo|eppa|enga|enge|yaaru|yaru|irukka|iruka|irukku|iruku|irukkaa|irukkum|edhavadhu|ethavathu|edhu|venum|venuma|vendum|vendaam|mudiyuma|mudiyala|panna|pannanum|pannunga|pannalam|kidaikkuma|kedaikuma|kudunga|sollunga|solunga|theriyuma|theriyala|puriyala|aagum|aaguma|aachu|adutha|unga|ungaloda|naan|enaku|enakku|vanakkam|nandri|illa|illaya)\b/i;
 
+/** A pair of stars makes text bold only when no space stands right inside it. */
+const cleanPairs = (line: string) => (line.match(/\*[^*]*\*/g) ?? []).every((pair) => pair.length > 2 && !/^\*\s|\s\*$/.test(pair));
+
 /** Bold marks that touch letters on both sides show as plain stars on WhatsApp, so such a line loses its marks. */
 export function repairBold(text: string): string {
   return text
     .replace(/\*\*/g, "*")
+    .replace(/[\u2010\u2011]/g, "-")
+    .replace(/≈\s*/g, "about ")
+    // Dashes in a sentence look like a machine wrote it. Between numbers they mean "to".
+    .replace(/(\d)\s*[–—]\s*(?=\d)/g, "$1-")
+    .replace(/[ \t]*[–—][ \t]*/g, ", ")
     .split("\n")
     .map((line) => {
+      // A whole sentence in bold with bold words inside: the outer marks go, the words stay bold.
+      const inner = line.replace(/^(\s*)\*(.*)\*(\s*)$/, "$1$2$3");
+      if (!cleanPairs(line) && inner !== line && cleanPairs(inner)) line = inner;
       const broken = /[\p{L}\p{N}]\*[\p{L}\p{N}]/u.test(line) || (line.match(/\*/g) ?? []).length % 2 === 1;
       return broken ? line.replace(/\s*\*\s*/g, " ").replace(/ +([.,;:!?])/g, "$1").trim() : line;
     })
@@ -189,13 +202,19 @@ async function requestAnswer(key: string, messages: Array<{ role: string; conten
   const data = (await res.json()) as { choices?: Array<{ message?: { content?: unknown } }> };
   const reply = data.choices?.[0]?.message?.content;
   if (!isAcceptableAgentReply(reply)) return { retry: "Write the answer again in English letters only, short and complete. Do not use Tamil script." };
+  if (reply.includes("```")) return { retry: "Never write code. Answer the question about CSC Circle in one or two sentences." };
   if (hasUnsupportedClaim(reply, source)) return { retry: "Answer again using only the prices and links in your instructions. If the answer is not there, say so." };
   return { reply: repairBold(reply.trim()) };
 }
 
+/** Homework and programming are not for this number. The model sometimes writes them anyway, so this is decided here. */
+const OTHER_WORK = /\b(write|give|generate|create|make|fix|debug|solve|explain|need)\b.{0,40}\b(code|program|script|function|algorithm|sql|query|html|css|essay|poem|story|homework|assignment|exam answers?)\b/i;
+export const asksForOtherWork = (question: string) => OTHER_WORK.test(question) && !/\b(csc|event|member|founder|developer|startup|team|qr|login|sign[- ]?in|otp|verification)\b/i.test(question);
+
 /** Returns the answer, or null when Logic is unavailable, so the caller can use the built-in answers instead. */
 export async function askLogic(phone: string, question: string): Promise<string | null> {
   const key = process.env.LOGIC_API_KEY?.trim();
+  if (asksForOtherWork(question)) return TANGLISH.test(question) ? "Naan *CSC Circle* kelvigalukku mattum help pannuven. Events, membership illa startup pathi kelunga." : "I can only help with *CSC Circle*: events, membership, startups and opportunities.";
   if (!key) return null;
   const [instructions, history] = await Promise.all([buildInstructions(question), recentTurns(phone)]);
   // The webhook saves the question before it is answered, so it is normally the last saved turn as well.

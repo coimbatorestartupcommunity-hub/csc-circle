@@ -82,6 +82,13 @@ describe("inviting the whole team at a chosen time", () => {
     expect(mails().at(-1)!.body).not.toHaveProperty("scheduled_at");
     expect(second).toMatchObject({ send_at: null, email_id: null, delivery_status: "smtp_accepted" });
   });
+  it("tries again while Resend is still filing the email", async () => {
+    await invite({ sendAt: soon(), people: others.slice(0, 1) });
+    let tries = 0;
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({}, { status: ++tries < 3 ? 422 : 200 })));
+    expect((await change(db.admin_role_invitations[0].id, "revoke")).body.note).toBeUndefined();
+    expect(tries).toBe(3);
+  });
   it("changes nothing when the waiting email cannot be stopped, and says so after a withdrawal", async () => {
     await invite({ sendAt: soon(), people: others.slice(0, 1) });
     const [row] = db.admin_role_invitations;
