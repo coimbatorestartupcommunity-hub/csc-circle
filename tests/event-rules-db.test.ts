@@ -239,20 +239,3 @@ describe("who may open the member area", () => {
     expect(await asUser<boolean>(PRIYA, "select private.account_allowed() as r")).toBe(allowed);
   });
 });
-
-describe("a request for a consultation", () => {
-  const send = (over: Partial<Record<"name" | "phone" | "text", string>> = {}) =>
-    db.query<{ r: string }>("select public.submit_consultation($1,'Sharma Labs',$2,'Priya@Example.test',$3) as r", [over.name ?? "Priya Sharma", over.phone ?? "+919000000000", over.text ?? "How do I find my first ten customers?"]);
-
-  it("is stored once, with a reference", async () => {
-    const reference = (await send()).rows[0].r;
-    expect(reference).toMatch(/^CON-[0-9a-f-]{36}$/);
-    expect((await send()).rows[0].r).toBe(reference);
-    expect((await db.query("select full_name, email, status::text from public.consultation_submissions")).rows).toEqual([{ full_name: "Priya Sharma", email: "priya@example.test", status: "submitted" }]);
-    expect((await emails()).map((email) => email.template_key).sort()).toEqual(["ConsultationAdminAlert", "ConsultationReceived"]);
-  });
-
-  it("accepts a long name", async () => {
-    expect((await send({ name: "N".repeat(100) })).rows[0].r).toMatch(/^CON-/);
-  });
-});

@@ -192,11 +192,6 @@ describe("isolated PostgreSQL authorization regressions", () => {
       insert into directory_startups(id,user_id,slug,name,status,publication_consent,publication_consent_at,directory_image_path) values ('${startupId}','${a}','consented-photo-test','Consented Photo Test','published',true,now(),'${imagePath}')`);
     expect((await db.query(`select status from directory_startups where slug='consented-photo-test'`)).rows).toEqual([{ status: "published" }]);
   });
-  it("cannot use anonymous submission RPCs to bypass server validation", async () => {
-    await db.exec("set role anon;");
-    try { await expect(db.exec("select submit_consultation('a','b','c','d','e')")).rejects.toThrow(); }
-    finally { await db.exec("reset role;"); }
-  });
   it("blocks suspended users even with a valid UUID", async () => {
     await db.exec(`update memberships set status='suspended' where user_id='${b}'`);
     const result = await asUser(b, "select id from profiles");
@@ -451,33 +446,6 @@ describe("CSC founder hub database permissions", () => {
     expect((await db.query(`select status,proposed_data->>'directory_image_path' as directory_image_path from directory_startup_revisions where id='${legacyPhotoRevision}'`)).rows).toEqual([{ status: "pending", directory_image_path: legacyPhotoPath }]);
     const forgedPhotoProposal = legacyPhotoProposal.replace(legacyPhotoPath, otherStartupPhotoPath);
     await expect(asUser(a, `select submit_startup_revision('${legacyPhotoStartup}','${legacyPhotoRevision}','${forgedPhotoProposal}'::jsonb,'{}'::jsonb,true)`)).rejects.toThrow(/invalid revision image path/i);
-  });
-  it("stores resume data through owner-bound functions and hides the underlying table", async () => {
-    const payload = JSON.stringify({ headline: "Member-entered role", summary: "A synthetic resume summary owned by one test member." }).replaceAll("'", "''");
-    await asUser(a, `select save_member_resume('${payload}'::jsonb)`);
-    expect((await asUser(a, "select get_member_resume() as resume"))[0].rows[0].resume).toEqual({ headline: "Member-entered role", summary: "A synthetic resume summary owned by one test member." });
-    expect((await asUser(b, "select get_member_resume() as resume"))[0].rows[0].resume).toEqual({});
-    await expect(asUser(a, "select * from private.member_resumes")).rejects.toThrow(/permission/i);
-    await db.exec("set role anon;");
-    try { await expect(db.exec(`select public.get_member_resume()`)).rejects.toThrow(/permission/i); }
-    finally { await db.exec("reset role;"); }
-  });
-  it("saves private professional details and synchronizes only the owner profile summary and skills", async () => {
-    const payload = JSON.stringify({
-      aboutMe: "Synthetic professional summary for member A.",
-      skills: [{ id: "2f9c8d84-7d86-4b55-bf6b-4a28cc098688", category: "Engineering", items: ["TypeScript", "PostgreSQL"] }],
-      experiences: [{ id: "c48fd041-f44d-44bd-96d3-0e00d6e80aae", title: "Test Role" }],
-    }).replaceAll("'", "''");
-    await asUser(a, `select save_member_resume('${payload}'::jsonb)`);
-    expect((await db.query("select about_me,skills from profiles where id=$1", [a])).rows).toEqual([{
-      about_me: "Synthetic professional summary for member A.", skills: ["PostgreSQL", "TypeScript"],
-    }]);
-    expect((await db.query("select about_me,skills from profiles where id=$1", [b])).rows).toEqual([{ about_me: "", skills: [] }]);
-    expect((await asUser(a, "select get_member_resume() as resume"))[0].rows[0].resume).toMatchObject({ aboutMe: "Synthetic professional summary for member A." });
-
-    const malformed = JSON.stringify({ skills: [{ category: "", items: ["TypeScript"] }] }).replaceAll("'", "''");
-    await expect(asUser(a, `select save_member_resume('${malformed}'::jsonb)`)).rejects.toThrow(/invalid skills/i);
-    await expect(asUser(a, `select save_member_resume('{"aboutMe":"${"x".repeat(1201)}"}'::jsonb)`)).rejects.toThrow(/invalid profile biography/i);
   });
 });
 

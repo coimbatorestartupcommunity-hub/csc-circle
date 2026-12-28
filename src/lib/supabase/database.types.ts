@@ -1838,8 +1838,6 @@ export type Database = {
       }
       csc_complete_content: { Args: { content_kind: string; target: string }; Returns: undefined }
       csc_schedule_event_review_requests: { Args: Record<string, never>; Returns: number }
-      get_member_resume: { Args: never; Returns: Json }
-      save_member_resume: { Args: { p_resume_data: Json }; Returns: string }
       save_member_startup: { Args: { p_private_details?: Json; p_startup: Json }; Returns: string }
       get_member_profile_sharing_state: { Args: never; Returns: Json }
       set_member_profile_sharing: { Args: { p_enabled: boolean; p_preferences?: Json }; Returns: Json }
@@ -1944,10 +1942,6 @@ export type Database = {
         Args: { acknowledge_ambiguous?: boolean; job: string; reason: string }
         Returns: undefined
       }
-      csc_save_content: {
-        Args: { content_key: string; content_value: string; publish: boolean }
-        Returns: undefined
-      }
       csc_manage_content: {
         Args: { action: string; content_key: string; content_value: string; visible_from?: string | null; visible_until?: string | null }
         Returns: Json
@@ -1962,16 +1956,6 @@ export type Database = {
       csc_member_notification_inbox: { Args: never; Returns: Json }
       is_admin: { Args: never; Returns: boolean }
       next_member_number: { Args: never; Returns: string }
-      submit_consultation: {
-        Args: {
-          p_challenge: string
-          p_email: string
-          p_full_name: string
-          p_startup: string
-          p_whatsapp: string
-        }
-        Returns: string
-      }
     }
     Enums: {
       attendance_status: "not_attended" | "checked_in" | "no_show"
