@@ -13,6 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { FixtureNotice } from "@/components/common/empty-state";
 import { EventRegistration } from "@/components/events/event-registration";
+import { ForGuests } from "@/components/reviews/for-guests";
 import { ReviewDialog } from "@/components/reviews/review-dialog";
 import { eventCategoryLabels } from "@/lib/content/taxonomy";
 import { ContentRenderer } from "@/components/common/content-renderer";
@@ -114,16 +115,18 @@ export function EventDetailsPanel({ event }: { event: EventRecord }) {
                 </span>
                 <h4 className="text-lg font-bold text-brand-ink">This event has been completed</h4>
                 <p className="text-sm text-brand-secondary">
-                  Thank you to everybody who took part. If you attended, please share your rating and feedback.
+                  Thank you to everybody who took part. Guests who were checked in can rate the event in their CSC profile.
                 </p>
               </div>
-              <ReviewDialog
-                eventId={event.id}
-                eventTitle={event.title}
-                type="event"
-                buttonLabel="Ratings and Review"
-                className="min-h-11 shrink-0 px-6 py-2.5 text-sm font-semibold"
-              />
+              <ForGuests eventId={event.id}>
+                <ReviewDialog
+                  eventId={event.id}
+                  eventTitle={event.title}
+                  type="event"
+                  buttonLabel="Ratings and Review"
+                  className="min-h-11 shrink-0 px-6 py-2.5 text-sm font-semibold"
+                />
+              </ForGuests>
             </div>
           </div>
         </div>

@@ -267,6 +267,8 @@ export const memberSurveyFieldsSchema = z.object({
     (value) => value,
     "You must agree to the privacy notice before submitting.",
   ),
+  /** Voluntary: the startup may appear in the Founder Directory once the team has approved it. */
+  directory_permission: z.boolean().optional().default(false),
 }).superRefine((value, context) => {
   if (value.industry_sector === "Other" && !value.industry_other?.trim()) {
     context.addIssue({

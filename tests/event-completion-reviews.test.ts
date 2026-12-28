@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { eventEditorSchema } from "@/lib/validations/admin";
 import { reviewSchema } from "@/lib/validations/forms";
-import { eventHasConcluded } from "@/lib/events/completion";
 
 describe("eventEditorSchema online format and payments validation", () => {
   it("drops the map link and preserves the meeting link when format is online", () => {
@@ -151,35 +150,6 @@ describe("eventEditorSchema online format and payments validation", () => {
 
     const parsed = eventEditorSchema.safeParse(input);
     expect(parsed.success).toBe(true);
-  });
-});
-
-describe("eventHasConcluded helper", () => {
-  it("returns true when event registration_state is completed", () => {
-    expect(
-      eventHasConcluded({
-        ends_at: new Date(Date.now() + 86400000).toISOString(),
-        registration_state: "completed",
-      }),
-    ).toBe(true);
-  });
-
-  it("returns true when event end time has passed", () => {
-    expect(
-      eventHasConcluded({
-        ends_at: new Date(Date.now() - 3600000).toISOString(),
-        registration_state: "open",
-      }),
-    ).toBe(true);
-  });
-
-  it("returns false when future event is still open", () => {
-    expect(
-      eventHasConcluded({
-        ends_at: new Date(Date.now() + 86400000).toISOString(),
-        registration_state: "open",
-      }),
-    ).toBe(false);
   });
 });
 

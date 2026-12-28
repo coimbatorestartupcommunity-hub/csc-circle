@@ -269,6 +269,7 @@ export async function insertMemberSurveySubmission(value: MemberSurveySubmission
     idea_support_other: clean.idea_support_other ?? null,
     idea_problem_statement: clean.idea_problem_statement ?? null,
     submission_token: clean.submission_token,
+    ...(clean.directory_permission ? { directory_choice: "yes", directory_choice_at: new Date().toISOString() } : {}),
   }, { onConflict: "submission_token", ignoreDuplicates: true });
 
   if (!error) return { ok: true };

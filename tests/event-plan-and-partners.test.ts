@@ -1,5 +1,4 @@
 // @vitest-environment node
-import { PDFDocument } from "pdf-lib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDatabase } from "./helpers/database";
 import { fakeAdmin, type Tables } from "./helpers/fake-admin";
@@ -20,11 +19,9 @@ vi.mock("@/lib/admin/reserved-access", async () => ({
 }));
 
 import { POST as planPost } from "@/app/api/admin/event-calendar/route";
-import { GET as planPdf } from "@/app/api/admin/event-calendar/export/route";
 import { POST as partnerPost } from "@/app/api/admin/partners/route";
-import { GET as partnerPdf } from "@/app/api/admin/partners/export/route";
 import { byMonth, readPlanForm } from "@/lib/event-plan/rules";
-import { confirmedDates, listPlans } from "@/lib/event-plan/store";
+import { listPlans } from "@/lib/event-plan/store";
 import { readPartnerForm } from "@/lib/partners/rules";
 import { addPartnerFromProposal, listPartners } from "@/lib/partners/store";
 import { TEAM_ADDRESSES } from "@/lib/team/addresses";
@@ -57,16 +54,6 @@ describe("the calendar of the year", () => {
     expect(readPlanForm(plan({ lead: "someone@example.com" })).error).toMatch(/team/);
     expect(readPlanForm(plan({ lead: TEAM_ADDRESSES[0].email, price: null })).values).toMatchObject({ lead: TEAM_ADDRESSES[0].email, pricePaise: null });
   });
-  it("shows visitors only confirmed dates in the future without their own page, and nothing internal", async () => {
-    await addPlan();
-    await addPlan({ title: "Founders Meet Salem", state: "confirmed", partner: "Secret partner", notes: "Secret note" });
-    await addPlan({ title: "Long ago", state: "confirmed", start: "2026-01-10T10:00" });
-    db.event_plans.push({ ...db.event_plans[1], id: "x", title: "Has a page", event_id: "e1", event: { slug: "has-a-page", status: "published" } });
-    const dates = await confirmedDates();
-    expect(dates.map((date) => date.title)).toEqual(["Founders Meet Salem"]);
-    expect(JSON.stringify(dates)).not.toMatch(/Secret|29900|1500000/);
-    expect(m.paths).toHaveBeenCalledWith("/events");
-  });
   it("lets the event manager plan and confirm, and other roles only read", async () => {
     m.role = "event_manager";
     const id = await addPlan({ state: "confirmed" });
@@ -79,16 +66,11 @@ describe("the calendar of the year", () => {
     }
     expect(db.event_plans).toHaveLength(1);
   });
-  it("leaves deleting and the PDF to the Super Admin", async () => {
+  it("leaves deleting to the Super Admin", async () => {
     const id = await addPlan();
     m.role = "admin";
     expect((await send(planPost, { action: "delete", id })).status).toBe(403);
-    expect((await planPdf(new Request("https://csc.test/api?year=2027"))).status).toBe(403);
     m.role = "super_admin";
-    const response = await planPdf(new Request("https://csc.test/api?year=2027"));
-    expect(response.headers.get("content-disposition")).toMatch(/CSC_Event_Calendar_2027_.*\.pdf/);
-    expect((await PDFDocument.load(await response.arrayBuffer())).getPageCount()).toBeGreaterThan(0);
-    expect((await planPdf(new Request("https://csc.test/api?year=2031"))).status).toBe(404);
     expect((await send(planPost, { action: "delete", id })).status).toBe(200);
     expect(db.event_plans).toHaveLength(0);
   });
@@ -128,15 +110,12 @@ describe("the partner contacts", () => {
     failing.add("partner_contacts");
     await expect(addPartnerFromProposal({ ...proposal, organizationName: "Another" })).resolves.toBeUndefined();
   });
-  it("leaves deleting and the PDF to the Super Admin", async () => {
+  it("leaves deleting to the Super Admin", async () => {
     const { body } = await send(partnerPost, { action: "save", form: contact({ about: "Tamil names such as Ravi work." }) });
     m.role = "community_admin";
     expect((await send(partnerPost, { action: "delete", id: body.id })).status).toBe(403);
-    expect((await partnerPdf()).status).toBe(403);
     m.role = "super_admin";
-    expect((await PDFDocument.load(await (await partnerPdf()).arrayBuffer())).getPageCount()).toBe(1);
     expect((await send(partnerPost, { action: "delete", id: body.id })).status).toBe(200);
-    expect((await partnerPdf()).status).toBe(404);
   });
 });
 

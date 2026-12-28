@@ -29,7 +29,7 @@ const serviceProviders = [
   },
   {
     name: "Resend: Ticket, Payment and Team Emails",
-    role: "Delivers event passes, payment updates, receipts, waitlist invitations, team meeting emails and administrator invitations, from Tokyo, Japan.",
+    role: "Delivers event passes, payment updates, receipts, waitlist invitations, questions about the Founder Directory, team meeting emails and administrator invitations, from Tokyo, Japan.",
   },
   {
     name: "Google: Sign-In, Email and Google Meet",
@@ -64,8 +64,8 @@ const dataInventory = [
   },
   {
     category: "Founder Directory",
-    data: "Startup name, domain, industry sector, stage, summary, logo, and founder affiliation.",
-    purpose: "Publishing your startup in the Founder Directory after the CSC team has reviewed it. People who have signed in can see it.",
+    data: "Startup name, website, industry, stage, description, logo, and the name, role and photo of the founder.",
+    purpose: "Showing founders and startups to people who have signed in. The CSC team reviews a startup before it is published. Members who answered our survey appear with what their public CSC Profile shows.",
   },
   {
     category: "Event Ticketing",
@@ -85,7 +85,7 @@ const dataInventory = [
   {
     category: "Member Survey & Reviews",
     data: "Your survey answers about your work, your startup and the support you need; your ratings and reviews.",
-    purpose: "Planning events and support that fit our members. The CSC team reads the survey answers and does not publish them. A review is published only with your consent and after moderation.",
+    purpose: "Planning events and support that fit our members. The CSC team reads the survey answers. If you agree, your name, startup, industry, stage, city, website and description also appear in the Founder Directory; you can take this back at any time. A review is published only with your consent and after moderation.",
   },
   {
     category: "Digital Agreements",

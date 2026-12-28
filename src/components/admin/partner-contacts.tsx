@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AtSign, Globe, Loader2, Mail, Pencil, Phone, Plus, Search, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { DownloadButton, Reserved } from "@/components/admin/reserved";
+import { Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -70,10 +70,9 @@ export function PartnerContacts({ contacts, today, isDemo }: { contacts: Partner
             </li>
           ))}
         </ul>
-        <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_12rem_auto_auto]">
+        <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_12rem_auto]">
           <div className="relative"><Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-brand-muted" aria-hidden /><Input type="search" aria-label="Search the contacts" placeholder="Search the contacts" className="h-11 pl-9" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
           <select aria-label="Place" className={FIELD} value={place} onChange={(event) => setPlace(event.target.value)}><option value="">All places</option>{places.map((one) => <option key={one} value={one}>{one}</option>)}</select>
-          <DownloadButton href={`${URL}/export`} what="Downloading the partner contacts" className="h-11 px-4" disabled={isDemo || !contacts.length}>Download PDF</DownloadButton>
           <Button type="button" className="h-11 px-5" onClick={() => setEditing({ key: Date.now(), contact: null })}><Plus aria-hidden /> Add a Contact</Button>
         </div>
       </section>

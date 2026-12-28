@@ -9,7 +9,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${base}/`, lastModified, changeFrequency: "weekly", priority: 1 },
     { url: `${base}/about`, lastModified, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${base}/directory`, lastModified, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${base}/members`, lastModified, changeFrequency: "weekly", priority: 0.8 },
     { url: `${base}/events`, lastModified, changeFrequency: "weekly", priority: 0.8 },
     { url: `${base}/collaborations`, lastModified, changeFrequency: "weekly", priority: 0.7 },
     { url: `${base}/membership`, lastModified, changeFrequency: "monthly", priority: 0.6 },
@@ -20,7 +20,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/privacy`, lastModified, changeFrequency: "yearly", priority: 0.3 },
     { url: `${base}/security`, lastModified, changeFrequency: "yearly", priority: 0.3 },
     { url: `${base}/terms`, lastModified, changeFrequency: "yearly", priority: 0.3 },
-    // Add additional public routes here, such as /events or /about.
   ];
 
   // Published collaboration detail pages (never drafts / admin routes).

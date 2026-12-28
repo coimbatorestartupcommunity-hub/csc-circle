@@ -72,21 +72,6 @@ export interface Startup {
   isFixture?: boolean;
 }
 
-export interface DirectoryFilters {
-  /** Free-text query against name, startup, industry, skills. */
-  search: string;
-  industry: IndustryCategory | "all";
-  collaboration: CollaborationIntent | "all";
-}
-
-export interface PaginatedResult<T> {
-  items: T[];
-  total: number;
-  page: number;
-  pageSize: number;
-  hasMore: boolean;
-}
-
 /* -------------------------------------------------------------------------- */
 /*  Events                                                                    */
 /* -------------------------------------------------------------------------- */
@@ -169,12 +154,3 @@ export interface Testimonial {
 /*  Marketing content                                                         */
 /* -------------------------------------------------------------------------- */
 
-export interface CommunityStat {
-  id: string;
-  label: string;
-  /** Numeric value — only rendered when `published` is true. */
-  value: number;
-  suffix?: string;
-  /** When false, the figure is withheld and the proposition is shown instead. */
-  published: boolean;
-}

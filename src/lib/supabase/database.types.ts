@@ -127,6 +127,14 @@ export type Database = {
       }
       csc_members: {
         Row: {
+          directory_approved_at: string | null
+          directory_asked_at: string | null
+          directory_asked_times: number
+          directory_choice: string | null
+          directory_choice_at: string | null
+          directory_hidden: boolean
+          directory_text: string | null
+          directory_token: string
           biggest_challenge: string | null
           business_connections: string[] | null
           business_connections_other: string | null
@@ -165,6 +173,14 @@ export type Database = {
           website_url: string | null
         }
         Insert: {
+          directory_approved_at?: string | null
+          directory_asked_at?: string | null
+          directory_asked_times?: number
+          directory_choice?: string | null
+          directory_choice_at?: string | null
+          directory_hidden?: boolean
+          directory_text?: string | null
+          directory_token?: string
           biggest_challenge?: string | null
           business_connections?: string[] | null
           business_connections_other?: string | null
@@ -203,6 +219,14 @@ export type Database = {
           website_url?: string | null
         }
         Update: {
+          directory_approved_at?: string | null
+          directory_asked_at?: string | null
+          directory_asked_times?: number
+          directory_choice?: string | null
+          directory_choice_at?: string | null
+          directory_hidden?: boolean
+          directory_text?: string | null
+          directory_token?: string
           biggest_challenge?: string | null
           business_connections?: string[] | null
           business_connections_other?: string | null

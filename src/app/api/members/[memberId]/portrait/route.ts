@@ -5,8 +5,8 @@ import { loadGooglePicture } from "@/lib/media/google-picture";
 
 const notFound = () => new NextResponse(null, { status: 404, headers: { "Cache-Control": "no-store" } });
 
-/** One hour, so a photo that a member hides also disappears from browsers that showed it before. */
-const CACHE = "public, max-age=3600";
+/** One hour in the browser and half an hour in the network, so a photo that a member hides soon disappears everywhere. */
+const CACHE = "public, max-age=3600, s-maxage=1800";
 
 /** The photo of a member on the public CSC Profiles page. */
 export async function GET(request: Request, { params }: { params: Promise<{ memberId: string }> }) {

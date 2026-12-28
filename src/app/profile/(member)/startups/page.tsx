@@ -1,9 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Plus, Rocket, Pencil, ExternalLink } from "lucide-react";
+import { DirectoryDecision } from "@/components/directory/directory-decision";
 import { MemberPageHeader } from "@/components/member/member-page-header";
 import { MemberUnavailable } from "@/components/member/member-unavailable";
 import { Button } from "@/components/ui/button";
+import { decisionByEmail } from "@/lib/directory/people";
 import { getMemberContext } from "@/lib/services/member/context";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { read } from "@/lib/supabase/read";
@@ -15,6 +17,8 @@ export default async function MyStartupsPage() {
   const ctx = await getMemberContext();
   if (ctx.mode !== "live") return <MemberUnavailable />;
   const admin = createAdminClient();
+  // Somebody who answered the member survey decides here whether the startup may be shown.
+  const decision = ctx.user!.emailVerified && ctx.user!.email ? await decisionByEmail(ctx.user!.email).catch(() => null) : null;
   const { data: startups, error } = await admin.from("directory_startups").select("id,slug,name,industry,description,status,updated_at,logo_url,directory_image_path,details,founder").eq("user_id", ctx.user!.id).neq("status", "archived").order("created_at", { ascending: true }).limit(5);
   if (error) return <section className="rounded-2xl bg-white p-6 text-sm text-red-700 ring-1 ring-brand-border">Your startup records could not be loaded. Refresh and try again.</section>;
   const items = startups ?? [];
@@ -52,5 +56,9 @@ export default async function MyStartupsPage() {
         </div>
       </article>;
     })}</div> : <section className="rounded-2xl bg-white p-10 text-center ring-1 ring-brand-border"><span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-brand-purple text-brand-ink"><Rocket className="size-6" /></span><h2 className="mt-4 text-lg font-semibold text-brand-ink">No startups yet</h2><p className="mt-2 text-sm text-brand-muted">Add your first startup profile to get started.</p>{!full ? <Button className="mt-5 gap-2" render={<Link href="/profile/startups/new" />}><Plus className="size-4" /> Add your first startup</Button> : null}</section>}
+    {decision && !decision.ownListing ? <section className="flex flex-col gap-4 rounded-2xl bg-white p-5 ring-1 ring-brand-border sm:p-6">
+      <div><h2 className="font-semibold text-brand-ink">Your answers in the member survey</h2><p className="mt-1 text-sm leading-6 text-brand-secondary">{decision.choice === "yes" ? "You agreed that your card appears in the Founder Directory. You can change the text or remove the card." : "May we show your startup from the survey in the Founder Directory? Founders, investors and partners can then find you."}</p></div>
+      <DirectoryDecision card={decision.card} choice={decision.choice} isMember={decision.isMember} />
+    </section> : null}
   </div>;
 }

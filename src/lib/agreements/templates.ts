@@ -1,3 +1,4 @@
+import { siteConfig } from "@/lib/content/site";
 import { formatLongDate } from "@/lib/agreements/dates";
 
 export type AgreementType =
@@ -33,6 +34,11 @@ export interface AgreementTypeMeta {
   defaultSubtitle: string;
   defaultDuration: string;
 }
+
+/** CSC is not registered yet. Agreements made today pass to the organisation that continues its work. */
+const whenRegistered = (number: string, kind: "Agreement" | "MoU" = "Agreement") =>
+  `${number} When CSC Is Registered: CSC is an unregistered community today. If CSC registers an organisation to continue its work, such as a society or a Section 8 company, this ${kind} passes to that organisation with all rights and duties. Every party agrees to this now. CSC informs the other parties in writing, and nothing else changes.`;
+const UNDER_18 = "If an activity takes place at a school or college, the party that belongs to it obtains the written permission of the institution before the activity is announced. Persons under 18 take part, and are shown in photos, only with the consent of a parent or guardian, which the institution collects.";
 
 export const AGREEMENT_TYPE_META: Record<AgreementType, AgreementTypeMeta> = {
   tech_partner: {
@@ -847,6 +853,8 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
             `2.1 CSC: ${cscWill}`,
             `2.2 Partner: ${partnerWill}`,
             `2.3 Joint Events: An event that the parties host together is agreed separately, in an Event Collaboration & Co-Hosting Agreement that names the date, the venue, the tasks and any sharing of revenue.`,
+            `2.4 Contact Persons: Each party names one person who speaks for it in this collaboration, and tells the other party by email when this changes.`,
+            `2.5 Colleges & Participants Under 18: ${UNDER_18}`,
           ],
         },
         {
@@ -895,6 +903,9 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
             `8.2 Termination: Either party may end this MoU by giving thirty (30) days' written notice. Activities that have already been announced are completed in good faith.`,
             `8.3 Disputes & Governing Law: The parties first try to settle a dispute through discussion between their representatives. This MoU is governed by the laws of India, and the courts at Coimbatore, Tamil Nadu have exclusive jurisdiction.`,
             `8.4 Changes & Electronic Execution: Changes need to be in writing and accepted by both parties. This MoU is executed electronically under Section 10A of the Information Technology Act, 2000.`,
+            `8.5 Notices: Notices are sent by email to ${input.recipientEmail} for ${partnerName} and to ${siteConfig.social.adminEmail} for CSC.`,
+            `8.6 Stamp Duty: The parties share any stamp duty that the law requires for this MoU equally.`,
+            whenRegistered("8.7", "MoU"),
           ],
         },
       ];
@@ -965,6 +976,7 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
             `3.5 Final Financial Report & Settlement: ${fd.finalReport === "opted_out" ? "The parties opt out of the financial reporting package. CSC states the ticket receipts, the 4.0% fee and the net amount in writing." : fd.finalReport === "custom" && fd.finalReportNotes ? fd.finalReportNotes : `Within seven (7) business days after the event, CSC shall email ${partnerName} a final financial report showing ticket receipts, refunds, the 4.0% fee, payment-gateway taxes and charges, itemised expenses, the balance and each organiser's share.`} ${partnerName} may raise any objection in writing within seven (7) days of receiving the report. ${fd.settlementTimeline?.trim().replace(/([^.!?])$/, "$1.") || "The payout follows the payment gateway's T+2 settlement cycle and is completed within seven (7) business days after the event."} Undisputed shares are settled by bank transfer or UPI; disputed items are resolved under Clause 12.`,
             `3.6 Payment Collection & Taxes: Ticket payments shall be collected only through the CSC Circle checkout operated by Logic Intelligence Technologies, and no organiser shall accept ticket money by any other route. Receipts and invoices are issued through Logic Intelligence Technologies, technology partner to CSC (Udyam registration UDYAM-TN-03-0345274), which is not registered for GST at present, so no GST is charged or shown. ${taxPosition}`,
             `3.7 Attendee Refunds & Cancellations: Requests from attendees for cancellation or refund are governed by the cancellation and refund terms published on the CSC Circle platform at the time of registration, and CSC shall administer them on behalf of all organisers. Where the organisers cancel the event and do not reschedule it, every registered attendee shall be offered a refund to the original payment method. No organiser shall promise an attendee any refund, credit or exception outside that published policy. Refunds processed shall appear in the final financial report. The 4.0% fee and the gateway charges on a refunded payment are not refundable and stay part of the calculation in clause 3.2.`,
+            `3.8 Sponsors of the Event: A contribution by a sponsor, in money or in kind, is agreed with the sponsor in writing and recorded in the event ledger. An organiser tells the others before it accepts a contribution. Unless the organisers agree otherwise in writing before that, the money first pays the event expenses, and the rest is shared in the same parts as the ticket revenue, or equally when the event is free.`,
           ],
         },
         {
@@ -982,6 +994,7 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
           clauses: [
             `5.1 Code of Conduct Enforcement: The parties agree to strictly enforce the CSC Community Code of Conduct. Harassment, derogatory speech, aggressive sales pitching, or deceptive multi-level marketing is strictly prohibited.`,
             `5.2 Safety & Ejection Authority: The organizing committee reserves the right to immediately eject any individual, speaker, or volunteer exhibiting disruptive or unlawful behavior at the event premises.`,
+            `5.3 Colleges & Guests Under 18: ${UNDER_18}`,
           ],
         },
         {
@@ -1046,11 +1059,12 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
           clauses: [
             `13.1 Entire Agreement: This Agreement, together with the agreed event plan, is the entire understanding of the parties about the event and replaces earlier discussions and messages on the same subject.`,
             `13.2 Amendments: Any change must be in writing and accepted by all parties, including by electronic acceptance.`,
-            `13.3 Assignment: No party may assign or transfer its rights or obligations under this Agreement without the written consent of the others.`,
+            `13.3 Assignment: No party may assign or transfer its rights or obligations under this Agreement without the written consent of the others, except as stated in Clause 13.8.`,
             `13.4 Severability & Waiver: If any provision is held unenforceable, the rest of the Agreement continues in force. A failure to enforce a right is not a waiver of that right.`,
             `13.5 Notices: Notices shall be in writing and sent by email to ${input.recipientEmail} for ${partnerName}, and to coimbatorestartupcommunity@gmail.com for CSC, or to another address notified in writing.`,
             `13.6 Counterparts & Electronic Records: Each party's electronic signature is a counterpart, and together they form one agreement. The signing record (timestamp, IP address and document hash) is admissible as evidence of execution.`,
             `13.7 Stamp Duty: Any stamp duty payable on this Agreement under applicable law shall be borne equally by the parties.`,
+            whenRegistered("13.8"),
           ],
         },
       ];
@@ -1131,6 +1145,7 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
             `9.2 Authority to Sign: Each signatory confirms being authorised to accept this Agreement for the organisation named above.`,
             `9.3 Disputes & Governing Law: The parties first try to settle a dispute through discussion. This Agreement is governed by the laws of India, and the courts at Coimbatore, Tamil Nadu have exclusive jurisdiction.`,
             `9.4 Changes & Electronic Execution: Changes need to be in writing and accepted by both parties. This Agreement is executed electronically under Section 10A of the Information Technology Act, 2000.`,
+            whenRegistered("9.5"),
           ],
         },
       ];
@@ -1204,6 +1219,7 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
             `8.1 Term: ${/session term/i.test(duration) ? "This Agreement applies until the session is over." : `This Agreement applies for ${duration} from ${effective}.`} Sections 3 and 4 continue to apply afterwards.`,
             `8.2 Governing Law: This Agreement is governed by the laws of India, and the courts at Coimbatore, Tamil Nadu have exclusive jurisdiction.`,
             `8.3 Changes & Electronic Execution: Changes need to be in writing and accepted by both parties. This Agreement is executed electronically under Section 10A of the Information Technology Act, 2000.`,
+            whenRegistered("8.4"),
           ],
         },
       ];
@@ -1251,6 +1267,7 @@ export function buildAgreementSections(input: BuildAgreementInput): AgreementSec
             `6.1 Term: This Agreement applies for ${duration} from ${effective}. Either party may end it by giving thirty (30) days' written notice.`,
             `6.2 Governing Law: This Agreement is governed by the laws of India, and the courts at Coimbatore, Tamil Nadu have exclusive jurisdiction.`,
             `6.3 Changes & Electronic Execution: Changes need to be in writing and accepted by both parties. This Agreement is executed electronically under Section 10A of the Information Technology Act, 2000 and the Indian Contract Act, 1872.`,
+            whenRegistered("6.4"),
           ],
         },
       ];

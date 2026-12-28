@@ -54,7 +54,7 @@ export function StartupCard({ startup }: { startup: Startup }) {
             {industryLabel(startup.industry)}
           </span>
           <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 ring-1 ring-amber-200">
-            Ecosystem Vetted
+            Reviewed by CSC
           </span>
         </div>
 

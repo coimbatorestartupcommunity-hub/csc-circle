@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { buildEventPassQrPayload, PASS_QR_STYLE } from "@/lib/member/qr";
 import { formatEventRange } from "@/lib/format";
 import { emailConfiguration } from "@/lib/notifications/config";
+import { directoryQuestionMessage } from "@/lib/directory/ask-email";
 import { usesResend } from "@/lib/notifications/email";
 import { renderNotification, type TemplateKey } from "@/lib/notifications/templates";
 import {
@@ -135,6 +136,7 @@ const definitions: Definition[] = [
     }),
   },
   queued("EventWaitlisted", EVENTS, "Added to the Waitlist", "When a booking is moved to the waitlist.", () => ({ ...booking(), status: "waitlisted" })),
+  direct("DirectoryQuestion", MEMBERSHIP, "Permission for the Founder Directory", "When the team asks somebody who answered the member survey whether the startup may be shown.", () => directoryQuestionMessage({ name: NAME, token: "00000000-0000-4000-8000-000000000000", isMember: false, business: "Sample Startup", industry: "Manufacturing", city: "Coimbatore" }), true),
   direct("WaitlistSeat", EVENTS, "Seat Available from the Waitlist", "When an administrator sends a payment link to someone on the waitlist.", () => {
     const event = sampleEvent();
     return waitlistSeatMessage({

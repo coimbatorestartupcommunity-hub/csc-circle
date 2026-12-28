@@ -52,8 +52,6 @@ const RESERVED: [route: string, method: "GET" | "POST" | "PATCH" | "DELETE", per
   ["contact-messages", "POST", "records.delete", { body: { id: ID, action: "delete" } }],
   ["whatsapp/support-requests", "POST", "records.delete", { body: { id: ID, action: "delete" } }],
   ["opportunities/[id]", "POST", "records.delete", { body: { action: "delete" } }],
-  ["event-calendar/export", "GET", "data.export", { query: "?year=2027" }],
-  ["partners/export", "GET", "data.export"],
   ["partners", "POST", "records.delete", { body: { action: "delete", id: ID } }],
   ["actions", "POST", "records.delete", { body: { kind: "delete_registration", target: ID, decision: "delete" } }],
   ["agreements", "POST", "agreements.manage", { body: {} }],

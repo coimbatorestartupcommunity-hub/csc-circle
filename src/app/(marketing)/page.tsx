@@ -1,6 +1,8 @@
 import { CommunityAnnouncement, CommunityIntroduction } from "@/components/home/community-announcement";
 import { HeroSection } from "@/components/home/hero-section";
-import { CommunityStats } from "@/components/home/community-stats";
+import { CommunityNumbers } from "@/components/home/community-numbers";
+import { MemberFaces } from "@/components/home/member-faces";
+import { PastEvents } from "@/components/home/past-events";
 import { FeaturesGrid } from "@/components/home/features-grid";
 import { HowItWorks } from "@/components/home/how-it-works";
 import { FounderPreview } from "@/components/home/founder-preview";
@@ -16,11 +18,13 @@ export default function HomePage() {
       <Suspense fallback={null}><CommunityAnnouncement /></Suspense>
       <HeroSection />
       <Suspense fallback={null}><CommunityIntroduction /></Suspense>
-      <CommunityStats />
+      <CommunityNumbers />
       <FeaturesGrid />
       <HowItWorks />
       <FounderPreview />
       <UpcomingEvents />
+      <MemberFaces />
+      <PastEvents />
       <CommunityCollaborations />
       <MemberExperience />
       <TestimonialsSection />

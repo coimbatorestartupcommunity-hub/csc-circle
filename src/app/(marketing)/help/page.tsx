@@ -247,11 +247,11 @@ const faq: FAQCategory[] = [
         q: "How do I share a job, a co-founder search or another opportunity?",
         a: (
           <>
-            Sign in and open the{" "}
+            Open the{" "}
             <Link href="/opportunities" className="font-semibold text-brand-accent underline underline-offset-2">
               Opportunities
             </Link>{" "}
-            page. The CSC team reviews your post before it is published. The contact address that you enter is shown to applicants.
+            page and fill in the form. The CSC team reviews your post before it is published. The contact address that you enter is shown to applicants.
           </>
         ),
       },

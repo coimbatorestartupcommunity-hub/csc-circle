@@ -14,6 +14,8 @@ import { PageHero } from "@/components/common/page-hero";
 import { FeatureCard } from "@/components/common/feature-card";
 import { CtaLink } from "@/components/common/cta-link";
 import { MissionVision } from "@/components/about/mission-vision";
+import { ConfirmedDates } from "@/components/events/confirmed-dates";
+import { CommunityNumbers } from "@/components/home/community-numbers";
 import { LeadershipSection } from "@/components/about/leadership-section";
 import {
   RevealOnScroll,
@@ -104,7 +106,7 @@ const milestones = [
   },
   {
     date: "November and December 2026",
-    title: "First Events & More Than 100 Members",
+    title: "First Events with Partners",
     description: "CSC CONNECT, a joint online meeting and the Women Entrepreneurs Networking Meet, organised together with partner organisations.",
   },
   {
@@ -192,6 +194,8 @@ export default function AboutPage() {
 
       <LeadershipSection />
 
+      <CommunityNumbers className="bg-brand-cloud" />
+
       {/* Collaborator Showcase */}
       <Section className="bg-brand-white">
         <SectionHeading
@@ -268,6 +272,8 @@ export default function AboutPage() {
           ))}
         </div>
       </Section>
+
+      <ConfirmedDates />
 
       {/* Closing CTA */}
       <section className="pb-14 sm:pb-20 lg:pb-28">

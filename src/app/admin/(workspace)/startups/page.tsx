@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, Clock3, GitCompare, Building2 } from "lucide-react";
+import { ArrowRight, Clock3, GitCompare, Building2, UsersRound } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { DataTable, type ActionDef, type Column, type Facet } from "@/components/admin/data-table";
+import { SurveyPeople } from "@/components/admin/survey-people";
 import { can, requireAdminPagePermission } from "@/lib/admin/gate";
+import { surveyPeople } from "@/lib/directory/people";
 import { adminServices } from "@/lib/admin/services";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { read } from "@/lib/supabase/read";
@@ -40,9 +42,10 @@ interface AdminStartupsPageProps {
 export default async function AdminStartupsPage({ searchParams }: AdminStartupsPageProps) {
   const resolvedParams = searchParams ? await searchParams : {};
   const isRevisionsView = resolvedParams.view === "revisions";
+  const isSurveyView = resolvedParams.view === "survey";
 
   const ctx = await requireAdminPagePermission("directory.manage");
-  const res = await adminServices.listStartups();
+  const [res, people] = await Promise.all([adminServices.listStartups(), ctx.mode === "live" ? surveyPeople() : []]);
   const rows = res.ok ? res.data : [];
 
   const admin = createAdminClient();
@@ -72,8 +75,8 @@ export default async function AdminStartupsPage({ searchParams }: AdminStartupsP
   return (
     <>
       <AdminPageHeader
-        title="Startup directory management"
-        description="Unified review for initial startup submissions and founder profile revisions."
+        title="Founder Directory"
+        description="Startups that founders have sent in, their changes, and the people of the member survey."
         isDemo={ctx.mode === "preview"}
       />
 
@@ -83,7 +86,7 @@ export default async function AdminStartupsPage({ searchParams }: AdminStartupsP
           href="/admin/startups"
           className={cn(
             "inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition",
-            !isRevisionsView
+            !isRevisionsView && !isSurveyView
               ? "bg-brand-ink text-white shadow-xs"
               : "bg-white text-brand-secondary ring-1 ring-brand-border hover:bg-brand-cloud hover:text-brand-ink"
           )}
@@ -92,7 +95,7 @@ export default async function AdminStartupsPage({ searchParams }: AdminStartupsP
           <span>All Startups</span>
           <span className={cn(
             "rounded-full px-2 py-0.5 text-xs font-bold",
-            !isRevisionsView ? "bg-white/20 text-white" : "bg-brand-cloud text-brand-muted"
+            !isRevisionsView && !isSurveyView ? "bg-white/20 text-white" : "bg-brand-cloud text-brand-muted"
           )}>
             {rows.length}
           </span>
@@ -120,9 +123,21 @@ export default async function AdminStartupsPage({ searchParams }: AdminStartupsP
             {pendingCount}
           </span>
         </Link>
+
+        <Link
+          href="/admin/startups?view=survey"
+          className={cn(
+            "inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition",
+            isSurveyView ? "bg-brand-ink text-white shadow-xs" : "bg-white text-brand-secondary ring-1 ring-brand-border hover:bg-brand-cloud hover:text-brand-ink"
+          )}
+        >
+          <UsersRound className="size-4" />
+          <span>From the Survey</span>
+          <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold", isSurveyView ? "bg-white/20 text-white" : "bg-brand-cloud text-brand-muted")}>{people.length}</span>
+        </Link>
       </div>
 
-      {isRevisionsView ? (
+      {isSurveyView ? <SurveyPeople people={people} isDemo={ctx.mode !== "live"} /> : isRevisionsView ? (
         /* Revisions View */
         <section className="space-y-4">
           <div className="flex items-center justify-between">

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMemberContext } from "@/lib/services/member/context";
+import { myActivities } from "@/lib/services/member/activities";
 import { authResponse, readAuthBody } from "@/lib/auth/http";
 import { rateLimit } from "@/lib/rate-limit";
 import { claimSchema, profileSchema, onboardingStep1Schema, onboardingStep2FieldsSchema, onboardingStep3Schema, onboardingStep4Schema, onboardingStep5Schema } from "@/lib/validations/member";
@@ -70,25 +71,10 @@ export async function POST(request: Request, context: { params: Promise<{ action
       const eventId = parsed.data.eventId;
       const collaborationId = parsed.data.collaborationId;
       if (eventId && collaborationId) return authResponse({ error: "Choose one activity to review." }, 422);
-      if (collaborationId) {
-        const { data: collaboration, error: collaborationError } = await sb.from("collaborations").select("id").eq("id", collaborationId).eq("status", "completed").eq("publication_status", "published").maybeSingle();
-        if (collaborationError) return authResponse({ error: "Your review could not be checked. Please try again." }, 503);
-        if (!collaboration) return authResponse({ error: "This collaboration is not available for review." }, 403);
-      }
-      if (eventId) {
-        const [{ data: event, error: eventError }, { data: reg, error: regError }, { data: paidReg, error: paidError }] = await Promise.all([
-          sb.from("events").select("ends_at,registration_state").eq("id", eventId).maybeSingle(),
-          sb.from("event_registrations").select("id, attendance").eq("event_id", eventId).eq("user_id", user.id).limit(1),
-          sb.from("paid_event_registrations").select("id, status").eq("event_id", eventId).eq("user_id", user.id).limit(1),
-        ]);
-        if (eventError || regError || paidError) return authResponse({ error: "Your review could not be checked. Please try again." }, 503);
-        const isConcluded = event && (Date.parse(event.ends_at) <= Date.now() || event.registration_state === "completed");
-        const hasRegistration = Boolean(reg?.length || paidReg?.length);
-        if (!event || !isConcluded || !hasRegistration) {
-          return authResponse({ error: "Reviews are available to registered attendees after the event concludes." }, 403);
-        }
-      }
       const kind = eventId ? "event" : collaborationId ? "collaboration" : "general";
+      if (kind !== "general" && !(await myActivities()).some((activity) => activity.kind === kind && activity.id === (eventId ?? collaborationId))) {
+        return authResponse({ error: "Only people who took part can write this review." }, 403);
+      }
       let lookup = sb.from("reviews").select("id,moderation").eq("user_id", user.id).eq("kind", kind);
       if (collaborationId) lookup = lookup.eq("collaboration_id", collaborationId);
       lookup = eventId ? lookup.eq("event_id", eventId) : lookup.is("event_id", null);
@@ -303,6 +289,10 @@ export async function POST(request: Request, context: { params: Promise<{ action
 export async function GET(request: Request, context: { params: Promise<{ action: string }> }) {
   try {
     const { action } = await context.params;
+    if (action === "activities") {
+      const ctx = await getMemberContext();
+      return authResponse({ ok: true, activities: ctx.mode === "live" ? await myActivities() : [] });
+    }
     if (action !== "review") return authResponse({ error: "Not found." }, 404);
     const ctx = await getMemberContext();
     if (ctx.mode !== "live") return authResponse({ error: "Sign in to continue." }, 401);

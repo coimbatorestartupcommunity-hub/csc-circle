@@ -37,7 +37,7 @@ export function MemberProfileReviewsSection({
             Awaiting Your Feedback
           </span>
           <p className="text-sm text-brand-secondary">
-            You attended these concluded events or collaborations. Share your ratings and feedback on how they were conducted!
+            You took part in these events and collaborations. Please tell us how they were.
           </p>
           <div className="mt-1 flex flex-col gap-2">
             {eligibleEvents.map((event) => (
@@ -52,7 +52,7 @@ export function MemberProfileReviewsSection({
                   <p className="font-semibold text-brand-ink">{event.title}</p>
                 </div>
                 <Link
-                  href={`/member/reviews?event=${event.id}#event-${event.id}`}
+                  href={`/profile/reviews#event-${event.id}`}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-brand-ink px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-ink/90"
                 >
                   Ratings and Review
@@ -71,7 +71,7 @@ export function MemberProfileReviewsSection({
                   <p className="font-semibold text-brand-ink">{collab.title}</p>
                 </div>
                 <Link
-                  href={`/member/reviews?collaboration=${collab.id}#collaboration-${collab.id}`}
+                  href={`/profile/reviews#collaboration-${collab.id}`}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-brand-ink px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-ink/90"
                 >
                   Ratings and Review

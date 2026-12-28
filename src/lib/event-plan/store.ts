@@ -1,6 +1,5 @@
 import "server-only";
 
-import { cacheLife, cacheTag } from "next/cache";
 import type { EventPlan, PlanStep, PlanValues } from "@/lib/event-plan/rules";
 import type { LooseClient } from "@/lib/finance/finance-settings";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -52,16 +51,4 @@ export async function tickPlan(id: string, step: PlanStep, done: boolean): Promi
 
 export async function deletePlan(id: string): Promise<boolean> {
   return Boolean(await read(db().from(TABLE).delete().eq("id", id).select("id").maybeSingle()));
-}
-
-export interface ConfirmedDate { id: string; title: string; startsAt: string; endsAt: string; place: string; online: boolean }
-
-/** What visitors may know: confirmed dates that have no page of their own yet. Partners, prices and notes stay inside the team. */
-export async function confirmedDates(): Promise<ConfirmedDate[]> {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag(PLAN_CACHE);
-  const now = new Date().toISOString();
-  const rows = (await read(db().from(TABLE).select(COLUMNS).eq("state", "confirmed").gt("starts_at", now).order("starts_at", { ascending: true }).limit(24))) as Row[];
-  return rows.map(fromRow).filter((plan) => !plan.eventSlug).map(({ id, title, startsAt, endsAt, place, online }) => ({ id, title, startsAt, endsAt, place, online }));
 }

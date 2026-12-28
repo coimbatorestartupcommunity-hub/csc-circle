@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { HoverLiftCard } from "@/components/motion";
+import { ForGuests } from "@/components/reviews/for-guests";
 import { ReviewDialog } from "@/components/reviews/review-dialog";
 import type { Collaboration } from "@/types/collaboration";
 
@@ -70,13 +71,18 @@ export function CollaborationCard({ collaboration: c }: { collaboration: Collabo
 
             <div className="mt-2 flex items-center justify-between gap-2 border-t border-brand-border pt-3">
               <span className="text-xs text-brand-muted">{c.category}</span>
-              <ReviewDialog
-                type="collaboration"
+              <ForGuests
                 collaborationId={c.id}
-                collaborationTitle={c.title}
-                buttonLabel="Ratings and Review"
-                className="h-9 rounded-full px-3.5 text-xs shadow-xs"
-              />
+                fallback={<Link href={`/collaborations/${c.slug}`} className="text-sm font-semibold text-brand-accent hover:underline">View details</Link>}
+              >
+                <ReviewDialog
+                  type="collaboration"
+                  collaborationId={c.id}
+                  collaborationTitle={c.title}
+                  buttonLabel="Ratings and Review"
+                  className="h-9 rounded-full px-3.5 text-xs shadow-xs"
+                />
+              </ForGuests>
             </div>
           </div>
         </div>

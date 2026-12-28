@@ -37,24 +37,4 @@ export const eventCategoryLabels: Record<EventCategory, string> = {
   consultation: "Consultation",
 };
 
-/** Ordered option lists for filters/selects (include the "All" sentinel). */
-export const industryOptions: { value: IndustryCategory | "all"; label: string }[] = [
-  { value: "all", label: "All Industries" },
-  ...(Object.keys(industryLabels) as IndustryCategory[]).map((value) => ({
-    value,
-    label: industryLabels[value],
-  })),
-];
-
-export const collaborationOptions: {
-  value: CollaborationIntent | "all";
-  label: string;
-}[] = [
-  { value: "all", label: "All Collaboration Intents" },
-  ...(Object.keys(collaborationLabels) as CollaborationIntent[]).map((value) => ({
-    value,
-    label: collaborationLabels[value],
-  })),
-];
-
 /** Goal choices for the RSVP form. */

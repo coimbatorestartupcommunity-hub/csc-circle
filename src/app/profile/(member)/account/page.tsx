@@ -12,11 +12,11 @@ import { dataOrNull } from "@/types/member";
 import { designationLabels, membershipStatusMeta } from "@/lib/content/member-taxonomy";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { read, readCount } from "@/lib/supabase/read";
+import { readCount } from "@/lib/supabase/read";
+import { myActivities } from "@/lib/services/member/activities";
 import { CommunityProfileSharing } from "@/components/member/community-profile-sharing";
 import { MemberProfileReviewsSection } from "@/components/member/member-profile-reviews";
 import { roleLabels, type AdminRole } from "@/lib/admin/permissions";
-import { eventHasConcluded } from "@/lib/events/completion";
 
 export const metadata = { title: "Profile" };
 
@@ -25,12 +25,12 @@ export default async function MemberProfilePage() {
   const userId = ctx.user?.id;
   const isLive = ctx.mode === "live" && Boolean(userId);
 
-  const [result, startupCount, memberRolesRes, reviewsRes, attended] = await Promise.all([
+  const [result, startupCount, memberRolesRes, reviewsRes, activities] = await Promise.all([
     memberServices.getProfile(),
     isLive ? readCount(createAdminClient().from("directory_startups").select("id", { count: "exact", head: true }).eq("user_id", userId!).neq("status", "archived")) : 0,
     isLive ? createClient().then((sb) => sb.from("admin_roles").select("role").eq("user_id", userId!)) : Promise.resolve({ data: [] }),
     memberServices.listReviews(),
-    isLive ? createClient().then((sb) => read(sb.from("event_registrations").select("event_id, events(id, title, ends_at, registration_state)").eq("user_id", userId!))) : [],
+    isLive ? myActivities() : [],
   ]);
 
   if (!result.ok) return <EmptyState icon={UserCircle} title="Profile unavailable." description={result.error.message} />;
@@ -52,13 +52,7 @@ export default async function MemberProfilePage() {
   const identityEmail = ctx.user?.email || profile.email;
   const emailVerified = Boolean(ctx.user?.emailVerified);
   const reviews = dataOrNull(reviewsRes) ?? [];
-  const eligibleEvents = attended.flatMap((row) => {
-    const ev = row.events as { id: string; title: string; ends_at: string; registration_state: string } | null;
-    if (!ev) return [];
-    const hasConcluded = eventHasConcluded(ev);
-    const alreadyReviewed = reviews.some((r) => r.eventId === ev.id);
-    return hasConcluded && !alreadyReviewed ? [{ id: ev.id, title: ev.title }] : [];
-  });
+  const toReview = (kind: "event" | "collaboration") => activities.filter((activity) => activity.kind === kind && !activity.reviewed);
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-5 sm:gap-6">
@@ -211,7 +205,7 @@ export default async function MemberProfilePage() {
         </div>
       </section>
 
-      <MemberProfileReviewsSection reviews={reviews} eligibleEvents={eligibleEvents} />
+      <MemberProfileReviewsSection reviews={reviews} eligibleEvents={toReview("event")} eligibleCollaborations={toReview("collaboration")} />
 
       <CommunityProfileSharing memberId={profile.id} />
 

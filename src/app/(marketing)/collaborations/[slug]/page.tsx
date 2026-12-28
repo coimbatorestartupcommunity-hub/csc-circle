@@ -24,6 +24,7 @@ import { getCollaborationBySlug } from "@/lib/services/public-data";
 import { safeExternalUrl, displayHost, formatEventDate } from "@/lib/format";
 import { siteConfig } from "@/lib/content/site";
 import { CollaborationReviewDialog } from "@/components/collaborations/collaboration-review-dialog";
+import { ForGuests } from "@/components/reviews/for-guests";
 
 // Reads the slug param + looks it up, so this route blocks on the server and
 // returns a real 404 for unknown slugs.
@@ -93,7 +94,7 @@ export default async function CollaborationDetail({
             {c.title}
           </h1>
           {c.status === "completed" ? (
-            <CollaborationReviewDialog collaborationId={c.id} collaborationTitle={c.title} />
+            <ForGuests collaborationId={c.id}><CollaborationReviewDialog collaborationId={c.id} collaborationTitle={c.title} /></ForGuests>
           ) : null}
           {c.tagline ? (
             <p className="font-serif text-2xl font-medium text-[#f97316] sm:text-3xl">{c.tagline}</p>
@@ -280,6 +281,7 @@ export default async function CollaborationDetail({
 
       {/* Review Callout for Completed Collaborations */}
       {c.status === "completed" ? (
+        <ForGuests collaborationId={c.id}>
         <Section className="bg-brand-cloud/60 py-12 sm:py-16">
           <Container>
             <div className="mx-auto flex max-w-2xl flex-col items-center gap-4 rounded-3xl border border-brand-border bg-white p-7 text-center shadow-xs sm:p-9">
@@ -296,6 +298,7 @@ export default async function CollaborationDetail({
             </div>
           </Container>
         </Section>
+        </ForGuests>
       ) : null}
 
       {/* Final CTA */}

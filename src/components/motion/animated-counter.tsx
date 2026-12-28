@@ -42,8 +42,9 @@ export function AnimatedCounter({
 
   return (
     <span ref={ref} className={className}>
-      {shown.toLocaleString("en-IN")}
-      {suffix}
+      <span aria-hidden="true">{shown.toLocaleString("en-IN")}{suffix}</span>
+      {/* Screen readers and search engines get the number itself, not the start of the animation. */}
+      <span className="sr-only">{value.toLocaleString("en-IN")}{suffix}</span>
     </span>
   );
 }

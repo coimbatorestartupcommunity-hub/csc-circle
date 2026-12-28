@@ -19,6 +19,8 @@ import type {
   Testimonial,
   CollaborationIntent,
 } from "@/types";
+import { designationLabels } from "@/lib/content/member-taxonomy";
+import type { MemberDesignation } from "@/types/member";
 import { isStartupLogoPath } from "@/lib/startups/media-paths";
 import { eventCoverUrl } from "@/lib/events/cover";
 
@@ -115,7 +117,7 @@ function mapTestimonial(r: Row): Testimonial {
     id: String(r.id),
     name: (r.name as string) ?? "CSC Member",
     avatarUrl: (r.avatar_url as string) ?? undefined,
-    designation: (r.designation as string) ?? "Community Member",
+    designation: designationLabels[r.designation as MemberDesignation] ?? (r.designation as string) ?? "Community Member",
     quote: (r.review as string) ?? "",
     rating: (r.rating as number) ?? 5,
     createdAt: (r.created_at as string) ?? "",

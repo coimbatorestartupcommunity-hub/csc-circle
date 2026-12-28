@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { CalendarPlus, ExternalLink, Loader2, MapPin, Pencil, Trash2, Users, Video } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { DownloadButton, Reserved } from "@/components/admin/reserved";
+import { Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -101,7 +101,6 @@ export function EventPlanBoard({ year, years, plans, events, canEdit, canPublish
             ))}
           </div>
           <div className="grid w-full gap-2 sm:ml-auto sm:flex sm:w-auto">
-            <DownloadButton href={`${URL}/export?year=${year}`} what="Downloading the event calendar" className="h-11 px-4" disabled={isDemo || !plans.length}>Download PDF</DownloadButton>
             {canEdit ? <Button type="button" className="h-11 px-5" onClick={() => setEditing({ key: Date.now(), plan: null })}><CalendarPlus aria-hidden /> Add an Event</Button> : null}
           </div>
         </div>

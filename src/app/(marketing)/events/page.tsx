@@ -49,7 +49,7 @@ export default async function EventsPage() {
             <EventsClient events={events} />
           </div>
 
-          <Suspense fallback={null}><ConfirmedDates /></Suspense>
+          <ConfirmedDates onEventsPage />
 
           {/* Host or Organize an Event / Community Gathering Proposal Form */}
           <div

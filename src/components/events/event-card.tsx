@@ -11,6 +11,7 @@ import {
   formatEventDate,
   formatEventTime,
 } from "@/lib/format";
+import { ForGuests } from "@/components/reviews/for-guests";
 import { ReviewDialog } from "@/components/reviews/review-dialog";
 import type { EventRecord } from "@/types";
 
@@ -142,23 +143,28 @@ export function EventCard({
             {registrationLabel[event.registrationState]}
           </span>
           {event.registrationState === "completed" && !interactive ? (
-            <ReviewDialog
+            <ForGuests
               eventId={event.id}
-              eventTitle={event.title}
-              type="event"
-              buttonLabel="Ratings and Review"
-              className="relative z-20 rounded-full bg-brand-ink px-3 py-1.5 text-xs text-brand-white shadow-sm hover:bg-brand-ink/90 cursor-pointer"
-            />
+              fallback={targetHref ? <Link href={targetHref} className="relative z-20 text-sm font-semibold text-brand-accent hover:underline">View details</Link> : null}
+            >
+              <ReviewDialog
+                eventId={event.id}
+                eventTitle={event.title}
+                type="event"
+                buttonLabel="Ratings and Review"
+                className="relative z-20 rounded-full bg-brand-ink px-3 py-1.5 text-xs text-brand-white shadow-sm hover:bg-brand-ink/90 cursor-pointer"
+              />
+            </ForGuests>
           ) : (
             <span
               className={cn(
                 "inline-flex items-center gap-1 text-sm font-semibold",
-                event.registrationState === "completed" || event.registrationState === "open"
+                event.registrationState === "open"
                   ? "rounded-full bg-brand-ink px-3 py-1.5 text-brand-white shadow-sm"
                   : "text-brand-accent",
               )}
             >
-              {event.registrationState === "completed" ? "Ratings and Review" : event.registrationState === "open" ? "Book Now →" : "View details"}
+              {event.registrationState === "open" ? "Book Now →" : "View details"}
             </span>
           )}
         </div>

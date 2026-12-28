@@ -13,10 +13,9 @@ export const homeHero = {
   secondaryCta: { label: "Upcoming Events", href: "/events" },
 };
 
-export const statsSection = {
+export const numbersSection = {
   title: "Building Connections. Creating Opportunities.",
-  description:
-    "CSC Circle is growing deliberately — founder by founder, startup by startup. Here is what the community is building toward.",
+  description: "CSC Circle grows founder by founder. These are the real numbers of our community, updated every hour.",
 };
 
 export const whyJoin = {

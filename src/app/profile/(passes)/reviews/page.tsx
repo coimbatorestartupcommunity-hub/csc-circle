@@ -7,10 +7,7 @@ import { memberServices } from "@/lib/services/member/services";
 import { dataOrNull } from "@/types/member";
 import { reviewModerationMeta } from "@/lib/content/member-taxonomy";
 import { formatEventDate } from "@/lib/format";
-import { createClient } from "@/lib/supabase/server";
-import { read } from "@/lib/supabase/read";
-import { getPublicCollaborations } from "@/lib/services/public-data";
-import { eventHasConcluded } from "@/lib/events/completion";
+import { myActivities } from "@/lib/services/member/activities";
 
 export const metadata = { title: "Reviews" };
 
@@ -21,19 +18,11 @@ export default async function MemberReviewsPage() {
   // Bookings made before the first sign-in are added to the account here, so the event can be rated.
   if (isLive) await memberServices.listRegistrations();
 
-  const [res, attended, collabs] = await Promise.all([
-    memberServices.listReviews(),
-    isLive ? createClient().then((sb) => read(sb.from("event_registrations").select("event_id,events(id,title,ends_at,registration_state)").eq("user_id", userId!))) : [],
-    getPublicCollaborations(),
-  ]);
-  // Without the list, events that are already rated would be offered again.
+  const [res, activities] = await Promise.all([memberServices.listReviews(), isLive ? myActivities() : []]);
   const reviews = dataOrNull(res) ?? [];
   const hasGeneral = reviews.some((r) => r.kind === "general");
-  const eligible = [...new Map(attended.flatMap((row) => {
-    const event = row.events as { id: string; title: string; ends_at: string; registration_state: string } | null;
-    return event && eventHasConcluded(event) && !reviews.some((review) => review.eventId === event.id) ? [[event.id, event] as const] : [];
-  })).values()];
-  const collaborations = collabs.filter((item) => item.status === "completed" && !reviews.some((review) => review.collaborationId === item.id));
+  // Only events and collaborations in which this member took part.
+  const open = activities.filter((activity) => !activity.reviewed);
 
   return (
     <>
@@ -43,8 +32,11 @@ export default async function MemberReviewsPage() {
       </header>
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
-        {eligible.map((event) => <div key={event.id} id={`event-${event.id}`}><MemberReviewForm isDemo={false} eventId={event.id} title={event.title} /></div>)}
-        {collaborations.map((item) => <div key={item.id} id={`collaboration-${item.id}`}><MemberReviewForm isDemo={ctx.mode !== "live"} collaborationId={item.id} title={item.title} /></div>)}
+        {open.map((item) => (
+          <div key={item.id} id={`${item.kind}-${item.id}`} className="scroll-mt-28">
+            <MemberReviewForm isDemo={false} title={item.title} {...(item.kind === "event" ? { eventId: item.id } : { collaborationId: item.id })} />
+          </div>
+        ))}
         <section className="flex flex-col gap-4">
           <h2 className="text-center text-sm font-semibold tracking-wide text-brand-muted uppercase">
             Your reviews

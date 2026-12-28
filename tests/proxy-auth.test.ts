@@ -62,7 +62,7 @@ it("allows social media crawlers through for OpenGraph link unfurling", async ()
   expect(response.headers.get("location")).toBeNull();
 });
 
-it.each(["/about", "/directory", "/opportunities"]) (
+it.each(["/directory", "/directory/some-startup"]) (
   "requires login for protected community route %s",
   async (path) => {
     configureLocalAuth();
@@ -74,7 +74,7 @@ it.each(["/about", "/directory", "/opportunities"]) (
   },
 );
 
-it.each(["/members", "/members/synthetic-profile", "/collaborations", "/collaborations/csc-connect"])("keeps the public page %s reachable without login", async (path) => {
+it.each(["/about", "/opportunities", "/opportunities/some-role", "/directory-choice", "/members", "/members/synthetic-profile", "/collaborations", "/collaborations/csc-connect"])("keeps the public page %s reachable without login", async (path) => {
   configureLocalAuth();
   const response = await proxy(new NextRequest(`http://localhost${path}`));
 

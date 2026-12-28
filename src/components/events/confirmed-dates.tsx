@@ -1,23 +1,21 @@
 import { CalendarDays, Handshake, MapPin, Video } from "lucide-react";
 import Link from "next/link";
-import { connection } from "next/server";
-import { confirmedDates } from "@/lib/event-plan/store";
+import { Section } from "@/components/common/section";
+import { confirmedDates } from "@/lib/event-plan/confirmed";
 import { formatEventDate, formatEventTime } from "@/lib/format";
 
-/** Confirmed dates of the year whose booking is not open yet. Nothing is shown while there is none. */
-export async function ConfirmedDates() {
-  // Read when somebody opens the page, so that a database problem can never stop the website from being built.
-  await connection();
+/** Confirmed dates whose booking is not open yet. Nothing is shown while there is none; the team confirms a date in the event calendar. */
+export async function ConfirmedDates({ onEventsPage = false }: { onEventsPage?: boolean }) {
   const dates = await confirmedDates().catch((error: unknown) => {
     console.error("[confirmed-dates]", error instanceof Error ? error.message : "unknown error");
     return null;
   });
   if (!dates?.length) return null;
-  return (
+  const list = (
     <section aria-labelledby="confirmed-dates" className="flex flex-col gap-5">
       <div>
         <h2 id="confirmed-dates" className="text-2xl font-semibold text-brand-ink sm:text-3xl">Save the Date</h2>
-        <p className="mt-1 text-sm text-brand-secondary">These dates are confirmed. Booking opens here on this page.</p>
+        <p className="mt-1 text-sm text-brand-secondary">These dates are confirmed. {onEventsPage ? "Booking opens here on this page." : <>Booking opens on the <Link href="/events" className="font-semibold text-brand-accent underline underline-offset-2">events page</Link>.</>}</p>
       </div>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {dates.map((date) => (
@@ -31,4 +29,5 @@ export async function ConfirmedDates() {
       </ul>
     </section>
   );
+  return onEventsPage ? list : <Section className="bg-brand-white">{list}</Section>;
 }

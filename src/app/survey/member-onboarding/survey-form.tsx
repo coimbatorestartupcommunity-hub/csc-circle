@@ -100,6 +100,7 @@ const DEFAULT_VALUES: DefaultValues<MemberSurveyFields> = {
   idea_support_other: "",
   idea_problem_statement: "",
   consent: false,
+  directory_permission: false,
 };
 
 type ArrayFieldName = "support_needed" | "business_connections" | "startup_support" | "idea_support";
@@ -637,6 +638,15 @@ export function SurveyForm() {
             </span>
           </label>
           <ErrorMessage id="consent-error" message={errors.consent?.message} />
+        </div>
+        <div className="rounded-2xl border border-brand-border bg-brand-cloud/70 p-4">
+          <label htmlFor="directory_permission" className="flex cursor-pointer items-start gap-3 text-sm leading-6 font-semibold text-brand-ink">
+            <input id="directory_permission" type="checkbox" aria-describedby="directory-permission-note" className="mt-1 size-4 shrink-0 accent-brand-ink" {...register("directory_permission")} />
+            Show my startup in the Founder Directory (optional)
+          </label>
+          <p id="directory-permission-note" className="mt-1 pl-7 text-sm leading-6 text-brand-secondary">
+            After a review by the CSC team, people who have signed in see your name, startup, industry, stage, city, website and description. Your phone number and email address are never shown.
+          </p>
         </div>
         <Button type="submit" disabled={isSubmitting} className="h-12 w-full rounded-xl text-sm font-semibold sm:text-base">
           {isSubmitting ? <><LoaderCircle className="size-5 animate-spin" aria-hidden />Submitting Your Information...</> : "Submit Information"}
