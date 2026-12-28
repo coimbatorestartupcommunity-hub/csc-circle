@@ -19,7 +19,7 @@ const DETAILS = [
 type Choices = Record<(typeof DETAILS)[number]["key"], boolean> & { sharingEnabled: boolean };
 type SharingState = Choices & { eligible: boolean; reason: string | null };
 
-const LOAD_ERROR = "Your directory choices could not be loaded. Please refresh the page.";
+const LOAD_ERROR = "Your choices could not be loaded. Please refresh the page.";
 const SAVE_ERROR = "Your choices were not saved. Please try again.";
 
 const pickChoices = (state: SharingState): Choices => ({
@@ -27,7 +27,7 @@ const pickChoices = (state: SharingState): Choices => ({
   ...(Object.fromEntries(DETAILS.map(({ key }) => [key, state[key]])) as Omit<Choices, "sharingEnabled">),
 });
 
-/** Lets a member decide what the public Member Directory shows. */
+/** Lets a member decide what the public CSC Profiles page shows. */
 export function CommunityProfileSharing({ memberId }: { memberId: string }) {
   const [state, setState] = React.useState<SharingState | null>(null);
   const [choices, setChoices] = React.useState<Choices | null>(null);
@@ -73,7 +73,7 @@ export function CommunityProfileSharing({ memberId }: { memberId: string }) {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.ok) throw new Error(payload.error ?? SAVE_ERROR);
       setState({ ...state, ...choices });
-      setNotice(sharingEnabled ? "Saved. The Member Directory shows your choices now." : "Saved. Your profile is no longer in the Member Directory.");
+      setNotice(sharingEnabled ? "Saved. Your CSC Profile shows your choices now." : "Saved. Your profile is no longer on the CSC Profiles page.");
     } catch (cause) {
       setError(errorText(cause, SAVE_ERROR));
     } finally {
@@ -91,9 +91,9 @@ export function CommunityProfileSharing({ memberId }: { memberId: string }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.15em] text-brand-accent">Community visibility</p>
-          <h2 className="mt-1 text-lg font-semibold text-brand-ink">CSC Member Directory</h2>
+          <h2 className="mt-1 text-lg font-semibold text-brand-ink">Your CSC Profile</h2>
           <p className="mt-1 text-sm leading-6 text-brand-muted">
-            Active members are listed in the public Member Directory. You decide what it shows. Your WhatsApp number stays private unless you tick it.
+            Active members are listed on the public CSC Profiles page. You decide what your profile shows. Your WhatsApp number stays private unless you tick it.
           </p>
         </div>
         {badge ? <span className={`w-fit shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${badge.tone}`}>{badge.text}</span> : null}
@@ -106,13 +106,13 @@ export function CommunityProfileSharing({ memberId }: { memberId: string }) {
         error ? null : <p className="mt-5 flex items-center gap-2 text-sm text-brand-muted"><Loader2 className="size-4 animate-spin" /> Loading your choices…</p>
       ) : !state.eligible ? (
         <div className="mt-5 flex flex-col gap-3 rounded-xl bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm leading-6 text-amber-950">{state.reason ?? "Your profile appears in the Member Directory when your CSC membership is active."}</p>
+          <p className="text-sm leading-6 text-amber-950">{state.reason ?? "Your profile appears on the CSC Profiles page when your CSC membership is active."}</p>
           <Button variant="outline" render={<Link href="/profile/claim" />} className="shrink-0">View Membership Status</Button>
         </div>
       ) : (
         <>
           <label className="mt-5 flex cursor-pointer items-center justify-between gap-4 rounded-xl bg-brand-cloud/60 p-4 text-sm font-semibold text-brand-ink ring-1 ring-brand-border">
-            Show my profile in the Member Directory
+            Show my profile on the CSC Profiles page
             <input
               type="checkbox"
               checked={choices.sharingEnabled}
@@ -121,7 +121,7 @@ export function CommunityProfileSharing({ memberId }: { memberId: string }) {
             />
           </label>
           <fieldset disabled={!choices.sharingEnabled} className="mt-3 disabled:opacity-50">
-            <legend className="sr-only">Details shown in the Member Directory</legend>
+            <legend className="sr-only">Details shown on the CSC Profiles page</legend>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {DETAILS.map(({ key, label }) => (
                 <label key={key} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl px-4 text-sm text-brand-secondary ring-1 ring-brand-border">

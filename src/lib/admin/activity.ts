@@ -107,7 +107,7 @@ const SENTENCES: Record<string, string> = {
   "claim.pending_verification": "Asked for a membership to be checked",
   "claim.rejected": "Rejected a membership request",
   "member.invited": "Invited a member",
-  "profile_sharing.enabled": "Showed their profile in the member directory",
+  "profile_sharing.enabled": "Showed their profile on CSC Profiles",
   "startup.published": "Published a startup",
   "startup.revision.submitted": "Sent changes to their startup",
   "startup.revision.approved": "Approved changes to a startup",

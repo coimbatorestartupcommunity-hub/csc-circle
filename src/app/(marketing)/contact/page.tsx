@@ -14,9 +14,9 @@ import { siteConfig } from "@/lib/content/site";
 import { ContactForm } from "@/components/contact/contact-form";
 
 export const metadata: Metadata = {
-  title: "Contact CSC Circle — 7 Leadership Desks, WhatsApp & Support",
+  title: "Contact | Coimbatore Startup Community",
   description:
-    "Direct communication channels for all 7 leadership desks, the 5 official community WhatsApp circles, response times and the message form of Coimbatore Startup Community.",
+    "Contact Coimbatore Startup Community: the 7 leadership desks, the WhatsApp number, the 5 official WhatsApp groups and the message form.",
   alternates: { canonical: "/contact" },
 };
 
@@ -25,9 +25,9 @@ export default function ContactPage() {
 
   const whatsappCircles = [
     {
-      name: "CSC Announcement",
+      name: "CSC Announcements",
       badge: "Official Broadcast",
-      desc: "Zero-noise, admin-only verified alerts for flagship summits, state partnerships (StartupTN / Startup India), and pass releases.",
+      desc: "Official messages from the CSC team only: events, booking dates and important news.",
       url: siteConfig.social.whatsappCircles.announcements.url,
       accent: "border-blue-200 bg-blue-50/50 text-blue-900",
     },
@@ -41,7 +41,7 @@ export default function ContactPage() {
     {
       name: "CSC Mind Sprint",
       badge: "Innovation & Growth",
-      desc: "Daily engineering sprints (Monday Logic), product teardowns, Build-in-Public sprints, hackathons, and student fellowships.",
+      desc: "Engineering challenges (Monday Logic), product teardowns, build-in-public updates and hackathons.",
       url: siteConfig.social.whatsappCircles.mindSprint.url,
       accent: "border-emerald-200 bg-emerald-50/50 text-emerald-900",
     },
@@ -55,7 +55,7 @@ export default function ContactPage() {
     {
       name: "CSC Opportunities",
       badge: "Grants & Capital Radar",
-      desc: "Direct intelligence on non-dilutive seed grants: TANSEED (up to ₹15L), SISFS (up to ₹50L), BIRAC, and top accelerator cohorts.",
+      desc: "Grants, funding calls and accelerator programmes, for example from StartupTN, Startup India and BIRAC, with a link to the official page.",
       url: siteConfig.social.whatsappCircles.opportunities.url,
       accent: "border-rose-200 bg-rose-50/50 text-rose-900",
     },
@@ -81,7 +81,7 @@ export default function ContactPage() {
       label: "Official LinkedIn Profile",
       value: "Coimbatore Startup Community",
       href: siteConfig.social.linkedin,
-      note: "Connect with leadership, founder updates, grant results, and ecosystem press releases.",
+      note: "Follow our events, collaborations and community news.",
     },
     {
       network: "instagram" as const,
@@ -97,7 +97,7 @@ export default function ContactPage() {
       <PageHero
         eyebrow="Direct Desks & Guidance"
         title="Contact CSC Circle"
-        description="Connect with our 7 specialized leadership desks for rapid assistance, join the 5 official community WhatsApp circles, or send us a message."
+        description="Write to one of our 7 leadership desks, join the 5 official WhatsApp groups, or send us a message."
       />
 
       <section className="py-14 sm:py-16">
@@ -113,11 +113,11 @@ export default function ContactPage() {
                   7 Core Leadership Portfolios
                 </h2>
                 <p className="mt-0.5 text-xs text-brand-secondary">
-                  Direct communication channels mapped to each leadership desk for accountability and fast SLAs.
+                  Each desk has its own email address, so that your message reaches the right person.
                 </p>
               </div>
               <div className="flex items-center gap-1.5 self-start sm:self-auto rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
-                <Clock className="size-3.5" /> 24–48h SLA Commitment
+                <Clock className="size-3.5" /> Reply Within 24–48 Hours
               </div>
             </div>
 
@@ -129,7 +129,7 @@ export default function ContactPage() {
                 >
                   <div className="flex flex-col gap-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="w-fit rounded-full bg-brand-cloud px-2.5 py-0.5 text-[11px] font-semibold text-brand-accent">
+                      <span className="w-fit shrink-0 rounded-full bg-brand-cloud px-2.5 py-0.5 text-[11px] font-semibold text-brand-accent">
                         {desk.badge}
                       </span>
                       <span className="flex items-center gap-1 text-[11px] font-medium text-brand-muted">
@@ -296,12 +296,12 @@ export default function ContactPage() {
                     Regional Ecosystem Corridors &amp; Planned Liaisons
                   </h3>
                   <p className="text-xs text-brand-secondary">
-                    Physical presence and institutional partner desks are under active dialogue and planned for rollout soon across Coimbatore.
+                    CSC works online and at its events today. We plan contact points in these areas of Coimbatore. No venue is agreed yet.
                   </p>
                 </div>
               </div>
               <span className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
-                <Clock className="size-3.5" /> Upcoming Expansion · Planned Soon
+                <Clock className="size-3.5" /> Planned
               </span>
             </div>
 
@@ -319,7 +319,7 @@ export default function ContactPage() {
                   </p>
                 </div>
                 <p className="mt-3 text-[11px] text-brand-muted italic">
-                  Institutional MoU in progress. Physical desk planned for rollout soon.
+                  Planned. We will publish the details here when they are confirmed.
                 </p>
               </div>
 
@@ -336,7 +336,7 @@ export default function ContactPage() {
                   </p>
                 </div>
                 <p className="mt-3 text-[11px] text-brand-muted italic">
-                  Tech ecosystem coordination desk in active preparation.
+                  Planned. We will publish the details here when they are confirmed.
                 </p>
               </div>
 
@@ -353,18 +353,18 @@ export default function ContactPage() {
                   </p>
                 </div>
                 <p className="mt-3 text-[11px] text-brand-muted italic">
-                  University incubation network alignment in progress.
+                  Planned. We will publish the details here when they are confirmed.
                 </p>
               </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3 pt-2 text-xs text-brand-secondary border-t border-brand-border/60">
               <div>
-                <span className="block font-semibold text-brand-ink">Operating Headquarters</span>
-                <p className="mt-0.5">Coimbatore, Tamil Nadu 641001, India (Digital Secretariat)</p>
+                <span className="block font-semibold text-brand-ink">Location</span>
+                <p className="mt-0.5">Coimbatore, Tamil Nadu 641001, India (we work online)</p>
               </div>
               <div>
-                <span className="block font-semibold text-brand-ink">Platform Technology Partner</span>
+                <span className="block font-semibold text-brand-ink">Official Technology Partner</span>
                 <p className="mt-0.5">Logic Intelligence Technologies (LIT)</p>
               </div>
               <div>

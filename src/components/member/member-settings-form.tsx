@@ -22,7 +22,7 @@ const groups: { title: string; fields: { key: ConsentKey; label: string; locked?
     ],
   },
   {
-    title: "Startup Directory and reviews",
+    title: "Founder Directory and reviews",
     fields: [
       { key: "directoryParticipation", label: publishingChoices.directoryParticipation },
       { key: "displayNamePublicly", label: publishingChoices.displayNamePublicly },
@@ -51,7 +51,7 @@ export function MemberSettingsForm({ profile, isDemo }: { profile: MemberProfile
       <div>
         <h2 className="text-lg font-bold text-brand-ink">Privacy Preferences</h2>
         <p className="mt-1 text-sm text-brand-secondary">
-          What the public Member Directory shows is set on your{" "}
+          What your public CSC Profile shows is set on your{" "}
           <Link href="/profile/account#community-sharing" className="font-semibold text-brand-accent underline underline-offset-2">Account Profile</Link> page.
         </p>
       </div>

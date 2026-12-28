@@ -16,7 +16,7 @@ export default function TermsPage() {
       <section className="py-14 sm:py-16">
         <Container className="mx-auto flex max-w-4xl flex-col gap-8 text-brand-secondary">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border pb-4">
-            <span className="text-sm font-medium text-brand-muted">Last updated: 24 December 2026</span>
+            <span className="text-sm font-medium text-brand-muted">Last updated: 29 December 2026</span>
             <span className="rounded-full bg-brand-cloud px-3 py-1 text-xs font-semibold text-brand-accent">
               Binding Electronic Agreement
             </span>
@@ -27,7 +27,8 @@ export default function TermsPage() {
             (&ldquo;User&rdquo;, &ldquo;Member&rdquo;, or &ldquo;Partner&rdquo;) and{" "}
             <strong>Coimbatore Startup Community (CSC)</strong>, whose Official Technology Partner is{" "}
             <strong>Logic Intelligence Technologies</strong>, governing your access to the CSC Circle platform,
-            digital membership cards, event booking portals, founder directories, WhatsApp circles, and ecosystem initiatives.
+            digital membership cards, CSC Profiles, the Founder Directory, event bookings, collaborations, opportunities, WhatsApp
+            groups and the CSC WhatsApp assistant.
           </p>
 
           {/* Section 1: Electronic Execution */}
@@ -38,7 +39,7 @@ export default function TermsPage() {
             <p className="mt-2 text-xs leading-relaxed text-brand-secondary">
               In terms of Section 10A of the Information Technology Act, 2000 and the Indian Contract Act, 1872, contracts
               formed through electronic means (including clicking &ldquo;I Agree&rdquo;, submitting membership claims,
-              confirming OTP verification tokens, booking event passes, or cryptographically executing Leadership Charters and MoUs)
+              confirming a one-time code, booking an event pass, or signing an agreement on the platform)
               are not invalid merely because they were made electronically. By taking one of these actions, you confirm that you accept the terms shown to you at that time.
             </p>
           </div>
@@ -47,8 +48,9 @@ export default function TermsPage() {
           <div className="flex flex-col gap-2">
             <h2 className="text-xl font-bold tracking-tight text-brand-ink">2. Eligibility &amp; Account Integrity</h2>
             <p className="text-xs leading-relaxed">
-              CSC Circle is designed for startup founders, co-founders, technical builders, investors, mentors, and ecosystem
-              enablers. You agree to provide true, verifiable details during profile registration. You are solely responsible for
+              CSC Circle is designed for startup founders, co-founders, technical builders, students with ideas, investors, mentors
+              and ecosystem enablers. If you are under 18, you may use it only with the consent of your parent or legal guardian, who
+              accepts these Terms for you. You agree to provide true, verifiable details during profile registration. You are solely responsible for
               maintaining the security of your authentication sessions. You must notify CSC immediately at{" "}
               <a href="mailto:coimbatorestartupcommunity@gmail.com" className="break-words text-brand-accent underline">
                 coimbatorestartupcommunity@gmail.com
@@ -62,7 +64,7 @@ export default function TermsPage() {
             <h2 className="text-xl font-bold tracking-tight text-brand-ink">3. Digital Membership Cards</h2>
             <ul className="list-disc space-y-1.5 pl-5 text-xs leading-relaxed">
               <li>
-                <strong>Automated 5-Minute Verification:</strong> Membership claims are checked automatically, and an official digital membership ID is normally issued within about 5 minutes. Active members appear in the CSC member directory and can manage what their profile shows.
+                <strong>Automated 5-Minute Verification:</strong> Membership claims are checked automatically, and an official digital membership ID is normally issued within about 5 minutes. Active members appear on the public CSC Profiles page. They decide what their profile shows and can hide it.
               </li>
               <li>
                 <strong>Strict Non-Transferability:</strong> An official CSC Digital ID Card is issued exclusively to an individual
@@ -83,6 +85,14 @@ export default function TermsPage() {
               <li>
                 <strong>Passes:</strong> A confirmed registration issues a unique, non-transferable QR pass. For in-person events, show it at
                 the entrance desk; for online sessions, use it at the virtual check-in portal.
+              </li>
+              <li>
+                <strong>Save the Date:</strong> A date marked &ldquo;Save the Date&rdquo; is an announcement. No place is reserved until
+                booking has opened and your registration is confirmed. The date, the time and the venue can still change.
+              </li>
+              <li>
+                <strong>Introductions:</strong> Guests may choose to be introduced to other guests. Taking part is voluntary. CSC suggests
+                people by the topics they chose. It does not check them and is not responsible for what guests agree with each other.
               </li>
               <li>
                 <strong>Paid Events &amp; Payment:</strong> Registration fees for paid events are collected only through our secure online checkout, processed by Cashfree Payments, which accepts UPI, cards, netbanking and wallets. Your registration is
@@ -118,7 +128,7 @@ export default function TermsPage() {
 
           {/* Section 6: Intellectual Property */}
           <div className="flex flex-col gap-2">
-            <h2 className="text-xl font-bold tracking-tight text-brand-ink">6. Dual-Entity Intellectual Property Rights</h2>
+            <h2 className="text-xl font-bold tracking-tight text-brand-ink">6. Ownership of Content &amp; Technology</h2>
             <div className="grid gap-3 sm:grid-cols-2 text-xs">
               <div className="rounded-2xl border border-brand-border bg-brand-white p-4 shadow-xs">
                 <strong className="block text-brand-ink text-sm">CSC Community Marks</strong>
@@ -137,6 +147,12 @@ export default function TermsPage() {
               Founders retain full ownership of all startup pitch decks, business blueprints, trade secrets, and proprietary
               materials submitted or presented on the platform.
             </p>
+            <p className="text-xs leading-relaxed">
+              You also keep the ownership of what you publish here, such as your profile, photo, startup details, reviews and
+              opportunities. You allow CSC to show this content on the website and in its own channels for as long as it is
+              published. You confirm that it is true and that you may share it. CSC may refuse or remove content that breaks our{" "}
+              <Link href="/community-guidelines" className="font-semibold text-brand-accent underline">Community Guidelines</Link>.
+            </p>
           </div>
 
           {/* Section 7: Availability and Limitation of Liability */}
@@ -147,6 +163,12 @@ export default function TermsPage() {
               possible. Emergency maintenance may take place without notice to deal with a security threat, a serious fault or an
               outage at a service provider. The platform relies on other companies for hosting, storage, payments and messages. We
               are not responsible for their outages, but we will restore the service as quickly as we can.
+            </p>
+            <p className="text-xs leading-relaxed">
+              An enquiry, a proposal or a chat on WhatsApp is not a contract. A partnership, a sponsorship or a promotion is agreed
+              only when CSC has confirmed it in writing. The CSC WhatsApp assistant answers automatically and can make mistakes, so
+              please check important information on the website or send SUPPORT to reach a person. Grants and other schemes are run by
+              their own organisations. Only their official pages show the current amounts, conditions and dates.
             </p>
             <p className="text-xs leading-relaxed">
               CSC Circle is a community platform for founder collaboration and peer networking.
@@ -168,7 +190,16 @@ export default function TermsPage() {
             </p>
           </div>
 
-          {/* Section 9: Inquiries */}
+          {/* Section 9: Changes */}
+          <div className="flex flex-col gap-2">
+            <h2 className="text-xl font-bold tracking-tight text-brand-ink">9. Changes to These Terms</h2>
+            <p className="text-xs leading-relaxed">
+              We may update these Terms when the platform or the law changes. The date at the top of the page shows the latest
+              version. For a paid registration, the terms that you accepted when you booked continue to apply.
+            </p>
+          </div>
+
+          {/* Inquiries */}
           <div className="rounded-2xl border border-brand-border bg-brand-cloud/40 p-5 text-xs">
             <strong className="block text-brand-ink text-sm">Questions Regarding Legal Terms?</strong>
             <p className="mt-1 leading-relaxed">

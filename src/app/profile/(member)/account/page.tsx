@@ -100,7 +100,7 @@ export default async function MemberProfilePage() {
           <div className="grid gap-2 text-xs font-medium text-brand-ink sm:grid-cols-2">
             <div className="flex items-center gap-2 rounded-xl bg-white/90 p-2.5 ring-1 ring-brand-border/60">
               <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
-              <span>Mandatory Express QR Pass for offline meetups</span>
+              <span>Official CSC Digital ID Card with a QR code</span>
             </div>
             <div className="flex items-center gap-2 rounded-xl bg-white/90 p-2.5 ring-1 ring-brand-border/60">
               <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
@@ -108,11 +108,11 @@ export default async function MemberProfilePage() {
             </div>
             <div className="flex items-center gap-2 rounded-xl bg-white/90 p-2.5 ring-1 ring-brand-border/60">
               <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
-              <span>Verified status in the regional Founder Directory</span>
+              <span>Your own CSC Profile, and you decide what it shows</span>
             </div>
             <div className="flex items-center gap-2 rounded-xl bg-white/90 p-2.5 ring-1 ring-brand-border/60">
               <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
-              <span>Priority endorsement for TANSEED (₹15L) &amp; SISFS grants</span>
+              <span>Introductions to the right people at events</span>
             </div>
           </div>
           <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:items-center">

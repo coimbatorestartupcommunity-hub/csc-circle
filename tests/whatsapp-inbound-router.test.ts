@@ -96,7 +96,7 @@ describe("CSC WhatsApp Inbound Router & Community RAG Knowledge Engine", () => {
     expect(res.handled).toBe(true);
     expect(res.replyText).toContain("CSC Announcements");
     expect(res.replyText).toContain("CSC Circle");
-    expect(res.replyText).toContain("CSC Mindsprint");
+    expect(res.replyText).toContain("CSC Mind Sprint");
     expect(res.replyText).toContain("CSC Business Network");
     expect(res.replyText).toContain("CSC Opportunities");
   }, 15000);

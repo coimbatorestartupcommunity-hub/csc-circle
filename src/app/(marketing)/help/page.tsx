@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   ChevronDown,
   Mail,
+  MessageSquare,
   PhoneCall,
 } from "lucide-react";
 import { PageHero } from "@/components/common/page-hero";
@@ -11,9 +12,9 @@ import { Container } from "@/components/common/container";
 import { siteConfig } from "@/lib/content/site";
 
 export const metadata: Metadata = {
-  title: "Help & FAQ — Coimbatore Startup Community",
+  title: "Help & FAQ | Coimbatore Startup Community",
   description:
-    "Comprehensive answers covering official WhatsApp circles, digital membership IDs, event check-in, legal agreements, and platform security.",
+    "Answers about CSC membership, digital cards, events and refunds, CSC Profiles, introductions, partnerships, the WhatsApp number, agreements and your data.",
   alternates: { canonical: "/help" },
 };
 
@@ -38,7 +39,7 @@ const faq: FAQCategory[] = [
         a: (
           <>
             The official number is <strong>+1 555-823-1801</strong>. Our automated assistant answers
-            questions there at any time; send SUPPORT to reach a person. WhatsApp link:{" "}
+            questions there at any time and can make mistakes; send SUPPORT to reach a person. WhatsApp link:{" "}
             <a
               href={siteConfig.social.whatsappAgent}
               target="_blank"
@@ -52,6 +53,10 @@ const faq: FAQCategory[] = [
         ),
       },
       {
+        q: "What can I send to the WhatsApp number?",
+        a: "Ask your question in your own words, in English or Tanglish. You can also send one of these words: EVENTS for upcoming events, BOOK to book an event, PASS for your event pass, CARD for your membership card, LOGIN for a sign-in code, PARTNER for a partnership, a sponsorship or a promotion, SUPPORT to reach a person, and MENU to see everything.",
+      },
+      {
         q: "What are the 5 Official WhatsApp Community Circles and how do I join?",
         a: (
           <div className="flex flex-col gap-2">
@@ -60,7 +65,7 @@ const faq: FAQCategory[] = [
             </p>
             <ul className="list-disc pl-5 space-y-1.5 text-xs text-brand-secondary">
               <li>
-                <strong>1. CSC Announcement:</strong> Admin-only, zero-noise broadcast for flagship summits, StartupTN &amp; Startup India alerts, and pass rollouts.
+                <strong>1. CSC Announcements:</strong> Official messages from the CSC team only: events, booking dates and important news.
               </li>
               <li>
                 <strong>2. CSC Circle:</strong> Main founder network for introductions, peer discussions, product showcases, UI/UX critiques, and founder matchmaking.
@@ -72,7 +77,7 @@ const faq: FAQCategory[] = [
                 <strong>4. CSC Business Network:</strong> B2B enterprise matchmaking, connecting traditional Coimbatore manufacturing (foundries, pumps, textiles) with tech startups and angel syndicates.
               </li>
               <li>
-                <strong>5. CSC Opportunities:</strong> Capital radar delivering verified alerts on non-dilutive grants (TANSEED up to ₹15 lakh, SISFS up to ₹50 lakh, BIRAC) and top accelerator cohorts.
+                <strong>5. CSC Opportunities:</strong> Grants, funding calls and accelerator programmes, for example from StartupTN, Startup India and BIRAC. The official page of each scheme shows the current amounts and dates.
               </li>
             </ul>
             <p className="mt-1">
@@ -87,7 +92,7 @@ const faq: FAQCategory[] = [
       },
       {
         q: "Is my WhatsApp phone number kept private?",
-        a: "Yes. In compliance with the DPDP Act 2023, your telephone number is strictly private by default. It is never shown in the public Member Directory unless you tick “WhatsApp number” under “CSC Member Directory” on your Account Profile page. Messages you send us are used only to answer you and provide the service you asked for.",
+        a: "Yes. In compliance with the DPDP Act 2023, your telephone number is strictly private by default. It is never shown on the public CSC Profiles page unless you tick “WhatsApp number” under “Your CSC Profile” on your Account Profile page. Messages you send us are used only to answer you and provide the service you asked for.",
       },
     ],
   },
@@ -96,8 +101,8 @@ const faq: FAQCategory[] = [
     description: "Automated approval in about 5 minutes, with a digital card and QR code.",
     items: [
       {
-        q: "How does the automated 5-minute membership issuance pipeline work?",
-        a: "Sign in with Google or email and submit your profile details. Our system checks them, gives you a member number and activates your digital ID, usually within about 5 minutes.",
+        q: "How do I become a member, and how long does it take?",
+        a: "Membership is free. Sign in with Google or email and submit your profile details. Our system checks them, gives you a member number and activates your digital ID, usually within about 5 minutes.",
       },
       {
         q: "Can I use my CSC Membership Card without an internet connection?",
@@ -117,13 +122,17 @@ const faq: FAQCategory[] = [
       },
       {
         q: "Can I transfer my Digital ID to a team member or co-founder?",
-        a: "No. Digital IDs are strictly non-transferable and permanently bound to the authenticated individual's account. Lending or transferring digital passes results in immediate revocation under our Community Guidelines.",
+        a: "No. Digital IDs are strictly non-transferable and permanently bound to the authenticated individual's account. Lending or transferring a card or a pass can lead to its cancellation under our Community Guidelines.",
       },
       {
         q: "What should I do if my name, startup, or designation needs an update?",
         a: (
           <>
-            You can update your display profile directly from your member dashboard. If your core verified data requires re-minting, email{" "}
+            You can change your details on your{" "}
+            <Link href="/profile/account" className="font-semibold text-brand-accent underline underline-offset-2">
+              Account Profile
+            </Link>{" "}
+            page. If something on your card is still wrong, email{" "}
             <a
               href="mailto:coimbatorestartup.tech@gmail.com?subject=ID%20Card%20Update%20Request"
               className="font-semibold text-brand-accent underline underline-offset-2"
@@ -140,6 +149,10 @@ const faq: FAQCategory[] = [
     category: "Event Passes, Check-In & Google Meet Portal",
     description: "Paying for events, entry passes, in-person and online check-in, and refunds.",
     items: [
+      {
+        q: "What does “Save the Date” mean?",
+        a: "The date of an event is announced, but booking has not opened yet and no place is reserved. We announce the opening of the booking in the CSC Announcements group. The date, the time and the venue can still change.",
+      },
       {
         q: "How do I pay for a paid event, and what happens next?",
         a: "Open the event page, fill in your details and pay securely through our online checkout using UPI, a card, netbanking or a wallet. As soon as the payment is verified your registration is confirmed, and you receive your QR entry pass and receipt by email and a confirmation on your WhatsApp number. You can also book by messaging the CSC WhatsApp assistant and following the payment link it sends.",
@@ -174,39 +187,105 @@ const faq: FAQCategory[] = [
       },
       {
         q: "What is the cancellation and refund policy for paid events?",
-        a: "If you cancel a paid registration at least 48 hours before the event starts, your registration fee is refunded to the original payment method. Later cancellations and non-attendance are not refundable. If the organisers cancel an event and do not reschedule it, every registered attendee is refunded. Approved refunds are processed within 5 to 7 business days. See the Terms of Service for the full policy.",
+        a: "If you cancel a paid registration at least 48 hours before the event starts, your registration fee is refunded to the original payment method. Later cancellations and non-attendance are not refundable. If the organisers cancel an event and do not reschedule it, every registered attendee is refunded. Approved refunds are processed within 5 to 7 business days. See the Terms and Conditions for the full policy.",
       },
       {
         q: "How does check-in work at an in-person event?",
-        a: "Please arrive about 10 minutes early and show the QR pass from your email or your profile at the entrance desk. It is verified in under a second. In-person events do not use Google Meet.",
+        a: "Please arrive about 10 minutes early and show the QR pass from your email or your profile at the entrance desk. The organizer scans it. In-person events do not use Google Meet.",
+      },
+    ],
+  },
+  {
+    category: "CSC Profiles, Introductions & Partnerships",
+    description: "Finding the right people, meeting them at events, and working with the CSC team.",
+    items: [
+      {
+        q: "What is a CSC Profile, and who can see it?",
+        a: (
+          <>
+            Active members are listed on the public{" "}
+            <Link href="/members" className="font-semibold text-brand-accent underline underline-offset-2">
+              CSC Profiles
+            </Link>{" "}
+            page. Visitors can search for people by what they are looking for, what they can help with, their city and their skills. You fill in your profile and choose what it shows on your{" "}
+            <Link href="/profile/account" className="font-semibold text-brand-accent underline underline-offset-2">
+              Account Profile
+            </Link>{" "}
+            page. You can hide it at any time.
+          </>
+        ),
+      },
+      {
+        q: "How do the introductions at events work?",
+        a: "On your event pass page, choose what you are looking for and what you can help with. After you have checked in, you see three guests whom you should meet, and why. Taking part is voluntary and you can stop at any time. The names can be seen until two weeks after the event.",
+      },
+      {
+        q: "How can I partner with CSC, sponsor an event, offer a venue or promote something?",
+        a: (
+          <>
+            Send your proposal with the form on the{" "}
+            <Link href="/collaborations" className="font-semibold text-brand-accent underline underline-offset-2">
+              Collaborations
+            </Link>{" "}
+            page, or send PARTNER to our WhatsApp number. The CSC team reads every request and decides on it. Nothing is agreed until the team has confirmed it in writing.
+          </>
+        ),
+      },
+      {
+        q: "Can I get advice for my idea or my startup?",
+        a: (
+          <>
+            Yes. Send your question with the form on the{" "}
+            <Link href="/contact#inquiry" className="font-semibold text-brand-accent underline underline-offset-2">
+              Contact
+            </Link>{" "}
+            page or on WhatsApp, or look for a member who can help on the CSC Profiles page. Advice from the team and from members is general guidance. It does not replace a lawyer, a chartered accountant or another professional.
+          </>
+        ),
+      },
+      {
+        q: "How do I share a job, a co-founder search or another opportunity?",
+        a: (
+          <>
+            Sign in and open the{" "}
+            <Link href="/opportunities" className="font-semibold text-brand-accent underline underline-offset-2">
+              Opportunities
+            </Link>{" "}
+            page. The CSC team reviews your post before it is published. The contact address that you enter is shown to applicants.
+          </>
+        ),
       },
     ],
   },
   {
     category: "Digital Agreements & Legal Execution",
-    description: "Leadership Charters, Speaker MoUs, and digital signatures under Section 10A IT Act 2000.",
+    description: "Agreements that are signed on CSC Circle, and their legal basis.",
     items: [
       {
         q: "Are digital agreements on CSC Circle legally binding under Indian Law?",
-        a: "Yes. Digital agreements (such as Executive Leadership Charters, Speaker Memorandums of Understanding, and Partnership Agreements) executed on CSC Circle are legally binding electronic records governed by Section 10A of the Information Technology Act 2000 and the Indian Contract Act 1872. Each agreement is cryptographically timestamped and sealed with an SHA-256 integrity hash.",
+        a: "Yes. Section 10A of the Information Technology Act 2000 recognises contracts that are made electronically, and the Indian Contract Act 1872 applies to them as to any other contract. For each agreement we record who signed it and when, together with an SHA-256 checksum that shows whether the text was changed later.",
       },
       {
         q: "Who is required to execute a digital agreement on the platform?",
-        a: "Executive council leaders, invited speakers, institutional co-hosts, and strategic corporate partners execute formal charters before programs commence to ensure mutual alignment, confidentiality, and fiduciary accountability.",
+        a: "Only people and organisations who work with CSC in a formal role, such as team leaders, speakers, co-hosts and partners. They receive a personal link by email. Members and event guests do not need to sign one.",
       },
     ],
   },
   {
-    category: "Startup Directory & Moderation",
+    category: "Founder Directory & Moderation",
     description: "Showcasing your venture, submission requirements, and moderation guidelines.",
     items: [
       {
-        q: "How do I list my startup in the CSC Directory?",
+        q: "How do I list my startup in the Founder Directory?",
         a: (
           <>
-            Registered members can submit their company via the member portal. Provide your venture name, website, sector, stage, and founder details. Submissions undergo 24-hour community moderation before appearing in the public{" "}
+            Sign in and open{" "}
+            <Link href="/profile/startups" className="font-semibold text-brand-accent underline underline-offset-2">
+              My Startups
+            </Link>{" "}
+            in your profile. Enter the name, website, sector, stage and founder details. The CSC team reviews them before the startup appears in the{" "}
             <Link href="/directory" className="font-semibold text-brand-accent underline underline-offset-2">
-              Startup Directory
+              Founder Directory
             </Link>
             .
           </>
@@ -226,15 +305,27 @@ const faq: FAQCategory[] = [
         q: "How does CSC protect personal information under the Indian DPDP Act 2023?",
         a: (
           <>
-            CSC enforces PostgreSQL Row-Level Security (RLS), role-based privilege isolation, and strict purpose limitation. Contact numbers are never publicly scraped. Read our comprehensive{" "}
+            Database rules stop visitors and members from reading the private records of other people, and each administrator sees only what the role allows. We use your data only for the purposes in our{" "}
+            <Link href="/privacy" className="font-semibold text-brand-accent underline underline-offset-2">
+              Privacy Policy
+            </Link>
+            . Our safeguards are described on the{" "}
+            <Link href="/security" className="font-semibold text-brand-accent underline underline-offset-2">
+              Security
+            </Link>{" "}
+            page.
+          </>
+        ),
+      },
+      {
+        q: "How do I see, correct or delete my data?",
+        a: (
+          <>
+            You can change most details on your Account Profile page. For a copy of your data, or to delete your account, write to the Grievance Officer named in the{" "}
             <Link href="/privacy" className="font-semibold text-brand-accent underline underline-offset-2">
               Privacy Policy
             </Link>{" "}
-            and{" "}
-            <Link href="/security" className="font-semibold text-brand-accent underline underline-offset-2">
-              Security Practices
-            </Link>
-            .
+            from your registered email address. We delete profile records within 30 days. Payment records must be kept longer for tax purposes.
           </>
         ),
       },
@@ -263,7 +354,7 @@ export default function HelpPage() {
       <PageHero
         eyebrow="Knowledge Base & FAQ"
         title="Help & FAQ"
-        description="Comprehensive answers covering official WhatsApp circles, digital membership IDs, event check-in, legal agreements, and platform security."
+        description="Answers about membership, events and refunds, CSC Profiles, partnerships, our WhatsApp number, agreements and your data."
       />
       <section className="py-14 sm:py-16">
         <Container className="mx-auto flex max-w-4xl flex-col gap-12">
@@ -334,6 +425,21 @@ export default function HelpPage() {
                 className="mt-2 inline-flex items-center text-xs font-semibold text-brand-accent hover:underline"
               >
                 View all leadership desks &rarr;
+              </Link>
+            </div>
+            <div className="flex flex-col gap-2 rounded-3xl border border-brand-border bg-brand-white p-6 shadow-xs">
+              <span className="flex size-9 items-center justify-center rounded-full bg-brand-cloud text-brand-ink">
+                <MessageSquare className="size-4" />
+              </span>
+              <h3 className="text-base font-bold text-brand-ink">Your Question Is Not Here?</h3>
+              <p className="text-xs leading-relaxed text-brand-secondary">
+                Send it with the message form on the Contact page. The CSC team reads every message and will get back to you.
+              </p>
+              <Link
+                href="/contact#inquiry"
+                className="mt-2 inline-flex items-center text-xs font-semibold text-brand-accent hover:underline"
+              >
+                Send us a message &rarr;
               </Link>
             </div>
 

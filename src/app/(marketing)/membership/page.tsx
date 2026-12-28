@@ -16,9 +16,9 @@ import { CtaLink } from "@/components/common/cta-link";
 import { routes } from "@/lib/content/site";
 
 export const metadata: Metadata = {
-  title: "CSC Membership Guide — Automated 5-Min Issuance & Digital Passes",
+  title: "Membership Guide | Coimbatore Startup Community",
   description:
-    "Everything about CSC Circle membership — automated approval in about 5 minutes, your digital ID card, member benefits, and ecosystem responsibilities.",
+    "How to become a member of Coimbatore Startup Community: free membership, approval in about 5 minutes, your digital ID card, your CSC Profile, benefits and responsibilities.",
   alternates: { canonical: "/membership" },
 };
 
@@ -36,13 +36,13 @@ const audience = [
 const steps = [
   {
     icon: UserPlus,
-    title: "1. Authenticate with Google / Email",
-    body: "Sign in with your verified Google account or email address to initiate your secure membership claim.",
+    title: "1. Sign In with Google or Email",
+    body: "Sign in with your verified Google account or email address to start your membership request.",
   },
   {
     icon: ClipboardList,
-    title: "2. Complete Profile Claim",
-    body: "Select your entrepreneurial track (Founder, Builder, Mentor, or Enabler), enter your venture details, and upload your optional portrait.",
+    title: "2. Complete Your Details",
+    body: "Choose what describes you best, tell us about your work or your startup, and add a photo if you like.",
   },
   {
     icon: Clock,
@@ -51,8 +51,8 @@ const steps = [
   },
   {
     icon: BadgeCheck,
-    title: "4. Instant Digital Card Activation",
-    body: "Your CSC Digital ID Card is issued instantly and your verified profile is indexed in the public Coimbatore Startup Directory.",
+    title: "4. Your Digital Card and Profile",
+    body: "Your CSC Digital ID Card is ready and you are listed on the public CSC Profiles page. You decide what your profile shows and can hide it.",
   },
   {
     icon: Wallet,
@@ -61,8 +61,8 @@ const steps = [
   },
   {
     icon: Compass,
-    title: "6. Join the 5 WhatsApp Circles",
-    body: "Use the join links on the Contact page for our 5 WhatsApp circles: Announcements, Circle, Mind Sprint, Business Network and Opportunities.",
+    title: "6. Join the 5 WhatsApp Groups",
+    body: "Use the join links on the Contact page for our 5 WhatsApp groups: Announcements, Circle, Mind Sprint, Business Network and Opportunities.",
   },
 ];
 
@@ -72,24 +72,24 @@ const benefits = [
     body: "Issued with a unique Founding Member serial number, with a QR code that organizers can scan to verify it.",
   },
   {
-    title: "Express Event Admission",
-    body: "Fast-track QR admission for all CSC physical meetups, pitch arenas, and virtual Google Meet sessions across Coimbatore.",
+    title: "Easy Event Bookings",
+    body: "Book CSC events with your account and keep all your QR passes, receipts and past events in one place.",
   },
   {
-    title: "Verified Founder Directory Listing",
-    body: "Showcase your venture publicly to regional investors, corporate enablers, and potential co-founders with privacy-first contact controls.",
+    title: "Your Startup in the Founder Directory",
+    body: "Add your startup and, after a review by the CSC team, show it to founders, investors and partners who use the directory.",
   },
   {
-    title: "5 Curated WhatsApp Community Circles",
-    body: "Engage in noise-free circles for peer feedback, daily engineering sprints (Mind Sprint), B2B matchmaking, and capital intelligence.",
+    title: "CSC Profile and Introductions",
+    body: "Say what you are looking for and what you can help with. Others can find you on CSC Profiles, and at events we introduce you to three guests you should meet.",
   },
   {
     title: "Answers From the Community Team",
     body: "Ask the team about your idea, your startup or the community, with the message form on the Contact page or on WhatsApp.",
   },
   {
-    title: "Non-Dilutive Grant Radar (TANSEED / SISFS)",
-    body: "Get guidance on the Tamil Nadu Startup Seed Grant (TANSEED, up to ₹15 lakh) and the Startup India Seed Fund (SISFS, up to ₹50 lakh).",
+    title: "Information on Grants and Funding",
+    body: "Hear about schemes such as TANSEED by StartupTN and the programmes of Startup India in the CSC Opportunities group. Amounts and dates are on their official pages.",
   },
 ];
 
@@ -97,18 +97,18 @@ const responsibilities = [
   "Provide true, accurate, and up-to-date information regarding your startup and credentials.",
   "Adhere strictly to the No-Cold-DM rule; never scrape directories or send unsolicited commercial pitches.",
   "Embrace the 'Give-First' spirit by contributing constructive peer feedback and mentorship.",
-  "Never lend, transfer, or screenshot your cryptographic digital pass for third-party use.",
+  "Never lend or pass on your digital card or an event pass to another person.",
   "Respect proprietary data, cap tables, and unreleased prototypes shared during private founder roundtables.",
-  "Uphold the highest standards of professional conduct across all 5 WhatsApp circles and live events.",
+  "Uphold the highest standards of professional conduct across all 5 WhatsApp groups and live events.",
 ];
 
 export default function MembershipPage() {
   return (
     <>
       <PageHero
-        eyebrow="Membership Architecture"
+        eyebrow="Membership"
         title="CSC Membership Guide"
-        description="How membership works at Coimbatore Startup Community — from creating your account to receiving your digital ID card."
+        description="How membership works at Coimbatore Startup Community, from creating your account to receiving your digital ID card."
       />
       <section className="py-14 sm:py-16">
         <Container className="mx-auto flex max-w-4xl flex-col gap-14">
@@ -119,16 +119,16 @@ export default function MembershipPage() {
                 100% Free Lifetime Membership
               </span>
               <span className="rounded-full bg-brand-cloud px-3 py-1 text-xs font-semibold text-brand-accent">
-                Automated 5-Min Issuance
+                Usually Approved in About 5 Minutes
               </span>
             </div>
             <h2 className="text-xl font-bold tracking-tight text-brand-ink">
-              An Open, Founder-First Infrastructure for Coimbatore
+              An Open, Founder-First Community for Coimbatore
             </h2>
             <p className="text-sm leading-relaxed text-brand-secondary">
-              CSC membership connects you to Coimbatore Startup Community&apos;s digital platform and ecosystem initiatives — a
-              verified member profile, cryptographic digital membership ID, the founder directory, express event passes, and
-              our 5 curated WhatsApp circles. Membership is completely free for all founders, builders, and ecosystem leaders.
+              CSC membership gives you a digital membership ID, your own CSC Profile, the Founder Directory, event bookings and
+              passes, introductions at events, and our 5 WhatsApp groups. Membership is completely free for founders, builders,
+              students with ideas, investors and mentors.
             </p>
           </div>
 
@@ -136,10 +136,10 @@ export default function MembershipPage() {
           <div className="flex flex-col gap-5">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-brand-accent">
-                Automated 5-Minute Pipeline
+                Step by Step
               </p>
               <h2 className="mt-1 text-2xl font-bold tracking-tight text-brand-ink">
-                How Your Digital Pass is Issued
+                How to Become a Member
               </h2>
               <p className="mt-0.5 text-xs text-brand-secondary">
                 From sign-in to your digital card in 6 simple steps.
@@ -259,7 +259,7 @@ export default function MembershipPage() {
                 href="/members"
                 className="inline-flex items-center gap-1.5 rounded-full border border-brand-border bg-brand-white px-5 py-2.5 text-xs font-semibold text-brand-ink shadow-2xs hover:bg-brand-cloud transition"
               >
-                Explore Member Directory &rarr;
+                Explore CSC Profiles &rarr;
               </Link>
             </div>
           </div>

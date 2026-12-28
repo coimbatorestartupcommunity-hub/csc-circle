@@ -59,7 +59,7 @@ export default function OpportunitiesPage() {
                 Publish a Founder Opportunity
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-brand-secondary sm:text-sm">
-                Founders, startups and business leaders can share co-founder searches, seed grants, hackathons and technical openings with the Coimbatore Startup Community. The CSC team reviews every post within 24 hours before it goes live.
+                Founders, startups and business leaders can share co-founder searches, seed grants, hackathons and technical openings with the Coimbatore Startup Community. The CSC team reviews every post before it is published, usually within 24 hours.
               </p>
             </div>
 

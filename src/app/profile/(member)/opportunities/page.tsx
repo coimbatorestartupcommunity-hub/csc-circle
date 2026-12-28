@@ -8,7 +8,7 @@ import { MemberOpportunityForm } from "@/components/member/member-opportunity-fo
 
 export const metadata: Metadata = {
   title: "Post & Manage Opportunities — CSC Member Portal",
-  description: "Publish startup opportunities, co-founder openings, seed grants, and hiring posts to the Coimbatore Startup Community within 24 hours.",
+  description: "Share startup opportunities, co-founder searches, grants and jobs with the Coimbatore Startup Community.",
 };
 
 export const instant = false;
@@ -21,7 +21,7 @@ export default async function MemberOpportunitiesPage() {
     <div className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-6 py-2">
       <MemberPageHeader
         title="Post & Manage Founder Opportunities"
-        description="Share co-founder searches, technical hires, grants, hackathons, and partnerships directly with the CSC community. All postings are reviewed and published within 24 hours."
+        description="Share co-founder searches, technical hires, grants, hackathons, and partnerships directly with the CSC community. The CSC team reviews every post before it is published, usually within 24 hours."
       />
 
       {/* 24-Hour Moderation & Direct Outreach Policy Notice */}

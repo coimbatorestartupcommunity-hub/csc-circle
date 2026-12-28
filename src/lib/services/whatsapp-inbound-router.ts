@@ -663,7 +663,7 @@ async function answerWithCommunityAI(phone: string, userPrompt: string): Promise
       "",
       "• *CSC Announcements:* official updates, posted by admins only",
       "• *CSC Circle:* the main discussion group for founders",
-      "• *CSC Mindsprint:* challenges and hackathons",
+      "• *CSC Mind Sprint:* challenges and hackathons",
       "• *CSC Business Network:* business, corporate and investor links",
       "• *CSC Opportunities:* grants, funding and accelerator calls",
       "",

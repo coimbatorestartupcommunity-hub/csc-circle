@@ -8,7 +8,7 @@ const notFound = () => new NextResponse(null, { status: 404, headers: { "Cache-C
 /** One hour, so a photo that a member hides also disappears from browsers that showed it before. */
 const CACHE = "public, max-age=3600";
 
-/** The photo of a member in the public Member Directory. */
+/** The photo of a member on the public CSC Profiles page. */
 export async function GET(request: Request, { params }: { params: Promise<{ memberId: string }> }) {
   const { memberId } = await params;
   const member = await fetchDiscoverableMember(memberId).catch(() => null);

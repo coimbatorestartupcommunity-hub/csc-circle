@@ -5,13 +5,17 @@ import {
 } from "lucide-react";
 import { PageHero } from "@/components/common/page-hero";
 import { Container } from "@/components/common/container";
+import { siteConfig } from "@/lib/content/site";
 
 export const metadata: Metadata = {
   title: "Community Guidelines and WhatsApp Rules | Coimbatore Startup Community",
   description:
-    "Standards of founder mutualism, 5 WhatsApp community rules, virtual meeting etiquette, anti-spam policies, and our 3-stage escalation protocol for CSC Circle.",
+    "The code of conduct of Coimbatore Startup Community: rules for the 5 WhatsApp groups, CSC Profiles, events, introductions and reviews, and what happens when a rule is broken.",
   alternates: { canonical: "/community-guidelines" },
 };
+
+/** Reports go to the desk that the Contact page shows for the community. */
+const communityDesk = siteConfig.leadershipDesks.find((desk) => desk.badge === "Community Desk")!;
 
 const whatsappCircleRules = [
   {
@@ -25,7 +29,7 @@ const whatsappCircleRules = [
     rules: "Encouraged: introductions, product demos, UI/UX critiques, architecture teardowns, and asking for peer advice. Prohibited: commercial flyers, discount links, MLM schemes, and unverified news.",
   },
   {
-    name: "3. CSC Mindsprint (Innovation & Growth)",
+    name: "3. CSC Mind Sprint (Innovation & Growth)",
     charter: "Engineering challenges & hackathons.",
     rules: "For technical builders: logic puzzles, product teardowns, build-in-public updates, technical challenges and hackathons. Please keep posts focused on engineering and products.",
   },
@@ -36,7 +40,7 @@ const whatsappCircleRules = [
   },
   {
     name: "5. CSC Opportunities (Grants & Calls)",
-    charter: "Capital intelligence & non-dilutive radar.",
+    charter: "Grants, funding & accelerator calls.",
     rules: "Updates on schemes such as TANSEED, SISFS, BIRAC and NIDHI-PRAYAS, and on accelerator programmes. Every post must link to the official government or accelerator page, where the current amounts and dates are shown.",
   },
 ];
@@ -64,7 +68,7 @@ const guidelines = [
   },
   {
     title: "6. Anti-Scraping & Directory Protection",
-    body: "Scraping member directories, extracting founder emails, downloading member ID cards, or capturing profile data via automated scrapers, scripts, or headless bots is strictly prohibited. Violations can lead to a permanent ban and to legal action under the Information Technology Act, 2000.",
+    body: "Scraping CSC Profiles or the Founder Directory, extracting founder emails, downloading member ID cards, or capturing profile data via automated scrapers, scripts, or headless bots is strictly prohibited. Violations can lead to a permanent ban and to legal action under the Information Technology Act, 2000.",
   },
   {
     title: "7. Intellectual Property & Confidentiality",
@@ -81,6 +85,14 @@ const guidelines = [
   {
     title: "10. Platform Security & Ethical Disclosures",
     body: "Do not attempt to probe, bypass rate limiters, or test vulnerabilities against CSC Circle infrastructure. If you identify a potential vulnerability, report it by email as described on our Security page.",
+  },
+  {
+    title: "11. CSC Profiles & Introductions",
+    body: "When you contact somebody through CSC Profiles or after an introduction at an event, say who you are and write only about the topic that person named. Accept a “no” or no answer. Never add anybody to a group or a mailing list without asking first.",
+  },
+  {
+    title: "12. Honest Reviews & Approved Promotion",
+    body: "Review only events and collaborations in which you took part, and describe your own experience. To promote an event, a product or a service, ask the CSC team first with the form on the Collaborations page, or send PARTNER to our WhatsApp number.",
   },
 ];
 
@@ -103,7 +115,7 @@ const escalationSteps = [
     step: "Stage 3",
     title: "Permanent ID Invalidation & Ban",
     description:
-      "Severe violations (such as unsolicited private cold DMs, directory scraping, harassment, or fraudulent claims) result in permanent cancellation of the CSC Digital ID Card, removal from all groups, and an irreversible ban.",
+      "Severe violations (such as unsolicited private cold DMs, directory scraping, harassment, or fraudulent claims) result in permanent cancellation of the CSC Digital ID Card, removal from all groups, and a permanent ban.",
     accent: "text-red-800 bg-red-100 border-red-300",
   },
 ];
@@ -126,7 +138,7 @@ export default function CommunityGuidelinesPage() {
               These guidelines apply across the whole community: our website, the five official WhatsApp groups, online sessions on Google Meet, and in-person meetups in Coimbatore. They operate
               in conjunction with our{" "}
               <Link href="/terms" className="font-semibold text-brand-accent underline underline-offset-2">
-                Terms of Use
+                Terms and Conditions
               </Link>{" "}
               and{" "}
               <Link href="/privacy" className="font-semibold text-brand-accent underline underline-offset-2">
@@ -223,10 +235,11 @@ export default function CommunityGuidelinesPage() {
               <h3 className="text-sm font-bold text-brand-ink">Report a Concern or Guideline Violation</h3>
               <p className="mt-0.5 text-xs text-brand-secondary">
                 All reports are handled with strict confidentiality by the Community Engagement &amp; Member Welfare Desk.
+                Write to the same address if you think that a decision about you was wrong.
               </p>
             </div>
             <a
-              href="mailto:coimbatorestartup.community@gmail.com?subject=Confidential%20Guideline%20Violation%20Report"
+              href={`mailto:${communityDesk.email}?subject=Confidential%20Guideline%20Violation%20Report`}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-ink px-5 py-2.5 text-xs font-semibold text-brand-white transition hover:bg-brand-ink/90"
             >
               <ShieldCheck className="size-3.5" /> Submit Confidential Report

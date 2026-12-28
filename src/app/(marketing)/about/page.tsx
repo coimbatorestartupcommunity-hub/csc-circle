@@ -31,7 +31,7 @@ import {
 } from "@/lib/content/about";
 
 export const metadata: Metadata = {
-  title: "About CSC Circle — Mission, Vision & Ecosystem",
+  title: "About CSC Circle: Mission, Vision and Team",
   description:
     "CSC Circle is a founder-first community uniting Coimbatore's entrepreneurs, builders, creators, and students. Discover our core pillars, collaborators, and milestones.",
   alternates: { canonical: "/about" },
@@ -73,20 +73,20 @@ const pillars = [
   {
     icon: Award,
     title: "Grant & Seed Readiness",
-    body: "Hands-on playbooks for regional government grants (TANSEED, EDII-TN, Startup India) and early pitch reviews before founders approach angel syndicates.",
+    body: "Information on government programmes such as TANSEED, EDII-TN and Startup India, and feedback on your pitch before you apply or speak to investors.",
   },
   {
     icon: Cpu,
     title: "Open Technology & Architecture",
-    body: "Supported by Logic Intelligence Technologies, providing founders with battle-tested architectures, cloud cost optimizations, and AI integration best practices.",
+    body: "Supported by Logic Intelligence Technologies, our Official Technology Partner, with guidance on software architecture, cloud costs and the use of AI.",
   },
 ];
 
 const partners = [
   {
     name: "Logic Intelligence Technologies",
-    role: "Platform Architecture & Engineering Partner",
-    desc: "Architects of the CSC Circle digital portal, real-time verification pipeline, and infrastructure security.",
+    role: "Official Technology Partner",
+    desc: "Builds and maintains the CSC Circle platform: the website, membership cards, event passes, the WhatsApp assistant and their security.",
     link: "https://logicintelligencetechnologies.in",
   },
 ];
@@ -98,14 +98,14 @@ const milestones = [
     description: "Young founders and engineers across Coimbatore unified to establish a transparent, non-transactional ecosystem hub.",
   },
   {
-    date: "Mid 2026",
+    date: "October 2026",
     title: "Digital Platform Rollout",
-    description: "Launch of CSC Circle with cryptographic Digital ID Cards, automated 5-minute issuance, and Google Meet integration.",
+    description: "Launch of CSC Circle with digital ID cards, membership approval in about 5 minutes, and Google Meet check-in for online sessions.",
   },
   {
-    date: "Late 2026",
-    title: "500+ Builders & Collaborative Network",
-    description: "Expansion across regional engineering institutions, incubation cells, and co-working spaces with ongoing founder circles.",
+    date: "November and December 2026",
+    title: "First Events & More Than 100 Members",
+    description: "CSC CONNECT, a joint online meeting and the Women Entrepreneurs Networking Meet, organised together with partner organisations.",
   },
   {
     date: "Looking Ahead",
@@ -195,9 +195,9 @@ export default function AboutPage() {
       {/* Collaborator Showcase */}
       <Section className="bg-brand-white">
         <SectionHeading
-          eyebrow="Ecosystem Collaborators"
-          title="Strategic Partners & Collaborating Organizations"
-          description="CSC Circle thrives through trusted partnerships with forward-thinking organizations across technology, design, and industry."
+          eyebrow="Partners"
+          title="Our Official Technology Partner"
+          description="Logic Intelligence Technologies builds the platform behind the community. You find the organisations with whom we hold events on the Collaborations page."
         />
         <div className="mt-12 flex justify-center">
           {partners.map((partner) => (
@@ -220,7 +220,7 @@ export default function AboutPage() {
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-accent hover:underline"
                   >
-                    Visit partner portal <ArrowRight className="size-3.5" />
+                    Visit website <ArrowRight className="size-3.5" />
                   </a>
                 </div>
               )}

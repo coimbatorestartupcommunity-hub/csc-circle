@@ -91,7 +91,7 @@ export function MemberOpportunityForm({ userEmail = "" }: { userEmail?: string }
           Opportunity Submitted for Moderation!
         </h3>
         <p className="mt-2 max-w-lg text-xs sm:text-sm leading-relaxed text-emerald-800">
-          Your opportunity has been received by the CSC administration desk. It will be reviewed and published to the live Opportunities board within <strong>24 hours</strong>.
+          Your opportunity has been received by the CSC administration desk. The CSC team reviews it before it is published on the Opportunities page, usually within <strong>24 hours</strong>.
         </p>
         <p className="mt-2 text-xs font-medium text-emerald-900">
           Applicants will reach out directly to: <span className="font-mono font-semibold">{contactEmail}</span>
@@ -240,7 +240,7 @@ export function MemberOpportunityForm({ userEmail = "" }: { userEmail?: string }
 
       <div className="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 border-t border-brand-border/60 pt-5 min-w-0 max-w-full">
         <span className="text-xs text-brand-muted">
-          All submissions are subject to the 24-hour community moderation standard.
+          The CSC team reviews every post before it is published.
         </span>
         <Button
           type="submit"

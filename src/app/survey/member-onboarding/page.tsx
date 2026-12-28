@@ -57,34 +57,34 @@ export default function MemberOnboardingSurveyPage() {
             />
             <p className="mt-6 text-xs font-bold tracking-[0.16em] text-brand-accent uppercase">Coimbatore Startup Community</p>
             <h1 className="mt-3 text-2xl font-bold tracking-tight text-brand-ink sm:text-3xl lg:text-4xl">
-              CSC Circle — Member Information &amp; Venture Diagnostic Form
+              CSC Circle: Member Information Form
             </h1>
             <p className="mt-3 text-lg font-semibold text-brand-ink sm:text-xl">
               Tell Us About Yourself &amp; Your Journey
             </p>
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-brand-secondary sm:text-base sm:leading-7">
-              We want to understand who you are, what you&apos;re building, and how CSC Circle can support your entrepreneurial journey. Completing this diagnostic helps our leadership team connect you directly with regional angel investors, verified B2B enterprise partners, grant cohorts (TANSEED &amp; SISFS), and curated founder mentorship across Western Tamil Nadu.
+              We want to understand who you are, what you&apos;re building, and how CSC Circle can support your entrepreneurial journey. Your answers help our team plan events, introductions and information that are useful for you.
             </p>
             <div className="mx-auto mt-5 grid max-w-xl gap-2 text-left sm:grid-cols-2">
               <div className="flex items-center gap-2 rounded-xl bg-brand-cloud/60 px-3 py-2 text-xs font-medium text-brand-ink">
                 <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-brand-accent" />
-                B2B &amp; Enterprise Partner Matching
+                Customers and Business Partners
               </div>
               <div className="flex items-center gap-2 rounded-xl bg-brand-cloud/60 px-3 py-2 text-xs font-medium text-brand-ink">
                 <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-brand-accent" />
-                Angel Investor &amp; VC Deal-Flow
+                Investors and Funding
               </div>
               <div className="flex items-center gap-2 rounded-xl bg-brand-cloud/60 px-3 py-2 text-xs font-medium text-brand-ink">
                 <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-brand-accent" />
-                TANSEED &amp; Seed Grant Eligibility
+                Grants Such as TANSEED
               </div>
               <div className="flex items-center gap-2 rounded-xl bg-brand-cloud/60 px-3 py-2 text-xs font-medium text-brand-ink">
                 <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-brand-accent" />
-                Co-Founder &amp; Core Talent Sourcing
+                Co-Founders and Team Members
               </div>
             </div>
             <p className="mx-auto mt-4 max-w-2xl text-xs font-medium text-brand-muted">
-              Estimated completion time: 3–4 minutes · Free &amp; Confidential
+              Takes 3–4 minutes · Free · Read only by the CSC team
             </p>
           </div>
           <SurveyForm />

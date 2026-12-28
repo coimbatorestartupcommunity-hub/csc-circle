@@ -69,10 +69,10 @@ export const siteConfig = {
     techEmail: "hello@logicintelligencetechnologies.in",
     whatsappCircles: {
       announcements: {
-        name: "CSC Announcement",
+        name: "CSC Announcements",
         category: "Official Broadcast Channel",
         description:
-          "Zero-noise, admin-only verified broadcasts. Flagship summits, StartupTN & Startup India updates, policy alerts, and pass rollouts.",
+          "Official messages from the CSC team only: events, booking dates and important news.",
         url: "https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB",
       },
       circle: {
@@ -100,7 +100,7 @@ export const siteConfig = {
         name: "CSC Opportunities",
         category: "Grants, Funding & Calls",
         description:
-          "Capital intelligence, non-dilutive seed grants (TANSEED up to ₹15L, SISFS up to ₹50L), BIRAC, and top accelerator cohorts.",
+          "Grants, funding calls and accelerator programmes, for example from StartupTN, Startup India and BIRAC.",
         url: "https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB",
       },
     },

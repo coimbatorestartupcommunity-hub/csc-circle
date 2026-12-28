@@ -390,7 +390,7 @@ export default async function AdminOverview() {
                   <Building2 className="size-4 text-brand-muted group-hover:text-brand-accent transition-colors" />
                 </div>
                 <div className="mt-2">
-                  <span className="block text-xs font-bold text-brand-ink">Startup Directory</span>
+                  <span className="block text-xs font-bold text-brand-ink">Founder Directory</span>
                   <span className="text-[11px] text-emerald-600 font-semibold">
                     {publishedStartups} Published · {pendingStartups} in Review
                   </span>

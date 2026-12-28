@@ -327,7 +327,7 @@ export function OnboardingWizard({ isDemo }: { isDemo: boolean }) {
             ))}
             {errors.membershipTerms ? <FieldError>{errors.membershipTerms}</FieldError> : null}
             <p className="rounded-xl bg-brand-cloud p-3 text-xs leading-relaxed text-brand-secondary">
-              Active members are listed in the public CSC Member Directory. You can choose what it shows, or hide your profile, on your Account Profile page at any time. Your mobile number stays private unless you share it.
+              Active members are listed on the public CSC Profiles page. You can choose what your profile shows, or hide your profile, on your Account Profile page at any time. Your mobile number stays private unless you share it.
             </p>
           </div>
         ) : null}

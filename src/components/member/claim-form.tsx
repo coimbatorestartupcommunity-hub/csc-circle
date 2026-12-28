@@ -214,7 +214,7 @@ export function ClaimForm({ isDemo }: { isDemo: boolean }) {
           <span className="font-semibold text-brand-ink">Automated 5-Minute Verification &amp; Activation</span>
         </div>
         <p className="text-xs leading-relaxed text-brand-secondary sm:text-sm">
-          Claiming your free membership issues your official CSC Digital ID Card with a QR code. Your card acts as your express QR pass for all offline CSC meetups, verifies your listing in the Founder Directory, and grants priority endorsement for TANSEED and SISFS seed grant cohorts.
+          Membership is free. You receive your official CSC Digital ID Card with a QR code and your own CSC Profile, and you can add your startup to the Founder Directory. For each event you also need the event pass that you get when you book.
         </p>
       </div>
 

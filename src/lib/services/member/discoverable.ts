@@ -39,7 +39,7 @@ const toMember = (row: Row): DiscoverableMember => ({
   has_photo: row.has_photo === true, member_number: text(row.member_number), membership_status: text(row.membership_status), looking_for: topicsOf(row.looking_for), can_help_with: topicsOf(row.can_help_with),
 });
 
-/** The public Member Directory. The database decides who is listed and which details a member shows. */
+/** The public CSC Profiles page. The database decides who is listed and which details a member shows. */
 export async function fetchDiscoverableMembers(query: MemberQuery): Promise<{ members: DiscoverableMember[]; total: number }> {
   const { data, error } = await rpc("list_discoverable_members", {
     p_search: short(query.search), p_limit: Math.max(1, Math.min(query.limit ?? 50, 100)), p_offset: Math.max(0, query.offset ?? 0),

@@ -26,9 +26,9 @@ export const designationLabels: Record<MemberDesignation, string> = {
   other: "Ecosystem Builder",
 };
 
-/** What the three publishing choices of a member do. The Member Directory has its own choices on the profile page. */
+/** What the three publishing choices of a member do. CSC Profiles has its own choices on the profile page. */
 export const publishingChoices = {
-  directoryParticipation: "Publish my startups in the Startup Directory",
+  directoryParticipation: "Publish my startups in the Founder Directory",
   displayNamePublicly: "Show my name with my startups and reviews",
   displayPhotoPublicly: "Show my photo with my startups and reviews",
 } as const;

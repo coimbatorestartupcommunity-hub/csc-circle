@@ -6,7 +6,7 @@ import { siteConfig } from "@/lib/content/site";
 
 export const metadata: Metadata = {
   title: "Privacy Policy: How We Handle Your Personal Data",
-  description: "How CSC Circle processes, protects, and respects your personal data under the Digital Personal Data Protection (DPDP) Act 2023.",
+  description: "Which personal data CSC Circle collects, why, who sees it, how long we keep it, and your rights under the Digital Personal Data Protection (DPDP) Act 2023.",
   alternates: { canonical: "/privacy" },
 };
 
@@ -28,12 +28,12 @@ const serviceProviders = [
     role: "Processes payments for paid events. It receives your name, email address, phone number and the amount.",
   },
   {
-    name: "Resend: Ticket and Payment Emails",
-    role: "Delivers event passes, payment updates and receipts, from Tokyo, Japan.",
+    name: "Resend: Ticket, Payment and Team Emails",
+    role: "Delivers event passes, payment updates, receipts, waitlist invitations, team meeting emails and administrator invitations, from Tokyo, Japan.",
   },
   {
-    name: "Google: Sign-In and Email",
-    role: "Provides Google sign-in and delivers our other emails, such as sign-in codes and community updates.",
+    name: "Google: Sign-In, Email and Google Meet",
+    role: "Provides Google sign-in, delivers our other emails, such as sign-in codes and community updates, and hosts our online sessions on Google Meet.",
   },
   {
     name: "Meta Platforms: WhatsApp Business Platform",
@@ -45,6 +45,65 @@ const serviceProviders = [
   },
 ];
 
+/** What we store, and why. Shown as a table, and as separate blocks on a phone. */
+const dataInventory = [
+  {
+    category: "Account & Digital ID",
+    data: "Full name, email address, WhatsApp number, city, professional role, and optional portrait photo.",
+    purpose: "Signing you in, issuing your digital membership card, and sending you messages about your membership and your events.",
+  },
+  {
+    category: "CSC Profiles",
+    data: "Name, photo, city, role, startup, About me, skills, and what you are looking for and can help with.",
+    purpose: "Helping founders, builders and partners find you. Active members are listed on the CSC Profiles page, which anybody can open without signing in. You can hide your profile or single details there at any time. Your WhatsApp number is shown only if you choose to share it.",
+  },
+  {
+    category: "WhatsApp Messages & Assistant",
+    data: "Your phone number, WhatsApp profile name, the messages you send to +1 555-823-1801, our replies, and the time of each message.",
+    purpose: "Sending sign-in codes, membership and booking confirmations, passes, reminders and notices of event changes or cancellations; asking for feedback after an event you attended; sharing the collaboration page of that event; occasional community check-ins; and answering your questions. Answers are written by an automated AI assistant, Logic Super Intelligence, which receives your question and the recent messages in that chat. Reply SUPPORT to reach a person. We do not use your number for third-party advertising.",
+  },
+  {
+    category: "Founder Directory",
+    data: "Startup name, domain, industry sector, stage, summary, logo, and founder affiliation.",
+    purpose: "Publishing your startup in the Founder Directory after the CSC team has reviewed it. People who have signed in can see it.",
+  },
+  {
+    category: "Event Ticketing",
+    data: "Event registration ID, cryptographic pass QR token, check-in timestamp, and session admittance.",
+    purpose: "Issuing non-transferable passes, entrance check-in at in-person events, and, for online sessions only, the pre-session Google Meet virtual gate. When an event is organised with partner organisations, their named contacts receive each attendee's name, organisation, ticket status and check-in status. Your phone number and email address are shared with them only if you agree.",
+  },
+  {
+    category: "Introductions at Events",
+    data: "What you are looking for and can help with, your name, role and startup, and whether you have checked in.",
+    purpose: "Suggesting three guests whom you should meet. Only guests who are introduced to you and the hosts of the event see your name and choices. Taking part is voluntary and you can stop at any time. The names can be seen until two weeks after the event.",
+  },
+  {
+    category: "Enquiries, Proposals & Opportunities",
+    data: "Name, phone number, email address, organisation, district and your message, from our forms or from a partnership request on WhatsApp.",
+    purpose: "Answering you, deciding on your request, and keeping a list of partner contacts that only the CSC team can see. If an event, a collaboration or an opportunity is approved, we publish its details, including the contact address that you gave for applicants.",
+  },
+  {
+    category: "Member Survey & Reviews",
+    data: "Your survey answers about your work, your startup and the support you need; your ratings and reviews.",
+    purpose: "Planning events and support that fit our members. The CSC team reads the survey answers and does not publish them. A review is published only with your consent and after moderation.",
+  },
+  {
+    category: "Digital Agreements",
+    data: "Name, role, organisation, email address and optional WhatsApp number of the signatory, the time of signing, IP address and browser.",
+    purpose: "Preparing the agreement, proving who signed it and when, and sending the signed copy to both parties.",
+  },
+  {
+    category: "Payments & Receipts",
+    data: "Order reference, event registration fee, payment reference and method type, payment confirmation status, and receipt records.",
+    purpose: "Confirming paid event registrations, issuing receipts, reconciling event revenue and maintaining mandatory accounting records under Indian law. Payments are collected through our online checkout. The payment itself is processed by Cashfree Payments. CSC Circle never sees or stores card numbers, UPI PINs or OTPs.",
+  },
+  {
+    category: "Technical & Telemetry",
+    data: "Client IP address, browser user-agent, session cookies, and small notes in your browser, such as a form that you have already sent.",
+    purpose: "Protection against attacks and abuse, limits on repeated requests, keeping you signed in, and audit logs. We do not use advertising or analytics cookies.",
+  },
+];
+
 export default function PrivacyPage() {
   return (
     <>
@@ -52,7 +111,7 @@ export default function PrivacyPage() {
       <section className="py-14 sm:py-16">
         <Container className="mx-auto flex max-w-4xl flex-col gap-8 text-brand-secondary">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border pb-4">
-            <span className="text-sm font-medium text-brand-muted">Last updated: 24 December 2026</span>
+            <span className="text-sm font-medium text-brand-muted">Last updated: 29 December 2026</span>
             <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
               DPDP Act 2023
             </span>
@@ -63,8 +122,9 @@ export default function PrivacyPage() {
             <strong>Logic Intelligence Technologies</strong>, administers the CSC Circle platform (
             <span className="break-all font-mono text-xs">{siteConfig.url}</span>). We are dedicated to transparent, lawful, and
             ethical data handling in line with the{" "}
-            <strong>Digital Personal Data Protection Act, 2023 (&ldquo;DPDP Act&rdquo;)</strong> of India and the Information
-            Technology Act, 2000.
+            <strong>Digital Personal Data Protection Act, 2023 (&ldquo;DPDP Act&rdquo;)</strong> of India, the Digital Personal
+            Data Protection Rules, 2025, and the Information Technology Act, 2000. The main duties of the DPDP Act take effect in
+            May 2027. We already work by the principles on this page.
           </p>
 
           {/* Section: Fiduciary and Processor Roles */}
@@ -75,8 +135,8 @@ export default function PrivacyPage() {
                 <span className="font-bold text-brand-ink block text-sm">Data Fiduciary</span>
                 <p className="mt-1 font-semibold text-brand-accent">Coimbatore Startup Community (CSC)</p>
                 <p className="mt-1 text-brand-secondary">
-                  Determines the lawful purposes, community guidelines, and processing scopes for membership IDs, event
-                  passes, and founder directory services.
+                  Decides why and how personal data is used for membership cards, event passes, CSC Profiles, the Founder
+                  Directory and introductions at events.
                 </p>
               </div>
               <div className="rounded-2xl bg-brand-cloud/40 p-4">
@@ -95,18 +155,18 @@ export default function PrivacyPage() {
             <ul className="mt-4 grid gap-3 text-xs sm:grid-cols-3">
               <li className="rounded-2xl bg-brand-white p-4 shadow-2xs ring-1 ring-brand-border/60">
                 <strong className="block text-brand-ink text-sm">1. Purpose Limitation</strong>
-                We use personal data only for the purposes listed on this page: membership, events and passes, payments, the directory, messages about your participation, and security.
+                We use personal data only for the purposes listed on this page: membership, events and passes, payments, profiles and introductions, answering you, messages about your participation, and security.
               </li>
               <li className="rounded-2xl bg-brand-white p-4 shadow-2xs ring-1 ring-brand-border/60">
                 <strong className="block text-brand-ink text-sm">2. Data Minimization</strong>
                 We ask only for the details we need to provide these services. Phone numbers are private by default.
               </li>
               <li className="rounded-2xl bg-brand-white p-4 shadow-2xs ring-1 ring-brand-border/60">
-                <strong className="block text-brand-ink text-sm">3. Absolute Control</strong>
+                <strong className="block text-brand-ink text-sm">3. Your Control</strong>
                 You can ask to access, correct, download or erase your personal data at any time. Some payment records must be kept by law, as explained below.
               </li>
             </ul>
-            <p className="text-xs leading-relaxed">
+            <p className="mt-4 text-xs leading-relaxed">
               <strong>We do not sell your data.</strong> CSC and Logic Intelligence Technologies never sell, rent or trade personal
               data. Logic Intelligence Technologies processes it only on CSC&apos;s instructions and only to run the platform.
             </p>
@@ -116,45 +176,28 @@ export default function PrivacyPage() {
           <div className="flex flex-col gap-3">
             <h2 className="text-xl font-bold tracking-tight text-brand-ink">Data Inventory: What We Process</h2>
             <div className="overflow-x-auto rounded-3xl border border-brand-border bg-brand-white shadow-xs">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-brand-cloud/70 font-semibold text-brand-ink border-b border-brand-border">
+              <table className="block w-full text-left text-xs sm:table">
+                <thead className="hidden border-b border-brand-border bg-brand-cloud/70 font-semibold text-brand-ink sm:table-header-group">
                   <tr>
                     <th className="p-4">Category</th>
-                    <th className="p-4">Data Elements Processed</th>
-                    <th className="p-4">Lawful Purpose &amp; Scope</th>
+                    <th className="p-4">Data</th>
+                    <th className="p-4">Purpose</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-brand-border">
-                  <tr>
-                    <td className="p-4 font-bold text-brand-ink">Account &amp; Digital ID</td>
-                    <td className="p-4">Full name, email address, WhatsApp number, city, professional role, bio, and optional portrait photo.</td>
-                    <td className="p-4">Signing you in, issuing your digital membership card, and listing you in the public Member Directory. You can hide your profile or single details there at any time. Your phone number is shown only if you choose to share it.</td>
-                  </tr>
-                  <tr>
-                    <td className="p-4 font-bold text-brand-ink">WhatsApp Messages &amp; Assistant</td>
-                    <td className="p-4">Your phone number, WhatsApp profile name, the messages you send to +1 555-823-1801, our replies, and the time of each message.</td>
-                    <td className="p-4">Sending sign-in codes, membership and booking confirmations, passes, reminders and notices of event changes or cancellations; asking for feedback after an event you attended; sharing the collaboration page of that event; occasional community check-ins; and answering your questions. Answers are written by an automated AI assistant, Logic Super Intelligence, which receives your question and the recent messages in that chat. Reply SUPPORT to reach a person. We do not use your number for third-party advertising.</td>
-                  </tr>
-                  <tr>
-                    <td className="p-4 font-bold text-brand-ink">Startup Directory</td>
-                    <td className="p-4">Startup name, domain, industry sector, stage, summary, logo, and founder affiliation.</td>
-                    <td className="p-4">Publishing in the curated CSC Startup Directory following community editorial moderation.</td>
-                  </tr>
-                  <tr>
-                    <td className="p-4 font-bold text-brand-ink">Event Ticketing</td>
-                    <td className="p-4">Event registration ID, cryptographic pass QR token, check-in timestamp, and session admittance.</td>
-                    <td className="p-4">Issuing non-transferable passes, entrance check-in at in-person events, and, for online sessions only, the pre-session Google Meet virtual gate. When an event is organised with partner organisations, their named contacts receive each attendee&apos;s name, organisation, ticket status and check-in status. Your phone number and email address are shared with them only if you agree.</td>
-                  </tr>
-                  <tr>
-                    <td className="p-4 font-bold text-brand-ink">Payments &amp; Receipts</td>
-                    <td className="p-4">Order reference, event registration fee, payment reference and method type, payment confirmation status, and receipt records.</td>
-                    <td className="p-4">Confirming paid event registrations, issuing receipts, reconciling event revenue and maintaining mandatory accounting records under Indian law. Payments are collected through our online checkout. The payment itself is processed by Cashfree Payments. CSC Circle never sees or stores card numbers, UPI PINs or OTPs.</td>
-                  </tr>
-                  <tr>
-                    <td className="p-4 font-bold text-brand-ink">Technical &amp; Telemetry</td>
-                    <td className="p-4">Client IP address, browser user-agent and session cookies.</td>
-                    <td className="p-4">Protection against attacks and abuse, limits on repeated requests, keeping you signed in, and audit logs.</td>
-                  </tr>
+                <tbody className="block divide-y divide-brand-border sm:table-row-group">
+                  {dataInventory.map((row) => (
+                    <tr key={row.category} className="block p-4 sm:table-row sm:p-0">
+                      <th scope="row" className="block text-sm font-bold text-brand-ink sm:table-cell sm:w-[18%] sm:p-4 sm:align-top sm:text-xs">{row.category}</th>
+                      <td className="mt-2 block leading-relaxed sm:mt-0 sm:table-cell sm:w-[32%] sm:p-4 sm:align-top">
+                        <span className="font-semibold text-brand-ink sm:hidden">Data: </span>
+                        {row.data}
+                      </td>
+                      <td className="mt-2 block leading-relaxed sm:mt-0 sm:table-cell sm:p-4 sm:align-top">
+                        <span className="font-semibold text-brand-ink sm:hidden">Purpose: </span>
+                        {row.purpose}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -191,7 +234,7 @@ export default function PrivacyPage() {
               </div>
               <div className="rounded-2xl border border-brand-border bg-brand-white p-4 shadow-xs">
                 <strong className="block text-brand-ink text-sm">Right to Grievance Redressal</strong>
-                <p className="mt-1 text-brand-secondary">Send a question or complaint to our Data Grievance Officer. If you are not satisfied with the outcome, you may complain to the Data Protection Board of India.</p>
+                <p className="mt-1 text-brand-secondary">Send a question or complaint to our Data Grievance Officer. If you are not satisfied with the outcome, you may complain to the Data Protection Board of India once this part of the Act is in force.</p>
               </div>
               <div className="rounded-2xl border border-brand-border bg-brand-white p-4 shadow-xs">
                 <strong className="block text-brand-ink text-sm">Right to Nominate</strong>
@@ -204,10 +247,21 @@ export default function PrivacyPage() {
           <div className="flex flex-col gap-2">
             <h2 className="text-xl font-bold tracking-tight text-brand-ink">Data Retention &amp; Deletion Schedule</h2>
             <p className="text-xs leading-relaxed">
-              Member profile data is maintained for the duration of your active community participation. Upon submitting an
-              account erasure request, profile records and uploaded portraits are permanently purged within 30 calendar days.
-              Transaction records (payment references and receipt records) are retained for 7 years to comply with statutory
-              audit obligations under Indian tax legislation.
+              We keep your account and profile for as long as you are a member. Survey answers, enquiries, proposals and WhatsApp
+              messages are kept for as long as we need them for the purposes above. To have your account or any of this data
+              deleted, write to our Grievance Officer at the address below from your registered email address. We delete profile
+              records and uploaded portraits within 30 calendar days. Payment references and receipts are kept for 7 years for tax
+              and accounting purposes, and signed agreements for as long as they may be needed as proof.
+            </p>
+          </div>
+
+          {/* Section: Children */}
+          <div className="flex flex-col gap-2">
+            <h2 className="text-xl font-bold tracking-tight text-brand-ink">Members Under 18</h2>
+            <p className="text-xs leading-relaxed">
+              If you are under 18, please use CSC Circle only with the consent of your parent or legal guardian. A parent or guardian
+              can ask us at any time to show, correct or delete a child&apos;s data. We do not track children and do not show them
+              targeted advertising.
             </p>
           </div>
 
@@ -250,8 +304,8 @@ export default function PrivacyPage() {
           </div>
 
           <div className="border-t border-brand-border pt-4 text-xs text-brand-muted">
-            To read how we protect the platform, visit our{" "}
-            <Link href="/security" className="break-words font-semibold text-brand-accent underline">Security Practices</Link> page.
+            When we change this policy, we change the date at the top of the page. To read how we protect the platform, visit our{" "}
+            <Link href="/security" className="break-words font-semibold text-brand-accent underline">Security</Link> page.
           </div>
         </Container>
       </section>

@@ -62,7 +62,7 @@ export default function SecurityPage() {
       <section className="py-14 sm:py-16">
         <Container className="mx-auto flex max-w-4xl flex-col gap-12 text-brand-secondary">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border pb-4">
-            <span className="text-sm font-medium text-brand-muted">Last updated: 24 December 2026</span>
+            <span className="text-sm font-medium text-brand-muted">Last updated: 29 December 2026</span>
             <span className="rounded-full bg-brand-cloud px-3 py-1 text-xs font-semibold text-brand-accent">
               Defense in Depth
             </span>
@@ -84,7 +84,7 @@ export default function SecurityPage() {
                 6-Pillar Defense-in-Depth Architecture
               </h2>
               <p className="mt-0.5 text-xs text-brand-secondary">
-                Comprehensive security controls protecting member profiles, passes, and community directories.
+                Comprehensive security controls protecting member profiles, passes, payments and the Founder Directory.
               </p>
             </div>
 
@@ -136,7 +136,8 @@ export default function SecurityPage() {
           <div className="flex flex-col gap-2">
             <h2 className="text-xl font-bold tracking-tight text-brand-ink">Maintenance and Security Incidents</h2>
             <p className="text-xs leading-relaxed">
-              Logic Intelligence Technologies monitors the platform and responds to incidents. Planned maintenance is carried out
+              Only authorised team members can open the administration area. Each of them has a role that limits what they can see and
+              change, and important actions are recorded. Logic Intelligence Technologies monitors the platform and responds to incidents. Planned maintenance is carried out
               outside busy hours wherever possible. During an active threat, a critical vulnerability or a provider outage, the
               website may be placed in maintenance mode without notice to protect members&apos; data. If personal data is affected, we
               follow the steps in our <Link href="/privacy" className="font-semibold text-brand-accent underline">Privacy Policy</Link>.
@@ -193,7 +194,7 @@ export default function SecurityPage() {
             For personal data rights and grievance contacts, refer to our{" "}
             <Link href="/privacy" className="break-words font-semibold text-brand-accent underline">Privacy Policy</Link>{" "}
             and{" "}
-            <Link href="/terms" className="break-words font-semibold text-brand-accent underline">Terms of Use</Link>.
+            <Link href="/terms" className="break-words font-semibold text-brand-accent underline">Terms and Conditions</Link>.
           </div>
         </Container>
       </section>
