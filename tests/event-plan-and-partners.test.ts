@@ -26,7 +26,7 @@ import { GET as partnerPdf } from "@/app/api/admin/partners/export/route";
 import { byMonth, readPlanForm } from "@/lib/event-plan/rules";
 import { confirmedDates, listPlans } from "@/lib/event-plan/store";
 import { readPartnerForm } from "@/lib/partners/rules";
-import { listPartners } from "@/lib/partners/store";
+import { addPartnerFromProposal, listPartners } from "@/lib/partners/store";
 import { TEAM_ADDRESSES } from "@/lib/team/addresses";
 
 const plan = (more: object = {}) => ({ online: false, title: "Founders Meet Erode", start: "2027-08-21T10:00", minutes: 180, place: "Erode", partner: "", seats: 60, price: 299, sponsorGoal: 15000, lead: null, state: "idea", notes: "", eventId: null, ...more });
@@ -119,6 +119,14 @@ describe("the partner contacts", () => {
   it("checks links, addresses and numbers", () => {
     for (const [more, text] of [[{ link: "javascript:alert(1)" }, /https/], [{ email: "x@" }, /email/], [{ phone: "call me" }, /digits/], [{ instagram: "https://x" }, /Instagram/], [{ responsible: "a@example.com" }, /team/]] as const) expect(readPartnerForm(contact(more)).error).toMatch(text);
     expect(readPartnerForm(contact({ link: "https://example.org", phone: "0422 123 4567", instagram: "@some.name", nextStepOn: "2027-01-05" })).error).toBeNull();
+  });
+  it("receives every proposal from the website once, and never blocks it", async () => {
+    const proposal = { organizationName: "Sample College E-Cell", category: "College, E-Cell or innovation cell", district: "Erode", reason: "A campus event\nin July", representativeName: "Priya", email: "p@example.com", phone: "+91 90000 00000 ext", website: "http://example.com" };
+    await addPartnerFromProposal(proposal);
+    await addPartnerFromProposal(proposal);
+    expect(await listPartners()).toEqual([expect.objectContaining({ kind: "college", place: "Erode", state: "answered", priority: true, link: "", phone: "+91 90000 00000", about: "Priya (College, E-Cell or innovation cell): A campus event in July" })]);
+    failing.add("partner_contacts");
+    await expect(addPartnerFromProposal({ ...proposal, organizationName: "Another" })).resolves.toBeUndefined();
   });
   it("leaves deleting and the PDF to the Super Admin", async () => {
     const { body } = await send(partnerPost, { action: "save", form: contact({ about: "Tamil names such as Ravi work." }) });

@@ -1,3 +1,4 @@
+import type { Topic } from "@/lib/content/topics";
 /**
  * Member-portal domain types (Phase 3).
  *
@@ -141,6 +142,9 @@ export interface MemberProfile {
   goals: CommunityGoal[];
   skills?: string[];
   aboutMe?: string;
+  /** Topics from src/lib/content/topics.ts, shown on the CSC profile. */
+  lookingFor?: Topic[];
+  canHelpWith?: Topic[];
   /** Consent flags, each independently recorded by the backend. */
   consent: {
     membershipTerms: boolean;

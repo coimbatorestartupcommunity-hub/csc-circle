@@ -40,6 +40,15 @@ export function CollaborationProposalForm() {
   const [reason, setReason] = React.useState("");
   const [benefits, setBenefits] = React.useState("");
   const [supportRequested, setSupportRequested] = React.useState("");
+  // "Become a Partner or Sponsor" beside a confirmed date opens this page with the name of the event.
+  const [about, setAbout] = React.useState("");
+  React.useEffect(() => {
+    const event = new URLSearchParams(window.location.search).get("event")?.trim().slice(0, 200);
+    if (!event) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address is known only in the browser
+    setAbout(event);
+    setCategory("Sponsor of an event");
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -64,7 +73,7 @@ export function CollaborationProposalForm() {
           website: website.trim() || null,
           category,
           district,
-          reason: reason.trim(),
+          reason: about ? `Event: ${about}\n\n${reason.trim()}` : reason.trim(),
           benefits: benefits.trim(),
           supportRequested: supportRequested.trim() || "Joint community initiative",
         }),
@@ -143,6 +152,13 @@ export function CollaborationProposalForm() {
           {error}
         </div>
       )}
+
+      {about ? (
+        <p className="flex items-center justify-between gap-3 rounded-2xl bg-brand-purple/40 p-4 text-sm text-brand-ink">
+          <span className="min-w-0 break-words"><span className="font-semibold">Your proposal is for:</span> {about}</span>
+          <Button type="button" variant="ghost" className="h-9 shrink-0 px-3" onClick={() => setAbout("")}>Remove</Button>
+        </p>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 w-full min-w-0 max-w-full">
         <div className="flex flex-col gap-1.5 min-w-0 max-w-full">

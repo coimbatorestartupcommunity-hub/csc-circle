@@ -114,6 +114,16 @@ export default async function MemberDashboard() {
         ))}
       </div>
 
+      {profile && !(profile.lookingFor?.length && profile.canHelpWith?.length && profile.aboutMe?.trim()) ? (
+        <section className="mt-6 flex flex-col gap-4 rounded-3xl bg-brand-purple/40 p-5 ring-1 ring-brand-border sm:flex-row sm:items-center sm:justify-between sm:p-7">
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-brand-ink">Let the right people find you</h2>
+            <p className="mt-1 text-sm leading-6 text-brand-secondary">Say what you are looking for and what you can help with. It takes one minute, and complete profiles come first in the list.</p>
+          </div>
+          <Link href="/profile/account#connect" className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-ink px-5 text-sm font-semibold text-brand-white hover:bg-brand-ink/90">Complete My Profile <ArrowRight className="size-4" aria-hidden /></Link>
+        </section>
+      ) : null}
+
       {/* Official WhatsApp number */}
       <section className="mt-8 rounded-3xl bg-gradient-to-r from-emerald-50 via-teal-50/60 to-white p-5 sm:p-7 ring-1 ring-emerald-200/80 shadow-xs">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">

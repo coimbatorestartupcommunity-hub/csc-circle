@@ -10,6 +10,8 @@ import { listAdministrators } from "@/lib/admin/administrators";
 import { requireAdminPagePermission } from "@/lib/admin/gate";
 import { teamAccess } from "@/lib/team/access";
 import { TEAM_ADDRESSES } from "@/lib/team/addresses";
+import { listMeetings } from "@/lib/team/meetings";
+import { nowMs, toIstInput } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Roles & Permissions" };
 
@@ -32,6 +34,10 @@ export default async function AdminRolesPage() {
         return null;
       });
 
+  // The team accepts its access together, half an hour after the start of the next meeting.
+  const meetings = context.mode === "live" ? await listMeetings().catch(() => []) : [];
+  const starts = meetings.filter((meeting) => meeting.status !== "cancelled").map((meeting) => Date.parse(meeting.startsAt) + 30 * 60_000).filter((time) => time > nowMs() + 60_000).sort((a, b) => a - b);
+
   return (
     <>
       <AdminPageHeader
@@ -41,7 +47,7 @@ export default async function AdminRolesPage() {
         isDemo={context.mode === "preview"}
       />
       <AdminRoleManager people={people} history={activity?.entries ?? []}>
-        <TeamAccess rows={team} isDemo={context.mode !== "live"} />
+        <TeamAccess rows={team} suggestedTime={toIstInput(starts[0])} isDemo={context.mode !== "live"} />
       </AdminRoleManager>
     </>
   );

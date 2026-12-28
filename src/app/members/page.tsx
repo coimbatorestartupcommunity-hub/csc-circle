@@ -1,54 +1,35 @@
-import { connection } from "next/server";
-import { MemberPageHeader } from "@/components/member/member-page-header";
-import { CommunityMemberDirectory } from "@/components/member/community-member-directory";
-import { fetchDiscoverableMembers } from "@/lib/services/member/discoverable";
 import Link from "next/link";
-import { ArrowRight, Settings2, Rocket } from "lucide-react";
+import { connection } from "next/server";
+import { Settings2 } from "lucide-react";
+import { CommunityMemberDirectory } from "@/components/member/community-member-directory";
+import { MemberPageHeader } from "@/components/member/member-page-header";
 import { Button } from "@/components/ui/button";
+import { fetchDiscoverableMembers, fetchMemberFilters } from "@/lib/services/member/discoverable";
 
 export const metadata = {
-  title: "Coimbatore Founder & Entrepreneur Circle — CSC Members",
-  description:
-    "Discover startup founders, co-founders, idea-stage builders, early entrepreneurs, investors, and mentors across Coimbatore.",
+  title: "CSC Profiles: Founders and Builders in Coimbatore",
+  description: "Meet the members of the Coimbatore Startup Community. Find people by what they are looking for, what they can help with, their city and their skills.",
 };
 
 export const instant = false;
 
 export default async function MembersPage() {
   await connection();
-  // When this fails, the list below asks again and shows the error itself.
-  const initialMembers = await fetchDiscoverableMembers({ limit: 50 }).catch((error) => {
-    console.error("[members] the first page could not be read:", error);
-    return [];
-  });
+  const failed = (what: string) => (error: unknown) => {
+    console.error(`[members] ${what}:`, error instanceof Error ? error.message : "unknown error");
+    return null;
+  };
+  // When the first page is missing, the list asks again and shows the error itself.
+  const [first, filters] = await Promise.all([
+    fetchDiscoverableMembers({ limit: 50 }).catch(failed("the first page could not be read")),
+    fetchMemberFilters().catch(failed("the filters could not be read")),
+  ]);
 
   return (
     <div className="mx-auto flex w-full min-w-0 flex-col gap-6 py-2">
-      <MemberPageHeader
-        title="Coimbatore Founder & Entrepreneur Circle"
-        description="Connect with startup founders, co-founders, idea-stage builders, early-stage entrepreneurs, business leaders, investors, and ecosystem mentors across Coimbatore."
-      />
-
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <Button
-          render={<Link href="/profile/account#community-sharing" />}
-          className="h-auto min-h-11 w-full gap-2 whitespace-normal rounded-xl px-4 text-xs font-semibold sm:w-auto sm:px-5 sm:text-sm"
-        >
-          <Settings2 className="size-4 shrink-0" />
-          <span>Manage Your Profile &amp; WhatsApp Privacy</span>
-          <ArrowRight className="size-4 shrink-0" />
-        </Button>
-
-        <Link
-          href="/opportunities"
-          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-border bg-white px-4 text-xs font-semibold text-brand-ink transition hover:bg-brand-cloud sm:w-auto sm:px-5 sm:text-sm"
-        >
-          <Rocket className="size-4 shrink-0 text-brand-accent" />
-          <span>Explore &amp; Post Founder Opportunities</span>
-        </Link>
-      </div>
-
-      <CommunityMemberDirectory initialMembers={initialMembers} />
+      <MemberPageHeader title="CSC Profiles" description="Find the right person: a co-founder, a first customer, or somebody who has solved your problem before." />
+      <Button render={<Link href="/profile/account#connect" />} nativeButton={false} className="mx-auto h-11 px-5"><Settings2 aria-hidden /> Say What You Are Looking For</Button>
+      <CommunityMemberDirectory initial={first ? { ...first, hasMore: first.members.length < first.total } : null} filters={filters ?? { cities: [], industries: [], skills: [], lookingFor: [], canHelpWith: [] }} />
     </div>
   );
 }

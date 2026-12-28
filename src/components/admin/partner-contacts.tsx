@@ -25,7 +25,10 @@ const LOOK: Record<PartnerState, string> = { new: "bg-brand-cloud text-brand-sec
 const STATES = Object.keys(PARTNER_STATES) as PartnerState[];
 
 const emptyForm: PartnerForm = { name: "", kind: "community", place: "Coimbatore", about: "", email: "", phone: "", link: "", instagram: "", priority: false, responsible: null, state: "new", nextStep: "", nextStepOn: null };
-const formOf = ({ id: _id, place, ...contact }: PartnerContact): PartnerForm => ({ ...contact, place: PARTNER_PLACES.find((one) => one === place) ?? "Other" });
+const formOf = (contact: PartnerContact): PartnerForm => ({
+  name: contact.name, kind: contact.kind, place: PARTNER_PLACES.find((one) => one === contact.place) ?? "Other", about: contact.about, email: contact.email, phone: contact.phone, link: contact.link,
+  instagram: contact.instagram, priority: contact.priority, responsible: contact.responsible, state: contact.state, nextStep: contact.nextStep, nextStepOn: contact.nextStepOn,
+});
 
 export function PartnerContacts({ contacts, today, isDemo }: { contacts: PartnerContact[]; today: string; isDemo: boolean }) {
   const router = useRouter();
@@ -130,8 +133,9 @@ export function PartnerContacts({ contacts, today, isDemo }: { contacts: Partner
   );
 }
 
-function ContactEditor({ contact, isDemo, onSaved }: { contact: PartnerContact | null; isDemo: boolean; onSaved: () => void }) {
-  const [form, setForm] = React.useState<PartnerForm>(contact ? formOf(contact) : emptyForm);
+/** The form for one contact, inside a Dialog. `start` fills in what is known already. */
+export function ContactEditor({ contact, start, isDemo, onSaved }: { contact: PartnerContact | null; start?: Partial<PartnerForm>; isDemo: boolean; onSaved: () => void }) {
+  const [form, setForm] = React.useState<PartnerForm>(contact ? formOf(contact) : { ...emptyForm, ...start });
   const [busy, setBusy] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
   const set = <K extends keyof PartnerForm>(key: K, value: PartnerForm[K]) => setForm((current) => ({ ...current, [key]: value }));

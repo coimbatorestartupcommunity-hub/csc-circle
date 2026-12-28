@@ -16,6 +16,8 @@ export interface WhatsAppEventPass {
   venue: string | null;
   token: string;
   qrImageUrl: string;
+  /** The pass page, where a guest can ask for introductions. */
+  passUrl: string;
 }
 
 /**
@@ -79,6 +81,7 @@ export async function findEventPassForPhone(phone: string): Promise<WhatsAppEven
         venue: (event.venue as string | null) ?? null,
         token,
         qrImageUrl: `${SITE}/api/pass-qr/${token}.png`,
+        passUrl: `${SITE}/profile/events/${reg.id}`,
       };
     }
     return null;
@@ -104,6 +107,9 @@ export function formatEventPassReply(pass: WhatsAppEventPass, tanglish: boolean)
       ? "Entrance-la intha QR-a kaamingga. Download panna intha link-a open pannunga:"
       : "Please show this QR at the entrance. Open the link to view or save it:",
     pass.qrImageUrl,
+    "",
+    tanglish ? "🤝 *Yaara meet pannanum?* Unga pass-la enna thedureenga nu sollunga, naanga moonu pera introduce pannrom:" : "🤝 *Meet the right people:* say on your pass what you are looking for, and we introduce three guests to you:",
+    pass.passUrl,
     "",
     CSC_WHATSAPP_FOOTER,
   ];

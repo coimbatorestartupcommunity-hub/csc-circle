@@ -1,4 +1,5 @@
-import { CalendarDays, MapPin, Video } from "lucide-react";
+import { CalendarDays, Handshake, MapPin, Video } from "lucide-react";
+import Link from "next/link";
 import { connection } from "next/server";
 import { confirmedDates } from "@/lib/event-plan/store";
 import { formatEventDate, formatEventTime } from "@/lib/format";
@@ -24,6 +25,7 @@ export async function ConfirmedDates() {
             <h3 className="text-base font-semibold break-words text-brand-ink">{date.title}</h3>
             <p className="flex items-start gap-2 text-sm text-brand-secondary"><CalendarDays className="mt-0.5 size-4 shrink-0 text-brand-accent" aria-hidden />{formatEventDate(date.startsAt)}, {formatEventTime(date.startsAt)} to {formatEventTime(date.endsAt)}</p>
             <p className="flex items-start gap-2 text-sm text-brand-secondary">{date.online ? <Video className="mt-0.5 size-4 shrink-0 text-brand-accent" aria-hidden /> : <MapPin className="mt-0.5 size-4 shrink-0 text-brand-accent" aria-hidden />}<span className="min-w-0 break-words">{date.place || "The place will be announced"}</span></p>
+            <Link href={`/collaborations?event=${encodeURIComponent(`${date.title}, ${formatEventDate(date.startsAt)}`)}#propose`} className="mt-auto inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-brand-border px-4 text-sm font-semibold text-brand-ink hover:bg-brand-cloud focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"><Handshake className="size-4" aria-hidden />Become a Partner or Sponsor</Link>
           </li>
         ))}
       </ul>

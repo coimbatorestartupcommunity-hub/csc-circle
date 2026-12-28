@@ -132,8 +132,9 @@ export async function POST(request: Request, context: { params: Promise<{ action
         profile_completion: completionPercent,
       };
       if (v.aboutMe !== undefined) profileUpdate.about_me = v.aboutMe;
-      if (v.skills !== undefined) profileUpdate.skills = v.skills.split(",").map(x => x.trim()).filter(Boolean);
-      const { data, error } = await sb.from("profiles").update(profileUpdate).eq("id", user.id).select("id").single();
+      if (v.skills !== undefined) profileUpdate.skills = [...new Set(v.skills.split(",").map(x => x.trim()).filter(Boolean))].slice(0, 20);
+      const topics = { ...(v.lookingFor ? { looking_for: [...new Set(v.lookingFor)] } : {}), ...(v.canHelpWith ? { can_help_with: [...new Set(v.canHelpWith)] } : {}) };
+      const { data, error } = await sb.from("profiles").update({ ...profileUpdate, ...topics }).eq("id", user.id).select("id").single();
       if (!error) revalidateTag("directory", { expire: 0 });
       if (!error) scheduleNotificationDelivery();
       if (error) {

@@ -6,6 +6,7 @@ import { sendWhatsAppTextMessage } from "@/lib/services/whatsapp-gateway";
 import { formatForWhatsApp } from "@/lib/notifications/whatsapp-outbox";
 import { handleWhatsAppBooking } from "@/lib/services/whatsapp-booking";
 import { detectBookingIntent } from "@/lib/services/whatsapp-booking-intent";
+import { detectEnquiry, ENQUIRIES, enquiryReply, hasDetails, type EnquiryKind } from "@/lib/services/whatsapp-enquiry";
 import { answerFeaturedEventQuestion, featuredEventHighlight, featuredEventInvite } from "@/lib/services/featured-event";
 import { partnerReply } from "@/lib/services/partner-reply";
 import { rateLimit } from "@/lib/rate-limit";
@@ -60,6 +61,7 @@ const ICE_BREAKER_COMMANDS: Record<string, string> = {
   "view upcoming events": "events",
   "get my membership card": "card",
   "contact csc support": "support",
+  "partner with csc": "partner",
   // Earlier wording, still shown in chats opened before the change.
   "upcoming events": "events",
   "book an event ticket": "book",
@@ -140,6 +142,26 @@ async function passToOrganisers(phone: string, text: string, chat: "details" | "
     : supportFailure(tanglish);
   await sendReplySafely(phone, replyText, passedOn ? "support_confirmation" : undefined);
   return { handled: true, replyText, command: passedOn ? "SUPPORT_DETAILS" : "SUPPORT_FAILED" };
+}
+
+/** Saves an enquiry for the organisers, alerts them, and asks the person for the details that are missing. */
+async function passEnquiry(phone: string, text: string, kind: EnquiryKind, tanglish: boolean): Promise<InboundRouterResult> {
+  const { title } = ENQUIRIES[kind];
+  const detailed = hasDetails(text);
+  const saved = await saveSupportMessage(phone, `${title}: ${text}`);
+  const alert = rateLimit(`whatsapp:enquiry:${phone}`, 3, HOUR_MS).allowed
+    ? await dispatchTeamWhatsAppAlert({
+        type: "collaboration_proposed",
+        title: `${title} on WhatsApp`,
+        fields: { "Sender": supportSender(phone), "Message": text.slice(0, 700) },
+        actionUrl: SUPPORT_PAGE,
+      }).catch(() => ({ success: false }))
+    : { success: false };
+  const passedOn = saved || alert.success;
+  const replyText = passedOn ? enquiryReply(kind, detailed, tanglish) : supportFailure(tanglish);
+  // After "support_prompt" the next message of this person is added to the same request.
+  await sendReplySafely(phone, replyText, passedOn ? (detailed ? "support_confirmation" : "support_prompt") : undefined);
+  return { handled: true, replyText, command: passedOn ? `ENQUIRY_${kind.toUpperCase()}` : "SUPPORT_FAILED" };
 }
 
 /** Shown when a request reached neither the admin pages nor an administrator's phone. */
@@ -244,6 +266,7 @@ export async function routeInboundWhatsAppMessage(
       `🪪 */card* · ${tanglish ? "Unga membership card" : "Your digital membership card"}`,
       `🔐 */login* · ${tanglish ? "Website login code" : "Your website login code"}`,
       `📞 */support* · ${tanglish ? "Organising team kooda pesunga" : "Contact the organising team"}`,
+      `🏢 */partner* · ${tanglish ? "Partnership, sponsor, promotion" : "Partnership, sponsorship or promotion"}`,
       "",
       tanglish ? "Illa unga question-a type pannunga." : "Or simply type your question.",
     ].join("\n");
@@ -480,13 +503,20 @@ export async function routeInboundWhatsAppMessage(
     return { handled: true, replyText, command: "GUIDELINES" };
   }
 
+  // 10. A partnership or a sponsorship, chosen from the menu
+  if (/^(partner|partnership|sponsor|8)$/i.test(cmd)) return passEnquiry(cleanPhone, trimmed, lower === "sponsor" ? "sponsor" : "partner", lang === "tanglish");
+
   // 11a. What a person writes after "SUPPORT", or after an organiser's answer, goes to the organisers and not to the assistant.
   if (trimmed.length > 1) {
     const chat = await supportChat(cleanPhone);
     if (chat) return passToOrganisers(cleanPhone, trimmed, chat, lang === "tanglish");
   }
 
-  // 11b. Natural-language booking ("I want to register for the women's event", "ticket venum").
+  // 11b. Partnerships, sponsors, promotions and other offers: the team decides, so the message goes to them at once.
+  const enquiry = detectEnquiry(trimmed);
+  if (enquiry) return passEnquiry(cleanPhone, trimmed, enquiry, lang === "tanglish");
+
+  // 11c. Natural-language booking ("I want to register for the women's event", "ticket venum").
   if (detectBookingIntent(trimmed)) {
     const replyText = await handleWhatsAppBooking(cleanPhone, "BOOK", {
       lang: lang === "tanglish" ? "tanglish" : "en",
@@ -565,6 +595,7 @@ function buildMenuText(lang: SupportedLanguage, greet: boolean): string {
     `*5* · 👥 ${tanglish ? "WhatsApp group-la join pannunga" : "Join the WhatsApp group"}`,
     `*6* · 📞 ${tanglish ? "Organiser kooda pesunga" : "Talk to an organiser"}`,
     `*7* · 📜 ${tanglish ? "Group rules" : "Community guidelines"}`,
+    `*8* · 🏢 ${tanglish ? "CSC kooda partner aagunga" : "Partner with CSC"}`,
     `*BOOK* · 🎟️ ${tanglish ? "Event ticket book pannunga" : "Book an event ticket"}`,
     `*LOGIN* · 🔐 ${tanglish ? "Website login code" : "Get your website sign-in code"}`,
     "",

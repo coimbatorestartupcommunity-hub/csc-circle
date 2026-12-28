@@ -7,7 +7,7 @@ const hasLiveDatabase = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.
 
 describe.skipIf(!hasLiveDatabase)("Discoverable Members Directory Service (live database)", () => {
   it("fetches active discoverable members list with valid fields", async () => {
-    const members = await fetchDiscoverableMembers({ limit: 10, offset: 0 });
+    const { members } = await fetchDiscoverableMembers({ limit: 10, offset: 0 });
     expect(Array.isArray(members)).toBe(true);
     expect(members.length).toBeGreaterThan(0);
 
@@ -21,7 +21,7 @@ describe.skipIf(!hasLiveDatabase)("Discoverable Members Directory Service (live 
   });
 
   it("fetches a single discoverable member by ID", async () => {
-    const members = await fetchDiscoverableMembers({ limit: 1, offset: 0 });
+    const { members } = await fetchDiscoverableMembers({ limit: 1, offset: 0 });
     expect(members.length).toBeGreaterThan(0);
 
     const targetId = members[0].member_id;

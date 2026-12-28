@@ -1,5 +1,6 @@
 import "server-only";
 
+import { topicsOf } from "@/lib/content/topics";
 import { cache } from "react";
 
 /**
@@ -74,6 +75,8 @@ function mapProfile(p: Row, m: Row | null): MemberProfile {
     goals: (p.goals as MemberProfile["goals"]) ?? [],
     skills: (p.skills as string[]) ?? [],
     aboutMe: (p.about_me as string) ?? "",
+    lookingFor: topicsOf(p.looking_for),
+    canHelpWith: topicsOf(p.can_help_with),
     consent,
     membership: {
       id: String(m?.id ?? "none"),

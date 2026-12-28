@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, CheckCheck, ChevronDown, CircleAlert, Loader2, RotateCcw, Send, Trash2 } from "lucide-react";
+import { Check, CheckCheck, ChevronDown, CircleAlert, Loader2, RotateCcw, Send, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+import { ContactEditor } from "@/components/admin/partner-contacts";
 import { Reserved } from "@/components/admin/reserved";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "cn";
 import { errorText, jsonInit, requestJson } from "@/lib/client/request";
@@ -80,6 +82,7 @@ function RequestCard({ request }: { request: SupportRequest }) {
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState<Action | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [adding, setAdding] = useState(false);
   const last = request.messages.at(-1);
   const who = request.name ?? request.sender;
 
@@ -159,6 +162,9 @@ function RequestCard({ request }: { request: SupportRequest }) {
               {busy === "done" || busy === "reopen" ? <Loader2 className="size-3.5 animate-spin" /> : request.done ? <RotateCcw className="size-3.5" /> : <Check className="size-3.5" />}
               {request.done ? "Reopen" : "Mark as done"}
             </Button>
+            <Button type="button" size="sm" variant="outline" disabled={busy !== null} onClick={() => setAdding(true)} className="h-8 gap-1.5 text-xs">
+              <UserPlus className="size-3.5" /> Add to Partner Contacts
+            </Button>
             {confirming ? (
               <>
                 <Button type="button" size="sm" variant="destructive" disabled={busy !== null} onClick={() => void run("delete")} className="h-8 text-xs">
@@ -176,6 +182,26 @@ function RequestCard({ request }: { request: SupportRequest }) {
           </div>
         </div>
       ) : null}
+
+      <Dialog open={adding} onOpenChange={setAdding}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto p-0 sm:max-w-3xl">
+          {adding ? (
+            <ContactEditor
+              contact={null}
+              start={{
+                name: request.name ?? "",
+                phone: /^[\d+\s]+$/.test(request.sender) ? request.sender : "",
+                about: request.messages.filter((message) => message.from === "person").map((message) => message.text).join(" ").replace(/\s+/g, " ").slice(0, 500),
+                priority: true,
+                state: "answered",
+                nextStep: "Answer the message on WhatsApp",
+              }}
+              isDemo={false}
+              onSaved={() => setAdding(false)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </article>
   );
 }

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { notifySubmissionSuccess } from "@/lib/ui/submission-feedback";
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { TopicChoice } from "@/components/member/topic-choice";
 import { memberRequest } from "@/lib/services/member/request";
 import { profileSchema, type ProfileFormValues } from "@/lib/validations/member";
 import type { MemberProfile } from "@/types/member";
@@ -25,6 +26,7 @@ export function MemberProfileForm({
   const router = useRouter();
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors },
   } = useForm<ProfileFormValues>({
@@ -37,6 +39,10 @@ export function MemberProfileForm({
       startupName: profile.startup?.name ?? "",
       startupWebsite: profile.startup?.website ?? "",
       startupDescription: profile.startup?.description ?? "",
+      aboutMe: profile.aboutMe ?? "",
+      skills: (profile.skills ?? []).join(", "),
+      lookingFor: profile.lookingFor ?? [],
+      canHelpWith: profile.canHelpWith ?? [],
     },
   });
   const [saving, setSaving] = React.useState(false);
@@ -80,6 +86,25 @@ export function MemberProfileForm({
             <Input id="p-city" {...register("city")} />
           </Field>
         </div>
+      </fieldset>
+
+      <fieldset id="connect" className="flex scroll-mt-24 flex-col gap-5 rounded-2xl bg-brand-white p-5 ring-1 ring-brand-border sm:p-6">
+        <legend className="px-1 text-sm font-semibold text-brand-ink">
+          What Others Should Know
+        </legend>
+        <p className="text-sm text-brand-muted">This is shown on your CSC profile, so that the right people find you.</p>
+        <Controller control={control} name="lookingFor" render={({ field }) => <TopicChoice label="I am looking for" value={field.value ?? []} onChange={field.onChange} />} />
+        <Controller control={control} name="canHelpWith" render={({ field }) => <TopicChoice label="I can help with" value={field.value ?? []} onChange={field.onChange} />} />
+        <Field>
+          <FieldLabel htmlFor="p-about">About me</FieldLabel>
+          <Textarea id="p-about" rows={4} maxLength={2000} placeholder="Who you are, what you are building and what you enjoy talking about" {...register("aboutMe")} aria-invalid={!!errors.aboutMe} />
+          {errors.aboutMe ? <FieldError>{errors.aboutMe.message}</FieldError> : null}
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="p-skills">Skills, separated by commas</FieldLabel>
+          <Input id="p-skills" placeholder="Sales, Photography, Python" {...register("skills")} aria-invalid={!!errors.skills} />
+          {errors.skills ? <FieldError>{errors.skills.message}</FieldError> : null}
+        </Field>
       </fieldset>
 
       <fieldset className="flex flex-col gap-4 rounded-2xl bg-brand-white p-5 ring-1 ring-brand-border sm:p-6">

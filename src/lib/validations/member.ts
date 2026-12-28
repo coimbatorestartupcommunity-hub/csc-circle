@@ -5,6 +5,7 @@
  */
 
 import { z } from "zod";
+import { MAX_TOPICS, TOPIC_KEYS } from "@/lib/content/topics";
 const designationSchema = z.enum([
   "startup_founder",
   "founder",
@@ -118,6 +119,8 @@ export type ClaimFormValues = z.infer<typeof claimSchema>;
 
 /* Profile edit */
 
+const topicChoice = z.array(z.enum(TOPIC_KEYS)).max(MAX_TOPICS, `Choose up to ${MAX_TOPICS}.`);
+
 export const profileSchema = z.object({
   fullName: z.string().trim().min(2, "Enter your full name.").max(120, "Full name must be 120 characters or fewer."),
   displayName: z.string().trim().min(2, "Enter a display name.").max(100, "Display name must be 100 characters or fewer."),
@@ -128,6 +131,8 @@ export const profileSchema = z.object({
   startupDescription: z.string().trim().max(1000, "Startup description must be 1,000 characters or fewer.").optional(),
   skills: z.string().trim().max(500, "Skills must be 500 characters or fewer.").optional(),
   aboutMe: z.string().trim().max(2000, "About me must be 2,000 characters or fewer.").optional(),
+  lookingFor: topicChoice.optional(),
+  canHelpWith: topicChoice.optional(),
 });
 
 export type ProfileFormValues = z.infer<typeof profileSchema>;

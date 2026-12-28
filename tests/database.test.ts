@@ -354,6 +354,34 @@ describe("CSC founder hub database permissions", () => {
     await db.exec(`update profiles set consent='{}'::jsonb, portrait_path=null where id='${a}'`);
   });
 
+  it("finds members by city, role, skill and topic, and puts complete profiles first", async () => {
+    await db.exec(`update memberships set status='active',member_number=case when user_id='${a}' then 'CSC-2026-900001' else 'CSC-2026-900002' end,issued_at=now(),verification_token=case when user_id='${a}' then repeat('a',64) else repeat('b',64) end where user_id in ('${a}','${b}');
+      update profiles set display_name='Zara Topic', city='TIRRUPUR', designations=array['mentor']::member_designation[], skills=array['Export Sales'], about_me='I build', consent='{}'::jsonb where id='${a}';
+      update profiles set display_name='Abel Topic', city='COIMBATORE', designations=array['developer']::member_designation[], skills='{}', about_me='', consent='{}'::jsonb where id='${b}';`);
+    // Members choose their own topics from the fixed list, at most three, and only for themselves.
+    await asUser(a, `update profiles set looking_for=array['customers'], can_help_with=array['marketing','suppliers'] where id='${a}'`);
+    await expect(asUser(a, `update profiles set looking_for=array['anything'] where id='${a}'`)).rejects.toThrow(/check/);
+    await expect(asUser(a, `update profiles set looking_for=array['customers','funding','design','jobs'] where id='${a}'`)).rejects.toThrow(/check/);
+    await asUser(a, `update profiles set looking_for=array['jobs'] where id='${b}'`);
+    expect((await db.query(`select looking_for from profiles where id='${b}'`)).rows).toEqual([{ looking_for: [] }]);
+
+    const names = async (filter: string) => ((await db.query(`select display_name, total::int, city from public.list_discoverable_members(${filter})`)).rows as { display_name: string; total: number; city: string }[]);
+    expect((await names("p_search => 'Topic'")).map((row) => row.display_name)).toEqual(["Zara Topic", "Abel Topic"]);
+    expect(await names("p_search => 'Topic', p_city => 'Tiruppur'")).toEqual([{ display_name: "Zara Topic", total: 1, city: "Tiruppur" }]);
+    expect((await names("p_search => 'Topic', p_roles => array['developer']"))[0]).toMatchObject({ display_name: "Abel Topic", city: "Coimbatore" });
+    for (const filter of ["p_skill => 'export sales'", "p_can_help => 'suppliers'", "p_looking_for => 'customers'"]) expect((await names(`p_search => 'Topic', ${filter}`)).map((row) => row.display_name), filter).toEqual(["Zara Topic"]);
+    expect((await names("p_search => 'Topic', p_limit => 1"))[0].total).toBe(2);
+
+    const options = async () => ((await db.query("select public.member_directory_filters() f")).rows[0] as { f: Record<string, string[]> }).f;
+    expect(await options()).toMatchObject({ skills: expect.arrayContaining(["Export Sales"]), canHelpWith: ["marketing", "suppliers"], lookingFor: ["customers"] });
+    // A hidden detail is no filter choice.
+    await db.exec(`update profiles set consent='{"showCityToMembers":false,"showSkillsToMembers":false}'::jsonb where id='${a}'`);
+    expect((await options()).skills).not.toContain("Export Sales");
+    expect(await names("p_search => 'Topic', p_city => 'Tiruppur'")).toEqual([]);
+    await expect(asUser(b, "select public.member_directory_filters()")).rejects.toThrow(/permission denied/);
+    await db.exec(`update profiles set consent='{}'::jsonb, looking_for='{}', can_help_with='{}', skills='{}', about_me='' where id in ('${a}','${b}')`);
+  });
+
   it("prevents unverified, inactive, and non-card holders from enabling community sharing", async () => {
     await db.exec(`update profiles set display_name='Sharing Test Member' where id='${b}'; update memberships set status='pending_verification',member_number=null,issued_at=null,verification_token=null where user_id='${b}';`);
     await expect(asUser(b, `select set_member_profile_sharing(true,'{"showCity":true}'::jsonb)`)).rejects.toThrow(/active CSC membership/i);

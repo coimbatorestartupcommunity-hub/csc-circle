@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { fetchDiscoverableMember } from "@/lib/services/member/discoverable";
 import { getPublicStartups } from "@/lib/services/public-data";
 import { siteConfig } from "@/lib/content/site";
+import { TOPICS, type Topic } from "@/lib/content/topics";
 import { designationLabels } from "@/lib/content/member-taxonomy";
 import type { MemberDesignation } from "@/types/member";
 
@@ -91,7 +92,7 @@ export default async function CommunityMemberPage({
         className="w-fit max-w-full gap-2 rounded-xl text-xs font-semibold"
         render={<Link href="/members" />}
       >
-        <ArrowLeft className="size-4" /> Back to Founder Directory
+        <ArrowLeft className="size-4" /> Back to CSC Profiles
       </Button>
 
       <header className="flex min-w-0 flex-col items-center rounded-3xl bg-white p-5 text-center ring-1 ring-brand-border sm:p-8 lg:p-10">
@@ -142,7 +143,7 @@ export default async function CommunityMemberPage({
         {member.startup_name && (
           <p className="mt-2 flex items-center gap-1.5 max-w-full break-words text-sm font-semibold text-brand-accent sm:text-base">
             <Building2 className="size-4 shrink-0 text-brand-muted" />
-            {member.startup_name}
+            {member.startup_slug ? <Link href={`/directory/${member.startup_slug}`} className="underline underline-offset-4">{member.startup_name}</Link> : member.startup_name}
           </p>
         )}
 
@@ -171,6 +172,13 @@ export default async function CommunityMemberPage({
           </div>
         </div>
       </header>
+
+      {member.looking_for.length || member.can_help_with.length ? (
+        <section className="grid min-w-0 gap-5 rounded-2xl bg-white p-5 ring-1 ring-brand-border sm:grid-cols-2 sm:p-7">
+          <Topics title="Looking for" topics={member.looking_for} />
+          <Topics title="Can help with" topics={member.can_help_with} />
+        </section>
+      ) : null}
 
       {member.about_me && (
         <section className="min-w-0 rounded-2xl bg-white p-5 ring-1 ring-brand-border sm:p-7">
@@ -219,5 +227,15 @@ export default async function CommunityMemberPage({
         </section>
       )}
     </article>
+  );
+}
+
+function Topics({ title, topics }: { title: string; topics: Topic[] }) {
+  if (!topics.length) return null;
+  return (
+    <div className="min-w-0">
+      <h2 className="text-sm font-bold text-brand-ink sm:text-base">{title}</h2>
+      <ul className="mt-3 flex flex-wrap gap-2">{topics.map((topic) => <li key={topic} className="rounded-full bg-brand-purple px-3 py-1 text-sm font-medium text-brand-ink">{TOPICS[topic]}</li>)}</ul>
+    </div>
   );
 }

@@ -295,3 +295,30 @@ describe("support chat", () => {
     }
   });
 });
+
+describe("partnerships, sponsors and promotions", () => {
+  // Nobody in these tests has an open support chat.
+  const send = (text: string, phone = "919876509999") => {
+    vi.mocked(createAdminClient).mockReturnValue({ from: () => ({ insert: async () => ({ data: null, error: null }) }) } as never);
+    return routeInboundWhatsAppMessage({ phone, text });
+  };
+  it("saves the message at once, tells the team and asks for the missing details", async () => {
+    vi.mocked(saveSupportMessage).mockClear(); vi.mocked(dispatchTeamWhatsAppAlert).mockClear();
+    const res = await send("Can we collaborate with CSC?");
+    expect(res.command).toBe("ENQUIRY_PARTNER");
+    expect(res.replyText).toMatch(/organisation and city/);
+    expect(res.replyText).toContain("/collaborations#propose");
+    expect(saveSupportMessage).toHaveBeenCalledWith("919876509999", "Partnership Enquiry: Can we collaborate with CSC?");
+    expect(vi.mocked(dispatchTeamWhatsAppAlert).mock.calls[0][0].title).toBe("Partnership Enquiry on WhatsApp");
+  });
+  it("works as a command, a number and an ice breaker", async () => {
+    for (const text of ["/partner", "8", "Partner with CSC"]) expect((await send(text, "919876508888")).command, text).toBe("ENQUIRY_PARTNER");
+    expect((await send("/sponsor", "919876508888")).command).toBe("ENQUIRY_SPONSOR");
+  });
+  it("gives an email address when the message could not be passed on", async () => {
+    vi.mocked(saveSupportMessage).mockResolvedValueOnce(false); vi.mocked(dispatchTeamWhatsAppAlert).mockResolvedValueOnce({ success: false });
+    const res = await send("We want to sponsor your event", "919876507777");
+    expect(res.command).toBe("SUPPORT_FAILED");
+    expect(res.replyText).toContain("@gmail.com");
+  });
+});

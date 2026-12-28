@@ -1148,6 +1148,8 @@ export type Database = {
       profiles: {
         Row: {
           about_me: string
+          can_help_with: string[]
+          looking_for: string[]
           avatar_url: string | null
           city: string | null
           directory_photo_path: string | null
@@ -1171,6 +1173,8 @@ export type Database = {
         }
         Insert: {
           about_me?: string
+          can_help_with?: string[]
+          looking_for?: string[]
           avatar_url?: string | null
           city?: string | null
           directory_photo_path?: string | null
@@ -1194,6 +1198,8 @@ export type Database = {
         }
         Update: {
           about_me?: string
+          can_help_with?: string[]
+          looking_for?: string[]
           avatar_url?: string | null
           city?: string | null
           directory_photo_path?: string | null

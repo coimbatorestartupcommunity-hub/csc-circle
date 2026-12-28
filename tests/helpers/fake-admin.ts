@@ -34,6 +34,11 @@ class Query implements PromiseLike<Result> {
 
   select(_columns?: string, options?: { count?: string; head?: boolean }) { this.counting = Boolean(options?.count); this.returning = true; return this; }
   insert(payload: Row | Row[]) { this.mode = "insert"; this.payload = payload; return this; }
+  /** Changes the row with the same key, or adds it. */
+  upsert(payload: Row, options: { onConflict: string }) {
+    const known = (this.tables[this.table] ??= []).find((row) => row[options.onConflict] === payload[options.onConflict]);
+    return known ? this.update(payload).eq(options.onConflict, payload[options.onConflict]) : this.insert(payload);
+  }
   update(payload: Row) { this.mode = "update"; this.payload = payload; return this; }
   delete() { this.mode = "delete"; return this; }
   private where(test: (row: Row) => boolean) { this.filters.push(test); return this; }
@@ -43,6 +48,7 @@ class Query implements PromiseLike<Result> {
   in(column: string, values: readonly unknown[]) { return this.where((row) => values.map(text).includes(text(row[column]))); }
   gt(column: string, value: string) { return this.where((row) => String(row[column]) > value); }
   gte(column: string, value: string) { return this.where((row) => String(row[column]) >= value); }
+  lte(column: string, value: string) { return this.where((row) => row[column] != null && String(row[column]) <= value); }
   lt(column: string, value: string) { return this.where((row) => String(row[column]) < value); }
   ilike(column: string, pattern: string) { const part = pattern.replace(/^%|%$/g, "").toLowerCase(); return this.where((row) => String(row[column] ?? "").toLowerCase().includes(part)); }
   contains(column: string, values: readonly unknown[]) { return this.where((row) => values.every((value) => (row[column] as unknown[] | null)?.includes(value))); }

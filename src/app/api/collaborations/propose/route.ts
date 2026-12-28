@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { rateLimit, rateLimitHeaders } from "@/lib/rate-limit";
+import { addPartnerFromProposal } from "@/lib/partners/store";
 import { dispatchTeamWhatsAppAlert } from "@/lib/services/team-alerts";
 
 const proposalSchema = z.object({
@@ -88,6 +89,8 @@ export async function POST(request: Request) {
     }).select("id").maybeSingle();
 
     if (error) throw new Error(error.message);
+    // The team follows up in Partner Contacts.
+    await addPartnerFromProposal(data);
 
       void dispatchTeamWhatsAppAlert({
         type: "collaboration_proposed",

@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordActivity, reservedAccess } from "@/lib/admin/reserved-access";
@@ -6,14 +6,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { authResponse, readAuthBody } from "@/lib/auth/http";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { type AdminRole } from "@/lib/admin/permissions";
+import { hashToken, newToken, validUntil } from "@/lib/admin/invitations";
 import { buildAdminInvitationEmail } from "@/lib/admin/invitation-email";
-import { sendCommunityEmail } from "@/lib/notifications/email";
+import { cancelTimedEmail, sendCommunityEmail } from "@/lib/notifications/email";
 import { classifyEmailFailure } from "@/lib/notifications/failures";
 
 export const instant = false;
 const schema = z.object({ action: z.enum(["resend", "revoke"]) });
 const dbClient = () => createAdminClient() as unknown as SupabaseClient;
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export async function POST(request: Request, context: { params: Promise<{ invitationId: string }> }) {
   const { admin, refusal } = await reservedAccess("roles.manage");
@@ -25,8 +25,11 @@ export async function POST(request: Request, context: { params: Promise<{ invita
   const parsed = schema.safeParse(body);
   if (!parsed.success) return authResponse({ error: "Select a valid invitation action." }, 422);
   const db = dbClient();
-  const { data: invitation, error } = await db.from("admin_role_invitations").select("id,invitee_email,invitee_name,role,status,delivery_status,delivery_attempts,expires_at,updated_at,invitation_message").eq("id", invitationId).maybeSingle();
+  const { data: invitation, error } = await db.from("admin_role_invitations").select("id,invitee_email,invitee_name,role,status,delivery_status,delivery_attempts,expires_at,updated_at,invitation_message,send_at,email_id").eq("id", invitationId).maybeSingle();
   if (error || !invitation) return authResponse({ error: "Invitation not found." }, 404);
+
+  // An email that waits for its time carries a link that stops working now, so it must not go out.
+  const waiting = invitation.status === "pending" && invitation.email_id && Date.parse(String(invitation.send_at)) > Date.now() ? String(invitation.email_id) : null;
 
   if (parsed.data.action === "revoke") {
     if (invitation.status !== "pending") return authResponse({ error: "Only pending invitations can be revoked." }, 409);
@@ -34,7 +37,8 @@ export async function POST(request: Request, context: { params: Promise<{ invita
     const { data: revoked, error: revokeError } = await db.from("admin_role_invitations").update({ status: "revoked", revoked_at: now, revoked_by: admin.userId, updated_at: now }).eq("id", invitationId).eq("status", "pending").select("id").maybeSingle();
     if (revokeError || !revoked) return authResponse({ error: "This invitation changed while you were working. Refresh its status before trying again." }, 409);
     await recordActivity(admin, "admin.invitation.revoked", { type: "admin_role_invitation", id: invitationId }, { name: invitation.invitee_name || invitation.invitee_email, role: invitation.role });
-    return authResponse({ ok: true, status: "revoked" });
+    const stopped = !waiting || await cancelTimedEmail(waiting);
+    return authResponse({ ok: true, status: "revoked", ...(stopped ? {} : { note: "The invitation is withdrawn. Its email could not be stopped, but the link in it does not work." }) });
   }
 
   if (invitation.status !== "pending") return authResponse({ error: "Only pending invitations can be resent. Create a new invitation for this account." }, 409);
@@ -48,10 +52,11 @@ export async function POST(request: Request, context: { params: Promise<{ invita
     return authResponse({ error: "An invitation email is already being processed. Wait a few minutes, refresh status, then retry if needed." }, 409);
   }
 
-  const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(now.getTime() + 72 * 60 * 60 * 1000);
+  if (waiting && !(await cancelTimedEmail(waiting))) return authResponse({ error: "The email that is planned for later could not be stopped, so nothing was changed. Please try again in a moment." }, 503);
+  const token = newToken();
+  const expiresAt = validUntil(now);
   const nextAttempts = Number(invitation.delivery_attempts ?? 0) + 1;
-  const { data: rotated, error: rotateError } = await db.from("admin_role_invitations").update({ token_hash: hashToken(token), delivery_status: "sending", delivery_attempts: nextAttempts, last_delivery_error: null, expires_at: expiresAt.toISOString(), updated_at: now.toISOString() }).eq("id", invitationId).eq("status", "pending").eq("delivery_status", invitation.delivery_status).eq("updated_at", invitation.updated_at).select("id").maybeSingle();
+  const { data: rotated, error: rotateError } = await db.from("admin_role_invitations").update({ token_hash: hashToken(token), delivery_status: "sending", delivery_attempts: nextAttempts, last_delivery_error: null, expires_at: expiresAt.toISOString(), send_at: null, email_id: null, updated_at: now.toISOString() }).eq("id", invitationId).eq("status", "pending").eq("delivery_status", invitation.delivery_status).eq("updated_at", invitation.updated_at).select("id").maybeSingle();
   if (rotateError || !rotated) return authResponse({ error: "This invitation changed while you were working. Refresh the invitation list before trying again." }, 409);
 
   let delivery: { accepted: true } | { accepted: false; category: string };

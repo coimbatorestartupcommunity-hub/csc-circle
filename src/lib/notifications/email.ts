@@ -74,6 +74,7 @@ async function sendWithResend(config: { key: string; from: string }, sender: { n
       subject: input.subject,
       text: input.text,
       html: input.html,
+      ...(input.sendAt ? { scheduled_at: input.sendAt.toISOString() } : {}),
       // Comes back in Resend's delivery reports; see src/app/api/webhooks/resend.
       tags: [{ name: "notification_id", value: input.notificationId }],
       attachments: input.attachments?.map((a) => ({ filename: a.filename, content: a.content.toString("base64"), content_type: a.contentType, ...(a.cid ? { content_id: a.cid } : {}) })),
@@ -81,14 +82,14 @@ async function sendWithResend(config: { key: string; from: string }, sender: { n
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) {
-    console.error(`[email] Resend answered with status ${res.status}; using Gmail instead`);
+    console.error(`[email] Resend answered with status ${res.status}; ${input.sendAt ? "the timed email was not accepted" : "using Gmail instead"}`);
     return null;
   }
   const { id } = (await res.json()) as { id?: string };
   return { messageId: id ?? "", accepted: [input.to], rejected: [] as string[] };
 }
 
-export async function sendCommunityEmail(input: { to: string; subject: string; text: string; html?: string; notificationId: string; attachments?: { filename: string; content: Buffer; contentType: string; cid?: string }[]; viaResend?: boolean; /** Set this when the same record is sent again with a different text. */ attempt?: number }) {
+export async function sendCommunityEmail(input: { to: string; subject: string; text: string; html?: string; notificationId: string; attachments?: { filename: string; content: Buffer; contentType: string; cid?: string }[]; viaResend?: boolean; /** The email arrives at this time. Only Resend can do that. */ sendAt?: Date; /** Set this when the same record is sent again with a different text. */ attempt?: number }) {
   const c = emailConfiguration(); const transport = createEmailTransport();
   if (!c.enabled || !transport) throw new Error("EMAIL_DISABLED_OR_UNCONFIGURED");
   if (!validEmail(input.to) || /[\r\n]/.test(input.subject) || input.subject.length>180 || !/^[a-zA-Z0-9-]{1,100}$/.test(input.notificationId)) throw new Error("EMAIL_INPUT_INVALID");
@@ -97,6 +98,22 @@ export async function sendCommunityEmail(input: { to: string; subject: string; t
     const sent = await sendWithResend(resend, { name: c.fromName, replyTo: c.support }, input);
     if (sent) return sent;
   }
+  // Gmail would send it at once, which is not what was asked for.
+  if (input.sendAt) throw new Error("EMAIL_CONNECTION_FAILED");
   const senderDomain = c.from.slice(c.from.lastIndexOf("@") + 1).toLowerCase();
   return transport.sendMail({ from: { name: c.fromName, address: c.from }, replyTo: c.support, to: input.to, subject: input.subject, text: input.text, html: input.html, attachments: input.attachments, messageId: `<csc-${input.notificationId}@${senderDomain}>` });
+}
+
+/** Stops an email that waits for its time at Resend. False when it could not be stopped, for example because it is already on its way. */
+export async function cancelTimedEmail(id: string): Promise<boolean> {
+  const resend = resendConfiguration();
+  if (!resend) return false;
+  try {
+    const response = await fetch(`https://api.resend.com/emails/${encodeURIComponent(id)}/cancel`, { method: "POST", headers: { Authorization: `Bearer ${resend.key}` }, signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) console.error(`[email] a timed email could not be stopped: ${response.status}`);
+    return response.ok;
+  } catch {
+    console.error("[email] a timed email could not be stopped: no answer");
+    return false;
+  }
 }

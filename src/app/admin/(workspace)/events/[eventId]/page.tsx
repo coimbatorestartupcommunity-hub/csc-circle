@@ -19,6 +19,7 @@ import { StatusBadge } from "@/components/member/status-badge";
 import { requireAdminPagePermission, can } from "@/lib/admin/gate";
 import { adminServices } from "@/lib/admin/services";
 import { publicationStatusMeta } from "@/lib/admin/status-meta";
+import { introductionsForHosts } from "@/lib/events/introductions-store";
 import { formatEventDate, formatEventTime } from "@/lib/format";
 import { CompleteContentButton } from "@/components/admin/complete-content-button";
 import { CancelEventButton } from "@/components/admin/cancel-event-button";
@@ -37,7 +38,7 @@ export default async function AdminEventDetail({
   const ctx = await requireAdminPagePermission(["events.update", "events.publish"]);
   const sb = ctx.mode === "live" ? await createClient() : null;
 
-  const [res, eventData, recentRegs] = await Promise.all([
+  const [res, eventData, recentRegs, introductions] = await Promise.all([
     adminServices.getEvent(eventId),
     sb ? read(sb.from("events").select("*").eq("id", eventId).maybeSingle()) : null,
     sb && can(ctx, "registrations.read")
@@ -48,6 +49,10 @@ export default async function AdminEventDetail({
           .order("created_at", { ascending: false })
           .limit(8))
       : [],
+    sb ? introductionsForHosts(eventId).catch((error: unknown) => {
+      console.error("[admin/events] introductions:", error instanceof Error ? error.message : "unknown error");
+      return null;
+    }) : null,
   ]);
 
   if (!res.ok) {
@@ -323,6 +328,25 @@ export default async function AdminEventDetail({
           </dl>
         </div>
       </div>
+
+      {introductions?.joined ? (
+        <section className="flex flex-col gap-4 rounded-2xl border border-brand-border bg-white p-5 shadow-2xs sm:p-6">
+          <div>
+            <h2 className="text-base font-semibold text-brand-ink">Introductions</h2>
+            <p className="mt-1 text-sm text-brand-secondary">{introductions.joined} {introductions.joined === 1 ? "guest wants" : "guests want"} to be introduced, {introductions.guests.length} of them {introductions.guests.length === 1 ? "is" : "are"} checked in. Help quiet guests to find each other.</p>
+          </div>
+          {introductions.guests.length > 1 ? (
+            <ul className="grid gap-3 md:grid-cols-2">
+              {introductions.guests.map((guest, index) => (
+                <li key={`${guest.name}:${index}`} className="min-w-0 rounded-xl bg-brand-cloud p-4 text-sm">
+                  <p className="font-semibold break-words text-brand-ink">{guest.name} should meet</p>
+                  <ul className="mt-1 flex flex-col gap-1 text-brand-secondary">{guest.meets.map((other, place) => <li key={`${other.name}:${place}`} className="break-words"><span className="font-medium text-brand-ink">{other.name}</span>{other.reason ? `: ${other.reason.charAt(0).toLowerCase()}${other.reason.slice(1)}` : ""}</li>)}</ul>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+      ) : null}
 
       {/* Summary & Description */}
       {(summary || description || coverImage) ? (
