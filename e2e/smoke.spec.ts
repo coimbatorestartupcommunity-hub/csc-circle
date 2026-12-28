@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-for (const route of ["/member/profile", "/member/startups", "/admin", "/admin/startups", "/admin/invitations", "/admin/roles", "/auth/success", "/about", "/directory"]) {
+for (const route of ["/member/profile", "/member/startups", "/admin", "/admin/startups", "/admin/invitations", "/admin/roles", "/auth/success", "/directory"]) {
   test(`${route} requires a verified session`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(route);
@@ -11,7 +11,7 @@ for (const route of ["/member/profile", "/member/startups", "/admin", "/admin/st
   });
 }
 
-for (const route of ["/", "/events", "/collaborations", "/members", "/admin/accept-invitation", "/survey/member-onboarding"]) {
+for (const route of ["/", "/about", "/opportunities", "/directory-choice", "/events", "/collaborations", "/members", "/admin/accept-invitation", "/survey/member-onboarding"]) {
   test(`${route} is available without an authenticated session`, async ({ page }) => {
     const response = await page.goto(route);
     expect(response?.status()).toBe(200);
@@ -92,7 +92,7 @@ test("member survey is complete, unindexed and responsive at required viewports"
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/survey/member-onboarding");
-    await expect(page.getByRole("heading", { name: /CSC Circle — Member Information/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /CSC Circle: Member Information/ })).toBeVisible();
     await expect(page.getByLabel("Full Name")).toBeVisible();
     await expect(page.getByLabel("Contact Number")).toHaveAttribute("type", "tel");
     await expect(page.getByLabel("Email Address")).toHaveAttribute("type", "email");
@@ -100,6 +100,7 @@ test("member survey is complete, unindexed and responsive at required viewports"
     await expect(page.getByLabel("Business, Startup, or Idea Name")).toBeVisible();
     await expect(page.getByLabel("Tell Us About Your Business or Idea")).toBeVisible();
     await expect(page.getByLabel(/I understand that Coimbatore Startup Community/)).not.toBeChecked();
+    await expect(page.locator('input[name="directory_permission"]')).not.toBeChecked();
     await expect(page.getByRole("button", { name: "Submit Information" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   }
