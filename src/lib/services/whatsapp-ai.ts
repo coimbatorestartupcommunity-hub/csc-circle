@@ -10,7 +10,7 @@ import { SITE_URL } from "@/lib/services/whatsapp-links";
 
 const LOGIC_API_URL = "https://api.logicintelligencetechnologies.in/v1/chat/completions";
 const LOGIC_MODEL = "logic-core-1.0";
-/** The API keeps the first 8000 characters of the instructions, so the rules come first and the notes last. */
+/** The API keeps the first 8000 characters of the instructions. The notes would not fit as well, so they travel with the question. */
 const MAX_INSTRUCTIONS = 7_900;
 const HISTORY_HOURS = 24;
 const HISTORY_MESSAGES = 10;
@@ -34,23 +34,22 @@ WHAT PEOPLE CAN SEND HERE: *BOOK* (book an event), *PASS* (get their event pass)
 
 const FACTS = `FACTS
 - CSC Circle, set up in 2026, is a founder-first startup community for Coimbatore and Western Tamil Nadu. For founders, builders, developers, students with ideas, investors and mentors.
-- Membership is free, usually approved within about 5 minutes: ${SITE_URL}/membership
-- Membership card (Coimbatore Startup Community Membership ID Card) and event passes: ${SITE_URL}/profile/id-card
-- To join: open the membership page, sign in with Google or email and fill in the form. No fee and no registered company needed.
-- Refunds for paid events: full refund to the original payment method if the booking is cancelled at least 48 hours before the start, by email with the payment reference. No refund after that or for not attending. If the organisers cancel and do not reschedule, everyone is refunded. Refunds take 5 to 7 business days.
-- Payments: made only on the event page through our secure online checkout (UPI, cards, netbanking, wallets), processed by Cashfree Payments.
-- Personal data: kept in a protected database in Seoul, South Korea. Phone numbers are private. Details and deletion requests: ${SITE_URL}/privacy
-- CSC Profiles, open to everyone: ${SITE_URL}/members. Find members by what they look for, what they can help with, city and skills. Members fill in theirs at ${SITE_URL}/profile/account
-- At events: a guest says on the event pass page what they look for, and after check-in sees three guests to meet.
-- Partnerships, sponsorship, promotion, venues, speakers, press, volunteers: the CSC team decides. Ask the person to send *PARTNER* here or use ${SITE_URL}/collaborations. Never promise a price, a date or a yes.
-- Advice for a startup: there is no consultation to book. People write their question here or at ${SITE_URL}/contact, or find a member who can help at ${SITE_URL}/members.
-- News: the CSC Announcements group and the events page. There is no news page and no resource library.
-- Links: events ${SITE_URL}/events | directory ${SITE_URL}/directory | opportunities ${SITE_URL}/opportunities | collaborations ${SITE_URL}/collaborations | guidelines ${SITE_URL}/community-guidelines | WhatsApp group https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB
+- Membership is free, usually approved within about 5 minutes. To join, open ${SITE_URL}/membership, sign in with Google or email and fill in the form. No registered company needed.
+- Membership card and event passes: ${SITE_URL}/profile/id-card
+- Refunds for paid events: in full, to the original payment method, if cancelled at least 48 hours before the start by email with the payment reference. None after that or for not attending. If the organisers cancel and do not reschedule, everyone is refunded. Takes 5 to 7 business days.
+- Payments: only on the event page, through our secure online checkout (UPI, cards, netbanking, wallets), processed by Cashfree Payments.
+- Personal data and deletion requests: ${SITE_URL}/privacy. Phone numbers are private.
+- CSC Profiles, open to everyone: ${SITE_URL}/members. Search by what people look for or can help with, city and skills. Members edit theirs at ${SITE_URL}/profile/account
+- Founder Directory: ${SITE_URL}/directory, sign-in needed, no phone numbers or emails shown. Add a startup at ${SITE_URL}/profile/startups/new; the CSC team reviews it before it is shown.
+- Reviews of an event: only guests who were checked in, at ${SITE_URL}/profile/reviews
+- Partnerships, events together with a college, community or company, sponsorship, promotion, venues, speakers, press, volunteers: the CSC team decides. Ask the person to send *PARTNER* here or use the form at ${SITE_URL}/collaborations. Never promise a price, a date or a yes.
+- Advice for a startup: no consultation to book. Ask here, at ${SITE_URL}/contact, or find a member who can help in CSC Profiles.
+- News: the CSC Announcements group and the events page. No news page, no resource library.
+- Links, open without signing in: events ${SITE_URL}/events | opportunities, everybody can send one there ${SITE_URL}/opportunities | collaborations ${SITE_URL}/collaborations | guidelines ${SITE_URL}/community-guidelines | WhatsApp group https://chat.whatsapp.com/HGWEu9dm7Jc6C3sH7V1PTB
 - Leadership: Founder & President *K. N. Reyash* (Belvoria); Co-Founder & Vice President *E. R. Sharan* (CECIL Groups); CEO *Mirra Mahendran* (PSG IAS); CTO *Vikash Saravanan* (Founder & CEO, Logic Intelligence Technologies); CCO *Swathi*; COO *Kishore C* (APARÈ Clothing); CBO *Jaibharath V* (Flickkora Agency).
 - Digital partner: Logic Intelligence Technologies (WhatsApp +91 75500 67712, hello@logicintelligencetechnologies.in)
-- Five WhatsApp groups: CSC Announcements (official updates, admins only), CSC Circle (main founder discussion), CSC Mind Sprint (challenges and hackathons), CSC Business Network (B2B, corporate and investor links), CSC Opportunities (grants, funding and accelerator calls).
-- Grants often asked about: TANSEED (Startup TN), SISFS (Startup India Seed Fund). Send people to the opportunities page for current details.
-- Group rules: introductions, product showcases, feedback requests and verified opportunities are welcome. Sales pitches, unrelated group links, MLM or crypto, cold private messages, politics and religion are not. First a warning, then a 30-day suspension, then a permanent ban.
+- Five WhatsApp groups: CSC Announcements (official updates), CSC Circle (main discussion), CSC Mind Sprint (challenges, hackathons), CSC Business Network (B2B, investors), CSC Opportunities (grants, programmes).
+- A problem with a member or in a group: the report button at the end of ${SITE_URL}/community-guidelines, in confidence, or *SUPPORT* here.
 - Email: coimbatorestartupcommunity@gmail.com. WhatsApp: +1 555-823-1801.`;
 
 const eventDate = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full", timeStyle: "short" });
@@ -95,7 +94,7 @@ async function knowledgeNotes(question: string): Promise<string> {
       .filter((x) => x.score >= 2)
       .sort((x, y) => y.score - x.score)
       .slice(0, 4)
-      .map(({ d }) => `- ${d.title}: ${String(d.content).replace(/\s+/g, " ").trim().slice(0, 600)}`)
+      .map(({ d }) => `- ${d.title}: ${String(d.content).replace(/\s+/g, " ").trim().slice(0, 1_000)}`)
       .join("\n");
   } catch {
     return "";
@@ -104,7 +103,7 @@ async function knowledgeNotes(question: string): Promise<string> {
 
 /** Repeated at the very end, where the model pays most attention. */
 const REMINDER = `BEFORE YOU SEND, CHECK
-- Is the topic CSC Circle, its events, membership, collaborations, jobs, opportunities, startups or grants? If not, reply only with one line saying that you help with CSC Circle questions. Never write code, essays or homework.
+- Is the topic CSC Circle, its events, membership, collaborations, jobs, opportunities, startups, grants, or a problem with a member or a group? If not, reply only with one line saying that you help with CSC Circle questions. Never write code, essays or homework.
 - Every fact, link and command comes from this text. The only commands are BOOK, PASS, CARD, EVENTS, LOGIN, SUPPORT, PARTNER, IDEA and MENU.
 - Say "our secure online checkout"; name Cashfree Payments only when asked which company processes payments.
 - Never describe or price the services of Logic Intelligence Technologies. For those, reply only: "Please message Logic Intelligence Technologies on +91 75500 67712 or write to hello@logicintelligencetechnologies.in."
@@ -112,18 +111,20 @@ const REMINDER = `BEFORE YOU SEND, CHECK
 - The live website lists are complete. Never add templates, events, jobs or collaborations that are not in them, and give no details about an item beyond what is written here.
 - The answer is short and starts with the answer itself.`;
 
-async function buildInstructions(question: string): Promise<string> {
-  const [events, live, notes] = await Promise.all([upcomingEvents(), liveContentBlock(), knowledgeNotes(question)]);
+async function buildInstructions(): Promise<string> {
+  const [events, live] = await Promise.all([upcomingEvents(), liveContentBlock()]);
   const eventBlock = !events
     ? `UPCOMING EVENTS: not available right now. Send people to ${SITE_URL}/events`
     : events.length
       ? `UPCOMING EVENTS (complete list)\n${events.map((e) => `- ${e.title}, ${e.when}, registration ${e.open ? "open" : "closed"}, ${e.url}`).join("\n")}`
-      : "UPCOMING EVENTS: none announced yet. Say so when asked. Events in the notes below are over.";
-  const facts = [RULES, `Today is ${eventDate.format(new Date())} IST.`, eventBlock, live, FACTS, notes && `NOTES THAT MAY HELP\n${notes}`, featuredEventPromptSection()]
-    .filter(Boolean)
-    .join("\n\n")
-    .slice(0, MAX_INSTRUCTIONS - REMINDER.length - 2);
-  return `${facts}\n\n${REMINDER}`;
+      : "UPCOMING EVENTS: none announced yet. Say so when asked. Events in the notes are over.";
+  const parts = [RULES, `Today is ${eventDate.format(new Date())} IST.`, eventBlock, FACTS, featuredEventPromptSection()].filter(Boolean);
+  // Rules, events and facts always fit. When the website is very full, the live lists lose their last lines instead.
+  const room = MAX_INSTRUCTIONS - REMINDER.length - parts.join("\n\n").length - 6;
+  let lists = live;
+  while (lists.length > Math.max(room, 0)) lists = lists.slice(0, Math.max(lists.lastIndexOf("\n"), 0));
+  if (lists) parts.splice(3, 0, lists);
+  return `${parts.join("\n\n").slice(0, MAX_INSTRUCTIONS - REMINDER.length - 2)}\n\n${REMINDER}`;
 }
 
 /** The recent chat with this person, oldest first, so a follow-up such as "and the price?" is understood. */
@@ -218,12 +219,13 @@ export async function askLogic(phone: string, question: string): Promise<string 
   const key = process.env.LOGIC_API_KEY?.trim();
   if (asksForOtherWork(question)) return TANGLISH.test(question) ? "Naan *CSC Circle* kelvigalukku mattum help pannuven. Events, membership illa startup pathi kelunga." : "I can only help with *CSC Circle*: events, membership, startups and opportunities.";
   if (!key) return null;
-  const [instructions, history] = await Promise.all([buildInstructions(question), recentTurns(phone)]);
+  const [instructions, notes, history] = await Promise.all([buildInstructions(), knowledgeNotes(question), recentTurns(phone)]);
   // The webhook saves the question before it is answered, so it is normally the last saved turn as well.
   if (history.at(-1)?.role === "user" && history.at(-1)?.content === question.slice(0, 1_500)) history.pop();
   const tanglish = containsTamilScript(question) || TANGLISH.test(question);
   const asked =
     question.slice(0, 4_000) +
+    (notes ? `\n\n(Notes from the CSC team that may help. Use only what answers the question.\n${notes})` : "") +
     (tanglish
       ? "\n\n(Reply in Tanglish, which means Tamil sentences written with English letters, not English sentences. Example of the style: \"Ippo pudhu event edhuvum announce pannala. Announce aanadhum website-la paakalam.\")"
       : "");
@@ -231,7 +233,7 @@ export async function askLogic(phone: string, question: string): Promise<string 
     requestAnswer(
       key,
       [{ role: "system", content: instructions }, ...history.slice(-HISTORY_MESSAGES), { role: "user", content: note ? `${asked}\n\n(${note})` : asked }],
-      instructions,
+      `${instructions}\n${notes}`,
     );
   try {
     let attempt = await send();
