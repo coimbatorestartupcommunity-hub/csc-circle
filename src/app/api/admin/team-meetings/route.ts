@@ -5,13 +5,14 @@ import { scheduleNotificationDelivery } from "@/lib/notifications/schedule";
 import { rateLimit } from "@/lib/rate-limit";
 import { teamAddress } from "@/lib/team/addresses";
 import { renderTeamMeetingEmail } from "@/lib/team/meeting-email";
-import { readMeetingForm, type MeetingValues } from "@/lib/team/meeting-rules";
-import { cancelMeeting, createMeeting, deleteMeeting, emailPayload, findMeeting, remindMeeting, retryMeeting, sendMeeting, updateMeeting, type Outcome } from "@/lib/team/meetings";
+import { readMeetingForm, readMeetingNotes, type MeetingValues } from "@/lib/team/meeting-rules";
+import { cancelMeeting, createMeeting, deleteMeeting, emailPayload, findMeeting, remindMeeting, retryMeeting, saveNotes, sendMeeting, sendNotes, updateMeeting, type Outcome } from "@/lib/team/meetings";
 
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save"), id: z.uuid().nullish(), form: z.unknown() }),
   z.object({ action: z.literal("preview"), id: z.uuid() }),
-  z.object({ action: z.enum(["send", "remind", "cancel", "retry", "delete"]), id: z.uuid() }),
+  z.object({ action: z.literal("save_notes"), id: z.uuid(), notes: z.unknown() }),
+  z.object({ action: z.enum(["send", "remind", "cancel", "retry", "delete", "send_notes"]), id: z.uuid() }),
 ]);
 
 const STEPS = {
@@ -20,6 +21,7 @@ const STEPS = {
   cancel: { run: cancelMeeting, log: "team.meeting.cancelled" },
   retry: { run: retryMeeting, log: "team.meeting.resent" },
   delete: { run: deleteMeeting, log: "team.meeting.deleted" },
+  send_notes: { run: sendNotes, log: "team.meeting.notes_sent" },
 } as const;
 
 const UNREADABLE = "The meeting could not be loaded. Please try again.";
@@ -47,6 +49,13 @@ export async function POST(request: Request) {
       const form = readMeetingForm(input.form);
       if (form.error !== null) return authResponse({ error: form.error }, 422);
       return await save(input.id ?? null, form.values, admin);
+    }
+
+    if (input.action === "save_notes") {
+      const { notes, error } = readMeetingNotes(input.notes);
+      if (error !== null) return authResponse({ error }, 422);
+      const saved = await saveNotes(input.id, notes);
+      return saved.ok ? authResponse({ ok: true }) : authResponse({ error: saved.error }, saved.status);
     }
 
     const { run, log } = STEPS[input.action];

@@ -86,7 +86,7 @@ function queued(key: TemplateKey, group: string, label: string, when: string, pa
 /** An email about an online meeting of the team. */
 function teamMeeting(id: TeamMeetingTemplate, label: string, when: string, more: Record<string, unknown> = {}): Definition {
   const { startsAt, endsAt } = sampleEvent();
-  const details = { meetingId: "sample", revision: 0, name: NAME, title: "Sample Team Meeting", purpose: "What every desk has done this month, and the plan for the next event.", agenda: "News from every desk\nPlan for the next event\nOpen questions", startsAt, endsAt, meetLink: "https://meet.google.com/abc-defg-hij" };
+  const details = { meetingId: "sample", revision: 0, name: NAME, title: "Sample Team Meeting", purpose: "What every desk has done this month, and the plan for the next event.", agenda: "News from every desk\nPlan for the next event\nOpen questions", startsAt, endsAt, meetLink: "https://meet.google.com/abc-defg-hij", accessFor: "coimbatorestartup.operations@gmail.com", attachmentName: "Team Briefing.pdf" };
   return { id, group: TEAM, label, when, resend: true, build: () => renderTeamMeetingEmail(id, { ...details, ...more }) };
 }
 
@@ -181,6 +181,7 @@ const definitions: Definition[] = [
   teamMeeting("TeamMeetingInvitation", "Meeting Invitation", "When the Super Admin sends the invitation of a team meeting. A calendar file is attached."),
   teamMeeting("TeamMeetingUpdated", "Meeting Changed", "When the date, time, link or topics change after the invitation was sent.", { previousStartsAt: new Date(Date.parse(sampleEvent().startsAt) - 2 * 86_400_000).toISOString() }),
   teamMeeting("TeamMeetingReminder", "Meeting Reminder", "When the Super Admin presses Send Reminder."),
+  teamMeeting("TeamMeetingNotes", "Meeting Notes", "When the Super Admin sends what was decided and who does what.", { email: "coimbatorestartup.brand@gmail.com", decisions: "One main event in every second month\nSponsors are fixed before ticket sales start", tasks: [{ what: "Ask the first three colleges", who: "coimbatorestartup.partnerships@gmail.com", until: sampleEvent().startsAt.slice(0, 10) }, { what: "Prepare the poster", who: "coimbatorestartup.brand@gmail.com", until: "" }] }),
   teamMeeting("TeamMeetingCancelled", "Meeting Cancelled", "When a meeting is cancelled after the invitation was sent."),
 
   queued("MembershipAdminAlert", ALERTS, "New Membership Application", "When a member sends an application.", () => claim("claim_submitted")),

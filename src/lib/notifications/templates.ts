@@ -42,6 +42,7 @@ export const definitions = {
   TeamMeetingUpdated: ["Team Meeting Changed", "The details of our team meeting have changed.", "/admin/team-meetings", "workspace", "light"],
   TeamMeetingReminder: ["Team Meeting Reminder", "This is a reminder of our team meeting.", "/admin/team-meetings", "workspace", "light"],
   TeamMeetingCancelled: ["Team Meeting Cancelled", "This team meeting will not take place.", "/admin/team-meetings", "workspace", "light"],
+  TeamMeetingNotes: ["Team Meeting Notes", "What we decided in our team meeting and who takes care of what.", "/admin/team-meetings", "workspace", "light"],
   OperationalAlert: ["CSC Operational Alert", "A CSC operational issue requires authorized review in the notifications dashboard.", "/admin/notifications", "support", "light"],
 } as const;
 

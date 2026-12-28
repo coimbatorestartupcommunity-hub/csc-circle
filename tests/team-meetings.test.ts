@@ -6,11 +6,12 @@ import { createTestDatabase } from "./helpers/database";
 const m = vi.hoisted(() => ({ allowed: true, send: vi.fn(), activity: vi.fn(), schedule: vi.fn(), rpc: {} as Record<string, (args: Record<string, unknown>) => unknown> }));
 const db: Tables = {};
 const failing = new Set<string>();
-const client = () => fakeAdmin(db, { failing, rpc: m.rpc, unique: { notifications: "dedupe_key" }, defaults: { team_meetings: () => ({ id: crypto.randomUUID(), status: "draft", revision: 0 }) } });
+const client = () => fakeAdmin(db, { failing, rpc: m.rpc, unique: { notifications: "dedupe_key" }, defaults: { team_meetings: () => ({ id: crypto.randomUUID(), status: "draft", revision: 0, decisions: "", tasks: [], notes_sent_at: null }) } });
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => client() }));
 vi.mock("@/lib/supabase/submissions", () => ({ createSubmissionClient: () => client() }));
 vi.mock("@/lib/notifications/config", () => ({ emailConfiguration: () => ({ enabled: true, admins: ["team@example.com"], base: "https://csc.test", support: "team@example.com" }), validEmail: (value: string) => /@/.test(value) }));
 vi.mock("@/lib/notifications/email", async (original) => ({ ...(await original<object>()), sendCommunityEmail: m.send }));
+vi.mock("@/lib/team/meeting-files", () => ({ meetingFile: async (path: string) => Buffer.from(path) }));
 vi.mock("@/lib/notifications/schedule", () => ({ scheduleNotificationDelivery: m.schedule }));
 vi.mock("@/lib/admin/reserved-access", () => ({
   reservedAccess: async () => m.allowed ? { admin: { userId: "owner" }, refusal: null } : { admin: null, refusal: Response.json({ error: "reserved" }, { status: 403 }) },
@@ -30,7 +31,7 @@ import { toIstInput } from "@/lib/time";
 const LINK = "https://meet.google.com/abc-defg-hij";
 const everybody = TEAM_ADDRESSES.map((person) => person.email);
 const inDays = (days: number) => toIstInput(Date.now() + days * 86_400_000);
-const form = (more: object = {}) => ({ title: "CSC Team Meeting", purpose: "Plan of the month", agenda: "News\nNext event", start: inDays(5), minutes: 60, meetLink: LINK, recipients: everybody, ...more });
+const form = (more: object = {}) => ({ title: "CSC Team Meeting", purpose: "Plan of the month", agenda: "News\nNext event", start: inDays(5), minutes: 60, meetLink: LINK, recipients: everybody, accessNote: false, attachment: null, ...more });
 const post = async (body: object) => {
   const response = await POST(new Request("https://csc.test/api/admin/team-meetings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
   return { status: response.status, body: await response.json() as Record<string, unknown> };
@@ -153,6 +154,28 @@ describe("sending", () => {
     expect((await post({ action: "retry", id })).body.emails).toBe(2);
     expect(mails()).toHaveLength(12);
   });
+  it("keeps notes of a meeting that has started, and sends the same notes only once", async () => {
+    const id = await plan();
+    const notes = { decisions: "One event every month", tasks: [{ what: "Ask three colleges", who: everybody[2], until: "2027-01-15" }] };
+    expect((await post({ action: "save_notes", id, notes })).status).toBe(409);
+    await post({ action: "send", id });
+    expect((await post({ action: "save_notes", id, notes })).body.error).toMatch(/not started/);
+    db.team_meetings[0].starts_at = new Date(Date.now() - 60_000).toISOString();
+    expect((await post({ action: "send_notes", id })).body.error).toMatch(/Save the notes first/);
+    expect((await post({ action: "save_notes", id, notes: { ...notes, tasks: [{ ...notes.tasks[0], who: "other@example.com" }] } })).status).toBe(422);
+    expect((await post({ action: "save_notes", id, notes })).status).toBe(200);
+    expect(mails("notes")).toHaveLength(0);
+    expect((await post({ action: "send_notes", id })).body.emails).toBe(10);
+    expect((await post({ action: "send_notes", id })).body.error).toMatch(/already sent/);
+    expect((await post({ action: "save_notes", id, notes: { ...notes, decisions: "One event every second month" } })).status).toBe(200);
+    expect((await post({ action: "send_notes", id })).status).toBe(200);
+    expect(mails("notes")).toHaveLength(20);
+    const own = renderTeamMeetingEmail("TeamMeetingNotes", mails("notes").find((row) => row.recipient === everybody[2])!.payload as Record<string, unknown>).text;
+    const other = renderTeamMeetingEmail("TeamMeetingNotes", mails("notes").find((row) => row.recipient === everybody[9])!.payload as Record<string, unknown>).text;
+    expect(own).toContain("Your tasks:\n- Ask three colleges (E. R. Sharan, until Fri, 15 Jan");
+    expect(other).not.toContain("Your tasks");
+    expect(other).toContain("One event every month");
+  });
   it("shows other administrators only the meetings they are invited to, and no drafts", async () => {
     const id = await plan({ recipients: [everybody[0]] });
     expect(await listMeetings(everybody[0])).toHaveLength(0);
@@ -161,8 +184,8 @@ describe("sending", () => {
     expect(await listMeetings(everybody[1])).toHaveLength(0);
     expect(await listMeetings("")).toHaveLength(0);
   });
-  it("goes out through Resend with a calendar file", async () => {
-    const id = await plan();
+  it("goes out through Resend with a calendar file and the chosen PDF", async () => {
+    const id = await plan({ attachment: { path: `team-documents/${crypto.randomUUID()}.pdf`, name: "Briefing.pdf" }, accessNote: true });
     await post({ action: "send", id });
     const jobs = mails().map((row) => Object.assign(row, { lease_id: "lease", recipient_user_id: null }));
     Object.assign(m.rpc, { csc_claim_notifications: () => jobs, csc_email_budget_available: () => true, csc_begin_email_delivery: () => true, csc_finish_email_delivery: () => null, csc_finish_notification: ({ job, outcome }: Record<string, unknown>) => { jobs.find((row) => row.id === job)!.status = outcome; }, csc_release_notification_dispatch: () => null });
@@ -171,7 +194,11 @@ describe("sending", () => {
     expect(await dispatchNotifications()).toMatchObject({ state: "processed", accepted: 10 });
     vi.restoreAllMocks();
     expect(m.send).toHaveBeenCalledTimes(10);
-    expect(m.send.mock.calls[0][0]).toMatchObject({ to: everybody[0], viaResend: true, attachments: [{ filename: "team-meeting.ics" }] });
+    expect(m.send.mock.calls[0][0]).toMatchObject({ to: everybody[0], viaResend: true, attachments: [{ filename: "team-meeting.ics" }, { filename: "Briefing.pdf", contentType: "application/pdf" }] });
+    // Everybody reads about their own role only.
+    const operations = m.send.mock.calls.find(([mail]) => mail.to === "coimbatorestartup.operations@gmail.com")![0];
+    expect(operations.text).toContain("as Event Manager");
+    expect(operations.text).not.toContain("Content Manager");
     expect(m.send.mock.calls[0][0].html).toContain(LINK);
   });
 });

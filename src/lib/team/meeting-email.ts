@@ -2,14 +2,17 @@ import { emailConfiguration } from "@/lib/notifications/config";
 import { escapeHtml, htmlDetails } from "@/lib/notifications/templates";
 import { renderMerakiEditorialEmail } from "@/lib/notifications/template-meraki";
 import { formatEventDate, formatEventTime } from "@/lib/format";
-import { agendaTopics, meetRoom } from "@/lib/team/meeting-rules";
+import { roleDescriptions, roleLabels } from "@/lib/admin/permissions";
+import { teamAddress } from "@/lib/team/addresses";
+import { agendaTopics, meetRoom, type MeetingTask } from "@/lib/team/meeting-rules";
 
-/** The four emails about a team meeting, in the design that every CSC email has. */
+/** The five emails about a team meeting, in the design that every CSC email has. */
 const KINDS = {
   TeamMeetingInvitation: { subject: "Team Meeting", heading: "Team Meeting Invitation", intro: "You are invited to an online meeting of the Coimbatore Startup Community team. The details are below. Please join on time." },
   TeamMeetingUpdated: { subject: "Changed: Team Meeting", heading: "Team Meeting Changed", intro: "The details of our team meeting have changed. Please use the details below. If the earlier meeting is in your calendar, please remove it there." },
   TeamMeetingReminder: { subject: "Reminder: Team Meeting", heading: "Team Meeting Reminder", intro: "This is a reminder of our team meeting. We look forward to seeing you there." },
   TeamMeetingCancelled: { subject: "Cancelled: Team Meeting", heading: "Team Meeting Cancelled", intro: "This team meeting will not take place. You do not need to do anything. If it is in your calendar, please remove it there." },
+  TeamMeetingNotes: { subject: "Notes: Team Meeting", heading: "Team Meeting Notes", intro: "Thank you for taking part. Here is what we decided and who takes care of what. If something is missing or wrong, please reply to this email." },
 } as const;
 
 export type TeamMeetingTemplate = keyof typeof KINDS;
@@ -26,6 +29,13 @@ export interface TeamMeetingPayload {
   endsAt: string;
   meetLink: string;
   previousStartsAt?: string;
+  /** The person this email is for, only when it says which access they get. */
+  accessFor?: string;
+  attachmentPath?: string;
+  attachmentName?: string;
+  decisions?: string;
+  tasks?: MeetingTask[];
+  email?: string;
 }
 
 /** Google Calendar and files both write moments like this: 20270109T133000Z */
@@ -78,6 +88,8 @@ export function meetingPayload(payload: Record<string, unknown>): TeamMeetingPay
   return {
     meetingId: text("meetingId"), revision: Number(payload.revision) || 0, name: text("name"), title: text("title"), purpose: text("purpose"), agenda: text("agenda"),
     startsAt: text("startsAt"), endsAt: text("endsAt"), meetLink, ...(text("previousStartsAt") ? { previousStartsAt: text("previousStartsAt") } : {}),
+    accessFor: text("accessFor"), attachmentPath: text("attachmentPath"), attachmentName: text("attachmentName"), decisions: text("decisions"), email: text("email"),
+    tasks: Array.isArray(payload.tasks) ? payload.tasks as MeetingTask[] : [],
   };
 }
 
@@ -87,7 +99,9 @@ export function renderTeamMeetingEmail(key: TeamMeetingTemplate, payload: Record
   const config = emailConfiguration();
   const kind = KINDS[key];
   const meeting = meetingPayload(payload);
-  const cancelled = key === "TeamMeetingCancelled";
+  const notes = key === "TeamMeetingNotes";
+  // Nobody joins a meeting that is cancelled or over.
+  const cancelled = key === "TeamMeetingCancelled" || notes;
   const { date, time } = when(meeting.startsAt, meeting.endsAt);
   const topics = cancelled ? [] : agendaTopics(meeting.agenda);
   const greeting = meeting.name ? `Hello ${meeting.name},` : "Hello,";
@@ -96,11 +110,23 @@ export function renderTeamMeetingEmail(key: TeamMeetingTemplate, payload: Record
   rows.push([meeting.previousStartsAt ? "New date" : "Date", date], [meeting.previousStartsAt ? "New time" : "Time", time]);
   if (!cancelled) rows.push(["About", meeting.purpose], ["Google Meet", meeting.meetLink]);
 
-  const topicsBox = topics.length ? `
+  const box = (title: string, content: string) => `
     <div style="margin:0 0 22px;padding:18px 20px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;text-align:left;box-sizing:border-box;">
-      <p style="margin:0 0 10px;font-family:'Courier New',ui-monospace,monospace;font-size:10px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#64748B;">✦ WHAT WE WILL TALK ABOUT</p>
-      <ol style="margin:0;padding-left:20px;color:#334155;font-size:13px;line-height:22px;">${topics.map((topic) => `<li style="margin:0 0 4px;">${escapeHtml(topic)}</li>`).join("")}</ol>
-    </div>` : "";
+      <p style="margin:0 0 10px;font-family:'Courier New',ui-monospace,monospace;font-size:10px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#64748B;">✦ ${title}</p>
+      ${content}
+    </div>`;
+  const list = (items: string[]) => `<ol style="margin:0;padding-left:20px;color:#334155;font-size:13px;line-height:22px;">${items.map((item) => `<li style="margin:0 0 4px;">${escapeHtml(item)}</li>`).join("")}</ol>`;
+  const topicsBox = topics.length ? box("WHAT WE WILL TALK ABOUT", list(topics)) : "";
+  const access = !cancelled && meeting.accessFor ? teamAddress(meeting.accessFor) : undefined;
+  const accessText = access ? `You get your own access to the admin dashboard of CSC Circle as ${roleLabels[access.role]}. ${roleDescriptions[access.role]} The invitation comes in a separate email. Please open it with this address and accept it.` : "";
+  const accessBox = access ? box("YOUR ADMIN DASHBOARD ACCESS", `<p style="margin:0;color:#334155;font-size:13px;line-height:22px;">${escapeHtml(accessText)}</p>`) : "";
+  const attached = !cancelled && meeting.attachmentName ? `Attached to this email: ${meeting.attachmentName}` : "";
+  const attachedLine = attached ? `<p style="margin:0 0 20px;color:#334155;font-size:13px;line-height:22px;text-align:center;">${escapeHtml(attached)}</p>` : "";
+  const decisions = notes ? agendaTopics(meeting.decisions ?? "") : [];
+  const tasks = notes ? meeting.tasks ?? [] : [];
+  const taskText = (task: MeetingTask) => `${task.what} (${teamAddress(task.who)?.name ?? task.who}${task.until ? `, until ${formatEventDate(`${task.until}T12:00:00+05:30`)}` : ""})`;
+  const own = tasks.filter((task) => task.who === meeting.email).map(taskText);
+  const notesBoxes = (own.length ? box("YOUR TASKS", list(own)) : "") + (decisions.length ? box("WHAT WE DECIDED", list(decisions)) : "") + (tasks.length ? box("ALL TASKS", list(tasks.map(taskText))) : "");
   const buttons = cancelled ? "" : `
     <div style="margin:0 auto 22px;text-align:center;">
       ${button(meeting.meetLink, "Join with Google Meet &rarr;", "background:#0D9488;color:#FFFFFF;")}
@@ -115,14 +141,19 @@ export function renderTeamMeetingEmail(key: TeamMeetingTemplate, payload: Record
     headlineItalic: `${date}, ${formatEventTime(meeting.startsAt)}`,
     greeting,
     body: kind.intro,
-    customMarkup: htmlDetails(rows, "MEETING DETAILS") + topicsBox + buttons,
+    customMarkup: htmlDetails(rows, "MEETING DETAILS") + notesBoxes + topicsBox + buttons + attachedLine + accessBox,
     buttonText: cancelled ? "Open the Team Meetings page" : "Join with Google Meet",
     buttonUrl: cancelled ? `${config.base}/admin/team-meetings` : meeting.meetLink,
   });
   const text = [
     kind.heading, greeting, kind.intro, rows.map(([label, value]) => `${label}: ${value}`).join("\n"),
     ...(topics.length ? [`What we will talk about:\n${topics.map((topic, index) => `${index + 1}. ${topic}`).join("\n")}`] : []),
+    ...(own.length ? [`Your tasks:\n${own.map((item) => `- ${item}`).join("\n")}`] : []),
+    ...(decisions.length ? [`What we decided:\n${decisions.map((item) => `- ${item}`).join("\n")}`] : []),
+    ...(tasks.length ? [`All tasks:\n${tasks.map((task) => `- ${taskText(task)}`).join("\n")}`] : []),
     ...(cancelled ? [] : [`Join with Google Meet: ${meeting.meetLink}`]),
+    ...(attached ? [attached] : []),
+    ...(accessText ? [accessText] : []),
     `Questions? ${config.support}\nWebsite: ${config.base}`,
     "CSC Circle, Coimbatore Startup Community\nCoimbatore, Tamil Nadu",
   ].join("\n\n");

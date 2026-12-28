@@ -6,7 +6,7 @@ import { TEAM_ADDRESSES } from "@/lib/team/addresses";
 
 /** The team meets twice a month. The page shows how many meetings of a month are planned. */
 export const MEETINGS_PER_MONTH = 2;
-export const MEETING_LENGTHS = [30, 45, 60, 90, 120] as const;
+export const MEETING_LENGTHS = [30, 45, 60, 90, 120, 150, 180] as const;
 
 /** "delivered" and "returned" are reported by Resend after sending. */
 export type Delivery = "waiting" | "sent" | "delivered" | "returned" | "failed";
@@ -24,6 +24,27 @@ export interface TeamMeeting {
   status: "draft" | "sent" | "cancelled";
   /** Counts the changes after sending. Emails about an older version are not sent any more. */
   revision: number;
+  /** Whether the invitation tells everybody which access to the admin dashboard they get. */
+  accessNote: boolean;
+  /** A PDF that goes out with the invitation. */
+  attachment: MeetingFile | null;
+  /** One decision per line. */
+  decisions: string;
+  tasks: MeetingTask[];
+  notesSentAt: string | null;
+}
+
+export interface MeetingFile {
+  path: string;
+  name: string;
+}
+
+export interface MeetingTask {
+  what: string;
+  /** Address of the person who takes care of it. */
+  who: string;
+  /** Until when, as 2027-01-15, or empty. */
+  until: string;
 }
 
 export interface MeetingWithDelivery extends TeamMeeting {
@@ -40,6 +61,8 @@ export interface MeetingForm {
   minutes: number;
   meetLink: string;
   recipients: string[];
+  accessNote: boolean;
+  attachment: MeetingFile | null;
 }
 
 /** The clean address of a Google Meet room, or null. Also finds it in the text that Google copies with "Copy joining info". */
@@ -59,15 +82,35 @@ const formSchema = z.object({
   minutes: z.number().int().min(15, "Choose how long the meeting takes.").max(480, "Choose how long the meeting takes."),
   meetLink: z.string().trim().max(1000, "Paste only the Google Meet link."),
   recipients: z.array(z.string().trim().toLowerCase()).max(50),
+  accessNote: z.boolean(),
+  attachment: z.object({ path: z.string().regex(/^team-documents\/[0-9a-f-]{36}\.pdf$/), name: z.string().trim().min(1).max(120) }).nullable(),
 });
 
-export type MeetingValues = Pick<TeamMeeting, "title" | "purpose" | "agenda" | "startsAt" | "endsAt" | "meetLink" | "recipients">;
+const notesSchema = z.object({
+  decisions: z.string().trim().max(4000, "The decisions are too long."),
+  tasks: z.array(z.object({
+    what: z.string().trim().min(3, "Write what has to be done.").max(300, "One of the tasks is too long."),
+    who: z.string().trim().toLowerCase(),
+    until: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/, "Choose a date for the task."),
+  })).max(40, "These are too many tasks for one meeting."),
+});
+
+/** The notes of a meeting, or the first thing that is missing. */
+export function readMeetingNotes(form: unknown): { notes: Pick<TeamMeeting, "decisions" | "tasks">; error: null } | { notes: null; error: string } {
+  const parsed = notesSchema.safeParse(form);
+  if (!parsed.success) return { notes: null, error: parsed.error.issues[0]?.message ?? "Please check the notes." };
+  if (!parsed.data.decisions && !parsed.data.tasks.length) return { notes: null, error: "Write at least one decision or one task." };
+  if (parsed.data.tasks.some((task) => !known.has(task.who))) return { notes: null, error: "Choose a person for every task." };
+  return { notes: parsed.data, error: null };
+}
+
+export type MeetingValues = Pick<TeamMeeting, "title" | "purpose" | "agenda" | "startsAt" | "endsAt" | "meetLink" | "recipients" | "accessNote" | "attachment">;
 
 /** The values to store, or the first thing that is missing. A draft may still be without the link. */
 export function readMeetingForm(form: unknown, now = Date.now()): { values: MeetingValues; error: null } | { values: null; error: string } {
   const parsed = formSchema.safeParse(form);
   if (!parsed.success) return { values: null, error: parsed.error.issues[0]?.message ?? "Please check the form." };
-  const { title, purpose, agenda, start, minutes } = parsed.data;
+  const { title, purpose, agenda, start, minutes, accessNote, attachment } = parsed.data;
   const begins = fromIstInput(start);
   if (Number.isNaN(begins)) return { values: null, error: "Choose the date and the start time." };
   if (begins <= now) return { values: null, error: "This time is already over. Choose a date and time in the future." };
@@ -76,7 +119,7 @@ export function readMeetingForm(form: unknown, now = Date.now()): { values: Meet
   const recipients = [...new Set(parsed.data.recipients)];
   if (!recipients.length) return { values: null, error: "Choose at least one person." };
   if (recipients.some((email) => !known.has(email))) return { values: null, error: "One of the addresses does not belong to the team any more. Please reload the page." };
-  return { values: { title, purpose, agenda, startsAt: new Date(begins).toISOString(), endsAt: new Date(begins + minutes * 60_000).toISOString(), meetLink, recipients }, error: null };
+  return { values: { title, purpose, agenda, startsAt: new Date(begins).toISOString(), endsAt: new Date(begins + minutes * 60_000).toISOString(), meetLink, recipients, accessNote, attachment }, error: null };
 }
 
 const monthOf = (at: string | number) => new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(at));

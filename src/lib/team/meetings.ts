@@ -1,11 +1,12 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
 import type { LooseClient } from "@/lib/finance/finance-settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { read, readAll } from "@/lib/supabase/read";
 import { teamAddress } from "@/lib/team/addresses";
 import type { TeamMeetingPayload, TeamMeetingTemplate } from "@/lib/team/meeting-email";
-import type { Delivery, MeetingValues, MeetingWithDelivery, TeamMeeting } from "@/lib/team/meeting-rules";
+import type { Delivery, MeetingTask, MeetingValues, MeetingWithDelivery, TeamMeeting } from "@/lib/team/meeting-rules";
 
 /**
  * Planning and announcing the online meetings of the team. The emails are placed in the notification queue, which sends
@@ -16,11 +17,12 @@ const db = () => createAdminClient() as unknown as LooseClient;
 
 interface Row {
   id: string; title: string; purpose: string; agenda: string; starts_at: string; ends_at: string; meet_link: string | null;
-  recipients: string[]; status: TeamMeeting["status"]; revision: number;
+  recipients: string[]; status: TeamMeeting["status"]; revision: number; access_note: boolean; attachment_path: string | null; attachment_name: string | null;
+  decisions: string; tasks: MeetingTask[]; notes_sent_at: string | null;
 }
-const COLUMNS = "id,title,purpose,agenda,starts_at,ends_at,meet_link,recipients,status,revision";
-const fromRow = (row: Row): TeamMeeting => ({ id: row.id, title: row.title, purpose: row.purpose, agenda: row.agenda, startsAt: row.starts_at, endsAt: row.ends_at, meetLink: row.meet_link, recipients: row.recipients, status: row.status, revision: row.revision });
-const toRow = (values: MeetingValues) => ({ title: values.title, purpose: values.purpose, agenda: values.agenda, starts_at: values.startsAt, ends_at: values.endsAt, meet_link: values.meetLink, recipients: values.recipients });
+const COLUMNS = "id,title,purpose,agenda,starts_at,ends_at,meet_link,recipients,status,revision,access_note,attachment_path,attachment_name,decisions,tasks,notes_sent_at";
+const fromRow = (row: Row): TeamMeeting => ({ id: row.id, title: row.title, purpose: row.purpose, agenda: row.agenda, startsAt: row.starts_at, endsAt: row.ends_at, meetLink: row.meet_link, recipients: row.recipients, status: row.status, revision: row.revision, accessNote: row.access_note, attachment: row.attachment_path ? { path: row.attachment_path, name: row.attachment_name ?? "Document.pdf" } : null, decisions: row.decisions, tasks: row.tasks, notesSentAt: row.notes_sent_at });
+const toRow = (values: MeetingValues) => ({ title: values.title, purpose: values.purpose, agenda: values.agenda, starts_at: values.startsAt, ends_at: values.endsAt, meet_link: values.meetLink, recipients: values.recipients, access_note: values.accessNote, attachment_path: values.attachment?.path ?? null, attachment_name: values.attachment?.name ?? null });
 
 export type Outcome<T = object> = ({ ok: true } & T) | { ok: false; status: number; error: string };
 const refuse = (status: number, error: string) => ({ ok: false, status, error }) as const;
@@ -60,19 +62,20 @@ export async function listMeetings(viewer?: string): Promise<MeetingWithDelivery
   });
 }
 
-type Kind = "invitation" | "updated" | "reminder" | "cancelled";
-const TEMPLATES: Record<Kind, TeamMeetingTemplate> = { invitation: "TeamMeetingInvitation", updated: "TeamMeetingUpdated", reminder: "TeamMeetingReminder", cancelled: "TeamMeetingCancelled" };
+type Kind = "invitation" | "updated" | "reminder" | "cancelled" | "notes";
+const TEMPLATES: Record<Kind, TeamMeetingTemplate> = { invitation: "TeamMeetingInvitation", updated: "TeamMeetingUpdated", reminder: "TeamMeetingReminder", cancelled: "TeamMeetingCancelled", notes: "TeamMeetingNotes" };
 
-export function emailPayload(meeting: TeamMeeting, email: string, previousStartsAt?: string): TeamMeetingPayload {
+export function emailPayload(meeting: TeamMeeting, email: string, more: Partial<TeamMeetingPayload> = {}): TeamMeetingPayload {
   return {
     meetingId: meeting.id, revision: meeting.revision, name: teamAddress(email)?.name ?? "", title: meeting.title, purpose: meeting.purpose, agenda: meeting.agenda,
-    startsAt: meeting.startsAt, endsAt: meeting.endsAt, meetLink: meeting.meetLink ?? "", ...(previousStartsAt ? { previousStartsAt } : {}),
+    startsAt: meeting.startsAt, endsAt: meeting.endsAt, meetLink: meeting.meetLink ?? "", ...(meeting.accessNote ? { accessFor: email } : {}),
+    ...(meeting.attachment ? { attachmentPath: meeting.attachment.path, attachmentName: meeting.attachment.name } : {}), ...more,
   };
 }
 
-const emailRow = (meeting: TeamMeeting, kind: Kind, email: string, round = "", previousStartsAt?: string) => ({
+const emailRow = (meeting: TeamMeeting, kind: Kind, email: string, round = "", more?: Partial<TeamMeetingPayload>) => ({
   type: `team.meeting.${kind}`, channel: "email", audience: "member", status: "queued", recipient: email, template_key: TEMPLATES[kind],
-  related_record_type: RECORD, related_record_id: meeting.id, payload: emailPayload(meeting, email, previousStartsAt),
+  related_record_type: RECORD, related_record_id: meeting.id, payload: emailPayload(meeting, email, more),
   // The database refuses a second row with the same key, so nobody gets the same email twice.
   dedupe_key: `team.meeting:${meeting.id}:${meeting.revision}:${kind}${round}:${email}`,
 });
@@ -116,7 +119,7 @@ export async function updateMeeting(id: string, values: MeetingValues, now = Dat
 
   const time = (iso: string) => Date.parse(iso);
   const moved = time(values.startsAt) !== time(meeting.startsAt);
-  const detailsChanged = moved || time(values.endsAt) !== time(meeting.endsAt) || (["title", "purpose", "agenda", "meetLink"] as const).some((key) => values[key] !== meeting[key]);
+  const detailsChanged = moved || time(values.endsAt) !== time(meeting.endsAt) || (["title", "purpose", "agenda", "meetLink", "accessNote"] as const).some((key) => values[key] !== meeting[key]) || values.attachment?.path !== meeting.attachment?.path;
   const added = values.recipients.filter((email) => !meeting.recipients.includes(email));
   if (!detailsChanged && !added.length) return refuse(409, "Nothing was changed, so no email was sent.");
 
@@ -124,7 +127,7 @@ export async function updateMeeting(id: string, values: MeetingValues, now = Dat
   const next: TeamMeeting = { ...meeting, ...values, revision: meeting.revision + (detailsChanged ? 1 : 0) };
   if (!(await change(meeting, { ...toRow(values), revision: next.revision }))) return refuse(409, CHANGED);
   const rows = [
-    ...(detailsChanged ? meeting.recipients.map((email) => emailRow(next, "updated", email, "", moved ? meeting.startsAt : undefined)) : []),
+    ...(detailsChanged ? meeting.recipients.map((email) => emailRow(next, "updated", email, "", moved ? { previousStartsAt: meeting.startsAt } : undefined)) : []),
     ...added.map((email) => emailRow(next, "invitation", email)),
   ];
   if ((await queue(rows)) === "failed") {
@@ -185,13 +188,35 @@ export async function deleteMeeting(id: string): Promise<Outcome<{ title: string
 export async function retryMeeting(id: string): Promise<Outcome<{ emails: number; title: string }>> {
   const meeting = await findMeeting(id);
   if (!meeting || meeting.status === "draft") return refuse(409, "Nothing was sent for this meeting yet.");
-  const emails = (await read(db().from("notifications").select("id,related_record_id,recipient,status,type,last_error,delivered_at,created_at,template_key,dedupe_key")
-    .eq("related_record_type", RECORD).eq("related_record_id", id).neq("status", "superseded").order("created_at", { ascending: true }))) as (Email & { dedupe_key: string })[];
+  const emails = (await read(db().from("notifications").select("id,related_record_id,recipient,status,type,last_error,delivered_at,created_at,payload")
+    .eq("related_record_type", RECORD).eq("related_record_id", id).neq("status", "superseded").order("created_at", { ascending: true }))) as (Email & { payload: Partial<TeamMeetingPayload> | null })[];
   const last = [...new Map(emails.map((email) => [email.recipient, email])).values()].filter((email) => ["failed", "returned"].includes(deliveryOf(email)));
   if (!last.length) return refuse(409, "Every email of this meeting was sent.");
-  const rows = last.map((email) => emailRow(meeting, email.type.split(".").at(-1) as Kind, email.recipient, `-again-${email.id.slice(0, 8)}`));
+  const rows = last.map((email) => emailRow(meeting, email.type.split(".").at(-1) as Kind, email.recipient, `-again-${email.id.slice(0, 8)}`, email.payload ?? undefined));
   const result = await queue(rows);
   return result === "queued" ? { ok: true, emails: rows.length, title: meeting.title } : refuse(result === "already" ? 409 : 503, result === "already" ? "These emails are already on their way." : NOT_SENT);
+}
+
+/** Keeps what was decided and who does what. Nothing is sent. */
+export async function saveNotes(id: string, notes: Pick<TeamMeeting, "decisions" | "tasks">, now = Date.now()): Promise<Outcome<{ title: string }>> {
+  const meeting = await findMeeting(id);
+  if (!meeting || meeting.status !== "sent") return refuse(409, "Notes belong to a meeting that was announced.");
+  if (Date.parse(meeting.startsAt) > now) return refuse(409, "The meeting has not started yet.");
+  return (await change(meeting, notes)) ? { ok: true, title: meeting.title } : refuse(409, CHANGED);
+}
+
+/** Sends the saved notes to everybody who was invited. After a correction they can be sent again. */
+export async function sendNotes(id: string, now = Date.now()): Promise<Outcome<{ emails: number; title: string }>> {
+  const meeting = await findMeeting(id);
+  if (!meeting || meeting.status !== "sent") return refuse(409, "Notes belong to a meeting that was announced.");
+  if (!meeting.decisions && !meeting.tasks.length) return refuse(409, "Save the notes first.");
+  // The same notes are sent once. Changed notes have another fingerprint, so they can go out again.
+  const version = createHash("sha256").update(JSON.stringify([meeting.decisions, meeting.tasks])).digest("hex").slice(0, 10);
+  const result = await queue(meeting.recipients.map((email) => emailRow(meeting, "notes", email, `-${version}`, { decisions: meeting.decisions, tasks: meeting.tasks, email })));
+  if (result === "already") return refuse(409, "These notes were already sent. Change them first if something is missing.");
+  if (result === "failed") return refuse(503, NOT_SENT);
+  await change(meeting, { notes_sent_at: new Date(now).toISOString() });
+  return { ok: true, emails: meeting.recipients.length, title: meeting.title };
 }
 
 /** Whether an email that waits in the queue is still true. An older version of the details is not sent any more. */
@@ -199,5 +224,6 @@ export async function meetingEmailIsCurrent(id: string, key: TeamMeetingTemplate
   const meeting = await findMeeting(id);
   if (!meeting || meeting.revision !== (payload as { revision?: unknown } | null)?.revision) return false;
   if (key === "TeamMeetingCancelled") return meeting.status === "cancelled";
+  if (key === "TeamMeetingNotes") return meeting.status === "sent";
   return meeting.status === "sent" && Date.parse(meeting.endsAt) > Date.now();
 }

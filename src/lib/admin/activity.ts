@@ -53,6 +53,7 @@ const SENTENCES: Record<string, string> = {
   "team.meeting.reminded": "Sent a reminder of a team meeting",
   "team.meeting.cancelled": "Cancelled a team meeting",
   "team.meeting.resent": "Sent emails of a team meeting again",
+  "team.meeting.notes_sent": "Sent the notes of a team meeting",
   "team.meeting.deleted": "Deleted the draft of a team meeting",
   "agreement.sent": "Sent an agreement for signing",
   "agreement.withdrawn": "Withdrew an agreement",

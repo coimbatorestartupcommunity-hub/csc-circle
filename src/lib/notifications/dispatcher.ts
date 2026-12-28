@@ -16,6 +16,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { DatabaseReadError, read } from "@/lib/supabase/read";
 import { calendarFile, isTeamMeetingTemplate, meetingPayload, renderTeamMeetingEmail } from "@/lib/team/meeting-email";
 import { meetingEmailIsCurrent } from "@/lib/team/meetings";
+import { meetingFile } from "@/lib/team/meeting-files";
 
 /** Emails that are also sent on WhatsApp. Login codes and collaboration pages have their own senders. */
 const WHATSAPP_TEMPLATES = new Set(["MembershipApproved", "EventConfirmed", "EventReminder", "EventReviewRequest", "EventUpdated", "EventCancelled"]);
@@ -232,7 +233,10 @@ export async function dispatchNotifications(batch = 15) {
       }
       if (!recipients.length || recipients.some(r=>!validEmail(r))) { await finish("failed_permanent","INVALID_RECIPIENT"); return; }
       const message = isTeamMeetingTemplate(job.template_key) ? renderTeamMeetingEmail(job.template_key, payload) : renderNotification(job.template_key,payload);
-      if (job.template_key === "TeamMeetingInvitation" || job.template_key === "TeamMeetingUpdated") attachments = [calendarFile(meetingPayload(payload))];
+      if (job.template_key === "TeamMeetingInvitation" || job.template_key === "TeamMeetingUpdated") {
+        const meeting = meetingPayload(payload);
+        attachments = [calendarFile(meeting), ...(meeting.attachmentPath ? [{ filename: meeting.attachmentName || "Document.pdf", content: await meetingFile(meeting.attachmentPath), contentType: "application/pdf" }] : [])];
+      }
       let outcome = "sent", code = "";
       for (const recipient of recipients) {
         const { data: budget, error: budgetError } = await sb.rpc("csc_email_budget_available");

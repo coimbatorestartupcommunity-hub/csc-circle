@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { BellRing, CalendarPlus, Copy, Eye, Loader2, Pencil, RotateCcw, Send, Trash2, Video, XCircle } from "lucide-react";
+import { BellRing, CalendarPlus, Copy, Eye, FileText, Loader2, NotebookPen, Pencil, Plus, RotateCcw, Send, Trash2, Video, X, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { AutoRefresh } from "@/components/admin/auto-refresh";
@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { errorText, jsonInit, requestJson } from "@/lib/client/request";
 import { formatDateTime, formatEventDate, formatEventTime } from "@/lib/format";
 import { TEAM_ADDRESSES, teamAddress } from "@/lib/team/addresses";
-import { agendaTopics, MEETING_LENGTHS, MEETINGS_PER_MONTH, monthPlan, type Delivery, type MeetingForm, type MeetingWithDelivery } from "@/lib/team/meeting-rules";
+import { agendaTopics, MEETING_LENGTHS, MEETINGS_PER_MONTH, monthPlan, type Delivery, type MeetingForm, type MeetingTask, type MeetingWithDelivery } from "@/lib/team/meeting-rules";
 import { toIstInput } from "@/lib/time";
 
 const URL = "/api/admin/team-meetings";
@@ -33,11 +33,12 @@ const DELIVERY: Record<Delivery, { label: string; look: string }> = {
   failed: { label: "Not sent", look: "bg-red-50 text-red-800" },
 };
 
-type Step = "send" | "remind" | "cancel" | "retry" | "delete";
+type Step = "send" | "remind" | "cancel" | "retry" | "delete" | "send_notes";
 const STEPS: Record<Exclude<Step, "retry">, { title: (meeting: MeetingWithDelivery) => string; text: string; button: string; danger?: boolean }> = {
   send: { title: (m) => `Send the invitation to ${people(m.recipients.length)}?`, text: "Everybody below gets an email with the date, the time, the topics and the Google Meet link.", button: "Send Invitation" },
   remind: { title: (m) => `Send a reminder to ${people(m.recipients.length)}?`, text: "Everybody below gets a short reminder with the Google Meet link. It can be sent once a day.", button: "Send Reminder" },
   cancel: { title: () => "Cancel this meeting?", text: "Everybody below gets an email that the meeting will not take place. This cannot be taken back.", button: "Cancel the Meeting", danger: true },
+  send_notes: { title: (m) => `Send the notes to ${people(m.recipients.length)}?`, text: "Everybody below gets an email with the decisions and tasks that are saved. Their own tasks are at the top.", button: "Send Notes" },
   delete: { title: () => "Delete this draft?", text: "Nobody was told about this meeting yet. The draft is removed for good.", button: "Delete Draft", danger: true },
 };
 const DONE: Record<Step, (emails: number) => string> = {
@@ -45,13 +46,14 @@ const DONE: Record<Step, (emails: number) => string> = {
   remind: (n) => `The reminder is on its way to ${people(n)}.`,
   cancel: (n) => `The meeting is cancelled. ${people(n)} will be told by email.`,
   retry: (n) => `The email is on its way again to ${people(n)}.`,
+  send_notes: (n) => `The notes are on their way to ${people(n)}.`,
   delete: () => "The draft was deleted.",
 };
 
-const emptyForm = (): MeetingForm => ({ title: "CSC Team Meeting", purpose: "", agenda: "", start: "", minutes: 60, meetLink: "", recipients: TEAM_ADDRESSES.map((person) => person.email) });
+const emptyForm = (): MeetingForm => ({ title: "CSC Team Meeting", purpose: "", agenda: "", start: "", minutes: 60, meetLink: "", recipients: TEAM_ADDRESSES.map((person) => person.email), accessNote: false, attachment: null });
 const formOf = (meeting: MeetingWithDelivery): MeetingForm => ({
   title: meeting.title, purpose: meeting.purpose, agenda: meeting.agenda, start: toIstInput(meeting.startsAt), minutes: minutesOf(meeting), meetLink: meeting.meetLink ?? "",
-  recipients: meeting.recipients.filter((email) => teamAddress(email)),
+  recipients: meeting.recipients.filter((email) => teamAddress(email)), accessNote: meeting.accessNote, attachment: meeting.attachment,
 });
 
 export function TeamMeetings({ meetings, canManage, now, isDemo }: { meetings: MeetingWithDelivery[]; canManage: boolean; now: number; isDemo: boolean }) {
@@ -125,13 +127,13 @@ export function TeamMeetings({ meetings, canManage, now, isDemo }: { meetings: M
 
       <section className="flex flex-col gap-4" aria-labelledby="coming-meetings">
         <h2 id="coming-meetings" className="text-lg font-semibold text-brand-ink">Coming meetings</h2>
-        {coming.length ? coming.map((meeting) => <MeetingCard key={meeting.id} meeting={meeting} {...actions} />) : <p className={cn(CARD, "text-sm text-brand-secondary")}>{canManage ? "No meeting is planned yet. Choose Plan a Meeting to add the first one." : "No meeting is planned at the moment. You will get an email when there is one."}</p>}
+        {coming.length ? coming.map((meeting) => <MeetingCard key={meeting.id} meeting={meeting} now={now} {...actions} />) : <p className={cn(CARD, "text-sm text-brand-secondary")}>{canManage ? "No meeting is planned yet. Choose Plan a Meeting to add the first one." : "No meeting is planned at the moment. You will get an email when there is one."}</p>}
       </section>
 
       {past.length ? (
         <section className="flex flex-col gap-4" aria-labelledby="past-meetings">
           <h2 id="past-meetings" className="text-lg font-semibold text-brand-ink">Past and cancelled meetings</h2>
-          {past.map((meeting) => <MeetingCard key={meeting.id} meeting={meeting} over {...actions} />)}
+          {past.map((meeting) => <MeetingCard key={meeting.id} meeting={meeting} now={now} over {...actions} />)}
         </section>
       ) : null}
 
@@ -171,6 +173,7 @@ export function TeamMeetings({ meetings, canManage, now, isDemo }: { meetings: M
 
 interface CardProps {
   meeting: MeetingWithDelivery;
+  now: number;
   over?: boolean;
   canManage: boolean;
   isDemo: boolean;
@@ -182,7 +185,10 @@ interface CardProps {
   onPreview: (meeting: MeetingWithDelivery) => void;
 }
 
-function MeetingCard({ meeting, over = false, canManage, isDemo, busy, onEdit, onCopy, onAsk, onRetry, onPreview }: CardProps) {
+function MeetingCard({ meeting, now, over = false, canManage, isDemo, busy, onEdit, onCopy, onAsk, onRetry, onPreview }: CardProps) {
+  const [writing, setWriting] = React.useState(false);
+  const started = meeting.status === "sent" && Date.parse(meeting.startsAt) <= now;
+  const decisions = agendaTopics(meeting.decisions);
   const topics = agendaTopics(meeting.agenda);
   const states = Object.values(meeting.delivery);
   const problems = states.filter((state) => state === "failed" || state === "returned").length;
@@ -204,6 +210,15 @@ function MeetingCard({ meeting, over = false, canManage, isDemo, busy, onEdit, o
         </div>
         {!over && meeting.meetLink ? <Button variant="outline" className="h-10 px-4" render={<a href={meeting.meetLink} target="_blank" rel="noopener noreferrer" />}><Video aria-hidden /> Join with Google Meet</Button> : null}
       </div>
+      {meeting.attachment ? <a href={`${URL}/file?meeting=${meeting.id}`} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex max-w-full items-center gap-2 text-sm font-semibold break-all text-brand-ink underline underline-offset-4"><FileText className="size-4 shrink-0" aria-hidden />{meeting.attachment.name}</a> : null}
+      {!writing && (decisions.length || meeting.tasks.length) ? (
+        <div className="mt-4 grid gap-4 rounded-xl border border-brand-border p-4 md:grid-cols-2">
+          {decisions.length ? <div><h4 className="text-sm font-semibold text-brand-ink">Decisions</h4><ul className="mt-1 list-disc pl-5 text-sm leading-6 text-brand-secondary">{decisions.map((item, index) => <li key={index} className="break-words">{item}</li>)}</ul></div> : null}
+          {meeting.tasks.length ? <div><h4 className="text-sm font-semibold text-brand-ink">Tasks</h4><ul className="mt-1 flex flex-col gap-1 text-sm text-brand-secondary">{meeting.tasks.map((task, index) => <li key={index} className="break-words"><span className="font-medium text-brand-ink">{teamAddress(task.who)?.name ?? task.who}:</span> {task.what}{task.until ? `, until ${formatEventDate(`${task.until}T12:00:00+05:30`)}` : ""}</li>)}</ul></div> : null}
+          {meeting.notesSentAt ? <p className="text-xs text-brand-muted md:col-span-2">Notes sent: {formatDateTime(meeting.notesSentAt)}</p> : null}
+        </div>
+      ) : null}
+      {writing ? <NotesForm meeting={meeting} isDemo={isDemo} onClose={() => setWriting(false)} /> : null}
       {!over && !meeting.meetLink ? <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">The Google Meet link is still missing. Choose Edit to add it, then the invitation can be sent.</p> : null}
 
       {canManage ? (
@@ -231,7 +246,9 @@ function MeetingCard({ meeting, over = false, canManage, isDemo, busy, onEdit, o
           {meeting.remindedAt && !over ? <p className="mt-2 text-xs text-brand-muted">Last reminder: {formatDateTime(meeting.remindedAt)}</p> : null}
           <div className="mt-4 flex flex-wrap gap-2 border-t border-brand-border pt-4">
             {meeting.status === "draft" && !over ? <Button type="button" className="h-10 px-4" disabled={off || !meeting.meetLink} onClick={() => onAsk("send", meeting)}><Send aria-hidden /> Send Invitation to {people(meeting.recipients.length)}</Button> : null}
-            {meeting.status === "sent" && !over ? <Button type="button" className="h-10 px-4" disabled={off} onClick={() => onAsk("remind", meeting)}><BellRing aria-hidden /> Send Reminder</Button> : null}
+            {started && !writing ? <Button type="button" variant={decisions.length || meeting.tasks.length ? "outline" : "default"} className="h-10 px-4" disabled={off} onClick={() => setWriting(true)}><NotebookPen aria-hidden /> {decisions.length || meeting.tasks.length ? "Change Notes" : "Write Notes"}</Button> : null}
+            {started && !writing && (decisions.length || meeting.tasks.length) ? <Button type="button" className="h-10 px-4" disabled={off} onClick={() => onAsk("send_notes", meeting)}><Send aria-hidden /> Send Notes</Button> : null}
+            {meeting.status === "sent" && !over && !started ? <Button type="button" className="h-10 px-4" disabled={off} onClick={() => onAsk("remind", meeting)}><BellRing aria-hidden /> Send Reminder</Button> : null}
             {problems ? <Button type="button" variant="outline" className="h-10 px-4" disabled={off} onClick={() => onRetry(meeting)}>{working("retry") ? <Loader2 className="animate-spin" aria-hidden /> : <RotateCcw aria-hidden />} Send Again to {people(problems)}</Button> : null}
             {!over ? <Button type="button" variant="outline" className="h-10 px-4" disabled={off} onClick={() => onEdit(meeting)}><Pencil aria-hidden /> Edit</Button> : null}
             {meeting.meetLink ? <Button type="button" variant="outline" className="h-10 px-4" disabled={off} onClick={() => onPreview(meeting)}>{working("preview") ? <Loader2 className="animate-spin" aria-hidden /> : <Eye aria-hidden />} Preview Email</Button> : null}
@@ -248,11 +265,31 @@ function MeetingCard({ meeting, over = false, canManage, isDemo, busy, onEdit, o
 function PlanForm({ initial, meeting, isDemo, onClose, onSaved }: { initial: MeetingForm; meeting: MeetingWithDelivery | null; isDemo: boolean; onClose: () => void; onSaved: () => void }) {
   const [form, setForm] = React.useState(initial);
   const [busy, setBusy] = React.useState(false);
+  const [uploading, setUploading] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
   const announced = meeting?.status === "sent";
   const invited = new Set(announced ? meeting.recipients : []);
   const set = <K extends keyof MeetingForm>(key: K, value: MeetingForm[K]) => setForm((current) => ({ ...current, [key]: value }));
   const lengths = [...new Set([...MEETING_LENGTHS, initial.minutes])].sort((a, b) => a - b);
+
+  async function attach(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setProblem(null);
+    if (file.size > 4 * 1024 * 1024) return setProblem("This PDF is larger than 4 MB. Please choose a smaller one.");
+    setUploading(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const stored = await requestJson<{ path: string; name: string }>(`${URL}/file`, { method: "POST", body }, "The file could not be stored. Please try again.");
+      set("attachment", { path: stored.path, name: stored.name });
+    } catch (error) {
+      setProblem(errorText(error, FAILED));
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -294,10 +331,79 @@ function PlanForm({ initial, meeting, isDemo, onClose, onSaved }: { initial: Mee
           ))}
         </div>
       </fieldset>
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="rounded-xl border border-brand-border p-4">
+          <p className="text-sm font-semibold text-brand-ink">PDF for everybody <span className="font-normal text-brand-muted">(optional)</span></p>
+          {form.attachment ? (
+            <p className="mt-2 flex items-center justify-between gap-2 text-sm text-brand-secondary"><span className="min-w-0 break-all">{form.attachment.name}</span><Button type="button" variant="ghost" size="icon" aria-label="Remove the PDF" onClick={() => set("attachment", null)}><X aria-hidden /></Button></p>
+          ) : (
+            <label className="mt-2 flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-brand-border text-sm font-medium text-brand-ink focus-within:ring-3 focus-within:ring-ring/50 hover:bg-brand-cloud">
+              {uploading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <FileText className="size-4" aria-hidden />}{uploading ? "Uploading" : "Choose a PDF"}
+              <input type="file" accept="application/pdf" className="sr-only" disabled={uploading || isDemo} onChange={(event) => void attach(event)} />
+            </label>
+          )}
+          <p className="mt-2 text-xs text-brand-muted">It is attached to the invitation. At most 4 MB.</p>
+        </div>
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-brand-border p-4">
+          <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand-ink" checked={form.accessNote} onChange={(event) => set("accessNote", event.target.checked)} />
+          <span className="text-sm text-brand-secondary"><span className="font-semibold text-brand-ink">Tell everybody about their dashboard access</span><span className="mt-1 block">Each person reads their own role in the admin dashboard, and that the access invitation comes in a separate email.</span></span>
+        </label>
+      </div>
       {problem ? <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{problem}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" className="h-11 px-5" disabled={busy || isDemo}>{busy ? <Loader2 className="animate-spin" aria-hidden /> : null}{announced ? "Save and Tell Everybody" : "Save Meeting"}</Button>
+        <Button type="submit" className="h-11 px-5" disabled={busy || uploading || isDemo}>{busy ? <Loader2 className="animate-spin" aria-hidden /> : null}{announced ? "Save and Tell Everybody" : "Save Meeting"}</Button>
         <Button type="button" variant="outline" className="h-11 px-5" disabled={busy} onClick={onClose}>Close</Button>
+      </div>
+    </form>
+  );
+}
+
+/** Decisions, one in each line, and tasks with a name and a date. Saving sends nothing. */
+function NotesForm({ meeting, isDemo, onClose }: { meeting: MeetingWithDelivery; isDemo: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const [decisions, setDecisions] = React.useState(meeting.decisions);
+  const [tasks, setTasks] = React.useState<(MeetingTask & { key: number })[]>(() => meeting.tasks.map((task, key) => ({ ...task, key })));
+  const [busy, setBusy] = React.useState(false);
+  const [problem, setProblem] = React.useState<string | null>(null);
+  const change = (key: number, patch: Partial<MeetingTask>) => setTasks((all) => all.map((task) => (task.key === key ? { ...task, ...patch } : task)));
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setProblem(null);
+    try {
+      await requestJson(URL, jsonInit("POST", { action: "save_notes", id: meeting.id, notes: { decisions, tasks: tasks.map(({ what, who, until }) => ({ what, who, until })) } }), FAILED);
+      toast.success("Saved. The notes are sent when you press Send Notes.");
+      onClose();
+      router.refresh();
+    } catch (error) {
+      setProblem(errorText(error, FAILED));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="mt-4 flex flex-col gap-4 rounded-xl border border-brand-border p-4">
+      <div className="flex flex-col gap-1.5"><Label htmlFor={`decisions-${meeting.id}`}>Decisions, one in each line</Label><Textarea id={`decisions-${meeting.id}`} rows={5} maxLength={4000} value={decisions} onChange={(event) => setDecisions(event.target.value)} /></div>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1.5 text-sm font-medium text-brand-ink">Tasks</legend>
+        {tasks.map((task) => (
+          <div key={task.key} className="grid gap-2 rounded-lg bg-brand-cloud p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,14rem)_10rem_auto] md:items-center">
+            <Input aria-label="What has to be done" placeholder="What has to be done" className="h-10 bg-white" required maxLength={300} value={task.what} onChange={(event) => change(task.key, { what: event.target.value })} />
+            <select aria-label="Who does it" required className="h-10 min-w-0 rounded-lg border border-brand-border bg-white px-3 text-sm text-brand-ink" value={task.who} onChange={(event) => change(task.key, { who: event.target.value })}>
+              <option value="" disabled>Who does it?</option>
+              {TEAM_ADDRESSES.map((person) => <option key={person.email} value={person.email}>{person.name} ({person.email.split("@")[0].split(".").at(-1)})</option>)}
+            </select>
+            <input aria-label="Until when" type="date" className="h-10 rounded-lg border border-brand-border bg-white px-3 text-sm text-brand-ink" value={task.until} onChange={(event) => change(task.key, { until: event.target.value })} />
+            <Button type="button" variant="ghost" size="icon" aria-label="Remove this task" onClick={() => setTasks((all) => all.filter((one) => one.key !== task.key))}><X aria-hidden /></Button>
+          </div>
+        ))}
+        <Button type="button" variant="outline" className="h-10 w-fit px-4" onClick={() => setTasks((all) => [...all, { key: Math.max(-1, ...all.map((task) => task.key)) + 1, what: "", who: "", until: "" }])}><Plus aria-hidden /> Add a Task</Button>
+      </fieldset>
+      {problem ? <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{problem}</p> : null}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" className="h-10 px-4" disabled={busy || isDemo}>{busy ? <Loader2 className="animate-spin" aria-hidden /> : null}Save Notes</Button>
+        <Button type="button" variant="outline" className="h-10 px-4" disabled={busy} onClick={onClose}>Close</Button>
       </div>
     </form>
   );

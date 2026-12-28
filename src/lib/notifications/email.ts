@@ -49,6 +49,7 @@ const RESEND_TEMPLATES = new Set([
   "TeamMeetingUpdated",
   "TeamMeetingReminder",
   "TeamMeetingCancelled",
+  "TeamMeetingNotes",
 ]);
 export const usesResend = (templateKey: string | null | undefined): boolean => RESEND_TEMPLATES.has(templateKey ?? "");
 
