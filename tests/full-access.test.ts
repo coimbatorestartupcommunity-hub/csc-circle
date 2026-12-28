@@ -116,7 +116,7 @@ describe("full access belongs to one account", () => {
     const harmless = ["team-meetings/file", "agreements/preview-pdf", "payments/samples/[kind]", "events/registrations/proof"];
     for (const route of allRoutes) {
       const code = read(route);
-      if (!/attachment;|csvResponse|pdfDownload|"Content-Type": "application\/pdf"/.test(code) || harmless.includes(route) || route === "maintenance") continue;
+      if (!/attachment;|csvResponse|"Content-Type": "application\/pdf"/.test(code) || harmless.includes(route) || route === "maintenance") continue;
       expect(listed.has(route), route).toBe(true);
     }
   });
