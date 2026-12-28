@@ -161,6 +161,8 @@ export function repairBold(text: string): string {
     .replace(/\*\*/g, "*")
     .replace(/[\u2010\u2011]/g, "-")
     .replace(/≈\s*/g, "about ")
+    // Stars around a link would become part of the link.
+    .replace(/\*(https?:\/\/[^\s*]+)\*/g, "$1")
     // Dashes in a sentence look like a machine wrote it. Between numbers they mean "to".
     .replace(/(\d)\s*[–—]\s*(?=\d)/g, "$1-")
     .replace(/[ \t]*[–—][ \t]*/g, ", ")

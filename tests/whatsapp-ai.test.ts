@@ -103,6 +103,7 @@ describe("the look of an answer", () => {
     expect(repairBold("*No fixed price\u2014send *PARTNER* or *SPONSOR* here.*")).toBe("No fixed price, send *PARTNER* or *SPONSOR* here.");
     expect(repairBold("Send *BOOK* or *PASS*.")).toBe("Send *BOOK* or *PASS*.");
     expect(repairBold("*One line in bold*")).toBe("*One line in bold*");
+    expect(repairBold("Form: *https://csc.example/collaborations* and *Sponsor*")).toBe("Form: https://csc.example/collaborations and *Sponsor*");
     expect(repairBold("*Digital partner*: LIT \u2013 WhatsApp, 10\u201312 am, \u2248 three, co\u2011founder")).toBe("*Digital partner*: LIT, WhatsApp, 10-12 am, about three, co-founder");
   });
   it("does no homework and writes no code, but still answers members", async () => {
