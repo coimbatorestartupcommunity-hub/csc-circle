@@ -16,6 +16,7 @@ import { phoneVerifiedMessage } from "@/lib/services/phone-verification-notifica
 import { waitlistSeatMessage } from "@/lib/events/waitlist-email";
 import { agreementCopyMessage, agreementInvitationMessage, agreementSignedAlertMessage, signedAgreementMessage } from "@/lib/agreements/notify";
 import { buildAdminInvitationEmail } from "@/lib/admin/invitation-email";
+import { renderTeamMeetingEmail, type TeamMeetingTemplate } from "@/lib/team/meeting-email";
 
 /**
  * Every email the site sends, filled with made-up details, for the preview on the Email & PDF Studio page.
@@ -82,6 +83,13 @@ function queued(key: TemplateKey, group: string, label: string, when: string, pa
   return { id, group, label, when, resend: usesResend(key), build: () => renderNotification(key, payload()) };
 }
 
+/** An email about an online meeting of the team. */
+function teamMeeting(id: TeamMeetingTemplate, label: string, when: string, more: Record<string, unknown> = {}): Definition {
+  const { startsAt, endsAt } = sampleEvent();
+  const details = { meetingId: "sample", revision: 0, name: NAME, title: "Sample Team Meeting", purpose: "What every desk has done this month, and the plan for the next event.", agenda: "News from every desk\nPlan for the next event\nOpen questions", startsAt, endsAt, meetLink: "https://meet.google.com/abc-defg-hij" };
+  return { id, group: TEAM, label, when, resend: true, build: () => renderTeamMeetingEmail(id, { ...details, ...more }) };
+}
+
 /** An email that is sent at once, without the queue. */
 function direct(id: string, group: string, label: string, when: string, build: () => Message, resend = false): Definition {
   return { id, group, label, when, resend, build };
@@ -94,6 +102,7 @@ const PAYMENTS = "Payments";
 const CONSULTATIONS = "Consultations";
 const STARTUPS = "Startups and Reviews";
 const AGREEMENTS = "Agreements and Administration";
+const TEAM = "Team Meetings";
 const ALERTS = "Alerts to the Organisers";
 
 const definitions: Definition[] = [
@@ -165,9 +174,14 @@ const definitions: Definition[] = [
   direct("AgreementSigned", AGREEMENTS, "Signed Agreement", "To the person who signed, with the signed PDF attached.", () => signedAgreementMessage(agreement())),
   direct("AgreementCopy", AGREEMENTS, "Copy of an Agreement", "When an administrator sends a signer the current PDF again, here after an amendment.", () => agreementCopyMessage({ ...agreement(), amendedAt: new Date().toISOString() })),
   direct("AdministratorInvitation", AGREEMENTS, "Administrator Invitation", "When someone is invited to help run the site.", () => {
-    const { subject, html, text } = buildAdminInvitationEmail({ id: "sample", token: "sample", role: "event_manager", expiresAt: new Date(Date.now() + 7 * 86_400_000), fullName: NAME });
+    const { subject, html, text } = buildAdminInvitationEmail({ id: "sample", token: "sample", role: "event_manager", expiresAt: new Date(Date.now() + 3 * 86_400_000), fullName: NAME });
     return { subject, html, text };
-  }),
+  }, true),
+
+  teamMeeting("TeamMeetingInvitation", "Meeting Invitation", "When the Super Admin sends the invitation of a team meeting. A calendar file is attached."),
+  teamMeeting("TeamMeetingUpdated", "Meeting Changed", "When the date, time, link or topics change after the invitation was sent.", { previousStartsAt: new Date(Date.parse(sampleEvent().startsAt) - 2 * 86_400_000).toISOString() }),
+  teamMeeting("TeamMeetingReminder", "Meeting Reminder", "When the Super Admin presses Send Reminder."),
+  teamMeeting("TeamMeetingCancelled", "Meeting Cancelled", "When a meeting is cancelled after the invitation was sent."),
 
   queued("MembershipAdminAlert", ALERTS, "New Membership Application", "When a member sends an application.", () => claim("claim_submitted")),
   queued("EventRSVPAdminAlert", ALERTS, "New Event Registration", "When someone books an event.", () => ({ ...booking(), status: "confirmed" })),

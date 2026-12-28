@@ -14,6 +14,8 @@ import { buildEventCancelledMessage, buildEventReminderMessage, buildEventReview
 import { buildPayerAttachments } from "@/lib/finance/payer-documents";
 import type { Database } from "@/lib/supabase/database.types";
 import { DatabaseReadError, read } from "@/lib/supabase/read";
+import { calendarFile, isTeamMeetingTemplate, meetingPayload, renderTeamMeetingEmail } from "@/lib/team/meeting-email";
+import { meetingEmailIsCurrent } from "@/lib/team/meetings";
 
 /** Emails that are also sent on WhatsApp. Login codes and collaboration pages have their own senders. */
 const WHATSAPP_TEMPLATES = new Set(["MembershipApproved", "EventConfirmed", "EventReminder", "EventReviewRequest", "EventUpdated", "EventCancelled"]);
@@ -24,6 +26,7 @@ async function isCurrent(sb: Service, job: Job) {
   const key = job.template_key ?? "";
   const id = job.related_record_id;
   if (!id) return true;
+  if (isTeamMeetingTemplate(key)) return meetingEmailIsCurrent(id, key, job.payload);
   if (key === "FirstLoginWelcome") {
     if (!job.recipient_user_id) return false;
     const data = await read(sb.rpc("csc_notification_recipient", { member: job.recipient_user_id }));
@@ -228,7 +231,8 @@ export async function dispatchNotifications(batch = 15) {
         }
       }
       if (!recipients.length || recipients.some(r=>!validEmail(r))) { await finish("failed_permanent","INVALID_RECIPIENT"); return; }
-      const message = renderNotification(job.template_key,payload);
+      const message = isTeamMeetingTemplate(job.template_key) ? renderTeamMeetingEmail(job.template_key, payload) : renderNotification(job.template_key,payload);
+      if (job.template_key === "TeamMeetingInvitation" || job.template_key === "TeamMeetingUpdated") attachments = [calendarFile(meetingPayload(payload))];
       let outcome = "sent", code = "";
       for (const recipient of recipients) {
         const { data: budget, error: budgetError } = await sb.rpc("csc_email_budget_available");

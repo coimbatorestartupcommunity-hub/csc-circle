@@ -37,6 +37,11 @@ export const definitions = {
   CommunityReviewReceived: ["Review Received", "Your CSC review was saved and is awaiting moderation. If approved, it may be shown publicly with your consent.", "/profile/reviews", "onboarding", "sky"],
   ReviewAdminAlert: ["Review Awaiting Moderation", "A community review has been submitted and is ready for authorized moderation.", "/admin/reviews", "workspace", "light"],
   ReviewModerationResult: ["Review Moderation Update", "The moderation status of your review has changed. Your submitted words are not changed by this notification.", "/profile/reviews", "support", "light"],
+  // The team meeting emails have their own text and details: src/lib/team/meeting-email.ts.
+  TeamMeetingInvitation: ["Team Meeting Invitation", "You are invited to an online meeting of the Coimbatore Startup Community team.", "/admin/team-meetings", "workspace", "light"],
+  TeamMeetingUpdated: ["Team Meeting Changed", "The details of our team meeting have changed.", "/admin/team-meetings", "workspace", "light"],
+  TeamMeetingReminder: ["Team Meeting Reminder", "This is a reminder of our team meeting.", "/admin/team-meetings", "workspace", "light"],
+  TeamMeetingCancelled: ["Team Meeting Cancelled", "This team meeting will not take place.", "/admin/team-meetings", "workspace", "light"],
   OperationalAlert: ["CSC Operational Alert", "A CSC operational issue requires authorized review in the notifications dashboard.", "/admin/notifications", "support", "light"],
 } as const;
 
@@ -114,12 +119,12 @@ function safeAction(base: string, path: string) {
 }
 
 /** The box with "label: value" lines used in every notification email. */
-export function htmlDetails(rows: Array<[string, string]>) {
+export function htmlDetails(rows: Array<[string, string]>, heading = "APPLICATION & RECORD DETAILS") {
   if (!rows.length) return "";
   return `
     <div style="margin:20px 0 24px;padding:18px 20px;background:#FAF9F6;border:1px solid #E2E8F0;border-radius:16px;text-align:left;box-sizing:border-box;">
       <p style="margin:0 0 12px;font-family:'Courier New',ui-monospace,monospace;font-size:10px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#64748B;">
-        ✦ APPLICATION &amp; RECORD DETAILS
+        ✦ ${escapeHtml(heading)}
       </p>
       ${rows.map(([label, value]) => `
         <p style="margin:0 0 8px;font-size:13px;line-height:22px;color:#334155;">

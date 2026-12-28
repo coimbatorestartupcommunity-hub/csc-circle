@@ -10,6 +10,8 @@ interface Options {
   /** Unique columns per table. A second row with the same value is refused like in Postgres. */
   unique?: Record<string, string>;
   rpc?: Record<string, (args: Record<string, unknown>) => unknown>;
+  /** What the database fills in by itself in a new row. */
+  defaults?: Record<string, () => Row>;
   /** Tables that answer with an error, to test what happens then. */
   failing?: Set<string>;
 }
@@ -43,6 +45,7 @@ class Query implements PromiseLike<Result> {
   gte(column: string, value: string) { return this.where((row) => String(row[column]) >= value); }
   lt(column: string, value: string) { return this.where((row) => String(row[column]) < value); }
   ilike(column: string, pattern: string) { const part = pattern.replace(/^%|%$/g, "").toLowerCase(); return this.where((row) => String(row[column] ?? "").toLowerCase().includes(part)); }
+  contains(column: string, values: readonly unknown[]) { return this.where((row) => values.every((value) => (row[column] as unknown[] | null)?.includes(value))); }
   not(column: string, operator: string, value: unknown) {
     if (operator === "in") return this.where((row) => !list(String(value)).includes(String(row[column])));
     if (operator === "is") return this.where((row) => (row[column] ?? null) !== value);
@@ -71,7 +74,7 @@ class Query implements PromiseLike<Result> {
       for (const payload of Array.isArray(this.payload) ? this.payload : [this.payload]) {
         const unique = this.options.unique?.[this.table];
         if (unique && rows.some((row) => row[unique] === payload[unique])) return { data: null, error: { code: "23505", message: "duplicate key value violates unique constraint" } };
-        const row = { id: `${this.table}-${rows.length + 1}`, created_at: new Date().toISOString(), ...payload };
+        const row = { id: `${this.table}-${rows.length + 1}`, created_at: new Date().toISOString(), ...this.options.defaults?.[this.table]?.(), ...payload };
         rows.push(row);
         added.push(row);
       }
@@ -80,7 +83,7 @@ class Query implements PromiseLike<Result> {
     let found = rows.filter((row) => this.filters.every((test) => test(row)));
     if (this.mode === "delete") {
       this.tables[this.table] = rows.filter((row) => !found.includes(row));
-      return { data: null, error: null };
+      return { data: !this.returning ? null : this.one ? (found[0] ?? null) : found, error: null };
     }
     if (this.mode === "update") {
       for (const row of found) Object.assign(row, this.payload);

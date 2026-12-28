@@ -24,8 +24,9 @@ import {
   Target,
   UserPlus,
   Users,
+  Video,
 } from "lucide-react";
-import type { Permission } from "@/lib/admin/permissions";
+import { TEAM_MEETING_ACCESS, type Permission } from "@/lib/admin/permissions";
 
 /** The pages of the admin area with the permission each one needs. The menu and the Settings page both use this list. */
 export interface NavItem {
@@ -63,6 +64,7 @@ export const navGroups: { heading: string; items: NavItem[] }[] = [
   {
     heading: "Operations",
     items: [
+      { href: "/admin/team-meetings", label: "Team Meetings", icon: Video, anyPerm: TEAM_MEETING_ACCESS },
       { href: "/admin/consultations", label: "Consultations", icon: MessagesSquare, perm: "consultations.manage" },
       { href: "/admin/payments", label: "Payments", icon: CreditCard, perm: "payments.verify" },
       { href: "/admin/reviews", label: "Reviews", icon: Star, perm: "reviews.moderate" },

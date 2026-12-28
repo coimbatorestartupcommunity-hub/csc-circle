@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isValidResendSignature, parseResendEvent } from "@/lib/notifications/resend-webhook";
@@ -28,6 +29,12 @@ export async function POST(request: Request) {
       console.error(`[resend-webhook] could not save an email result: ${error.code}`);
       // Resend tries again when the answer is not 200.
       return NextResponse.json({ error: "Not saved." }, { status: 500 });
+    }
+    if (event.outcome === "bounced") {
+      // An administrator invitation is not in that list. It has its own record, which has to say that nobody received it.
+      const { error: failed } = await (createAdminClient() as unknown as SupabaseClient).from("admin_role_invitations")
+        .update({ delivery_status: "failed", last_delivery_error: "EMAIL_BOUNCED", updated_at: now }).eq("id", event.notificationId).eq("status", "pending");
+      if (failed) return NextResponse.json({ error: "Not saved." }, { status: 500 });
     }
   }
   return NextResponse.json({ received: true });

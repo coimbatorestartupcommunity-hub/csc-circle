@@ -47,6 +47,7 @@ export type ReservedPermission =
   | "finance.close"
   | "records.delete"
   | "settings.manage"
+  | "meetings.manage"
   | "roles.manage";
 
 export const RESERVED_PERMISSIONS: ReservedPermission[] = [
@@ -55,6 +56,7 @@ export const RESERVED_PERMISSIONS: ReservedPermission[] = [
   "finance.close",
   "records.delete",
   "settings.manage",
+  "meetings.manage",
   "roles.manage",
 ];
 
@@ -156,8 +158,12 @@ export const permissionLabels: Record<Permission, string> = {
   "finance.close": "Close event finances and change report details",
   "records.delete": "Delete records permanently",
   "settings.manage": "Switch settings and maintenance on or off",
+  "meetings.manage": "Plan team meetings and send the invitations",
   "roles.manage": "Give, change and remove administrator access",
 };
+
+/** Everybody who looks after an area takes part in team meetings. Volunteers who only scan passes at the door do not. */
+export const TEAM_MEETING_ACCESS: Permission[] = ["members.read", "events.update", "payments.verify", "content.manage", "settings.read"];
 
 /** The person with full access, as named to other administrators. */
 export const SUPER_ADMIN = { name: "Vikash Saravanan", title: "Chief Technology Officer and Technology Partner" };

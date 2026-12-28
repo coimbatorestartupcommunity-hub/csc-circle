@@ -97,6 +97,6 @@ describe("Resend", () => {
 });
 
 it("uses Resend for tickets and payments only", () => {
-  for (const key of ["EventConfirmed", "PaymentNeedsAttention"]) expect(usesResend(key)).toBe(true);
+  for (const key of ["EventConfirmed", "PaymentNeedsAttention", "TeamMeetingInvitation", "TeamMeetingUpdated", "TeamMeetingReminder", "TeamMeetingCancelled"]) expect(usesResend(key)).toBe(true);
   for (const key of ["FirstLoginWelcome", "MembershipApproved", "EventPublishedBroadcast", null]) expect(usesResend(key)).toBe(false);
 });

@@ -155,7 +155,7 @@ export const siteConfig = {
       leader: "Swathi",
       role: "Chief Community Officer (CCO)",
       affiliation: "Community Welfare & Healthcare Support",
-      email: "coimbatorestartup.community@gmail.com",
+      email: "coimbatorestartup.cco@gmail.com",
       altEmail: undefined,
       focus: "Onboarding, WhatsApp group moderation, diversity, founder wellness, grievances & inclusivity.",
       sla: "Within 24 hours",

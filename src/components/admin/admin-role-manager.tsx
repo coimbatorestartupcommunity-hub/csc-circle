@@ -71,7 +71,7 @@ function Person({ person }: { person: Administrator }) {
   );
 }
 
-export function AdminRoleManager({ people, history }: { people: Administrator[] | null; history: ActivityEntry[] }) {
+export function AdminRoleManager({ people, history, children }: { people: Administrator[] | null; history: ActivityEntry[]; children?: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-6">
       <section className={CARD}>
@@ -84,6 +84,8 @@ export function AdminRoleManager({ people, history }: { people: Administrator[] 
           <p className="py-6 text-sm text-brand-muted">Nobody has administrator access yet.</p>
         )}
       </section>
+
+      {children}
 
       <section className={CARD}>
         <h2 className="text-lg font-semibold text-brand-ink">Reserved for the Super Admin</h2>

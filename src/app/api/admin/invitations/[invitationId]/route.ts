@@ -18,7 +18,7 @@ const hashToken = (token: string) => createHash("sha256").update(token).digest("
 export async function POST(request: Request, context: { params: Promise<{ invitationId: string }> }) {
   const { admin, refusal } = await reservedAccess("roles.manage");
   if (refusal) return refusal;
-  if (!rateLimit(`admin-invitations:action:${admin.userId}:${clientIp(request)}`, 10, 60 * 60_000).allowed) return authResponse({ error: "Invitation action limit reached. Try again later." }, 429);
+  if (!rateLimit(`admin-invitations:action:${admin.userId}:${clientIp(request)}`, 30, 60 * 60_000).allowed) return authResponse({ error: "Invitation action limit reached. Try again later." }, 429);
   const { invitationId } = await context.params;
   if (!z.string().uuid().safeParse(invitationId).success) return authResponse({ error: "Invitation not found." }, 404);
   const body = await readAuthBody(request);
@@ -57,7 +57,7 @@ export async function POST(request: Request, context: { params: Promise<{ invita
   let delivery: { accepted: true } | { accepted: false; category: string };
   try {
     const email = buildAdminInvitationEmail({ id: invitationId, token, role: invitation.role as AdminRole, expiresAt, fullName: (invitation.invitee_name as string | null) ?? "", message: (invitation.invitation_message as string | null) ?? "" });
-    await sendCommunityEmail({ to: invitation.invitee_email as string, subject: email.subject, text: email.text, html: email.html, notificationId: invitationId });
+    await sendCommunityEmail({ to: invitation.invitee_email as string, subject: email.subject, text: email.text, html: email.html, notificationId: invitationId, viaResend: true, attempt: nextAttempts });
     delivery = { accepted: true };
   } catch (cause) {
     delivery = { accepted: false, category: classifyEmailFailure(cause).code };

@@ -44,6 +44,7 @@ async function sendInvitation(input: { id: string; email: string; role: AdminRol
       text: email.text,
       html: email.html,
       notificationId: input.id,
+      viaResend: true,
     });
     return { accepted: true as const, messageId: result.messageId ?? null, invitationUrl };
   } catch (error) {
@@ -124,7 +125,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const { admin: owner, refusal } = await reservedAccess("roles.manage");
   if (refusal) return refusal;
-  if (!rateLimit(`admin-invitations:create:${owner.userId}:${clientIp(request)}`, 10, 60 * 60_000).allowed) return authResponse({ error: "Invitation limit reached. Try again later." }, 429);
+  if (!rateLimit(`admin-invitations:create:${owner.userId}:${clientIp(request)}`, 30, 60 * 60_000).allowed) return authResponse({ error: "Invitation limit reached. Try again later." }, 429);
   const body = await readAuthBody(request);
   const parsed = schema.safeParse(body);
   if (!parsed.success) return authResponse({ error: "Enter a valid email address and administrator role." }, 422);

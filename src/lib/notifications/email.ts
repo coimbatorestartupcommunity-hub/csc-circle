@@ -40,11 +40,15 @@ export async function verifyEmailTransport() {
   if (!transport) throw new Error("EMAIL_CONFIGURATION_INVALID");
   return transport.verify();
 }
-/** Tickets, passes and payment emails go through Resend. Every other email goes through Gmail. */
+/** Tickets, passes, payment emails, team meetings and administrator invitations go through Resend. Every other email goes through Gmail. */
 const RESEND_TEMPLATES = new Set([
   "EventConfirmed",
   "GuestEmailVerification",
   "PaymentNeedsAttention",
+  "TeamMeetingInvitation",
+  "TeamMeetingUpdated",
+  "TeamMeetingReminder",
+  "TeamMeetingCancelled",
 ]);
 export const usesResend = (templateKey: string | null | undefined): boolean => RESEND_TEMPLATES.has(templateKey ?? "");
 
@@ -61,7 +65,7 @@ type OutgoingEmail = Parameters<typeof sendCommunityEmail>[0];
 async function sendWithResend(config: { key: string; from: string }, sender: { name: string; replyTo: string }, input: OutgoingEmail) {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${config.key}`, "Content-Type": "application/json", "Idempotency-Key": `csc-${input.notificationId}` },
+    headers: { Authorization: `Bearer ${config.key}`, "Content-Type": "application/json", "Idempotency-Key": `csc-${input.notificationId}${input.attempt ? `-${input.attempt}` : ""}` },
     body: JSON.stringify({
       from: `${sender.name.replace(/[<>"]/g, "")} <${config.from}>`,
       to: [input.to],
@@ -83,7 +87,7 @@ async function sendWithResend(config: { key: string; from: string }, sender: { n
   return { messageId: id ?? "", accepted: [input.to], rejected: [] as string[] };
 }
 
-export async function sendCommunityEmail(input: { to: string; subject: string; text: string; html?: string; notificationId: string; attachments?: { filename: string; content: Buffer; contentType: string; cid?: string }[]; viaResend?: boolean }) {
+export async function sendCommunityEmail(input: { to: string; subject: string; text: string; html?: string; notificationId: string; attachments?: { filename: string; content: Buffer; contentType: string; cid?: string }[]; viaResend?: boolean; /** Set this when the same record is sent again with a different text. */ attempt?: number }) {
   const c = emailConfiguration(); const transport = createEmailTransport();
   if (!c.enabled || !transport) throw new Error("EMAIL_DISABLED_OR_UNCONFIGURED");
   if (!validEmail(input.to) || /[\r\n]/.test(input.subject) || input.subject.length>180 || !/^[a-zA-Z0-9-]{1,100}$/.test(input.notificationId)) throw new Error("EMAIL_INPUT_INVALID");

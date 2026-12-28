@@ -26,10 +26,9 @@ export async function GET(request: Request) {
       const data = await read(db.from("resources").select("id").eq("cover_image_path", path).eq("publication_status", "published").limit(1));
       referenced = data.length > 0;
     } else if (path.startsWith("updates-media/")) {
-      const [covers, galleries] = await Promise.all([
-        read(db.from("community_updates").select("id").eq("cover_image_path", path).eq("publication_status", "published").limit(1)),
-        read(db.from("community_updates").select("id").contains("gallery", [{ path }]).eq("publication_status", "published").limit(1)),
-      ]);
+      const covers = await read(db.from("community_updates").select("id").eq("cover_image_path", path).eq("publication_status", "published").limit(1));
+      // The gallery is a JSON column: a list has to be written as JSON text, or the database refuses the question.
+      const galleries = covers.length ? [] : await read(db.from("community_updates").select("id").contains("gallery", JSON.stringify([{ path }])).eq("publication_status", "published").limit(1));
       referenced = covers.length > 0 || galleries.length > 0;
     } else {
       const [banners, logos] = await Promise.all([
